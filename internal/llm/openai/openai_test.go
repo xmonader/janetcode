@@ -1027,7 +1027,7 @@ func TestRetryableDistinguishesExhaustedFromThrottled(t *testing.T) {
 		{429, "insufficient_quota", false},
 		{529, "Overloaded", true},
 		{503, "upstream unavailable", true},
-		{400, "bad request", false},
+		{400, "temperature must be between 0 and 2", false},
 		{401, "invalid api key", false},
 	} {
 		err := &APIError{Status: tc.status, Message: tc.msg}

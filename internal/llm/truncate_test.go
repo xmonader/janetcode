@@ -39,7 +39,7 @@ func TestRetryableTruncationAndStalls(t *testing.T) {
 		t.Fatal("user cancellation retried")
 	}
 	// A status the policy rejects stays final even when marked truncated.
-	if Retryable(Truncate(&fakeStatus{status: http.StatusBadRequest})) {
+	if Retryable(Truncate(&fakeStatus{status: http.StatusBadRequest, msg: "invalid parameter"})) {
 		t.Fatal("a 400 became retryable via truncation")
 	}
 	if !Retryable(Truncate(&fakeStatus{status: http.StatusServiceUnavailable})) {

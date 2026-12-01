@@ -304,3 +304,27 @@ func TestRetrierWaitsOutAHintedRateLimitWindow(t *testing.T) {
 		t.Fatal("an unhinted 429 retried past its count")
 	}
 }
+
+func TestRetryableBodylessClientError(t *testing.T) {
+	for _, c := range []struct {
+		s    int
+		msg  string
+		want bool
+	}{
+		{400, "Bad Request", true},
+		{400, "  ", true},
+		{422, "", true},
+		{400, "context length exceeded", false},
+		{401, "Unauthorized", false},
+		{403, "Forbidden", false},
+		{404, "Not Found", false},
+		{413, "Request Entity Too Large", false},
+	} {
+		if got := Retryable(status(c.s, c.msg)); got != c.want {
+			t.Errorf("Retryable(%d %q) = %v, want %v", c.s, c.msg, got, c.want)
+		}
+	}
+	if Retryable(InStream(status(400, "Bad Request"))) {
+		t.Error("a mid-stream 4xx must not be retried as bodyless")
+	}
+}

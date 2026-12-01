@@ -130,6 +130,10 @@ func Retryable(err error) bool {
 			// The server had opened the stream and was answering, so the
 			// request did not break it: something behind it gave out.
 			return true
+		case bodylessClientError(err, s):
+			// A gateway's bare 4xx that carries nothing to act on often
+			// succeeds when resent.
+			return true
 		}
 		return false
 	}
@@ -142,6 +146,22 @@ func Retryable(err error) bool {
 	}
 	// Connection-level failures.
 	return !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
+}
+
+// bodylessClientError is a 4xx that carries no provider detail at all.
+// The generic status text a provider fills in for an empty body counts as
+// empty. 401, 403, 404 and 413 are real answers, not gateway noise, and
+// 429 is judged on its own above. Idea from qwengo ee645d3.
+func bodylessClientError(err error, s int) bool {
+	switch {
+	case s < 400 || s > 499, s == 401, s == 403, s == 404, s == 413, s == 429:
+		return false
+	}
+	if MidStream(err) {
+		return false
+	}
+	text := strings.TrimSpace(ClassifyText(err))
+	return text == "" || strings.EqualFold(text, http.StatusText(s))
 }
 
 // RetryReason names why a call is being retried, in the few words the
