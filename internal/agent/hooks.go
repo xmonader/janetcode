@@ -148,6 +148,9 @@ type sessionHooks struct {
 	// set when OpenSession switches to it; "" means startup or resume,
 	// read from whether it came with history.
 	source string
+	// lastCtx is the last hook-context block injected into the history;
+	// see shouldInject.
+	lastCtx string
 }
 
 // startSessionHook fires session_start before the first turn of a
@@ -203,6 +206,40 @@ func (a *Agent) switchSessionHooks(history []llm.Message) {
 	a.sessHooks.mu.Unlock()
 }
 
+// shouldInject decides whether a hook-context block rides with this
+// prompt. The very same block as the last one injected is skipped while
+// a user message in the live history still carries it (inHistory), so a
+// deterministic hook does not pay for the same bytes every turn. A
+// changed block, or one a compaction, rewind, clear or resume dropped
+// from the history, is injected again.
+func (s *sessionHooks) shouldInject(text string, inHistory bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lastCtx == text && inHistory {
+		return false
+	}
+	s.lastCtx = text
+	return true
+}
+
+// historyHasUserText reports whether a user message in the live
+// history carries text in one of its text blocks.
+func (a *Agent) historyHasUserText(text string) bool {
+	a.msgMu.Lock()
+	defer a.msgMu.Unlock()
+	for i := len(a.Messages) - 1; i >= 0; i-- {
+		if a.Messages[i].Role != llm.RoleUser {
+			continue
+		}
+		for _, b := range a.Messages[i].Blocks {
+			if b.Type == llm.BlockText && strings.Contains(b.Text, text) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // ErrPromptBlocked is returned by a turn whose prompt a user_prompt hook
 // refused; nothing was sent or recorded.
 type ErrPromptBlocked struct{ Reason string }
@@ -227,7 +264,11 @@ func (a *Agent) promptHooks(ctx context.Context, blocks []llm.Block, emit func(E
 	if len(notes) == 0 {
 		return blocks, nil
 	}
-	ctxBlock := llm.Block{Type: llm.BlockText, Text: "<hook-context>\n" + strings.Join(notes, "\n") + "\n</hook-context>"}
+	text := "<hook-context>\n" + strings.Join(notes, "\n") + "\n</hook-context>"
+	if !a.sessHooks.shouldInject(text, a.historyHasUserText(text)) {
+		return blocks, nil
+	}
+	ctxBlock := llm.Block{Type: llm.BlockText, Text: text}
 	return append(append([]llm.Block{}, blocks...), ctxBlock), nil
 }
 

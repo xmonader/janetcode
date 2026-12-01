@@ -334,3 +334,43 @@ func TestSubagentHooksBracketASubagent(t *testing.T) {
 }
 
 func str(v any) string { s, _ := v.(string); return s }
+
+func TestUnchangedHookContextIsNotInjectedAgain(t *testing.T) {
+	f := &fake{responses: []*llm.Response{text("1"), text("2"), text("3")}}
+	a, root := newAgent(t, f, nil)
+	a.Hooks = &hook.Runner{Cwd: root, Config: hook.Config{Hooks: hook.Hooks{
+		hook.UserPrompt: {{Command: `echo "recall: A"`}},
+	}}}
+	run := func(p string) string {
+		t.Helper()
+		if err := a.Run(context.Background(), p, func(Event) {}); err != nil {
+			t.Fatal(err)
+		}
+		last := f.requests[len(f.requests)-1]
+		return last.Messages[len(last.Messages)-1].Text()
+	}
+	if got := run("one"); !strings.Contains(got, "recall: A") {
+		t.Fatalf("first prompt = %q", got)
+	}
+	if got := run("two"); strings.Contains(got, "recall: A") {
+		t.Fatalf("an unchanged context was injected again: %q", got)
+	}
+	// Compaction dropped the earlier copy: the context must come back.
+	a.setMessages(nil)
+	if got := run("three"); !strings.Contains(got, "recall: A") {
+		t.Fatalf("context lost to compaction was not re-injected: %q", got)
+	}
+}
+
+func TestShouldInjectChangedContext(t *testing.T) {
+	var s sessionHooks
+	if !s.shouldInject("A", false) || s.shouldInject("A", true) {
+		t.Fatal("same block in history must be skipped")
+	}
+	if !s.shouldInject("B", true) {
+		t.Fatal("a changed block must be injected")
+	}
+	if !s.shouldInject("A", true) {
+		t.Fatal("A after B must be injected again")
+	}
+}

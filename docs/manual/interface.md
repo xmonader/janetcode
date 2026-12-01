@@ -4119,7 +4119,7 @@ machine by itself):
 | `permission_request` | as a call is about to be put to you | the tool name | answer in your place: allow or deny |
 | `post_tool` | after a tool call | the tool name | add a note to the result |
 | `post_tool_failure` | after a tool call that failed | the tool name | add a note to the result |
-| `user_prompt` | before your message is sent | — | refuse it (nothing is sent or recorded), add context |
+| `user_prompt` | before your message is sent | — | refuse it (nothing is sent or recorded), add context (an unchanged context is not repeated while the earlier copy is still in the conversation) |
 | `session_start` | at a session's first turn | `source`: startup, resume, clear | add context |
 | `session_end` | when a session that ran a turn ends | `reason`: exit, clear, resume | — |
 | `stop` | when the model means to end its turn | — | send it back to work |
