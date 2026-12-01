@@ -249,6 +249,19 @@ func (e oneEdit) apply(content, display string, index, total int) (string, int, 
 		}
 		return replaceSpans(content, spans, e.New), len(spans), where + rung.note, nil
 	}
+	// Last rung: the model spelled non-ASCII text one way (literal or
+	// \uXXXX) and the file spells it the other. Same uniqueness rules; the
+	// replacement is written in the file's style.
+	if co, cn, ok := recoverUnicodeEscapes(content, e.Old, e.New); ok {
+		n := countOverlapping(content, co)
+		if n > 1 && !e.ReplaceAll {
+			return "", 0, "", fmt.Errorf("%sold_string matches %d times in %s (%s); make it unique or set replace_all", where, n, display, noteUnicodeEscape)
+		}
+		if !e.ReplaceAll {
+			return strings.Replace(content, co, cn, 1), 1, where + noteUnicodeEscape, nil
+		}
+		return strings.ReplaceAll(content, co, cn), strings.Count(content, co), where + noteUnicodeEscape, nil
+	}
 	msg := fmt.Sprintf("%sold_string not found in %s", where, display)
 	nm := nearMiss(content, e.Old, display)
 	if nm != "" {
