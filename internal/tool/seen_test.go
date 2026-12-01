@@ -29,7 +29,8 @@ func TestEditRefusedWhenFileChangedSinceRead(t *testing.T) {
 	}
 	// Someone else changes the file behind the agent's back.
 	os.WriteFile(p, []byte("package a\n\nfunc B() { /* human */ }\n"), 0o644)
-	_, err := edit.Run(ctx, json.RawMessage(`{"path":"a.go","old_string":"B()","new_string":"C()"}`))
+	// An edit whose text is gone is refused as changed, and writes nothing.
+	_, err := edit.Run(ctx, json.RawMessage(`{"path":"a.go","old_string":"A()","new_string":"C()"}`))
 	var ch *ErrChanged
 	if !errors.As(err, &ch) || !strings.Contains(err.Error(), "a.go changed on disk") {
 		t.Fatalf("edit err = %v", err)
@@ -37,6 +38,16 @@ func TestEditRefusedWhenFileChangedSinceRead(t *testing.T) {
 	if data, _ := os.ReadFile(p); !strings.Contains(string(data), "human") {
 		t.Fatal("refused edit still wrote the file")
 	}
+	// So is one placed by line numbers, which the change may have shifted.
+	if _, err := edit.Run(ctx, json.RawMessage(`{"path":"a.go","from_line":3,"to_line":3,"new_string":"func C() {}"}`)); !errors.As(err, &ch) {
+		t.Fatalf("line edit err = %v", err)
+	}
+	// One whose text still matches exactly once lands, and says the file had changed.
+	out, err := edit.Run(ctx, json.RawMessage(`{"path":"a.go","old_string":"/* human */","new_string":"/* human, kept */"}`))
+	if err != nil || !strings.Contains(out, "had changed on disk") {
+		t.Fatalf("exact edit on a changed file: %q, %v", out, err)
+	}
+	os.WriteFile(p, []byte("package a\n\nfunc B() { /* human */ }\n"), 0o644)
 	if _, err := write.Run(ctx, json.RawMessage(`{"path":"a.go","content":"x"}`)); !errors.As(err, &ch) {
 		t.Fatalf("write err = %v", err)
 	}
@@ -96,7 +107,7 @@ func TestPriorReadCausesAreDistinct(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(p, []byte("package d\n"), 0o644)
-	_, err = edit.Run(ctx, json.RawMessage(`{"path":"b.go","old_string":"package d","new_string":"package e"}`))
+	_, err = edit.Run(ctx, json.RawMessage(`{"path":"b.go","old_string":"package c","new_string":"package e"}`))
 	if !errors.As(err, &pr) || pr.Cause != CauseChanged {
 		t.Fatalf("changed: %v", err)
 	}

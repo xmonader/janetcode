@@ -271,6 +271,36 @@ func countOverlapping(s, sub string) int {
 	}
 }
 
+// textOnly reports whether every edit in input locates its target by
+// old_string alone, with no line numbers or anchors that a change on disk
+// could have shifted.
+func textOnly(input json.RawMessage) bool {
+	var in struct {
+		Old        string    `json:"old_string"`
+		From       int       `json:"from_line"`
+		To         int       `json:"to_line"`
+		FromAnchor string    `json:"from_anchor"`
+		ToAnchor   string    `json:"to_anchor"`
+		Edits      []oneEdit `json:"edits"`
+	}
+	if json.Unmarshal(repairEdits(input), &in) != nil {
+		return false
+	}
+	edits := in.Edits
+	if in.Old != "" || in.From > 0 || in.To > 0 || in.FromAnchor != "" || in.ToAnchor != "" {
+		edits = append([]oneEdit{{Old: in.Old, From: in.From, To: in.To, FromAnchor: in.FromAnchor, ToAnchor: in.ToAnchor}}, edits...)
+	}
+	if len(edits) == 0 {
+		return false
+	}
+	for _, e := range edits {
+		if e.Old == "" || e.From > 0 || e.To > 0 || e.FromAnchor != "" || e.ToAnchor != "" {
+			return false
+		}
+	}
+	return true
+}
+
 // checkSeen resolves the edit's path and asks Seen whether the file is
 // still the one the agent looked at.
 func (t EditFile) checkSeen(ctx context.Context, input json.RawMessage) error {
@@ -618,8 +648,21 @@ func (t EditFile) Run(ctx context.Context, input json.RawMessage) (string, error
 	// The state of the file is checked before the plan is built: a file
 	// that vanished since it was read must say so, not fail as an open
 	// error with no explanation of what happened to it.
+	stale := ""
 	if err := t.checkSeen(ctx, input); err != nil {
-		return "", err
+		var pr *ErrPriorRead
+		if !errors.As(err, &pr) || pr.Cause != CauseChanged || !textOnly(input) {
+			return "", err
+		}
+		// The file changed since it was read (usually a bash command the
+		// model ran itself). An edit that names its text and finds it
+		// exactly once is as safe here as on a file never read, so it
+		// goes ahead; anything looser is refused as before.
+		pl, perr := t.plan(ctx, input)
+		if perr != nil || len(pl.notes) > 0 {
+			return "", err
+		}
+		stale = "[" + pr.Path + " had changed on disk since you last read it; old_string still matched the current text exactly, so the edit was applied]"
 	}
 	pl, err := t.plan(ctx, input)
 	if err != nil {
@@ -645,6 +688,9 @@ func (t EditFile) Run(ctx context.Context, input json.RawMessage) (string, error
 	}
 	if note := pl.shape.Note(); note != "" {
 		out += "\n[" + note + "]"
+	}
+	if stale != "" {
+		out += "\n" + stale
 	}
 	if first, last, ok := changed(pl.before, pl.after); ok && !t.NoEcho {
 		if w := window(pl.after, first, last); w != "" {
