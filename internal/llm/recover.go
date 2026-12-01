@@ -38,7 +38,7 @@ type RecoveredCall struct {
 // blocks are a small part of a mostly prose answer — a model explaining
 // the format, or quoting one back, is not asking for the call.
 func RecoverToolCalls(text string) (calls []RecoveredCall, remaining string, ok bool) {
-	if text == "" || (!strings.Contains(text, "<invoke") && !strings.Contains(text, "<tool_call>") && !strings.Contains(text, toolUseTag)) {
+	if text == "" || (!strings.Contains(text, "<invoke") && !strings.Contains(text, "<function=") && !strings.Contains(text, "<tool_call>") && !strings.Contains(text, toolUseTag)) {
 		return nil, text, false
 	}
 	type span struct {
@@ -67,6 +67,10 @@ func RecoverToolCalls(text string) (calls []RecoveredCall, remaining string, ok 
 			continue
 		}
 		spans = append(spans, span{m[0], m[1], RecoveredCall{Name: name, Input: raw}})
+	}
+	fnCalls := functionCalls(text, fences)
+	for _, f := range fnCalls {
+		spans = append(spans, span{f.start, f.end, f.call})
 	}
 	for _, m := range toolCallRe.FindAllStringSubmatchIndex(text, -1) {
 		if fences.covers(m[0]) {
@@ -156,6 +160,10 @@ func RecoverToolCalls(text string) (calls []RecoveredCall, remaining string, ok 
 		return nil, text, false
 	}
 	remaining = strings.TrimSpace(collapse(b.String()))
+	if len(fnCalls) > 0 {
+		// The wrapper this dialect usually travels in is now empty.
+		remaining = strings.TrimSpace(strings.NewReplacer("<tool_call>", "", "</tool_call>", "").Replace(remaining))
+	}
 	remaining = strings.TrimSpace(strings.NewReplacer("<function_calls>", "", "</function_calls>", "", "<function_results>", "", "</function_results>", "").Replace(remaining))
 	return calls, remaining, true
 }
