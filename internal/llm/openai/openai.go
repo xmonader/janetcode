@@ -303,6 +303,10 @@ attempts:
 				return w, err
 			}
 			w.PromptCacheKey = p.cfg.CacheKey
+			if dashScopeToolStream(p.cfg.BaseURL, w.Model, len(w.Tools) > 0) {
+				on := true
+				w.ToolStream = &on
+			}
 			if cacheableURL(p.cfg.BaseURL) {
 				applyCacheBreakpoints(&w)
 			}

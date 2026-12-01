@@ -92,6 +92,9 @@ type wireRequest struct {
 	// different shard from one turn to the next and re-billed as fresh, so
 	// the session id is sent when the server understands the field.
 	PromptCacheKey string `json:"prompt_cache_key,omitempty"`
+	// ToolStream asks DashScope to stream tool-call arguments as they are
+	// written (see dashScopeToolStream).
+	ToolStream *bool `json:"tool_stream,omitempty"`
 }
 
 // wireResponseFormat constrains the reply to a JSON shape. Servers that

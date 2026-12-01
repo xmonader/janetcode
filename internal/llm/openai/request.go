@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -178,6 +179,41 @@ func defaultCacheKey() string {
 func cacheableURL(base string) bool {
 	u := strings.ToLower(base)
 	return strings.Contains(u, "dashscope") || strings.Contains(u, "openrouter.ai")
+}
+
+// dashScopeHost is true for a DashScope endpoint: an aliyuncs.com host that
+// is a dashscope one or a token-plan one.
+func dashScopeHost(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return strings.HasSuffix(h, ".aliyuncs.com") &&
+		(strings.Contains(h, "dashscope") || strings.HasPrefix(h, "token-plan."))
+}
+
+// dashScopeToolStreamFamilies are the Qwen families DashScope serves with
+// incremental tool-call arguments when tool_stream is requested.
+var dashScopeToolStreamFamilies = []string{"qwen4-max", "qwen3.8-max", "qwen3.8-flash", "qwen3.7-plus"}
+
+// dashScopeToolStream reports whether a streaming request with tools to
+// base for model should carry tool_stream=true. The provider prefix of the
+// model is ignored. Idea from qwengo 1793835.
+func dashScopeToolStream(base, model string, hasTools bool) bool {
+	if !hasTools || !dashScopeHost(base) {
+		return false
+	}
+	m := strings.ToLower(strings.TrimSpace(model))
+	if i := strings.LastIndex(m, "/"); i >= 0 {
+		m = m[i+1:]
+	}
+	for _, f := range dashScopeToolStreamFamilies {
+		if m == f || strings.HasPrefix(m, f+"-") {
+			return true
+		}
+	}
+	return false
 }
 
 func extraHeaders(baseURL string) map[string]string {
