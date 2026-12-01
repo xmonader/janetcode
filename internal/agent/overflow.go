@@ -46,6 +46,10 @@ var overflowPatterns = []string{
 	"too large for model with",          // Mistral
 	"range of input length should be",   // DashScope
 	"exceeds the limit of",              // GitHub Copilot
+	"max_new_tokens` must be",           // Hugging Face TGI: inputs + max_new_tokens over the window
+	"max_new_tokens must be",            // TGI, backticks stripped
+	"inputs` must have less than",       // Hugging Face TGI: inputs over the window
+	"inputs must have less than",        // TGI, backticks stripped
 }
 
 // isContextOverflow recognises the provider errors that mean the prompt no

@@ -46,6 +46,11 @@ func TestOverflowNotConfusedWithThrottling(t *testing.T) {
 		"input (9000 tokens) is longer than the model's context length",
 		"exceeds the available context size",
 		"range of input length should be [1, 129024]",
+		// Hugging Face TGI, with and without the backticks.
+		"Input validation error: `inputs` tokens + `max_new_tokens` must be <= 32768. Given: 40000 `inputs` tokens and 1000 `max_new_tokens`",
+		"Input validation error: inputs tokens + max_new_tokens must be <= 32768",
+		"Input validation error: `inputs` must have less than 32768 tokens. Given: 40000",
+		"Input validation error: inputs must have less than 32768 tokens",
 		// Anthropic, when the prompt fits but not with room for max_tokens.
 		"input length and `max_tokens` exceed context limit: 188240 + 21333 > 200000, decrease input length or `max_tokens` and try again",
 	}
