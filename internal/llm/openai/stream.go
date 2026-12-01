@@ -382,19 +382,22 @@ func (s *streamState) addContent(text, think string) {
 // usageOf converts the wire usage.
 func usageOf(u *wireUsage) llm.Usage {
 	pt := int(u.PromptTokens)
-	cached := 0
+	cached, written := 0, 0
 	if u.PromptTokensDetails != nil {
 		cached = int(u.PromptTokensDetails.CachedTokens)
+		written = max(int(u.PromptTokensDetails.CacheWriteTokens), 0)
 	}
 	// OpenAI/DashScope: cached_tokens is a subset of prompt_tokens.
 	// Store uncached input so Cost() and CacheRate() stay additive
 	// like the Anthropic path (input_tokens is already uncached there).
-	usage := llm.Usage{OutputTokens: int(u.CompletionTokens), CacheReadTokens: cached, CostUSD: float64(u.Cost)}
+	usage := llm.Usage{OutputTokens: int(u.CompletionTokens), CacheReadTokens: cached, CacheWriteTokens: written, CostUSD: float64(u.Cost)}
 	if u.CompletionTokensDetails != nil {
 		usage.ReasoningTokens = int(u.CompletionTokensDetails.ReasoningTokens)
 	}
-	if cached > 0 && cached <= pt {
-		usage.InputTokens = pt - cached
+	// Cache writes are a subset of prompt_tokens too (the Anthropic path
+	// keeps input_tokens apart from both), so they leave the input count.
+	if cached+written > 0 && cached+written <= pt {
+		usage.InputTokens = pt - cached - written
 	} else {
 		usage.InputTokens = pt
 	}

@@ -163,7 +163,8 @@ type wireUsage struct {
 	PromptTokens        looseInt `json:"prompt_tokens"`
 	CompletionTokens    looseInt `json:"completion_tokens"`
 	PromptTokensDetails *struct {
-		CachedTokens looseInt `json:"cached_tokens"`
+		CachedTokens     looseInt `json:"cached_tokens"`
+		CacheWriteTokens looseInt `json:"cache_write_tokens"` // OpenAI, Moonshot, OpenRouter
 	} `json:"prompt_tokens_details"`
 	CompletionTokensDetails *struct {
 		ReasoningTokens looseInt `json:"reasoning_tokens"`
