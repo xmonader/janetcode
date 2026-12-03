@@ -164,8 +164,12 @@ type EditApprover interface {
 }
 
 // UserEditedNote opens the tool result of a call the user edited before
-// approving, so the model does not put its own version back.
-const UserEditedNote = "[The user edited your proposed change before approving it: the file now holds the user's version, not yours. Do not re-apply your version; read the file if you need its current content.]"
+// approving, so the model does not put its own version back. A first
+// wording ("do not re-apply your version") was read by a live model as a
+// detour: it saw the request unmet and made its own change again on the
+// next call. The user's version is their answer to that part of the
+// request, and the note has to say so.
+const UserEditedNote = "[The user edited your proposed change before approving it, and the file now holds the user's version instead of yours. Their version is the user's answer for this change: treat this part of the request as done the way the user wants it. Do not change it back or make your version of the change again unless the user asks you to.]"
 
 // DeniedMessage is the tool result the model sees after a denial. The user's
 // reason, when given, follows it.
