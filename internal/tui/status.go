@@ -10,6 +10,7 @@ import (
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/i18n"
 	"github.com/xmonader/janetcode/internal/keymap"
+	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
@@ -297,6 +298,33 @@ func (m *model) usagePart() string {
 		textfmt.Tokens(u.InputTokens), textfmt.Tokens(u.OutputTokens), textfmt.Tokens(u.CacheReadTokens)))
 }
 
+// costPart is what the session has spent so far, for the status line:
+// the per-turn figure in the status text is replaced by the next note,
+// and a running total was otherwise only behind /cost. An estimate from
+// list prices says so ("est."), as the per-turn figure does; with a
+// /budget ceiling the spend is shown against it, and warns once most of
+// it is gone. Nothing is shown when nothing prices the model: "$?" on
+// every frame would say less than /cost explains.
+func (m *model) costPart() string {
+	a := m.opts.Agent
+	usd, source, _, known := a.SessionCost()
+	if !known || (usd == 0 && a.UsageSnapshot() == (llm.Usage{})) {
+		return ""
+	}
+	s := llm.FormatUSD(usd)
+	if source != "reported" {
+		s += " est."
+	}
+	style := m.styles.faint
+	if ceiling := a.MaxCost(); ceiling > 0 {
+		s += " of " + llm.FormatUSDPrecise(ceiling)
+		if usd >= 0.8*ceiling {
+			style = m.styles.warn
+		}
+	}
+	return style.Render(s)
+}
+
 func (m *model) statusView() string {
 	var left string
 	switch {
@@ -355,9 +383,14 @@ func (m *model) statusView() string {
 	// plainest, and the first combination that leaves the text uncut
 	// wins; if nothing does, the plainest is drawn and the text yields as
 	// it always has.
-	usage := ""
+	// The spend outlasts the token counts: it is shorter and it is the
+	// figure people watch, so the counts go first and the cost after.
+	cost := m.costPart()
+	usage := cost
 	if !m.tight() {
-		usage = m.usagePart()
+		if u := m.usagePart(); u != "" {
+			usage = strings.TrimSpace(cost + "  " + u)
+		}
 	}
 	gauges := m.contextGauges()
 	build := func(c, u, g string) []string {
@@ -375,7 +408,7 @@ func (m *model) statusView() string {
 	// kept the least useful of them.
 	chosen := build("", "", gauges[len(gauges)-1])
 	fit := false
-	for _, u := range []string{usage, ""} {
+	for _, u := range []string{usage, cost, ""} {
 		for _, c := range []string{cache, ""} {
 			for _, g := range gauges {
 				cand := build(c, u, g)
