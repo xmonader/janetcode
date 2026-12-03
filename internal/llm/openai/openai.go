@@ -155,6 +155,29 @@ func localURL(u string) bool {
 	return h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "0.0.0.0"
 }
 
+// openRouterHost is true when base points at openrouter.ai, the one
+// OpenAI-compatible host known to take the nested "reasoning" object.
+func openRouterHost(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return h == "openrouter.ai" || strings.HasSuffix(h, ".openrouter.ai")
+}
+
+// SupportsEffort implements llm.EffortAware, for OpenRouter only: that is
+// the only host this provider sends a reasoning tier to.
+func (p *Provider) SupportsEffort() bool { return openRouterHost(p.cfg.BaseURL) }
+
+// There is deliberately no EffortOutsideCacheKey (llm.EffortCacheNeutral).
+// OpenRouter's reasoning-tokens docs say changing request-level effort
+// between turns "changes the request prefix and invalidates the prompt
+// cache", and only some models take a mid-conversation update instead. So
+// the agent's controller, and the runaway-reasoning retry that asks for the
+// floor tier, leave the tier alone here; /effort and the configured tier
+// still go out on every call.
+
 // Name implements llm.Provider.
 func (p *Provider) Name() string { return p.cfg.Name }
 
@@ -303,6 +326,9 @@ attempts:
 				return w, err
 			}
 			w.PromptCacheKey = p.cfg.CacheKey
+			if openRouterHost(p.cfg.BaseURL) && llm.EffortRank(req.Effort) >= 0 {
+				w.Reasoning = &wireReasoningEffort{Effort: req.Effort}
+			}
 			if dashScopeToolStream(p.cfg.BaseURL, w.Model, len(w.Tools) > 0) {
 				on := true
 				w.ToolStream = &on

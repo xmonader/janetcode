@@ -149,6 +149,7 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	burst := a.newBurstWatch()
 	think := a.newThinkWatch()
 	effort, steered := a.callEffort(prov, emit)
+	a.debugf("call effort: %q steered=%v", effort, steered)
 	callCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	sent := a.bridgeImages(ctx, a.Messages, model, emit)

@@ -76,17 +76,14 @@ type wireRequest struct {
 	StreamOptions       *struct {
 		IncludeUsage bool `json:"include_usage"`
 	} `json:"stream_options,omitempty"`
-	// There is deliberately no reasoning_effort here, and llm.Request's
-	// Effort is ignored (this provider does not implement
-	// llm.EffortAware). The field is OpenAI's own, its values are a
-	// shorter ladder than llm.EffortTiers, and the servers this one
-	// talks to — local runtimes, DashScope, OpenRouter, Ollama — variously
-	// do not know it, spell it differently (OpenRouter nests it under
-	// "reasoning") or reject the whole request for an unknown field, the
-	// way response_format has to be retried without below. Wiring it
-	// would need per-dialect detection and a rejection retry of its own;
-	// until then the tier applies to Anthropic models and /effort says so.
-	ResponseFormat *wireResponseFormat `json:"response_format,omitempty"`
+	// Reasoning is OpenRouter's unified effort field, sent only when the
+	// base URL is OpenRouter (see openRouterHost). OpenAI's own
+	// reasoning_effort is deliberately not sent anywhere: its values are a
+	// shorter ladder than llm.EffortTiers, and other OpenAI-compatible
+	// servers (local runtimes, DashScope, Ollama) may reject the request
+	// for an unknown field.
+	Reasoning      *wireReasoningEffort `json:"reasoning,omitempty"`
+	ResponseFormat *wireResponseFormat  `json:"response_format,omitempty"`
 	// PromptCacheKey routes the request to a cache shard. Without a stable
 	// key an agent loop's growing prefix can be load-balanced onto a
 	// different shard from one turn to the next and re-billed as fresh, so
@@ -95,6 +92,13 @@ type wireRequest struct {
 	// ToolStream asks DashScope to stream tool-call arguments as they are
 	// written (see dashScopeToolStream).
 	ToolStream *bool `json:"tool_stream,omitempty"`
+}
+
+// wireReasoningEffort is OpenRouter's "reasoning" request object. Its effort
+// accepts every name on llm.EffortTiers (documented values: max, xhigh,
+// high, medium, low, minimal, none), so the tier goes through unchanged.
+type wireReasoningEffort struct {
+	Effort string `json:"effort"`
 }
 
 // wireResponseFormat constrains the reply to a JSON shape. Servers that

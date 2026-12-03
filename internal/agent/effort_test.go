@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/llm/openai"
 )
 
 // effortProvider is a provider that takes a reasoning tier, so /effort
@@ -91,6 +92,26 @@ func TestEffortCommandParsing(t *testing.T) {
 		if len(res.Notes) != 1 || !strings.Contains(res.Notes[0], c.note) {
 			t.Errorf("/effort %q: notes = %v, want one mentioning %q", c.arg, res.Notes, c.note)
 		}
+	}
+}
+
+// An OpenAI-compatible provider pointed at OpenRouter takes /effort with no
+// "not sent" caveat; one pointed anywhere else keeps the caveat.
+func TestEffortCommandOpenAICompatByHost(t *testing.T) {
+	mk := func(base string) *Agent {
+		p, err := openai.New(openai.Config{BaseURL: base, APIKey: "k"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Agent{Provider: p}
+	}
+	res, err := mk("https://openrouter.ai/api/v1").EffortCommand("high")
+	if err != nil || res.Error != "" || len(res.Tips) != 0 {
+		t.Fatalf("openrouter: res=%+v err=%v", res, err)
+	}
+	res, err = mk("https://api.openai.com/v1").EffortCommand("high")
+	if err != nil || len(res.Tips) != 1 {
+		t.Fatalf("openai: res=%+v err=%v", res, err)
 	}
 }
 
