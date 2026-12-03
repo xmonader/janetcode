@@ -542,6 +542,29 @@ func TestPendingCallIsNotStillStreaming(t *testing.T) {
 	}
 }
 
+// A parallel call whose input is complete, while another call's prompt is
+// open, says it is waiting for approval; one still streaming keeps its
+// progress.
+func TestQueuedParallelCallWaitsForApproval(t *testing.T) {
+	tr := newTranscript()
+	first := agent.ToolCall{ID: "a", Name: "write_file", Input: []byte(`{"path":"one.txt","content":"x"}`)}
+	asking := renderOpts{pending: &permissionMsg{call: first}}
+	b := agent.ToolCall{ID: "b", Name: "write_file"}
+	tr.apply(agent.Event{Kind: agent.EvToolStart, Call: &b})
+	tr.apply(agent.Event{Kind: agent.EvToolInput, Text: `{"path":"two.txt","content":"hi"}`})
+	got := plain(tr.renderTool(tr.findTool("b"), 80, asking))
+	if !strings.Contains(got, "waiting for approval") || strings.Contains(got, "so far") {
+		t.Fatalf("complete input behind a prompt: %q", got)
+	}
+	c := agent.ToolCall{ID: "c", Name: "write_file"}
+	tr.apply(agent.Event{Kind: agent.EvToolStart, Call: &c})
+	tr.apply(agent.Event{Kind: agent.EvToolInput, Text: `{"path":"three.txt","content":"hi`})
+	got = plain(tr.renderTool(tr.findTool("c"), 80, asking))
+	if !strings.Contains(got, "so far") || strings.Contains(got, "waiting for approval") {
+		t.Fatalf("still streaming behind a prompt: %q", got)
+	}
+}
+
 // TestPreviewTruncationKeepsUTF8: a diff line wider than the terminal used
 // to be cut with a byte slice, which split a multi-byte rune in half and
 // printed a replacement character.

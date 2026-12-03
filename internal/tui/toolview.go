@@ -35,6 +35,11 @@ func toolStamp(e *entry, o renderOpts) string {
 			b.WriteByte('x')
 		}
 	}
+	if o.pending != nil && o.pending.call.ID != e.call.ID {
+		// Another call holds the approval prompt; this one is drawn as
+		// waiting for it.
+		b.WriteString(" aw")
+	}
 	if e.livePreviewFor != "" {
 		b.WriteByte(' ')
 		b.WriteString(e.livePreviewFor)
@@ -108,7 +113,12 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 		// The model is still streaming the call's input. For a file write
 		// that can be a minute of silence otherwise; say what is being
 		// written and how much has arrived.
-		if s := streamingSummary(e.call.Name, e.input.String(), o.cwd); s != "" {
+		if o.pending != nil && json.Valid([]byte(e.inputJSON())) {
+			// The input is all here and another call's prompt is open:
+			// this one is queued behind it (parallel calls are approved
+			// one at a time), and "so far" would stay stale until then.
+			summary += " · waiting for approval"
+		} else if s := streamingSummary(e.call.Name, e.input.String(), o.cwd); s != "" {
 			summary = s
 		}
 	}
