@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -175,11 +176,60 @@ func TestEditKeyLineFits(t *testing.T) {
 	for _, w := range []int{30, 40, 60, 80, 100, 200} {
 		h.m.width = w
 		line := plain(h.m.pendingKeys())
-		if lipgloss.Width(line) > w-6 {
+		if lipgloss.Width(line) > w-8 {
 			t.Fatalf("width %d: %d cols: %q", w, lipgloss.Width(line), line)
 		}
-		if w >= 40 && !strings.Contains(line, "e") {
+		if !slices.Contains(strings.Fields(line), "e") {
 			t.Fatalf("width %d: e dropped: %q", w, line)
 		}
 	}
+}
+
+// TestEditBackToTheModelsVersion: a second edit that lands on exactly what
+// the model proposed puts the model's change back on offer, and the agent
+// is not told the user edited it.
+func TestEditBackToTheModelsVersion(t *testing.T) {
+	h, reply, _ := proposalHarness(t, `printf 'alpha\nmine\n' > "$1"`)
+	h.updateCmd(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	if h.m.pending.edited == nil {
+		t.Fatal("the first edit was not taken")
+	}
+	t.Setenv("VISUAL", writeEditor(t, `printf 'alpha\nBETA\n' > "$1"`))
+	h.updateCmd(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	if h.m.pending.edited != nil || !strings.Contains(h.m.status, "back to the model's version") {
+		t.Fatalf("edited = %v, status %q", h.m.pending.edited, h.m.status)
+	}
+	if e := h.m.transcript.findTool("e1"); !strings.Contains(e.call.Preview, "+BETA") {
+		t.Fatalf("the model's diff is not back: %q", e.call.Preview)
+	}
+	h.keys("y")
+	if v := <-reply; v.edited != nil {
+		t.Fatalf("verdict carries an edit: %q", *v.edited)
+	}
+}
+
+// TestEditAfterTheTurnWasCancelled: an edit coming back to a prompt whose
+// turn was cancelled while the editor was open is not taken.
+func TestEditAfterTheTurnWasCancelled(t *testing.T) {
+	h, _, _ := proposalHarness(t, `printf 'mine\n' > "$1"`)
+	ctx, cancel := context.WithCancel(context.Background())
+	h.m.pending.ctx = ctx
+	cancel()
+	h.updateCmd(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	if h.m.pending != nil && h.m.pending.edited != nil {
+		t.Fatal("an edit was taken into a cancelled turn's prompt")
+	}
+	if !strings.Contains(h.m.status, "turn ended") {
+		t.Fatalf("status = %q", h.m.status)
+	}
+}
+
+// writeEditor writes a fake editor script and returns its path.
+func writeEditor(t *testing.T, body string) string {
+	t.Helper()
+	script := filepath.Join(t.TempDir(), "ed.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return script
 }

@@ -84,6 +84,13 @@ func (m *model) proposalEdited(msg proposalEditedMsg) {
 		m.note("the prompt was answered while the editor was open · your version was not used")
 		return
 	}
+	if c := m.pending.ctx; c != nil && c.Err() != nil {
+		// The turn it belongs to was cancelled meanwhile: nobody will
+		// read an answer to this prompt, so an edit taken into it would
+		// only look accepted.
+		m.note("the turn ended while the editor was open · your version was not used")
+		return
+	}
 	m.turn.setPhase("waiting for your approval")
 	if msg.err != nil {
 		m.note("editor: " + msg.err.Error() + " · the change on offer is unchanged")
@@ -98,18 +105,27 @@ func (m *model) proposalEdited(msg proposalEditedMsg) {
 	prop := p.call.Proposal
 	was := p.proposalText()
 	text := string(data)
-	// Most editors end the file with a newline whether or not it had
-	// one, and one that saves CRLF turns every line ending over. Neither
-	// is a change the user made, and either would be written as one.
-	if !strings.HasSuffix(was, "\n") && strings.HasSuffix(text, "\n") && strings.TrimSuffix(text, "\n") == was {
-		text = was
-	}
+	// One that saves CRLF turns every line ending over, and most editors
+	// end the file with a newline whether or not it had one (vim's
+	// fixeol). Neither is a change the user made, and either would be
+	// written as one; a final newline the user really wants is the rarer
+	// case, and is one more edit away.
 	if !strings.Contains(was, "\r\n") {
 		text = strings.ReplaceAll(text, "\r\n", "\n")
+	}
+	if !strings.HasSuffix(was, "\n") {
+		text = strings.TrimSuffix(text, "\n")
 	}
 	switch text {
 	case was:
 		m.note("no change in the editor · the prompt is as it was")
+		return
+	case prop.After:
+		// Edited back to exactly what the model proposed: that is the
+		// model's change again, and the model must not be told otherwise.
+		p.edited = nil
+		m.showPendingPreview(p.modelPreview)
+		m.note("back to the model's version · y writes it")
 		return
 	case prop.Before:
 		// Approving that would write the file as it already is; the
@@ -117,16 +133,24 @@ func (m *model) proposalEdited(msg proposalEditedMsg) {
 		m.note("your version leaves the file as it is · n denies the call, e edits again")
 		return
 	}
+	if p.edited == nil {
+		p.modelPreview = p.call.Preview
+	}
 	p.edited = &text
-	label := relTo(m.opts.Cwd, prop.Path)
-	preview := diff.Unified(label, prop.Before, text, 3)
+	preview := diff.Unified(relTo(m.opts.Cwd, prop.Path), prop.Before, text, 3)
 	if preview == "" {
 		preview = "(only the newline at the end of the file changes)"
 	}
-	p.call.Preview = preview
-	if e := m.transcript.findTool(p.call.ID); e != nil {
+	m.showPendingPreview(preview)
+	m.note("your version is on offer · y writes it instead of the model's · e edits again")
+}
+
+// showPendingPreview makes preview the diff the prompt and its transcript
+// entry show.
+func (m *model) showPendingPreview(preview string) {
+	m.pending.call.Preview = preview
+	if e := m.transcript.findTool(m.pending.call.ID); e != nil {
 		e.call.Preview = preview
 		e.rendered, e.final = "", false
 	}
-	m.note("your version is on offer · y writes it instead of the model's · e edits again")
 }

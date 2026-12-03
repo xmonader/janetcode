@@ -106,8 +106,10 @@ type permissionMsg struct {
 	// aside for the prompt and put back when the prompt closes.
 	draft string
 	// edited is the user's version of the proposed file (e at the
-	// prompt; see editproposal.go), nil until there is one.
-	edited *string
+	// prompt; see editproposal.go), nil until there is one, and
+	// modelPreview the model's diff it replaced on screen.
+	edited       *string
+	modelPreview string
 }
 
 // waitedOn reports whether the caller is known to be waiting for this
