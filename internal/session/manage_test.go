@@ -59,6 +59,9 @@ func TestModifyMetaKeepsFileTimeAndRefusesHeld(t *testing.T) {
 	if err := Delete(dir, s.Meta.ID); !errors.As(err, &held) {
 		t.Fatalf("held session deleted: %v", err)
 	}
+	if err := InUse(dir, s.Meta.ID); !errors.As(err, &held) {
+		t.Fatalf("InUse on a held session = %v", err)
+	}
 }
 
 func TestDeleteRemovesSidecars(t *testing.T) {
@@ -113,12 +116,18 @@ func TestDeleteRefusesLiveBackgroundRun(t *testing.T) {
 	if _, err := os.Stat(s.Path()); err != nil {
 		t.Fatalf("refused delete removed the session: %v", err)
 	}
+	if err := InUse(dir, s.Meta.ID); !errors.As(err, &live) {
+		t.Fatalf("InUse with a live background run = %v", err)
+	}
 	dead := exec.Command("true")
 	if err := dead.Run(); err != nil {
 		t.Skip("no true binary:", err)
 	}
 	if err := s.WritePID(dead.Process.Pid); err != nil {
 		t.Fatal(err)
+	}
+	if err := InUse(dir, s.Meta.ID); err != nil {
+		t.Fatalf("InUse with a dead pid = %v", err)
 	}
 	if err := Delete(dir, s.Meta.ID); err != nil {
 		t.Fatalf("delete with a dead pid = %v", err)

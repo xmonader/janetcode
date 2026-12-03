@@ -60,11 +60,29 @@ func ModifyMeta(dir, id string, fn func(*Meta)) error {
 	return nil
 }
 
+// InUse says why the stored session id cannot be deleted now: ErrHeld
+// when a running janetcode holds it, ErrBgLive when its pid sidecar names
+// a process that is still alive (a background child does not always hold
+// the lease while it runs, and deleting under it would lose what it
+// writes next). nil when it is free. A list asks this before it asks for
+// confirmation, so a refusal does not come after the person said yes.
+func InUse(dir, id string) error {
+	path, err := pathOf(dir, id)
+	if err != nil {
+		return err
+	}
+	if _, held := Holder(path); held {
+		return ErrHeld{id}
+	}
+	if pid := readPID(sidecar(path, ".pid")); pid > 0 && processAlive(pid) {
+		return ErrBgLive{ID: id, PID: pid}
+	}
+	return nil
+}
+
 // Delete removes the stored session id and its sidecar files (undo
-// checkpoints, lock, pid, background status, pages, audit). A held
-// session is refused, and so is one whose pid sidecar names a process
-// that is still alive: a background child does not always hold the lease
-// while it runs, and deleting under it would lose what it writes next.
+// checkpoints, lock, pid, background status, pages, audit). A session in
+// use (see InUse) is refused.
 func Delete(dir, id string) error {
 	path, err := pathOf(dir, id)
 	if err != nil {
@@ -73,13 +91,10 @@ func Delete(dir, id string) error {
 	if _, err := os.Stat(path); err != nil {
 		return err
 	}
-	if _, held := Holder(path); held {
-		return ErrHeld{id}
+	if err := InUse(dir, id); err != nil {
+		return err
 	}
 	base := strings.TrimSuffix(path, ".jsonl")
-	if pid := readPID(base + ".pid"); pid > 0 && processAlive(pid) {
-		return ErrBgLive{ID: id, PID: pid}
-	}
 	if err := os.Remove(path); err != nil {
 		return err
 	}
