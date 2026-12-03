@@ -318,3 +318,56 @@ func TestFindKeyRebinds(t *testing.T) {
 		t.Fatalf("/help all does not name the bound key:\n%s", h.m.helpText())
 	}
 }
+
+// An output whose matches are only split across wrapped rows draws the
+// same once unfolded. N used to stay on its folded match for ever,
+// unfolding it again on every press.
+func TestFindStepsPastAnOutputThatUnfoldsTheSame(t *testing.T) {
+	h := newHarness(t)
+	h.update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	e := h.m.transcript.add(&entry{kind: entryTool, call: agent.ToolCall{ID: "t1", Name: "bash",
+		Input: json.RawMessage(`{"command":"echo"}`)}, output: strings.Repeat("zebra", 40) + "\n", done: true})
+	h.m.refresh(false)
+	h.keys("/find zebra")
+	h.enter()
+	h.enter()
+	first := h.status()
+	for i := 0; i < 3; i++ {
+		h.keys("N")
+	}
+	if s := h.status(); s == first || strings.Contains(s, "unfolded") {
+		t.Fatalf("N did not move: before %q, after %q", first, s)
+	}
+	for _, hit := range h.m.fbar.hits {
+		if hit.e != nil {
+			t.Fatal("a folded hit is left for an entry already unfolded")
+		}
+	}
+	if len(h.m.fbar.opened) != 1 || h.m.fbar.opened[0] != e {
+		t.Fatalf("opened = %d entries, want the one", len(h.m.fbar.opened))
+	}
+}
+
+// A match in a tool's header line does not hide one in its folded output.
+func TestFindCountsFoldedMatchWhenTheHeaderMatches(t *testing.T) {
+	h := newHarness(t)
+	h.update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	e := foldedTool("main.go")
+	e.call.Input = json.RawMessage(`{"command":"cat main.go"}`)
+	h.m.transcript.add(e)
+	h.m.refresh(false)
+	h.keys("/find main.go")
+	h.enter()
+	if s := h.status(); !strings.Contains(s, "of 2") {
+		t.Fatalf("want the header and the folded match; status = %q", s)
+	}
+}
+
+// Switching the current match off puts back the line's own bold.
+func TestFindPaintKeepsBoldAfterTheCurrentMatch(t *testing.T) {
+	got := findPaint("\x1b[1mHello world\x1b[0m", [][2]int{{0, 5}}, 0)
+	want := "\x1b[1m" + findCurOn + "Hello" + findCurOff + "\x1b[1m world\x1b[0m"
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+}

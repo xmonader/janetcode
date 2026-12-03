@@ -205,6 +205,10 @@ func findPaint(line string, spans [][2]int, cur int) string {
 	}
 	var b strings.Builder
 	b.Grow(len(line) + 16*len(spans))
+	// sgr is the line's own styling in force, replayed after the current
+	// match is switched off: its off code clears bold and underline, which
+	// the line may have had before the match began.
+	sgr := ""
 	col, si := 0, 0
 	inside, curOn := false, false
 	on := func() string {
@@ -222,8 +226,16 @@ func findPaint(line string, spans [][2]int, cur int) string {
 	for i := 0; i < len(line); {
 		if line[i] == 0x1b {
 			j := escEnd(line, i)
-			b.WriteString(line[i:j])
+			seq := line[i:j]
+			b.WriteString(seq)
 			i = j
+			if strings.HasPrefix(seq, "\x1b[") && strings.HasSuffix(seq, "m") {
+				if seq == "\x1b[m" || seq == "\x1b[0m" {
+					sgr = ""
+				} else {
+					sgr += seq
+				}
+			}
 			if inside {
 				b.WriteString(on())
 			}
@@ -235,6 +247,9 @@ func findPaint(line string, spans [][2]int, cur int) string {
 		for _, r := range seg {
 			if inside && col == spans[si][0]+spans[si][1] {
 				b.WriteString(off())
+				if curOn {
+					b.WriteString(sgr)
+				}
 				inside = false
 				si++
 			}
@@ -359,9 +374,14 @@ func (m *model) addHiddenHits(hits []findHit, needle string, exact bool) []findH
 		for j < len(hits) && hits[j].line < e.lineFrom {
 			j++
 		}
+		// The first line is the entry's header (the command, "thinking"),
+		// not the folded text: a match there, as when searching for the
+		// file a tool just read, must not stand in for one in the output.
 		shown := 0
 		for k := j; k < len(hits) && hits[k].line <= e.lineTo; k++ {
-			shown++
+			if hits[k].line > e.lineFrom {
+				shown++
+			}
 		}
 		if m.fbar.hiddenCount(e, src, needle, exact) > shown {
 			extra = append(extra, findHit{line: e.lineTo, col: 1 << 30, e: e})
@@ -486,9 +506,9 @@ func (m *model) openFind(q string) tea.Cmd {
 	return cmd
 }
 
-// closeFind closes the bar. With restore it folds back what the search
-// unfolded and puts the view back where it was when the bar opened.
-func (m *model) closeFind(restore bool) tea.Cmd {
+// closeFind closes the bar, folds back what the search unfolded and puts
+// the view back where it was when the bar opened.
+func (m *model) closeFind() tea.Cmd {
 	f := m.fbar
 	if f == nil {
 		return nil
@@ -497,10 +517,6 @@ func (m *model) closeFind(restore bool) tea.Cmd {
 	m.viewport.paint = nil
 	if f.q != "" {
 		m.findLast = f.q
-	}
-	if !restore {
-		m.refresh(false)
-		return nil
 	}
 	for _, e := range f.opened {
 		e.expanded, e.final = false, false
@@ -545,10 +561,16 @@ func (m *model) unfoldHit(dir int) bool {
 	e := f.hits[f.cur].e
 	e.expanded, e.final = true, false
 	f.opened = append(f.opened, e)
-	m.refresh(false) // redraws the entry and rescans
+	m.refresh(false) // redraws the entry
+	// Unfolding a short output can draw exactly what was drawn before
+	// (its matches were only split across wrapped rows), and then refresh
+	// does not rescan: the folded hit would stay and the step land on it
+	// again for ever. The entry is unfolded now, so a scan drops it.
+	f.scannedQ = "\x00"
+	m.findScan()
 	in := -1
 	for i, h := range f.hits {
-		if h.line >= e.lineFrom && h.line <= e.lineTo {
+		if h.e == nil && h.line >= e.lineFrom && h.line <= e.lineTo {
 			in = i
 			if dir > 0 {
 				break
@@ -609,7 +631,7 @@ func (m *model) handleFindKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	}
 	switch {
 	case name == "esc", name == "ctrl+c":
-		return m.closeFind(true), true
+		return m.closeFind(), true
 	case name == "enter", name == "tab", name == "down", name == "ctrl+n":
 		f.typing = false
 		m.findStep(1)
