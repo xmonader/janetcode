@@ -63,8 +63,20 @@ func (t *Task) editingChild(wt *worktree, profile *agentprofile.Profile) (*Agent
 		child.Approver = bubbled{to: p.Approver, name: profile.Name}
 	}
 	child.Files = p.Files
+	inheritReasoningGuard(child, p)
 	withholdFromChild(child.Tools, profile)
 	return child, nil
+}
+
+// inheritReasoningGuard gives a child the parent's limits on runaway
+// reasoning: the user's ceiling, and the switch that turns the
+// repetition check off. A child left on the defaults cut reasoning the
+// user had allowed, or kept cutting what they had switched off.
+func inheritReasoningGuard(child, p *Agent) {
+	child.ReasoningCeiling = p.ReasoningCeiling
+	if p.Off["thinkloop"] {
+		child.Off = map[string]bool{"thinkloop": true}
+	}
 }
 
 // bubbled sends a subagent's confirmation to the parent's approver,
@@ -202,6 +214,7 @@ func (t *Task) child(only []string, profile *agentprofile.Profile) (*Agent, erro
 	child.userYolo = p.yoloChosen
 	child.away.Store(p.awayRef())
 	child.Files = p.Files
+	inheritReasoningGuard(child, p)
 	withholdFromChild(child.Tools, profile)
 	return child, nil
 }
@@ -304,6 +317,7 @@ func (t *Task) forkChild() (*Agent, error) {
 	child.userYolo = p.yoloChosen
 	child.away.Store(p.awayRef())
 	child.Files = p.Files
+	inheritReasoningGuard(child, p)
 	withholdFromChild(child.Tools, nil)
 	if !ps.AutoApprove && p.Approver != nil {
 		child.Approver = bubbled{to: p.Approver, name: "fork"}
