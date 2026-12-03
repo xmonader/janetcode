@@ -26,6 +26,21 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   ui-test ui-turn ui-a11y ui-visual` (UI_CDP_PORT/UI_VISUAL_CDP_PORT for
   concurrent runs). install.sh verified against the public v0.3.0 release.
 
+- qwengo TUI parity round 3 + session-log fixes (2026-12-03, 80 commits
+  after 84c6d926): session cost on the status line, exit summary + resume
+  command, edit-before-approve (e), OSC 8 links + ctrl+click + click
+  zones, find bar (ctrl+f), /copy code|all + alt+y, alt+i stdin to a
+  running command, resume picker search/rename/delete, palette (alt+p),
+  /settings, favourites (alt+j), dirty marker, /stats history,
+  double/triple click, scrollbar. From real sessions: progress-aware
+  tool-call cap (file writes only, ceiling 400), subagent partial findings
+  + stall retry, reasoning-loop detector (ceiling 250k chars), bash-
+  rewritten files reported (no blind write_file refusal), provider-prefix
+  pricing (zai/glm-5.3). Live-checked: cost, exit summary, approvals (9
+  scenarios), copy, find, palette, shell input, edit-before-approve.
+  Not live-checked: reasoning detector against a real glm loop (none
+  saved), subagent partials, scrollbar/double-click.
+
 ## Next
 - Programmatic tools: `call_result` returns structured read/glob/grep/MCP
   data; `list_tools`/`describe_tool` discover APIs without schema activation.
