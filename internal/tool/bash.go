@@ -73,6 +73,10 @@ type Bash struct {
 }
 
 func (Bash) Name() string { return "bash" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t Bash) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t Bash) BoundSeen() *Seen      { return t.Seen }
 func (b Bash) Description() string {
 	if b.Slim {
 		return "Run a shell command with " + shell.Default().Name + " in the working directory. Returns combined stdout/stderr and the exit code. Set timeout_ms for a long-running command."

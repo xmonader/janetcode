@@ -43,6 +43,10 @@ type EditFile struct {
 }
 
 func (EditFile) Name() string { return "edit_file" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t EditFile) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t EditFile) BoundSeen() *Seen      { return t.Seen }
 func (t EditFile) Description() string {
 	if t.Slim {
 		return "Replace text in one file. Put every change to the file in edits: each old_string must match exactly once, whitespace included, unless replace_all is set, and all land or none do. The result shows the file around the change."

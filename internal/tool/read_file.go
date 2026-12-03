@@ -36,6 +36,10 @@ type ReadFile struct {
 }
 
 func (ReadFile) Name() string { return "read_file" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t ReadFile) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t ReadFile) BoundSeen() *Seen      { return t.Seen }
 func (t ReadFile) Description() string {
 	if t.Slim {
 		return "Read a text file. Returns numbered lines; use offset/limit for a large one."

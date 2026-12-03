@@ -360,6 +360,10 @@ type NotebookEdit struct {
 }
 
 func (NotebookEdit) Name() string { return "notebook_edit" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t NotebookEdit) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t NotebookEdit) BoundSeen() *Seen      { return t.Seen }
 func (NotebookEdit) Description() string {
 	return "Change one cell of a Jupyter notebook (.ipynb): replace a cell's source, insert a new cell, or delete one. read_file shows a notebook as numbered cells with their ids; name the cell by cell (0-based index) or cell_id. replace keeps the cell's type unless cell_type is given; insert puts the new cell at index cell (default: the end), or after the cell named by cell_id. Editing a code cell clears its outputs. The rest of the file, including its formatting and metadata, is left as it was. Use this instead of edit_file for notebooks."
 }

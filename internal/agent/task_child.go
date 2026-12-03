@@ -233,6 +233,9 @@ func (t *Task) forkChild() (*Agent, error) {
 	// may be changing its settings; read them once, under their lock.
 	ps := p.Settings()
 	var ts []tool.Tool
+	// One Seen for all the fork's tools, a copy of the parent's: what a
+	// command's diff shows the fork must not clear the parent's guard.
+	var forkSeen *tool.Seen
 	for _, d := range p.Tools.Defs() {
 		if d.Name == t.Name() {
 			continue
@@ -243,6 +246,12 @@ func (t *Task) forkChild() (*Agent, error) {
 		}
 		if parentOnlyTool(tl) {
 			continue
+		}
+		if sb, ok := tl.(tool.SeenBinder); ok && sb.BoundSeen() != nil {
+			if forkSeen == nil {
+				forkSeen = sb.BoundSeen().Fork()
+			}
+			tl = sb.WithSeen(forkSeen)
 		}
 		ts = append(ts, tl)
 	}

@@ -46,6 +46,10 @@ type AstEdit struct {
 }
 
 func (AstEdit) Name() string { return "ast_edit" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t AstEdit) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t AstEdit) BoundSeen() *Seen      { return t.Seen }
 func (AstEdit) Description() string {
 	return "Replace one whole named definition (function, method, type, class, struct...) in a file with new source, located by its syntax node rather than by text: give path, symbol and new_source (the entire new definition). Refused unless exactly one definition has that name (a Go method can be given as Type.Name); refused, and nothing written, if the result would have new syntax errors. Doc comments and attributes above the definition are kept. add_import idempotently adds an import line (e.g. `import os`, `use std::fmt;`, `\"fmt\"`) after the existing imports and does nothing if it is present; it needs no symbol. Works for Go always, and for C, JavaScript, TypeScript, Python and Rust when the build has the grammars. Use edit_file for anything smaller than a definition."
 }

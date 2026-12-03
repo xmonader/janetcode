@@ -39,6 +39,10 @@ type ApplyPatch struct {
 }
 
 func (ApplyPatch) Name() string { return "apply_patch" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t ApplyPatch) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t ApplyPatch) BoundSeen() *Seen      { return t.Seen }
 func (ApplyPatch) Description() string {
 	return "Edit files with a patch: *** Begin Patch, then per file `*** Add File: p` (+lines), `*** Delete File: p`, or `*** Update File: p` (optional `*** Move to: q`) with `@@ context` hunks of ' ', '-', '+' lines, then *** End Patch. Hunk context must match the file and be unique."
 }

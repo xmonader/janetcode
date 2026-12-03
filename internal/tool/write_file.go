@@ -26,6 +26,10 @@ type WriteFile struct {
 }
 
 func (WriteFile) Name() string { return "write_file" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t WriteFile) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t WriteFile) BoundSeen() *Seen      { return t.Seen }
 func (t WriteFile) Description() string {
 	if t.Slim {
 		return "Create or overwrite a file with the given content."

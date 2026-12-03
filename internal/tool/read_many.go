@@ -22,6 +22,10 @@ type ReadManyFiles struct {
 }
 
 func (ReadManyFiles) Name() string { return "read_many_files" }
+
+// WithSeen and BoundSeen make the tool a SeenBinder.
+func (t ReadManyFiles) WithSeen(s *Seen) Tool { t.Seen = s; return t }
+func (t ReadManyFiles) BoundSeen() *Seen      { return t.Seen }
 func (ReadManyFiles) Description() string {
 	return "Read several text files in one call. Prefer glob/grep to find paths, then this. Max 20 files. Skips binaries."
 }

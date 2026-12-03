@@ -48,6 +48,37 @@ const (
 	maxFilesListed = 8
 )
 
+// SeenBinder is a tool that keeps a Seen and can be rebuilt on another.
+// A fork gets its own, so a diff a command shows the fork is not credited
+// to the parent, which was not shown it.
+type SeenBinder interface {
+	WithSeen(*Seen) Tool
+	BoundSeen() *Seen
+}
+
+// Fork is a Seen that starts with everything s knows and is independent
+// from then on: what one side is shown afterwards, the other has not
+// been. The read-set starts empty; it belongs to the agent that reads.
+func (s *Seen) Fork() *Seen {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f := &Seen{kept: s.kept, hashes: make(map[string]string, len(s.hashes)),
+		texts: make(map[string]string, len(s.texts)), byCommand: make(map[string]string, len(s.byCommand))}
+	for k, v := range s.hashes {
+		f.hashes[k] = v
+	}
+	for k, v := range s.texts {
+		f.texts[k] = v
+	}
+	for k, v := range s.byCommand {
+		f.byCommand[k] = v
+	}
+	return f
+}
+
 func hashBytes(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
