@@ -174,6 +174,15 @@ var SuggestedModels = map[string]string{
 	"dashscope-coding": "qwen3.7-plus",
 }
 
+// litellmPrefix is the provider prefix LiteLLM's rate table files a
+// preset's models under, where that differs from the preset's name. Only
+// presets whose name is not the prefix need an entry; the table is
+// checked for each one (zai-coding-plan's glm-5.3 is "zai/glm-5.3").
+var litellmPrefix = map[string]string{
+	"zai-coding-plan":  "zai",
+	"dashscope-coding": "dashscope",
+}
+
 // Presets lists the known backends in menu order.
 var Presets = []Preset{
 	{"anthropic", "Anthropic", "anthropic", ""},
