@@ -7,6 +7,31 @@ import (
 	"github.com/xmonader/janetcode/internal/llm"
 )
 
+// The per-turn figure is the same kind of number as the session's: on a
+// flat-rate plan "$0.012 est." read as a charge next to the "subscription"
+// label, found in a live run on zai-coding-plan.
+func TestTurnCostOnASubscription(t *testing.T) {
+	for _, sub := range []bool{true, false} {
+		h := newHarness(t, &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "ok"), StopReason: llm.StopEndTurn,
+			Usage: llm.Usage{InputTokens: 10_000, OutputTokens: 1_000}})
+		ag := h.m.opts.Agent
+		if sub {
+			ag.Subscription = func(string) bool { return true }
+		}
+		ag.Price = &llm.Price{Input: 1, Output: 2}
+		h.keys("hi")
+		h.enter()
+		h.pump(func() bool { return !h.m.turn.running })
+		want := "$0.012 est."
+		if sub {
+			want = "~$0.012 list"
+		}
+		if h.m.lastTurn != want {
+			t.Fatalf("subscription %v: turn cost = %q, want %q", sub, h.m.lastTurn, want)
+		}
+	}
+}
+
 // subscriptionHarness is a session on a flat-rate coding plan that has
 // spent 1M input and 0.5M output tokens; at $1/$2 per million that is
 // $2.00 at list price.
