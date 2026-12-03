@@ -169,6 +169,13 @@ func TestForkTitleAndSearch(t *testing.T) {
 	if got := AutoTitle(glued); got != "reply with the single word ok" {
 		t.Fatalf("AutoTitle glued map = %q", got)
 	}
+	attached := []llm.Message{{Role: llm.RoleUser, Blocks: []llm.Block{
+		{Type: llm.BlockText, Text: "say ok"},
+		{Type: llm.BlockText, Text: "<repository files=\"2\">\nThe whole repository", Synthetic: true},
+	}}}
+	if got := AutoTitle(attached); got != "say ok" {
+		t.Fatalf("AutoTitle with an attached repository = %q", got)
+	}
 	long := []llm.Message{llm.TextMessage(llm.RoleUser, "fix the flaky test in the scheduler package and then run the whole suite")}
 	if got := AutoTitle(long); got != "fix the flaky test in the scheduler package…" {
 		t.Fatalf("AutoTitle long = %q", got)

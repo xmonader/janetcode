@@ -526,12 +526,26 @@ func Synthetic(text string) bool {
 	return HarnessNote(text)
 }
 
+// typedText is a user message's text without the blocks the harness
+// attached to it (a small repository sent whole, a pinned file): those
+// ride in the same message, and Text() glued them onto the prompt, so a
+// session was titled `say ok<repository files="2">…`.
+func typedText(m llm.Message) string {
+	var sb strings.Builder
+	for _, b := range m.Blocks {
+		if b.Type == llm.BlockText && !b.Synthetic {
+			sb.WriteString(b.Text)
+		}
+	}
+	return sb.String()
+}
+
 func AutoTitle(msgs []llm.Message) string {
 	for _, m := range msgs {
 		if m.Role != llm.RoleUser {
 			continue
 		}
-		t := CleanTitle(strings.TrimSpace(m.Text()))
+		t := CleanTitle(strings.TrimSpace(typedText(m)))
 		if t == "" || Synthetic(t) {
 			continue
 		}
