@@ -3,7 +3,6 @@ package agent
 import (
 	"compress/flate"
 	"errors"
-	"fmt"
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
@@ -58,8 +57,18 @@ var (
 )
 
 // ErrReasoningLoop ends a turn whose replies ran away in their reasoning
-// twice. It is an ErrStuck, so whatever handles a stuck turn handles it.
-var ErrReasoningLoop = fmt.Errorf("%w: the model's reasoning kept repeating itself", ErrStuck)
+// twice. It is an ErrStuck, so whatever handles a stuck turn handles it,
+// but it prints only its own text: wrapping ErrStuck put "stuck repeating
+// the same tool call" in front of it, which a headless run showed as the
+// reason although no tool call had repeated.
+var ErrReasoningLoop error = reasoningLoopError{}
+
+type reasoningLoopError struct{}
+
+func (reasoningLoopError) Error() string { return "the model's reasoning kept repeating itself" }
+
+// Is makes the error an ErrStuck for errors.Is.
+func (reasoningLoopError) Is(target error) bool { return target == ErrStuck }
 
 // reasoningLoopNote is what the model is told before the retry. The
 // runaway reasoning is not in the history, so the note is all it learns.

@@ -182,6 +182,9 @@ func TestReasoningLoopTwiceEndsTurn(t *testing.T) {
 	if !errors.Is(err, ErrReasoningLoop) || !errors.Is(err, ErrStuck) {
 		t.Fatalf("err = %v, want ErrReasoningLoop (an ErrStuck)", err)
 	}
+	if got := err.Error(); got != "the model's reasoning kept repeating itself" {
+		t.Fatalf("err text = %q, want only the reasoning reason, not the tool-call one", got)
+	}
 	if len(f.requests) != 2 {
 		t.Fatalf("model calls = %d, want 2", len(f.requests))
 	}
