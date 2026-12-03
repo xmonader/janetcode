@@ -40,6 +40,11 @@ type Task struct {
 	// the part that has to be right. Without it the model parameter is
 	// refused rather than silently ignored.
 	Models func(model string) (llm.Provider, string, error)
+	// ReadOnlyStreamIdle is how long a read-only subagent's streamed call
+	// may produce nothing before it is ended (and asked again once). It
+	// can only shorten the provider's own stream_idle_timeout. Zero means
+	// DefaultReadOnlyStreamIdle; negative leaves the provider's bound.
+	ReadOnlyStreamIdle time.Duration
 
 	mu sync.Mutex
 	// running counts the fork goroutines that outlive the tool call that
@@ -650,6 +655,8 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		t.remember(ctx, childID, kid)
 	}
 	child, wt := kid.agent, kid.wt
+	child.forSubagent = true
+	child.StallRetries = 1
 	kind := subagentKind(kid, profile)
 	in.Prompt += t.Parent.subagentStartHook(ctx, childID, kind)
 	start := time.Now()
@@ -695,6 +702,9 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		return fmt.Sprintf("started fork %q id=%s in the background; watch with /agents, continue with task continue=%s, cancel with task cancel=%s", in.Description, childID, childID, childID), nil
 	}
 	runCtx := t.bindChildCtx(ctx, kid, minutes)
+	if wt == nil {
+		runCtx = llm.WithStreamIdle(runCtx, t.readOnlyIdle())
+	}
 	defer t.releaseChild(kid)
 	err = child.Run(runCtx, in.Prompt, emit)
 	t.Parent.subagentStopHook(childID, kind, child)
@@ -720,19 +730,29 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	t.mu.Lock()
 	t.bill(kid, child)
 	t.mu.Unlock()
+	var report string
+	partial := false
 	if err != nil {
-		return "", fmt.Errorf("subagent failed after %s: %w", time.Since(start).Round(time.Millisecond), err)
+		label, ok := partialLabel(err)
+		if !ok {
+			return "", fmt.Errorf("subagent failed after %s: %w", time.Since(start).Round(time.Millisecond), err)
+		}
+		// The parent paid for the whole run; hand back what it found
+		// instead of an error with nothing in it.
+		partial = true
+		report = partialFindings(child, label, err)
+	} else {
+		report = lastAssistantText(child.Messages)
+		if strings.TrimSpace(report) == "" {
+			report = "(the subagent finished without a report)"
+		}
+		report = t.Parent.checkSubagentReport(report, childID, child)
 	}
-	report := lastAssistantText(child.Messages)
-	if strings.TrimSpace(report) == "" {
-		report = "(the subagent finished without a report)"
-	}
-	report = t.Parent.checkSubagentReport(report, childID, child)
 	// With merge-back on, the harness merges the work into the project
 	// itself (see occmerge.go); settled is false when it declined, and the
 	// patch goes back the old way with the reason in front of it.
 	settled := false
-	if wt != nil && t.Parent.SubagentMergeOn() {
+	if wt != nil && !partial && t.Parent.SubagentMergeOn() {
 		var note string
 		note, settled = t.mergeBack(runCtx, childID, kid, in.Description, emit)
 		switch {
@@ -769,6 +789,104 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		on = " on " + cm
 	}
 	return fmt.Sprintf("%s\n\n[subagent %q id=%s%s: %d tool calls, %s, %s in / %s out; continue with task continue=%s]", report, in.Description, childID, on, countToolUses(child.Messages), time.Since(start).Round(time.Millisecond), tokens(child.Usage.InputTokens+child.Usage.CacheReadTokens), tokens(child.Usage.OutputTokens), childID), nil
+}
+
+// DefaultReadOnlyStreamIdle is how long a read-only subagent's model call
+// may produce nothing. A reader's call is cheap to make again and its
+// parent is waiting, so it gives up sooner than the main agent's 240s.
+const DefaultReadOnlyStreamIdle = 120 * time.Second
+
+// readOnlyIdle is the idle bound for read-only subagents: the configured
+// ReadOnlyStreamIdle, the default when it is zero, none when negative.
+func (t *Task) readOnlyIdle() time.Duration {
+	if t.ReadOnlyStreamIdle == 0 {
+		return DefaultReadOnlyStreamIdle
+	}
+	return t.ReadOnlyStreamIdle
+}
+
+// partialLabel says, for an error that stopped a subagent mid-job, how to
+// introduce what it had found. ok is false for errors that are just
+// failures.
+func partialLabel(err error) (label string, ok bool) {
+	switch {
+	case errors.Is(err, ErrMaxIterations):
+		return "stopped at the iteration limit", true
+	case errors.Is(err, ErrToolLimit):
+		return "stopped at the tool-call limit", true
+	case errors.Is(err, llm.ErrStreamWatchdog):
+		return "stopped because the model stream stalled (" + err.Error() + ")", true
+	}
+	return "", false
+}
+
+// maxPartialFiles bounds the list of files named in a fallback report.
+const maxPartialFiles = 30
+
+// partialFindings is the tool result for a subagent that was stopped. When
+// the closing summary call succeeded it is the child's last message and
+// is returned as is; otherwise (the call failed, or the stop was a stall,
+// where another call is unlikely to fare better) the child's own last
+// assistant texts and the files it looked at stand in for it.
+func partialFindings(child *Agent, label string, cause error) string {
+	head := "Subagent " + label + "; partial findings:\n\n"
+	msgs := child.Messages
+	if n := len(msgs); n > 0 && msgs[n-1].Role == llm.RoleAssistant && strings.TrimSpace(msgs[n-1].Text()) != "" && !errors.Is(cause, llm.ErrStreamWatchdog) {
+		return head + strings.TrimSpace(msgs[n-1].Text())
+	}
+	var b strings.Builder
+	b.WriteString(head)
+	b.WriteString("(no summary could be written; these are its last notes and the files it read)\n")
+	texts := recentAssistantTexts(msgs, 3)
+	for _, tx := range texts {
+		b.WriteString("\n" + tx + "\n")
+	}
+	if len(texts) == 0 {
+		b.WriteString("\n(it had written nothing yet)\n")
+	}
+	if files := filesTouched(msgs); len(files) > 0 {
+		shown := files
+		if len(shown) > maxPartialFiles {
+			shown = shown[:maxPartialFiles]
+		}
+		b.WriteString("\nFiles it read: " + strings.Join(shown, ", "))
+		if len(files) > len(shown) {
+			fmt.Fprintf(&b, " (and %d more)", len(files)-len(shown))
+		}
+		b.WriteString("\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// recentAssistantTexts is the last n non-empty assistant texts, oldest
+// first, each cut to a length a parent can afford to read.
+func recentAssistantTexts(msgs []llm.Message, n int) []string {
+	var out []string
+	for i := len(msgs) - 1; i >= 0 && len(out) < n; i-- {
+		if msgs[i].Role != llm.RoleAssistant {
+			continue
+		}
+		if tx := strings.TrimSpace(msgs[i].Text()); tx != "" {
+			out = append([]string{textfmt.TruncateTo(tx, 1500)}, out...)
+		}
+	}
+	return out
+}
+
+// filesTouched lists, in order and once each, the paths the child's tool
+// calls named.
+func filesTouched(msgs []llm.Message) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range msgs {
+		for _, u := range m.ToolUses() {
+			if p := pathArg(u.Input); p != "" && !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
 
 // bill charges the parent for what this exchange with the child cost.

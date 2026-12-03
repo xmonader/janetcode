@@ -62,6 +62,15 @@ type turnMonitor struct {
 	// MaxToolCalls, when set, ends a run before a batch of tool calls
 	// that would take its total past this many (see toollimit.go).
 	MaxToolCalls int
+	// StallRetries is how many times a model call that the stream
+	// watchdog ended is made again before the turn fails. The task tool
+	// sets it on subagents: the parent has paid for the whole run and a
+	// single silent connection should not throw it away.
+	StallRetries int
+	// forSubagent marks an agent the task tool runs for a parent. Its
+	// closing message at a limit is a findings report for the parent,
+	// not an offer to the user to say "continue".
+	forSubagent bool
 
 	// Predictor, when set, scores the running turn from its trajectory
 	// features (see Trajectory) and warns the model once per turn when

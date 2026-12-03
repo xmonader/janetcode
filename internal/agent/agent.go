@@ -921,8 +921,26 @@ func (a *Agent) prepareBlocks(ctx context.Context, blocks []llm.Block, emit func
 // summarised and the call retried, and when the provider's error names
 // the model's real limit, compactAt comes down for the rest of the
 // session.
+// callRetryingStall is a.call, made again up to StallRetries times when
+// the stream watchdog ended it. The provider has already retried inside
+// its own bounds; this is the agent's second chance, for runs (subagents)
+// where failing discards work the parent paid for.
+func (a *Agent) callRetryingStall(ctx context.Context, emit func(Event)) (*llm.Response, error) {
+	streamed, track := streamedAny(emit)
+	resp, err := a.call(ctx, track)
+	for n := 0; n < a.StallRetries && errors.Is(err, llm.ErrStreamWatchdog) && ctx.Err() == nil; n++ {
+		if *streamed {
+			emit(Event{Kind: EvDiscard})
+			*streamed = false
+		}
+		emit(Event{Kind: EvNotice, Text: "the model stopped sending; asking again"})
+		resp, err = a.call(ctx, track)
+	}
+	return resp, err
+}
+
 func (a *Agent) callStep(ctx context.Context, compactAt *int, emit func(Event)) (*llm.Response, error) {
-	resp, err := a.call(ctx, emit)
+	resp, err := a.callRetryingStall(ctx, emit)
 	// A raised output limit the server refuses goes back to the configured
 	// one, which it has always accepted, rather than ending the turn.
 	var se llm.StatusError

@@ -34,6 +34,16 @@ const closingInstruction = "[harness] This turn has reached its limit and is sto
 	"and **Left**: what is still unfinished or unverified, most important first. Be concrete and honest; do not claim anything you did not verify. " +
 	"Do not tell the user how to continue; that line is added for you. Text only."
 
+// subagentClosingInstruction is the closing call for a subagent: its reader
+// is the parent agent, which wants what was found, not an account of edits.
+const subagentClosingInstruction = "[harness] You have reached your limit and are stopping now: you cannot call any more tools. " +
+	"Write your findings so far for the main agent, which will read only this message. Lead with the answer to the task if you have one; " +
+	"give concrete facts with file paths and line numbers, and say plainly what you did not get to or could not confirm. " +
+	"Keep it under 400 words. Text only."
+
+// subagentClosingTokens bounds the summary a stopped subagent writes.
+const subagentClosingTokens = 2048
+
 // closeTimeout bounds the closing call so a hung provider cannot hold a
 // stopped turn open.
 const closeTimeout = 90 * time.Second
@@ -157,11 +167,26 @@ func (a *Agent) closeOnLimit(ctx context.Context, err error, emit func(Event)) {
 	if modelOK {
 		reply = a.closingFromModel(ctx, emit)
 	}
+	if a.forSubagent {
+		// The parent is the reader. With no summary there is nothing true
+		// to say here, and the task tool falls back on the transcript
+		// (partialFindings) rather than on a report about edits.
+		if reply == "" {
+			return
+		}
+		a.appendClosing(reply, emit)
+		return
+	}
 	if reply == "" {
 		reply = deterministicClosing(facts)
 	} else {
 		reply += "\n\n" + continueHint
 	}
+	a.appendClosing(reply, emit)
+}
+
+// appendClosing stores the closing reply in the history and shows it.
+func (a *Agent) appendClosing(reply string, emit func(Event)) {
 	msg := llm.TextMessage(llm.RoleAssistant, reply)
 	a.appendMessage(msg)
 	a.integ.lastLen = len(a.Messages)
@@ -178,7 +203,14 @@ func (a *Agent) closingFromModel(ctx context.Context, emit func(Event)) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, closeTimeout)
 	defer cancel()
-	msgs := append(append([]llm.Message{}, a.Messages...), llm.TextMessage(llm.RoleUser, closingInstruction))
+	instruction := closingInstruction
+	if a.forSubagent {
+		instruction = subagentClosingInstruction
+		if s.MaxTokens == 0 || s.MaxTokens > subagentClosingTokens {
+			s.MaxTokens = subagentClosingTokens
+		}
+	}
+	msgs := append(append([]llm.Message{}, a.Messages...), llm.TextMessage(llm.RoleUser, instruction))
 	resp, err := a.stream(ctx, s.Provider, llm.Request{
 		Model: s.Model, System: a.systemPrompt(), Messages: msgs, Tools: a.turnTools(),
 		MaxTokens: s.MaxTokens, Effort: s.Effort,
