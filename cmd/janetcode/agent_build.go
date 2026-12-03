@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/xmonader/janetcode/internal/admit"
 	"github.com/xmonader/janetcode/internal/delegate"
+	"github.com/xmonader/janetcode/internal/textfmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,7 +67,7 @@ func firstTurnRepo(ag *agent.Agent, cd *agent.CD, ws *tool.Workspace, seen *tool
 		if !off && len(ag.Messages) == 0 && cd != nil && strings.TrimSpace(firstTextOf(blocks)) != "" {
 			if text, files := tool.SmallRepo(ctx, ws, cd.Dir(), seen); text != "" {
 				ag.NoteRead(files...)
-				return append(blocks, llm.Block{Type: llm.BlockText, Text: text, Synthetic: true}), fmt.Sprintf("repository attached whole: %d files", len(files))
+				return append(blocks, llm.Block{Type: llm.BlockText, Text: text, Synthetic: true}), "repository attached whole: " + textfmt.Plural(len(files), "file")
 			}
 		}
 		return next(ctx, blocks)
