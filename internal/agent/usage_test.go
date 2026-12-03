@@ -46,7 +46,7 @@ func TestUsageIsSplitByTheModelThatServedTheCall(t *testing.T) {
 	if sum != total {
 		t.Fatalf("the per-model split %+v does not add up to %+v", sum, total)
 	}
-	out := FormatUsageByModel(rows, a.PriceOf)
+	out := FormatUsageByModel(rows, a.PriceOf, nil)
 	if !strings.Contains(out, "per model") || !strings.Contains(out, "big ") || !strings.Contains(out, "3 calls") {
 		t.Fatalf("rendered:\n%s", out)
 	}

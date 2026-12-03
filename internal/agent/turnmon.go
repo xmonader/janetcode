@@ -38,6 +38,10 @@ type turnMonitor struct {
 	// the model the session is set to, which is not the only one it pays
 	// for. Nil means only that model can be priced.
 	Prices func(model string) *llm.Price
+	// Subscription, when set, says whether a model is served on a flat-
+	// rate plan (a coding plan), where a per-token figure is a list-price
+	// equivalent and not money spent. Nil means no model is.
+	Subscription func(model string) bool
 	// byModel splits Usage by the model that served each call, so a
 	// session that routed, fell back, asked an advisor or delegated can
 	// say which model spent what. Guarded by usageMu with the rest.

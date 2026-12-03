@@ -168,6 +168,80 @@ func (a *Agent) SessionCost() (usd float64, source string, unpriced []string, kn
 	return usd, source, unpriced, known
 }
 
+// onSubscription is whether model is served on a flat-rate plan.
+func (a *Agent) onSubscription(model string) bool {
+	return a.Subscription != nil && a.Subscription(model)
+}
+
+// subscriptionSplit counts the models this session used that sit on a
+// flat-rate plan: how many of the n models used, and their list-price
+// equivalent. A session that has not called anything yet is on whatever
+// its own model is.
+func (a *Agent) subscriptionSplit() (sub, n int, listUSD float64) {
+	rows := a.UsageByModel()
+	if len(rows) == 0 {
+		if a.onSubscription(a.Settings().Model) {
+			return 1, 1, 0
+		}
+		return 0, 1, 0
+	}
+	for _, r := range rows {
+		if a.onSubscription(r.Model) {
+			sub++
+			if c, ok := r.Cost(a.PriceOf(r.Model)); ok {
+				listUSD += c
+			}
+		}
+	}
+	return sub, len(rows), listUSD
+}
+
+// SubscriptionOnly is true when everything this session has called runs
+// on a flat-rate plan, so its cost is a list-price equivalent and nothing
+// was billed per token. A session that also used a metered model is not:
+// its total includes real spend.
+func (a *Agent) SubscriptionOnly() bool {
+	sub, n, _ := a.subscriptionSplit()
+	return sub > 0 && sub == n
+}
+
+// UsesSubscription is true when any model this session uses (or, before
+// its first call, the session model) is on a flat-rate plan.
+func (a *Agent) UsesSubscription() bool {
+	sub, _, _ := a.subscriptionSplit()
+	return sub > 0
+}
+
+// CostLabel is the short cost text for status views. On a subscription it
+// is "subscription · ~$1.23 list", or "subscription" when nothing prices
+// the model, never a bare dollar figure that reads as money spent;
+// otherwise the figure, marked "est." when it is a list-price estimate.
+// ok is false when there is nothing to show.
+func (a *Agent) CostLabel() (label string, ok bool) {
+	usd, source, _, known := a.SessionCost()
+	if a.SubscriptionOnly() {
+		if known {
+			return "subscription · ~" + llm.FormatUSD(usd) + " list", true
+		}
+		return "subscription", true
+	}
+	if !known {
+		return "", false
+	}
+	label = llm.FormatUSD(usd)
+	if source != "reported" {
+		label += " est."
+	}
+	return label, true
+}
+
+// priceHint is the config entry that would price model, for a note about
+// a model nothing prices. The rates are the user's to fill in: janetcode
+// does not guess a price.
+func priceHint(model string) string {
+	return "add it to the config file as \"prices\": {\"" + model + "\": {\"input\": <USD per million input tokens>, \"output\": <USD per million output tokens>}}"
+}
+
 // CostNote is the session's cost with where the figure comes from, and
 // what to do about any model it could not price.
 func (a *Agent) CostNote() string {
@@ -178,17 +252,33 @@ func (a *Agent) CostNote() string {
 		return "cost $0 · no model calls yet"
 	}
 	usd, source, unpriced, known := a.SessionCost()
+	subOnly := a.SubscriptionOnly()
 	var note string
 	switch {
+	case subOnly && !known:
+		note = "subscription plan: flat rate, nothing is billed per token; no list price is known for this model, so there is no equivalent to show"
+	case subOnly:
+		note = "subscription plan: flat rate, nothing is billed per token · list-price equivalent ~" + llm.FormatUSDPrecise(usd) + " (what the same tokens would cost on the metered API; /budget counts this figure)"
 	case !known:
-		note = "cost unpriced: the provider does not report it and no rate is known for this model; add it under \"prices\" in the config file, or wait for the rate table to be fetched"
+		model := strings.TrimSpace(a.Settings().Model)
+		if len(unpriced) > 0 {
+			model = unpriced[0]
+		}
+		note = "cost unpriced: the provider does not report it and no rate is known for " + model + "; " + priceHint(model) + ", or wait for the rate table to be fetched"
 	case source == "reported":
 		note = "cost " + llm.FormatUSDPrecise(usd) + " (reported by the provider)"
 	default:
 		note = "cost " + llm.FormatUSDPrecise(usd) + " at list price (an API-equivalent estimate from the config's \"prices\" or LiteLLM's rate table, not money spent)"
 	}
 	if known && len(unpriced) > 0 {
-		note += " · not counted: " + strings.Join(unpriced, ", ") + " (no rate known)"
+		note += " · not counted: " + strings.Join(unpriced, ", ") + " (no rate known"
+		if !subOnly {
+			note += "; " + priceHint(unpriced[0])
+		}
+		note += ")"
+	}
+	if sub, _, list := a.subscriptionSplit(); sub > 0 && !subOnly {
+		note += " · " + llm.FormatUSDPrecise(list) + " of it is a list-price equivalent on a subscription plan, not billed"
 	}
 	if d := a.UsageDelegated(); len(d) > 0 {
 		var usd float64
@@ -211,8 +301,10 @@ func (a *Agent) CostNote() string {
 // FormatUsageByModel renders the per-model split for /usage, or "" when
 // nothing has been recorded. price is the rate lookup (Agent.PriceOf);
 // nil prices nothing, and a row nothing prices says so rather than
-// reading as free.
-func FormatUsageByModel(rows []ModelUsage, price func(string) *llm.Price) string {
+// reading as free. subscription says which models run on a flat-rate
+// plan (Agent.Subscription; nil means none): their rows show the figure
+// as a list-price equivalent, or just "subscription" when unpriced.
+func FormatUsageByModel(rows []ModelUsage, price func(string) *llm.Price, subscription func(string) bool) string {
 	if len(rows) == 0 {
 		return ""
 	}
@@ -230,11 +322,16 @@ func FormatUsageByModel(rows []ModelUsage, price func(string) *llm.Price) string
 		if price != nil {
 			p = price(r.Model)
 		}
-		if usd, ok := r.Cost(p); ok {
+		sub := subscription != nil && subscription(r.Model)
+		if usd, ok := r.Cost(p); ok && sub {
+			sb.WriteString(" · subscription · ~" + llm.FormatUSDPrecise(usd) + " list")
+		} else if ok {
 			sb.WriteString(" · " + llm.FormatUSDPrecise(usd))
 			if r.Usage.CostSource(p) != "reported" {
 				sb.WriteString(" est.")
 			}
+		} else if sub {
+			sb.WriteString(" · subscription")
 		} else {
 			sb.WriteString(" · unpriced")
 		}

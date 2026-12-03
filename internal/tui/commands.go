@@ -1017,7 +1017,7 @@ func (m *model) cmdUsage(text string, fields []string) (tea.Cmd, bool) {
 	// Which model spent it: a session routes, falls back, asks an advisor
 	// and delegates to subagents, and the total alone cannot say where it
 	// went.
-	if s := agent.FormatUsageByModel(m.opts.Agent.UsageByModel(), m.opts.Agent.PriceOf); s != "" {
+	if s := agent.FormatUsageByModel(m.opts.Agent.UsageByModel(), m.opts.Agent.PriceOf, m.opts.Agent.Subscription); s != "" {
 		line += "\n" + s
 	}
 	if s := agent.FormatUsageDelegated(m.opts.Agent.UsageDelegated()); s != "" {

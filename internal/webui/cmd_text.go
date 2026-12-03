@@ -241,7 +241,9 @@ func (s *server) statsText() string {
 		fmt.Fprintf(&sb, "waiting on the model %s (avg %s)\n", textfmt.Duration(st.ModelTime), textfmt.Duration(st.ModelTime/time.Duration(st.ModelCalls)))
 	}
 	sb.WriteString("tokens " + u.TokenLine() + "\n")
-	if usd, _, _, ok := ag.SessionCost(); ok {
+	if c, ok := ag.CostLabel(); ok && ag.SubscriptionOnly() {
+		sb.WriteString(c + "\n")
+	} else if usd, _, _, ok := ag.SessionCost(); ok {
 		sb.WriteString("cost " + llm.FormatUSD(usd) + "\n")
 	}
 	if line := st.PromptLine(); line != "" {
@@ -274,7 +276,7 @@ func (s *server) usageText() string {
 	if ceiling := ag.MaxCost(); ceiling > 0 {
 		sb.WriteString(" · ceiling " + llm.FormatUSD(ceiling))
 	}
-	if s := agent.FormatUsageByModel(ag.UsageByModel(), ag.PriceOf); s != "" {
+	if s := agent.FormatUsageByModel(ag.UsageByModel(), ag.PriceOf, ag.Subscription); s != "" {
 		sb.WriteString("\n" + s)
 	}
 	if s := agent.FormatUsageDelegated(ag.UsageDelegated()); s != "" {

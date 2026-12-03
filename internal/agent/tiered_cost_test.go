@@ -46,7 +46,7 @@ func TestSessionCostPricesTieredModelsPerCall(t *testing.T) {
 	if note := a.CostNote(); !strings.Contains(note, "list price") {
 		t.Fatalf("a table cost must say it is the list-price estimate: %q", note)
 	}
-	if out := FormatUsageByModel(a.UsageByModel(), a.PriceOf); !strings.Contains(out, "est.") {
+	if out := FormatUsageByModel(a.UsageByModel(), a.PriceOf, nil); !strings.Contains(out, "est.") {
 		t.Fatalf("per-model row lost its estimate marker:\n%s", out)
 	}
 }

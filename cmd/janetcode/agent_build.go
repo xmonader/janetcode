@@ -578,6 +578,9 @@ func (b *agentBuilder) stepCore() error {
 	// fallback, a routed cheap call, an advisor and a subagent each have
 	// their own rate, and the cost views add them up per model.
 	ag.Prices = d.cfg.PriceFor
+	// Whether a model is on a flat-rate plan, so cost views say "subscription"
+	// instead of presenting a list-price equivalent as money spent.
+	ag.Subscription = d.cfg.SubscriptionFor
 	// Their windows likewise: a fallback or a subagent on another model
 	// compacts by that model's window, not the session's.
 	ag.Windows = func(model string) int { return d.cfg.MetaFor(model).ContextWindow }
