@@ -944,7 +944,7 @@ func gamingDelta(name, arguments string) gaming.Delta {
 			d.Added = append(d.Added, strings.Split(neu, "\n")...)
 		}
 	}
-	if name == "write_file" {
+	if name == "write_file" || in.Content != "" {
 		add("", in.Content)
 	} else {
 		add(in.OldString, in.NewString)

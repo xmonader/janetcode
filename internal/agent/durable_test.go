@@ -220,6 +220,10 @@ func TestInterruptedWriteIsDescribedFromDisk(t *testing.T) {
 		{"write_file", `{"path":"done.txt","content":"other"}`, "did not complete"},
 		{"edit_file", `{"path":"half.go","old_string":"func old()","new_string":"func neu()"}`, "did not take effect"},
 		{"edit_file", `{"path":"done.txt","old_string":"old","new_string":"new"}`, "appears to have completed"},
+		// The user's edited version of a file change: judged by the
+		// content it wrote, not by the model's original edit.
+		{"edit_file", `{"path":"done.txt","content":"new\n","expected_sha256":"h"}`, "it completed"},
+		{"edit_file", `{"path":"half.go","content":"func neu() {}\n","expected_sha256":"h"}`, "did not complete"},
 	}
 	for _, c := range cases {
 		got := describeInterrupted(root, session.PendingCall{Name: c.name, Input: json.RawMessage(c.input), Started: true})

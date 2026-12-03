@@ -2,12 +2,14 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/tool"
 )
 
@@ -218,5 +220,92 @@ func TestUserEditStillAdmitted(t *testing.T) {
 	}
 	if res := toolResults(a); len(res) != 1 || !strings.Contains(strings.ToLower(res[0]), "admit") {
 		t.Fatalf("result = %q", res)
+	}
+}
+
+// TestEditedEditFileLogsTheContentOnce: the call that ran is logged with
+// the user's file once and a hash of what it replaced, not the earlier
+// file and the new one together, and the history (what the claim check
+// reads) shows the user's text rather than the model's.
+func TestEditedEditFileLogsTheContentOnce(t *testing.T) {
+	ap := &editApprover{answer: editedTo("alpha\nUSER-MARKER\n")}
+	a, _ := proposalAgent(t, &fake{responses: []*llm.Response{
+		toolCall("c1", "edit_file", `{"path":"a.txt","old_string":"beta","new_string":"MODEL-MARKER"}`), text("ok"),
+	}}, ap)
+	log := &session.Memory{}
+	a.Log = log
+	if err := a.Run(context.Background(), "x", nil); err != nil {
+		t.Fatal(err)
+	}
+	var args string
+	for _, e := range log.Events() {
+		if e.Type == session.TypeToolCall {
+			args = e.Arguments
+		}
+	}
+	if strings.Count(args, "USER-MARKER") != 1 || strings.Contains(args, "old_string") || !strings.Contains(args, `"expected_sha256"`) {
+		t.Fatalf("logged call = %s", args)
+	}
+	var proof string
+	for _, w := range gatherProofs(a.Messages, "") {
+		proof += w.out
+	}
+	if !strings.Contains(proof, "USER-MARKER") || strings.Contains(proof, "MODEL-MARKER") {
+		t.Fatalf("the claim check's evidence is the model's call, not the user's: %q", proof)
+	}
+}
+
+// racyEdit changes the file after the user's version was accepted and
+// before it is written, the window the hash exists for.
+type racyEdit struct {
+	tool.EditFile
+	path string
+}
+
+func (r racyEdit) Run(ctx context.Context, in json.RawMessage) (string, error) {
+	os.WriteFile(r.path, []byte("alpha\nbeta \n"), 0o644) // whitespace only
+	return r.EditFile.Run(ctx, in)
+}
+
+// TestUserEditRefusedWhenTheFileMovesBeforeTheWrite: a change that lands
+// after the prompt's own check is caught by the write itself, nothing is
+// written, and the user's version is kept.
+func TestUserEditRefusedWhenTheFileMovesBeforeTheWrite(t *testing.T) {
+	ap := &editApprover{answer: editedTo("mine\n")}
+	a, root := proposalAgent(t, &fake{responses: []*llm.Response{
+		toolCall("c1", "edit_file", `{"path":"a.txt","old_string":"beta","new_string":"BETA"}`), text("ok"),
+	}}, ap)
+	a.Tools = tool.NewRegistry(tool.ReadFile{Root: root}, racyEdit{tool.EditFile{Root: root}, filepath.Join(root, "a.txt")})
+	if err := a.Run(context.Background(), "x", nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, "a.txt")); string(data) != "alpha\nbeta \n" {
+		t.Fatalf("file = %q, want the other change kept", data)
+	}
+	res := toolResults(a)
+	if len(res) != 1 || !strings.Contains(res[0], "changed while you were editing it; nothing was written") || !strings.Contains(res[0], "The user's version was kept at ") {
+		t.Fatalf("result = %q", res)
+	}
+	_, kept, _ := strings.Cut(res[0], "The user's version was kept at ")
+	kept = strings.TrimSuffix(strings.Fields(kept)[0], ".]")
+	defer os.Remove(kept)
+	if data, err := os.ReadFile(kept); err != nil || string(data) != "mine\n" {
+		t.Fatalf("kept file = %q, %v", data, err)
+	}
+}
+
+// TestModelCannotSendThePrecondition: expected_sha256 is the agent's own.
+// A model that sends one has it dropped, so the write is judged as the
+// model wrote it, not against a hash it picked.
+func TestModelCannotSendThePrecondition(t *testing.T) {
+	ap := &editApprover{answer: func(ToolCall) Approval { return Approval{Decision: Allow} }}
+	a, root := proposalAgent(t, &fake{responses: []*llm.Response{
+		toolCall("c1", "write_file", `{"path":"a.txt","content":"model\n","expected_sha256":"00"}`), text("ok"),
+	}}, ap)
+	if err := a.Run(context.Background(), "x", nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, "a.txt")); string(data) != "model\n" {
+		t.Fatalf("file = %q, want the model's write to go through with its hash ignored", data)
 	}
 }

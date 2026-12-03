@@ -245,7 +245,38 @@ func FoldSurface(events []Event) []llm.Message {
 	if len(out) == 0 {
 		return nil
 	}
-	return answerOrphans(out, callStates(events))
+	states := callStates(events)
+	adoptReplayedCalls(out, states)
+	return answerOrphans(out, states)
+}
+
+// carriesPrecondition reports whether arguments is a JSON object with the
+// agent's expected_sha256 field at the top level.
+func carriesPrecondition(arguments string) bool {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal([]byte(arguments), &obj) != nil {
+		return false
+	}
+	_, ok := obj["expected_sha256"]
+	return ok
+}
+
+// adoptReplayedCalls puts into the history the input a call ran with when
+// the user edited it at the prompt (its tool/call event carries the
+// agent's precondition field, which a model's own call never does), so a
+// resumed session reads the same history the live one did.
+func adoptReplayedCalls(msgs []llm.Message, states map[string]*callState) {
+	for i := range msgs {
+		for j := range msgs[i].Blocks {
+			b := &msgs[i].Blocks[j]
+			if b.Type != llm.BlockToolUse {
+				continue
+			}
+			if st := states[b.ID]; st != nil && st.call != nil && st.call.Name == b.Name && carriesPrecondition(st.call.Arguments) {
+				b.Input = json.RawMessage(st.call.Arguments)
+			}
+		}
+	}
 }
 
 // callState is what the log says happened to one tool call: whether it
@@ -254,6 +285,10 @@ func FoldSurface(events []Event) []llm.Message {
 type callState struct {
 	started bool
 	result  *Event
+	// call is the tool/call event: what actually ran, which is not always
+	// what the model's message says (the user may have edited a file
+	// change at the prompt, and the call that ran is their version).
+	call *Event
 }
 
 // callStates indexes the log-only tool/call and tool/result events by
@@ -273,7 +308,8 @@ func callStates(events []Event) map[string]*callState {
 		}
 		switch e.Type {
 		case TypeToolCall:
-			get(e.CallID).started = true
+			st := get(e.CallID)
+			st.started, st.call = true, e
 		case TypeToolResult:
 			st := get(e.CallID)
 			st.started, st.result = true, e

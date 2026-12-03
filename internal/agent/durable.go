@@ -196,18 +196,19 @@ func describeInterrupted(root string, c session.PendingCall) string {
 		if path == "" {
 			break
 		}
-		data, err := os.ReadFile(path)
-		switch {
-		case errors.Is(err, os.ErrNotExist):
-			return head + " " + in.Path + " does not exist now: the write did not happen."
-		case err != nil:
-		case string(data) == in.Content:
-			return head + " " + in.Path + " now holds exactly the content this call writes: it completed."
-		default:
-			return head + fmt.Sprintf(" %s exists but does not hold this call's content (%d bytes now): the write did not complete. Read it before changing it.", in.Path, len(data))
+		if r := describeWrite(head, in.Path, path, in.Content); r != "" {
+			return r
 		}
 	case "edit_file":
 		if path == "" {
+			break
+		}
+		if in.Content != "" {
+			// The user's whole version of the file (see
+			// tool.ExpectedSHA256Key) is judged like a write.
+			if r := describeWrite(head, in.Path, path, in.Content); r != "" {
+				return r
+			}
 			break
 		}
 		edits := in.Edits
@@ -245,6 +246,22 @@ func describeInterrupted(root string, c session.PendingCall) string {
 		return head + " What the working tree shows now (git status --short):\n" + st
 	}
 	return head + " Check the state it would have changed before assuming either way."
+}
+
+// describeWrite says whether the file at path holds content, as the answer
+// for an interrupted write; "" when the file cannot be read for a reason
+// other than not existing, and the caller falls back to the working tree.
+func describeWrite(head, shown, path, content string) string {
+	data, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return head + " " + shown + " does not exist now: the write did not happen."
+	case err != nil:
+		return ""
+	case string(data) == content:
+		return head + " " + shown + " now holds exactly the content this call writes: it completed."
+	}
+	return head + fmt.Sprintf(" %s exists but does not hold this call's content (%d bytes now): the write did not complete. Read it before changing it.", shown, len(data))
 }
 
 // gitStatus is a short `git status --short` of root, "" when it is not a

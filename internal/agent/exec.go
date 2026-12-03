@@ -771,6 +771,13 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	if raw, bad := llm.UnparsedArguments(u.Input); bad {
 		return refuse(fmt.Sprintf("%s was not run: its arguments are not valid JSON (%.120q). Resend the call with the arguments as one JSON object.", u.Name, raw), false)
 	}
+	if editTool(u.Name) {
+		// The precondition field is the agent's own, added when it
+		// applies a version the user edited (see takeUserVersion). A
+		// model that sends it must not be able to pick its own.
+		u.Input = tool.StripInternal(u.Input)
+		call.Input = u.Input
+	}
 	t, ok := a.Tools.Get(u.Name)
 	if !ok {
 		if why, withheld := a.Tools.Withheld(u.Name); withheld {

@@ -79,6 +79,12 @@ func FindInterrupted(events []Event) *Interrupted {
 			pc := PendingCall{ID: u.ID, ReplyID: replyID(u), Name: u.Name, Input: u.Input}
 			if st := states[u.ID]; st != nil {
 				pc.Started = st.started
+				if st.call != nil && st.call.Name != "" && st.call.Arguments != "" {
+					// What ran, not what the model asked for: after an
+					// edit at the prompt the two differ, and the file is
+					// judged against the one that was written.
+					pc.Name, pc.Input = st.call.Name, json.RawMessage(st.call.Arguments)
+				}
 				if st.result != nil {
 					pc.Done, pc.Output, pc.IsError = true, st.result.Output, st.result.IsError
 				}

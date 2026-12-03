@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -161,6 +162,7 @@ func (a *Agent) useUserVersion(ctx context.Context, t tool.Tool, u *llm.Block, c
 		return fmt.Sprintf("Not run: the user's edited version is denied by permission rule %s.", rule)
 	}
 	u.Input, call.Input, call.UserEdited = in, in, true
+	a.noteReplayed(u.ID, in)
 	call.userText = edited
 	// The prompt showed the user's diff; the transcript keeps showing it
 	// once the call runs, not the model's.
@@ -169,6 +171,39 @@ func (a *Agent) useUserVersion(ctx context.Context, t tool.Tool, u *llm.Block, c
 		call.Preview = "(only the newline at the end of the file changes)"
 	}
 	return ""
+}
+
+// noteReplayed records the input that actually ran for call id.
+func (a *Agent) noteReplayed(id string, in json.RawMessage) {
+	a.msgMu.Lock()
+	if a.replayed == nil {
+		a.replayed = map[string]json.RawMessage{}
+	}
+	a.replayed[id] = in
+	a.msgMu.Unlock()
+}
+
+// adoptReplayed makes the history say what ran. The assistant message
+// holds the model's call, but for a change the user edited the file got
+// the user's version, and everything that reads the history as evidence
+// of what a call did (the claim check, the compaction record) would
+// otherwise credit the file with text the user took out.
+func (a *Agent) adoptReplayed() {
+	a.msgMu.Lock()
+	defer a.msgMu.Unlock()
+	if len(a.replayed) == 0 {
+		return
+	}
+	for i := len(a.Messages) - 1; i >= 0 && len(a.replayed) > 0; i-- {
+		bs := a.Messages[i].Blocks
+		for j := range bs {
+			if in, ok := a.replayed[bs[j].ID]; ok && bs[j].Type == llm.BlockToolUse {
+				bs[j].Input = in
+				delete(a.replayed, bs[j].ID)
+			}
+		}
+	}
+	a.replayed = nil
 }
 
 // proposalLabel is a proposal's path as the prompt writes it: relative to

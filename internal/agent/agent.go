@@ -632,6 +632,10 @@ type Agent struct {
 	// provider that repeats or omits one cannot collide with it.
 	callIDs map[string]bool
 	msgMu   sync.Mutex // guards Messages writes against off-turn readers (see MessagesSnapshot)
+	// replayed holds, by call id, the input that ran in place of the
+	// model's when the user edited a file change at the prompt. Guarded
+	// by msgMu; see adoptReplayed.
+	replayed map[string]json.RawMessage
 }
 
 // beginTurn opens a logged turn whose user message is blocks: it appends
@@ -1338,6 +1342,7 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 		}
 	}
 	results, images, runErr := a.executeAll(ctx, uses, emit)
+	a.adoptReplayed()
 	wrapWasFired := a.wrap.fired
 	wrapNote := a.wrapUpNote(uses, results)
 	a.dedupReads(a.Messages, uses, results)
