@@ -116,7 +116,7 @@ func (m *model) forkSession(arg string) {
 		return
 	}
 	old := m.opts.Session.Label()
-	m.opts.Session = ns
+	m.switchSession(ns)
 	m.opts.CD.SetSession(ns)
 	if err := m.opts.Agent.ForkSession(ns); err != nil {
 		m.transcript.errorf("fork: %v", err)
@@ -280,7 +280,7 @@ func (m *model) resume(arg string) {
 		m.transcript.errorf("resume %s: %v", id, err)
 		return
 	}
-	m.opts.Session = sess
+	m.switchSession(sess)
 	m.opts.CD.SetSession(sess)
 	m.opts.Agent.Usage = llm.Usage{}
 	openErr := m.opts.Agent.OpenSession(sess, history)

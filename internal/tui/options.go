@@ -149,7 +149,11 @@ func Run(opts Options) error {
 	opts.Agent.Asker = m.asker
 	_, err := p.Run()
 	if err == nil {
-		fmt.Fprint(os.Stdout, m.exitSummary())
+		sum := m.exitSummary()
+		if opts.Plain {
+			sum = toPlain(sum)
+		}
+		fmt.Fprint(os.Stdout, sum)
 	}
 	return err
 }

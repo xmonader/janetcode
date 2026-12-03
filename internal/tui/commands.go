@@ -529,7 +529,7 @@ func (m *model) cmdClear(text string, fields []string) (tea.Cmd, bool) {
 		m.transcript.errorf("new session: %v", err)
 		return nil, false
 	}
-	m.opts.Session = sess
+	m.switchSession(sess)
 	m.opts.CD.SetSession(sess)
 	openErr := m.opts.Agent.OpenSession(sess, nil)
 	m.titleGen++ // a title generated for the old conversation must not land here

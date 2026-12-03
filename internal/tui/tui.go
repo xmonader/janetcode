@@ -30,6 +30,13 @@ type model struct {
 	// is no longer there.
 	life    context.Context
 	endLife context.CancelFunc
+	// turnsAtSwitch is the agent's turn count when the current session
+	// was opened in this process, so the exit summary counts the turns
+	// of that session and not every turn since launch; leftSessions are
+	// the sessions with something in them that /clear, /fork or /resume
+	// moved away from, so the summary can still name them.
+	turnsAtSwitch int
+	leftSessions  []*session.Session
 	// voiceStop is open while /voice records; closing it stops the
 	// recording and starts the transcription.
 	voiceStop chan struct{}
