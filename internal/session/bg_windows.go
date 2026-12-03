@@ -23,3 +23,7 @@ func stopProcess(pid int) error {
 	}
 	return p.Kill()
 }
+
+// isJanetcode: Windows has no cheap way to read another process's command
+// line, so a live pid counts as janetcode.
+func isJanetcode(pid int) bool { return true }

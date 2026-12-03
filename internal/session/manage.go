@@ -64,7 +64,8 @@ func ModifyMeta(dir, id string, fn func(*Meta)) error {
 // when a running janetcode holds it, ErrBgLive when its pid sidecar names
 // a process that is still alive (a background child does not always hold
 // the lease while it runs, and deleting under it would lose what it
-// writes next). nil when it is free. A list asks this before it asks for
+// writes next; a pid that is alive but is not a janetcode is a reused
+// number, not the run, and does not count). nil when it is free. A list asks this before it asks for
 // confirmation, so a refusal does not come after the person said yes.
 func InUse(dir, id string) error {
 	path, err := pathOf(dir, id)
@@ -74,7 +75,7 @@ func InUse(dir, id string) error {
 	if _, held := Holder(path); held {
 		return ErrHeld{id}
 	}
-	if pid := readPID(sidecar(path, ".pid")); pid > 0 && processAlive(pid) {
+	if pid := readPID(sidecar(path, ".pid")); pid > 0 && processAlive(pid) && isJanetcode(pid) {
 		return ErrBgLive{ID: id, PID: pid}
 	}
 	return nil
