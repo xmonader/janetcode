@@ -323,6 +323,33 @@ func TestStatusBarFitsWidth(t *testing.T) {
 	h.m.pinned = true
 }
 
+// TestHeaderTitleKeepsAGapFromTheRightSide: at every width where the title
+// is shown it is at least three columns clear of the mode that follows it,
+// instead of running into it ("…request YOLO · …").
+func TestHeaderTitleKeepsAGapFromTheRightSide(t *testing.T) {
+	h := newHarness(t, &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "x"), StopReason: llm.StopEndTurn})
+	h.m.opts.Cwd = "/home/someone/work/projects/janetcode/internal/tui"
+	h.m.branch = "master"
+	h.m.opts.Session.Meta.Title = "polishing the terminal interface"
+	h.m.opts.Agent.AutoApprove = true
+	shown := 0
+	for w := 50; w <= 160; w++ {
+		h.update(tea.WindowSizeMsg{Width: w, Height: 24})
+		line := plain(h.m.headerView())
+		i := strings.Index(line, "YOLO")
+		if !strings.Contains(line, "· pol") || i < 0 {
+			continue
+		}
+		shown++
+		if gap := line[:i]; !strings.HasSuffix(gap, "   ") {
+			t.Fatalf("width %d: title is less than 3 columns from the mode:\n%s", w, line)
+		}
+	}
+	if shown == 0 {
+		t.Fatal("the title was never shown, so the gap was never checked")
+	}
+}
+
 // TestHeaderNarrowWidths covers item 7: the header drops the session
 // title first, then the branch, then shortens the path, and never wraps
 // or spills past the width.

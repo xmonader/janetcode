@@ -44,6 +44,9 @@ func (m *model) headerView() string {
 	}
 	// minPath is the shortest useful path: fitPath never goes below it.
 	const minPath = 10
+	// titleGap is the least space between the session title and the right
+	// side; when it does not fit, the title is dropped.
+	const titleGap = 3
 	line := func(withTitle, withBranch bool) (string, bool) {
 		t, b := "", ""
 		if withTitle {
@@ -63,7 +66,13 @@ func (m *model) headerView() string {
 		}
 		p := fitPath(shortPath(cwd), room)
 		gap := m.width - fixed - lipgloss.Width(p) + 1
-		if gap < 1 {
+		// A title one space from the mode reads as part of it ("…request
+		// YOLO · …/proj"), so with a title the gap has to be a gap.
+		minGap := 1
+		if withTitle {
+			minGap = titleGap
+		}
+		if gap < minGap {
 			return "", false
 		}
 		return m.styles.header.Width(m.width).MaxHeight(1).Render(
