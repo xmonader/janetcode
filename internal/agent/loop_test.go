@@ -166,7 +166,64 @@ func TestLoopDetectorCapsCallsPerTurn(t *testing.T) {
 			t.Fatalf("stopped early at call %d: %s", i, d.reason)
 		}
 	}
-	if _, stop := d.record("grep", []byte(`{"pattern":"last"}`), false, false); !stop || !strings.Contains(d.reason, "100 tool calls") {
+	if _, stop := d.record("grep", []byte(`{"pattern":"last"}`), false, false); !stop || !strings.Contains(d.reason, "no progress") {
+		t.Fatalf("stop=%v reason=%q", stop, d.reason)
+	}
+}
+
+// A turn that keeps editing distinct files is working: it runs past the
+// first window, and only the absolute ceiling ends it.
+func TestLoopDetectorExtendsProductiveTurnToCeiling(t *testing.T) {
+	var d loopDetector
+	d.reset()
+	for i := 1; i <= maxTurnCallsCeiling; i++ {
+		var stop bool
+		if i%2 == 0 {
+			_, stop = d.record("edit_file", []byte(fmt.Sprintf(`{"path":"f%d.go","old_string":"a","new_string":"b"}`, i)), false, true)
+		} else {
+			_, stop = d.record("read_file", []byte(fmt.Sprintf(`{"path":"f%d.go"}`, i)), false, false)
+		}
+		if i < maxTurnCallsCeiling && stop {
+			t.Fatalf("productive turn stopped at call %d: %s", i, d.reason)
+		}
+		if i == maxTurnCallsCeiling && (!stop || !strings.Contains(d.reason, "limit of 400")) {
+			t.Fatalf("ceiling: stop=%v reason=%q", stop, d.reason)
+		}
+	}
+}
+
+// Productive first window, then a window of reads: the turn stops at the
+// second boundary, not before.
+func TestLoopDetectorStopsWhenProgressDries(t *testing.T) {
+	var d loopDetector
+	d.reset()
+	for i := 1; i <= 2*maxTurnCalls; i++ {
+		var stop bool
+		switch {
+		case i <= maxTurnCalls:
+			_, stop = d.record("write_file", []byte(fmt.Sprintf(`{"path":"f%d.go"}`, i)), false, true)
+		default:
+			_, stop = d.record("grep", []byte(fmt.Sprintf(`{"pattern":"p%d"}`, i)), false, false)
+		}
+		if i < 2*maxTurnCalls && stop {
+			t.Fatalf("stopped early at %d: %s", i, d.reason)
+		}
+		if i == 2*maxTurnCalls && (!stop || !strings.Contains(d.reason, "no progress")) {
+			t.Fatalf("stop=%v reason=%q", stop, d.reason)
+		}
+	}
+}
+
+// Mostly failing edits are not progress even though some succeed.
+func TestLoopDetectorFailingWindowIsNotProgress(t *testing.T) {
+	var d loopDetector
+	d.reset()
+	var stop bool
+	for i := 1; i <= maxTurnCalls; i++ {
+		fail := i%2 == 0
+		_, stop = d.record("edit_file", []byte(fmt.Sprintf(`{"path":"f%d.go"}`, i)), fail, true)
+	}
+	if !stop || !strings.Contains(d.reason, "no progress") {
 		t.Fatalf("stop=%v reason=%q", stop, d.reason)
 	}
 }

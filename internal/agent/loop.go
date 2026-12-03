@@ -34,9 +34,17 @@ const (
 	// get an advisory note. Distinct windows never justify a hard stop.
 	thrashWindow  = 15
 	thrashNudgeAt = 5
-	// maxTurnCalls is the most tool calls one turn may make. Past this a
-	// turn is not working, it is running.
-	maxTurnCalls = 100
+	// maxTurnCalls is how many tool calls one turn may make before the
+	// harness asks whether it is still progressing. Each further window
+	// of that many calls is allowed only if the last one showed progress;
+	// maxTurnCallsCeiling stops a runaway however well it looks.
+	maxTurnCalls        = 100
+	maxTurnCallsCeiling = 400
+	// A window shows progress when at least progressMinScore of its
+	// calls changed something (a successful edit or write, or a bash
+	// call that passed right after one failed) and no more than a third
+	// of them failed.
+	progressMinScore = 10
 	// sameTextNudgeAt identical assistant messages in a turn say so,
 	// sameTextStopAt end it. Shorter texts are acknowledgements, not an
 	// answer being repeated.
@@ -59,6 +67,8 @@ type loopDetector struct {
 	texts map[string]int
 	// total is every tool call this turn, however varied.
 	total int
+	// checkAt is the call count at which the next progress check runs.
+	checkAt int
 	// seq is the turn's calls as coarse signatures (tool, subject,
 	// failed) for cycle detection; reason says why the turn stopped.
 	seq    []signature
@@ -80,7 +90,7 @@ type signature struct {
 
 func (d *loopDetector) reset() {
 	d.calls, d.fails, d.texts = map[string]int{}, map[string]int{}, map[string]int{}
-	d.seq, d.reason, d.total = nil, "", 0
+	d.seq, d.reason, d.total, d.checkAt = nil, "", 0, maxTurnCalls
 }
 
 func newSignature(name string, input []byte, isErr, changed bool) signature {
@@ -101,6 +111,39 @@ func newSignature(name string, input []byte, isErr, changed bool) signature {
 		key += "\x00" + canonical(input)
 	}
 	return signature{key: key, label: label, name: name, subject: subject, failed: isErr, changed: changed}
+}
+
+// turnCapReason decides, at a window boundary, whether the turn may go
+// on. It returns the stop reason, or "" to extend the turn by another
+// window. A turn that is editing files and getting checks to pass is
+// working however long it takes; one that mostly reads, fails or repeats
+// is running. The ceiling holds either way.
+func (d *loopDetector) turnCapReason() string {
+	if d.total >= maxTurnCallsCeiling {
+		return fmt.Sprintf("the turn reached the limit of %d tool calls", maxTurnCallsCeiling)
+	}
+	win := d.seq[max(0, len(d.seq)-maxTurnCalls):]
+	score, errs := 0, 0
+	// failedCheck is true while the latest bash call in the window failed.
+	failedCheck := false
+	for _, s := range win {
+		if s.failed {
+			errs++
+		}
+		if s.changed {
+			score++
+		}
+		if s.name == "bash" {
+			if !s.failed && failedCheck {
+				score++
+			}
+			failedCheck = s.failed
+		}
+	}
+	if score >= progressMinScore && errs*3 <= len(win) {
+		return ""
+	}
+	return fmt.Sprintf("the turn made %d tool calls and the last %d showed no progress (%d changes, %d failures)", d.total, len(win), score, errs)
 }
 
 // cycle reports the shortest period (2..maxCycle) the turn's recent
@@ -242,9 +285,12 @@ func (d *loopDetector) record(name string, input []byte, isErr, mutating bool) (
 	}
 	d.seq = append(d.seq, newSignature(name, input, isErr, mutating && !isErr))
 	d.total++
-	if d.total >= maxTurnCalls {
-		d.reason = fmt.Sprintf("the turn made %d tool calls without finishing", d.total)
-		return "", true
+	if d.total >= d.checkAt {
+		if reason := d.turnCapReason(); reason != "" {
+			d.reason = reason
+			return "", true
+		}
+		d.checkAt += maxTurnCalls
 	}
 	if period, reps := d.cycle(); period > 0 {
 		switch {
