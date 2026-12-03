@@ -210,6 +210,20 @@ var litellmPrefix = map[string]string{
 	"dashscope-coding": "dashscope",
 }
 
+// litellmPrefixFor is the LiteLLM prefix for a provider's models: the
+// table entry above, else a preset's own name (the table files Alibaba's
+// models under "dashscope/", OpenRouter's under "openrouter/"). A custom
+// provider has no known prefix, so it is never matched to a company's rate.
+func litellmPrefixFor(provider string) string {
+	if p := litellmPrefix[provider]; p != "" {
+		return p
+	}
+	if _, ok := FindPreset(provider); ok {
+		return provider
+	}
+	return ""
+}
+
 // Presets lists the known backends in menu order.
 var Presets = []Preset{
 	{"anthropic", "Anthropic", "anthropic", "", false},

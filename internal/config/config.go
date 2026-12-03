@@ -692,20 +692,26 @@ func (c *Config) PriceFor(model string) *llm.Price {
 		if m := c.MetaFor(model); m.Price != nil && !zeroPrice(m.Price) {
 			return m.Price
 		}
+		provider, routed := c.RouteFor(model)
 		if c.RatesTable != nil {
 			// Try the model under the provider's own LiteLLM prefix before the
 			// bare name: the bare name "glm-5.3" is not in the table, but the
 			// same model served by Z.ai is "zai/glm-5.3". Only the provider
 			// that serves the model is tried, so a bare name is never matched
 			// to another company's rate.
-			if provider, ok := c.RouteFor(model); ok {
-				if prefix := litellmPrefix[provider]; prefix != "" {
+			if routed {
+				if prefix := litellmPrefixFor(provider); prefix != "" {
 					if p := c.RatesTable.PriceFor(prefix + "/" + model); p != nil {
 						return p
 					}
 				}
 			}
-			return c.RatesTable.PriceFor(model)
+			if p := c.RatesTable.PriceFor(model); p != nil {
+				return p
+			}
+		}
+		if routed {
+			return builtinPriceFor(provider, model)
 		}
 		return nil
 	}
