@@ -50,11 +50,14 @@ func (l StreamLimits) Resolve() StreamLimits {
 type idleCapKey struct{}
 
 // WithStreamIdle tightens the idle bound of every streamed call made under
-// ctx to d, whatever the provider was configured with. It only ever
-// shortens: a longer d, or a zero or negative one, changes nothing, and a
-// provider whose idle bound the user disabled stays disabled. A subagent
-// that only reads is cheap to resend, so it is not worth waiting out a
-// stall the main agent might.
+// ctx to d, whatever the provider was configured with, once the call has
+// produced its first byte. Before that the provider's own bound holds: a
+// model that thinks silently before it says anything is not stalled, and
+// cutting it at d threw away a long, cheap-looking wait that was working.
+// It only ever shortens: a longer d, or a zero or negative one, changes
+// nothing, and a provider whose idle bound the user disabled stays
+// disabled. A subagent that only reads is cheap to resend, so it is not
+// worth waiting out a stall the main agent might.
 func WithStreamIdle(ctx context.Context, d time.Duration) context.Context {
 	if d <= 0 {
 		return ctx
@@ -93,6 +96,10 @@ type Watchdog struct {
 	mu    sync.Mutex
 	last  time.Time
 	fired error
+	// ticked is set by the first Tick; capIdle (from WithStreamIdle)
+	// replaces the idle bound only from then on.
+	ticked  bool
+	capIdle time.Duration
 }
 
 // Watch derives a context cancelled when either bound is exceeded. Call
@@ -111,11 +118,12 @@ func Watch(ctx context.Context, lim StreamLimits) (context.Context, *Watchdog) {
 // multiplied it by the retry count.
 func WatchSince(ctx context.Context, lim StreamLimits, start time.Time) (context.Context, *Watchdog) {
 	lim = lim.Resolve()
-	if d, ok := ctx.Value(idleCapKey{}).(time.Duration); ok && lim.Idle > 0 && d < lim.Idle {
-		lim.Idle = d
-	}
+	ctx0 := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	w := &Watchdog{cancel: cancel, done: make(chan struct{}), last: time.Now()}
+	if d, ok := ctx0.Value(idleCapKey{}).(time.Duration); ok && lim.Idle > 0 && d < lim.Idle {
+		w.capIdle = d
+	}
 	if lim.Idle <= 0 && lim.Max <= 0 {
 		return ctx, w
 	}
@@ -136,8 +144,14 @@ func (w *Watchdog) expired(start, now time.Time, lim StreamLimits) bool {
 	case w.fired != nil:
 	case lim.Max > 0 && now.Sub(start) >= lim.Max:
 		w.fired = &StreamStalled{Limit: lim.Max, Lifetime: true}
-	case lim.Idle > 0 && now.Sub(w.last) >= lim.Idle:
-		w.fired = &StreamStalled{Limit: lim.Idle}
+	default:
+		idle := lim.Idle
+		if w.ticked && w.capIdle > 0 && w.capIdle < idle {
+			idle = w.capIdle
+		}
+		if idle > 0 && now.Sub(w.last) >= idle {
+			w.fired = &StreamStalled{Limit: idle}
+		}
 	}
 	return w.fired != nil
 }
@@ -150,6 +164,9 @@ func (w *Watchdog) watch(start time.Time, lim StreamLimits) {
 		return
 	}
 	every := lim.Idle
+	if w.capIdle > 0 && w.capIdle < every {
+		every = w.capIdle
+	}
 	if lim.Max > 0 && (every <= 0 || lim.Max < every) {
 		every = lim.Max
 	}
@@ -183,6 +200,7 @@ func (w *Watchdog) Tick() {
 	}
 	w.mu.Lock()
 	w.last = time.Now()
+	w.ticked = true
 	w.mu.Unlock()
 }
 
