@@ -247,6 +247,7 @@ func (m *model) refresh(resized bool) {
 		// (spinner ticks with no running tool, key presses, timers).
 		m.viewport.SetContent(content)
 		m.lastContent = content
+		m.findScan()
 	}
 	if m.pinned {
 		m.viewport.GotoBottom()

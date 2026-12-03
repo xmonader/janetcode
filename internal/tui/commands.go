@@ -893,18 +893,6 @@ func (m *model) cmdUndo(text string, fields []string) (tea.Cmd, bool) {
 	return nil, false
 }
 
-func (m *model) cmdFind(text string, fields []string) (tea.Cmd, bool) {
-	q := strings.TrimSpace(strings.TrimPrefix(text, fields[0]))
-	if q == "" {
-		q = m.finder.query
-	}
-	if q == "" {
-		m.transcript.errorf("usage: /find <text>")
-		return nil, false
-	}
-	return m.find(q), true
-}
-
 func (m *model) cmdResume(text string, fields []string) (tea.Cmd, bool) {
 	if len(fields) < 2 {
 		return m.openSessionPicker(), true

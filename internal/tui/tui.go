@@ -135,7 +135,8 @@ type model struct {
 	comp           completionState          // highlight in the completion menu
 	skills         skillRowCache            // the menu's skill rows, as last read from disk
 	goal           goalCache                // the status line's goal note, as last folded from the log
-	finder         findState                // the last /find, so a repeat advances
+	fbar           *findBar                 // the find bar while it is open (ctrl+f, /find)
+	findLast       string                   // the last query found, for a bare /find
 	picker         *picker                  // open searchable list
 	lastEsc        time.Time                // an esc on an idle, empty prompt: a second soon after opens /checkpoints
 	connect        *connect                 // open provider/model dialog

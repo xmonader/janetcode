@@ -48,6 +48,9 @@ const (
 	// modeSearch is the reverse history search (ctrl+r): typed text is
 	// the query, and the match is shown in the composer.
 	modeSearch
+	// modeFind is the find bar over the transcript (ctrl+f, /find):
+	// typed text is the query, and the keys step through the matches.
+	modeFind
 )
 
 func (k uiMode) String() string {
@@ -72,6 +75,8 @@ func (k uiMode) String() string {
 		return "deny"
 	case modeSearch:
 		return "search"
+	case modeFind:
+		return "find"
 	}
 	return "unknown"
 }
@@ -103,6 +108,8 @@ func (m *model) mode() uiMode {
 		return modeApprove
 	case m.hsearch != nil:
 		return modeSearch
+	case m.fbar != nil:
+		return modeFind
 	}
 	return modePrompt
 }

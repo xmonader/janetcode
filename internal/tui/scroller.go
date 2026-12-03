@@ -29,6 +29,9 @@ type scroller struct {
 	// the hyperlinks go on here (see links.go), after the text has been
 	// measured and wrapped, so nothing that counts columns ever sees them.
 	decorate func(i int, line string) string
+	// paint, when set, redraws a line in view: the find bar's highlights
+	// (see find.go). Only the lines on screen go through it.
+	paint func(i int, line string) string
 }
 
 func newScroller(width, height int) scroller {
@@ -125,9 +128,14 @@ func (s scroller) View() string {
 	top := min(max(s.YOffset, 0), len(s.lines))
 	bottom := min(max(top+s.Height, top), len(s.lines))
 	shown := s.lines[top:bottom]
-	if s.sel.on || s.decorate != nil {
+	if s.sel.on || s.decorate != nil || s.paint != nil {
 		shown = append([]string(nil), shown...)
 		for i := range shown {
+			// Find's highlight first, the selection over it, and the
+			// links last: they wrap the visible text as it will be drawn.
+			if s.paint != nil {
+				shown[i] = s.paint(top+i, shown[i])
+			}
 			if s.sel.on {
 				shown[i] = s.highlight(top+i, shown[i])
 			}

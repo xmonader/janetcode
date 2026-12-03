@@ -342,6 +342,8 @@ func (m *model) statusView() string {
 		left = m.styles.warn.Render("● approval needed")
 	case m.hsearch != nil:
 		left = m.styles.key.Render(m.searchStatus())
+	case m.fbar != nil:
+		left = m.styles.key.Render(m.findStatus())
 	case m.turn.running && m.tight():
 		left = m.spinner.View() + " " + m.styles.dim.Render(m.turn.phaseText())
 	case m.turn.running:

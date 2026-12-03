@@ -156,6 +156,7 @@ var modeKeys = map[uiMode]keyAction{
 	modeDeny:    (*model).handleDenyKey,
 	modeApprove: (*model).handlePendingKey,
 	modeSearch:  (*model).handleSearchKey,
+	modeFind:    (*model).handleFindKey,
 }
 
 // chipPaste turns a file dropped into the prompt into one chip. It is
