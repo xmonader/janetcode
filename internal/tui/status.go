@@ -130,7 +130,14 @@ func (m *model) footerNotice() string {
 	room := m.width - 4
 	switch {
 	case m.mode() == modeDeny:
-		return "  " + m.styles.warn.Bold(true).Render("denied "+m.pending.call.Name) + m.styles.dim.Render(" · tell the model why (optional) · enter sends · esc skips")
+		// The keys are the part that must survive a narrow window: a
+		// clipped "enter s" left the user not knowing esc skips the reason.
+		head := "  " + m.styles.warn.Bold(true).Render("denied "+m.pending.call.Name)
+		tail := " · tell the model why (optional) · enter sends · esc skips"
+		if lipgloss.Width(head)+lipgloss.Width(tail) > m.width-1 {
+			tail = " · why? enter sends · esc skips"
+		}
+		return fitLine(head+m.styles.dim.Render(tail), m.width-1)
 	case m.pending != nil:
 		return m.permissionNotice()
 	case len(m.turn.steering) > 0 && len(m.turn.queued) > 0:

@@ -558,3 +558,32 @@ func TestCancellingAtAPromptDoesNotPutUpTheNext(t *testing.T) {
 		t.Fatalf("after cancelling, the prompt up is %+v, want the one outside the turn", h.m.pending)
 	}
 }
+
+// The denial-reason hint ends with the key that skips the reason. In a
+// 60-column window it used to be clipped mid-word ("enter s"), so the
+// user could not tell that esc denies without typing anything.
+func TestDenyReasonHintFitsNarrowWindow(t *testing.T) {
+	h := newHarness(t,
+		&llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockToolUse, ID: "w1", Name: "write_file", Input: json.RawMessage(`{"path":"n.txt","content":"x\n"}`)}}}, StopReason: llm.StopToolUse},
+		&llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "ok"), StopReason: llm.StopEndTurn},
+	)
+	h.update(tea.WindowSizeMsg{Width: 60, Height: 30})
+	h.keys("make n.txt")
+	h.enter()
+	h.pump(func() bool { return h.m.pending != nil })
+	h.keys("n")
+	if !h.m.denying {
+		t.Fatal("n should open the reason prompt")
+	}
+	v := plain(h.m.View())
+	if !strings.Contains(v, "esc skips") || !strings.Contains(v, "enter sends") {
+		t.Fatalf("hint clipped at 60 columns:\n%s", v)
+	}
+	for _, l := range strings.Split(v, "\n") {
+		if w := lipgloss.Width(l); w > 60 {
+			t.Fatalf("line is %d wide: %q", w, l)
+		}
+	}
+	h.enter() // deny with no reason so the turn ends before cleanup
+	h.pump(func() bool { return !h.m.turn.running })
+}
