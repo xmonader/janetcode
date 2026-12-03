@@ -46,8 +46,8 @@ const (
 	// defaultReasoningCeiling is the most reasoning one call may stream
 	// when Agent.ReasoningCeiling is zero. It is a backstop for a loop
 	// the window cannot see, so it sits well above the longest genuine
-	// block seen (65k characters).
-	defaultReasoningCeiling = 100_000
+	// block seen (65k characters) with room for high-effort runs.
+	defaultReasoningCeiling = 250_000
 )
 
 // errThinkRepeat and errThinkCeiling are the causes a call is cancelled

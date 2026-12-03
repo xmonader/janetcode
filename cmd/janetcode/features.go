@@ -239,7 +239,7 @@ var configWhen = map[string][2]string{
 	"spend":                        {"persistent daily and monthly USD caps across every run (spend.daily_usd, spend.monthly_usd; 0 is off); a model call is refused, and -p exits 55, once a cap is reached", "many short sessions, scripts or background jobs add up to more than you meant to spend in a day or month, which --max-cost, being per run, cannot bound"},
 	"ask_timeout":                  {"how long a question from the model waits for your answer in an interactive turn before the turn goes on with the model's recommended choice: 90s, 5m, 0, or forever (the default); a late answer still reaches the model", "you sometimes walk away mid-turn and would rather it carry on with a sensible default than wait for you"},
 	"ask_timeout_unattended":       {"the same wait for a turn nobody is necessarily watching (a --bg run, a goal round, a /loop firing); default 2m, 0 goes on at once", "an unattended run should not stall on a question, or should give you longer to answer it from your phone"},
-	"reasoning_ceiling_chars":      {"cut a reply whose reasoning streams past this many characters and retry it once (0 = 100000, negative = off)", "a model whose reasoning runs on for minutes without repeating itself; repetition is cut sooner on its own"},
+	"reasoning_ceiling_chars":      {"cut a reply whose reasoning streams past this many characters and retry it once (0 = 250000, negative = off)", "a model whose reasoning runs on for minutes without repeating itself; repetition is cut sooner on its own"},
 }
 
 // harnessFeatures are the things janetcode does without being asked.

@@ -1944,7 +1944,7 @@ stays above 35%). The reply is dropped from the history and off the screen,
 and the step is retried once with a note asking for a concise answer, at
 the lowest effort tier where the provider takes one without re-billing its
 cache. A second runaway in the same turn ends it: "the model's reasoning
-kept repeating itself". `reasoning_ceiling_chars` (default 100000,
+kept repeating itself". `reasoning_ceiling_chars` (default 250000,
 negative for none) is a backstop that cuts any reply reasoning past that
 many characters the same way. `JANETCODE_OFF=thinkloop` turns the
 repetition check off; the ceiling stays.
