@@ -365,7 +365,12 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		case isClosed(idleFired):
 			return textfmt.Truncate(result + "\n" + idleMessage(in.Command)), nil
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
-			return textfmt.Truncate(result + fmt.Sprintf("\n[command timed out after %s and was killed]", timeout)), nil
+			msg := textfmt.Truncate(result + fmt.Sprintf("\n[command timed out after %s and was killed]", timeout))
+			// Added after truncation so a noisy server cannot cut it off.
+			if hint := serverTimeoutHint(in.Command, result, t.Jobs != nil); hint != "" {
+				msg += "\n" + hint
+			}
+			return msg, nil
 		case errors.Is(ctx.Err(), context.Canceled):
 			return "", ctx.Err()
 		case errors.As(err, &ee):
