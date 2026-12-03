@@ -71,6 +71,10 @@ type turnMonitor struct {
 	// closing message at a limit is a findings report for the parent,
 	// not an offer to the user to say "continue".
 	forSubagent bool
+	// closedAt is len(Messages) right after a closing reply was stored, so
+	// a reader can tell a summary written on purpose from whatever text
+	// the history happens to end on. Any later message makes it stale.
+	closedAt int
 
 	// Predictor, when set, scores the running turn from its trajectory
 	// features (see Trajectory) and warns the model once per turn when

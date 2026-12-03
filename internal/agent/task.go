@@ -816,6 +816,10 @@ func partialLabel(err error) (label string, ok bool) {
 		return "stopped at the tool-call limit", true
 	case errors.Is(err, llm.ErrStreamWatchdog):
 		return "stopped because the model stream stalled (" + err.Error() + ")", true
+	case errors.Is(err, ErrStuck):
+		// Covers ErrReasoningLoop too. No closing call is made for it: a
+		// model that was looping would likely loop again.
+		return "stopped because it was going in circles (" + err.Error() + ")", true
 	}
 	return "", false
 }
@@ -825,13 +829,14 @@ const maxPartialFiles = 30
 
 // partialFindings is the tool result for a subagent that was stopped. When
 // the closing summary call succeeded it is the child's last message and
-// is returned as is; otherwise (the call failed, or the stop was a stall,
-// where another call is unlikely to fare better) the child's own last
-// assistant texts and the files it looked at stand in for it.
+// is returned as is; otherwise (the call failed, or the stop was a stall
+// or a loop, where another call is unlikely to fare better) the child's
+// own last assistant texts and the files it looked at stand in for it.
+// Text the history merely ends on is never passed off as that summary.
 func partialFindings(child *Agent, label string, cause error) string {
 	head := "Subagent " + label + "; partial findings:\n\n"
 	msgs := child.Messages
-	if n := len(msgs); n > 0 && msgs[n-1].Role == llm.RoleAssistant && strings.TrimSpace(msgs[n-1].Text()) != "" && !errors.Is(cause, llm.ErrStreamWatchdog) {
+	if n := len(msgs); n > 0 && msgs[n-1].Role == llm.RoleAssistant && strings.TrimSpace(msgs[n-1].Text()) != "" && child.closedAt == len(msgs) {
 		return head + strings.TrimSpace(msgs[n-1].Text())
 	}
 	var b strings.Builder

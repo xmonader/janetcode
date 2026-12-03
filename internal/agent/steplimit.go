@@ -190,6 +190,7 @@ func (a *Agent) appendClosing(reply string, emit func(Event)) {
 	msg := llm.TextMessage(llm.RoleAssistant, reply)
 	a.appendMessage(msg)
 	a.integ.lastLen = len(a.Messages)
+	a.closedAt = len(a.Messages)
 	a.logEvent(session.Event{Type: session.TypeAssistant, Turn: a.turnN, Step: a.stepN, Surface: true, Message: &msg})
 	emit(Event{Kind: EvText, Text: reply})
 	emit(Event{Kind: EvTextBlockDone})
