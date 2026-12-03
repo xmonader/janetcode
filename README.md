@@ -25,7 +25,7 @@ From source (Go 1.25+):
 ```sh
 git clone https://github.com/xmonader/janetcode
 cd janetcode
-make install        # puts janetcode on your $GOPATH/bin
+make install        # builds and installs to ~/.local/bin/janetcode (BINDIR=... overrides)
 ```
 
 Tagged releases after v0.2.0 also publish prebuilt binaries for Linux,

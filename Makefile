@@ -2,6 +2,8 @@ BIN := janetcode
 PKG := ./...
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
+# Where make install puts the binary; the same place install.sh uses.
+BINDIR ?= $(HOME)/.local/bin
 
 .PHONY: build install test race lint check clean dist run eval eval-baseline eval-train cross harness-bench harness-bench-large \
 	md-test ui-a11y build-treesitter test-treesitter ui-test ui-firstrun ui-turn ui-smoke ui-visual ui-shot vscode-test action-test \
@@ -10,8 +12,10 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/$(BIN) ./cmd/$(BIN)
 
-install:
-	go install -ldflags "$(LDFLAGS)" ./cmd/$(BIN)
+install: build
+	@mkdir -p "$(BINDIR)"
+	install -m 755 bin/$(BIN) "$(BINDIR)/$(BIN)"
+	@echo "installed $(BINDIR)/$(BIN)"
 
 test:
 	go test $(PKG)
