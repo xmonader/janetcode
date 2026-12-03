@@ -82,7 +82,7 @@ func (a *Agent) chargeSpend(model string, resp *llm.Response) {
 	if a.Spend == nil || resp == nil {
 		return
 	}
-	cost, ok := resp.Usage.Cost(a.PriceOf(model))
+	cost, ok := resp.Usage.CallCost(a.PriceOf(model))
 	if !ok {
 		return
 	}
@@ -131,7 +131,7 @@ func (a *Agent) streamAccounted(ctx context.Context, p llm.Provider, req llm.Req
 		}
 	})
 	usage := streamedUsage(req, resp, err, produced, out.String(), thinking.String())
-	if cost, ok := usage.Cost(a.PriceOf(req.Model)); ok {
+	if cost, ok := usage.CallCost(a.PriceOf(req.Model)); ok {
 		b.mu.Lock()
 		b.spent += cost
 		b.known = true

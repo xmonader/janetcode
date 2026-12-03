@@ -20,6 +20,25 @@ type ModelUsage struct {
 	Model string
 	Calls int
 	Usage llm.Usage
+	// TierUSD is the list-price cost of the calls priced by prompt-size
+	// tier, summed call by call (TierCalls of them). A tier is chosen by
+	// one call's prompt, so the totals in Usage cannot be priced after the
+	// fact: a 300k-token call and three 100k-token calls total the same
+	// tokens and cost different amounts.
+	TierUSD   float64
+	TierCalls int
+}
+
+// Cost is the model's spend: the provider's figure when it reported one,
+// else the estimate from p. A tiered price is applied call by call from
+// what was recorded as the calls arrived; only if some calls predate a
+// price being known does it fall back to pricing the total at p's first
+// tier.
+func (r ModelUsage) Cost(p *llm.Price) (usd float64, ok bool) {
+	if r.Usage.CostUSD <= 0 && p != nil && len(p.Tiers) > 0 && r.Calls > 0 && r.TierCalls == r.Calls {
+		return r.TierUSD, true
+	}
+	return r.Usage.Cost(p)
 }
 
 // noteModel attributes one call to the model that served it. Called with
@@ -42,6 +61,14 @@ func (a *Agent) noteModel(model string, u llm.Usage) {
 	}
 	m.Calls++
 	m.Usage.Add(u)
+	if u.CostUSD <= 0 {
+		if p := a.PriceOf(model); p != nil && len(p.Tiers) > 0 {
+			if c, ok := u.CallCost(p); ok {
+				m.TierUSD += c
+				m.TierCalls++
+			}
+		}
+	}
 }
 
 // UsageByModel is what each model spent this session, busiest first.
@@ -120,7 +147,7 @@ func (a *Agent) SessionCost() (usd float64, source string, unpriced []string, kn
 		}
 	}
 	for _, r := range rows {
-		c, ok := r.Usage.Cost(a.PriceOf(r.Model))
+		c, ok := r.Cost(a.PriceOf(r.Model))
 		if !ok {
 			unpriced = append(unpriced, r.Model)
 			continue
@@ -203,7 +230,7 @@ func FormatUsageByModel(rows []ModelUsage, price func(string) *llm.Price) string
 		if price != nil {
 			p = price(r.Model)
 		}
-		if usd, ok := r.Usage.Cost(p); ok {
+		if usd, ok := r.Cost(p); ok {
 			sb.WriteString(" · " + llm.FormatUSDPrecise(usd))
 			if r.Usage.CostSource(p) != "reported" {
 				sb.WriteString(" est.")
