@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -496,6 +497,44 @@ func TestLocalServerNeedsNoKey(t *testing.T) {
 	}
 	if _, err := New(Config{BaseURL: "https://api.example.com/v1"}); err != llm.ErrNoAPIKey {
 		t.Fatalf("remote without key: err = %v", err)
+	}
+}
+
+// A listing larger than the error-body cap still parses in full: the
+// ai02 broker's 524 models are ~1.0 MB, and reading that through
+// MaxErrorBodyRead cut the JSON mid-string, so every listing failed.
+func TestListModelsBeyondErrorBodyCap(t *testing.T) {
+	const n = 600
+	pad := strings.Repeat("x", 1900)
+	var b strings.Builder
+	b.WriteString(`{"data":[`)
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"id":"model-%03d","name":"%s"}`, i, pad)
+	}
+	b.WriteString(`]}`)
+	if b.Len() <= llm.MaxErrorBodyRead {
+		t.Fatalf("listing is %d bytes; this test needs more than %d", b.Len(), llm.MaxErrorBodyRead)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, b.String())
+	}))
+	defer srv.Close()
+	p, err := New(Config{BaseURL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	models, err := p.ListModels(context.Background())
+	if err != nil {
+		t.Fatalf("ListModels: %v", err)
+	}
+	if len(models) != n {
+		t.Fatalf("models = %d, want %d", len(models), n)
+	}
+	if first, last := models[0].ID, models[n-1].ID; first != "model-000" || last != "model-599" {
+		t.Fatalf("first/last = %q/%q", first, last)
 	}
 }
 

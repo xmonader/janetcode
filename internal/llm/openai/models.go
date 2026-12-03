@@ -42,6 +42,13 @@ func (p *Provider) checkKey(ctx context.Context) error {
 	return nil
 }
 
+// maxModelsBodyRead bounds a successful model listing. Brokers and
+// aggregators can list hundreds of models: the ai02 broker's 524 entries
+// are ~1.0 MB, so the error-body cap (1 MiB) cut the JSON mid-string and
+// every listing failed to parse. Failed responses still read no more
+// than MaxErrorBodyRead.
+const maxModelsBodyRead = 16 << 20
+
 // ListModels implements llm.ModelLister via GET /models.
 func (p *Provider) ListModels(ctx context.Context) ([]llm.ModelInfo, error) {
 	if err := p.checkKey(ctx); err != nil {
@@ -59,7 +66,11 @@ func (p *Provider) ListModels(ctx context.Context) ([]llm.ModelInfo, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, llm.MaxErrorBodyRead))
+	limit := int64(llm.MaxErrorBodyRead)
+	if resp.StatusCode/100 == 2 {
+		limit = maxModelsBodyRead
+	}
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if resp.StatusCode/100 != 2 {
 		msg := llm.SafeErrorMessage(resp.StatusCode, strings.TrimSpace(string(raw)))
 		if msg == "" {
