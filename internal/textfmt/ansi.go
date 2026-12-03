@@ -20,7 +20,16 @@ import (
 // dropped and the remainder emitted as inert text, so splitting a stream
 // anywhere cannot join two halves into a live sequence — the classic way
 // a per-chunk stripper is defeated.
-func StripUnsafeANSI(s string) string {
+func StripUnsafeANSI(s string) string { return StripUnsafeANSIKeeping(s, nil) }
+
+// StripUnsafeANSIKeeping is StripUnsafeANSI with one door left open:
+// keep is asked about every complete sequence that would be dropped, and
+// the sequence stays when it says yes. The TUI uses it to let through the
+// hyperlinks it wrote itself, which it can recognise and the model's text
+// cannot forge, while every other sequence is still removed. keep sees
+// the whole sequence, introducer and terminator included; a malformed or
+// unterminated one never reaches it.
+func StripUnsafeANSIKeeping(s string, keep func(seq string) bool) string {
 	if !mayCarryEscape(s) {
 		return s
 	}
@@ -45,7 +54,7 @@ func StripUnsafeANSI(s string) string {
 			i += size
 			continue
 		}
-		n, keep, ok := escapeAt(s[i:])
+		n, safe, ok := escapeAt(s[i:])
 		if !ok {
 			_, size := utf8.DecodeRuneInString(s[i:])
 			i += size
@@ -61,7 +70,7 @@ func StripUnsafeANSI(s string) string {
 			start = i
 			continue
 		}
-		if keep {
+		if safe || (keep != nil && keep(s[i:i+n])) {
 			b.WriteString(s[i : i+n])
 		}
 		i += n

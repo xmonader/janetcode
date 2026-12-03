@@ -23,6 +23,34 @@ func TestStripUnsafeANSIDropsOSC(t *testing.T) {
 	}
 }
 
+// The keep hook sees only complete sequences and only the ones that would
+// be dropped: what it accepts survives, everything else still goes, and a
+// broken sequence never reaches it.
+func TestStripUnsafeANSIKeeping(t *testing.T) {
+	ours := "\x1b]8;id=ours;https://go.dev\x1b\\"
+	var asked []string
+	keep := func(seq string) bool {
+		asked = append(asked, seq)
+		return seq == ours
+	}
+	in := "\x1b[31m" + ours + "go\x1b]8;;http://evil.example\x1b\\x\x1b]52;c;aGk=\x07"
+	if got, want := StripUnsafeANSIKeeping(in, keep), "\x1b[31m"+ours+"gox"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if len(asked) != 3 {
+		t.Fatalf("keep asked about %q; SGR is kept without asking", asked)
+	}
+	// Unterminated: the hook is not asked, the introducer is dropped.
+	asked = nil
+	if got := StripUnsafeANSIKeeping(ours[:len(ours)-2]+"tail", keep); strings.Contains(got, "\x1b") || len(asked) != 0 {
+		t.Fatalf("got %q, asked %q", got, asked)
+	}
+	// nil is StripUnsafeANSI.
+	if got := StripUnsafeANSIKeeping(in, nil); got != StripUnsafeANSI(in) {
+		t.Fatalf("nil keep: %q", got)
+	}
+}
+
 func TestStripUnsafeANSIDropsNonSGRCSIKeepsSGR(t *testing.T) {
 	// Colours survive, so cargo/jest output stays coloured.
 	sgr := "a\x1b[31mred\x1b[0mb\x1b[1;32mgreen\x1b[0m"
