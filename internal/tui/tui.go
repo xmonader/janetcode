@@ -64,6 +64,8 @@ type model struct {
 	drag drag
 	// click counts presses toward a double or triple click.
 	click clicks
+	// barDrag is a grab of the transcript's scrollbar thumb (see scrollbar.go).
+	barDrag barDrag
 	// ctrlHeld is a ctrl+click in progress: the release that ends it is
 	// swallowed too, so it can neither fold an entry nor end a selection
 	// (see mouse_open.go).

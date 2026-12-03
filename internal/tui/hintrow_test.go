@@ -501,7 +501,9 @@ func TestUndoingAMixedTurnOffersUndoAbout(t *testing.T) {
 	runPrompt(h, "make two files")
 	h.keys("/undo")
 	h.enter()
-	v := flat(h.m.View())
+	// The gutter and the scrollbar draw a bar on every row; a phrase that
+	// wraps has one between its words.
+	v := strings.Join(strings.Fields(strings.ReplaceAll(plain(h.m.View()), "┃", " ")), " ")
 	if !strings.Contains(v, "↶") {
 		t.Fatalf("undo did not run:\n%s", v)
 	}

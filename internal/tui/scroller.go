@@ -32,6 +32,10 @@ type scroller struct {
 	// paint, when set, redraws a line in view: the find bar's highlights
 	// (see find.go). Only the lines on screen go through it.
 	paint func(i int, line string) string
+	// barOn reserves the last column for a scrollbar (see scrollbar.go);
+	// the content is then wrapped to Width-1 by whoever set it.
+	barOn              bool
+	barThumb, barTrack string
 }
 
 func newScroller(width, height int) scroller {
@@ -144,10 +148,27 @@ func (s scroller) View() string {
 			}
 		}
 	}
-	return lipgloss.NewStyle().
-		Width(s.Width).
+	w := s.Width
+	if s.barOn {
+		w--
+	}
+	body := lipgloss.NewStyle().
+		Width(w).
 		Height(s.Height).
 		MaxHeight(s.Height).
-		MaxWidth(s.Width).
+		MaxWidth(w).
 		Render(strings.Join(shown, "\n"))
+	if !s.barOn {
+		return body
+	}
+	rows := strings.Split(body, "\n")
+	top, size := s.thumb()
+	for i := range rows {
+		if i >= top && i < top+size {
+			rows[i] += s.barThumb
+		} else {
+			rows[i] += s.barTrack
+		}
+	}
+	return strings.Join(rows, "\n")
 }

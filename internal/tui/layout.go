@@ -228,9 +228,9 @@ func (m *model) refresh(resized bool) {
 		m.planH = h
 		m.layout()
 	}
-	content := m.transcript.render(renderOpts{
+	ro := renderOpts{
 		cwd:       m.opts.Cwd,
-		width:     m.width,
+		width:     m.width - m.viewport.barCols(),
 		gutter:    m.gutter(),
 		pending:   m.pending,
 		spinner:   m.spinner.View(),
@@ -241,7 +241,16 @@ func (m *model) refresh(resized bool) {
 		renderer:  m.toolRenderer,
 		tight:     m.tight(),
 		noMermaid: m.opts.Agent != nil && m.opts.Agent.Off["mermaid"],
-	})
+	}
+	content := m.transcript.render(ro)
+	// The scrollbar takes a column only while the text overflows, so a
+	// short transcript is drawn exactly as it always was. Showing it
+	// narrows the wrap, which only adds lines, so it cannot flip back.
+	if want := m.barWanted(strings.Count(content, "\n") + 1); want != m.viewport.barOn {
+		m.setBar(want)
+		ro.width = m.width - m.viewport.barCols()
+		content = m.transcript.render(ro)
+	}
 	if content != m.lastContent || resized {
 		// SetContent re-parses every line; skip it when nothing changed
 		// (spinner ticks with no running tool, key presses, timers).
