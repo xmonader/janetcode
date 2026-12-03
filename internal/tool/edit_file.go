@@ -292,6 +292,9 @@ func countOverlapping(s, sub string) int {
 // old_string alone, with no line numbers or anchors that a change on disk
 // could have shifted.
 func textOnly(input json.RawMessage) bool {
+	if wholeFileForm(input) {
+		return true // guarded by a hash of the text it replaces
+	}
 	var in struct {
 		Old        string    `json:"old_string"`
 		From       int       `json:"from_line"`
@@ -335,6 +338,9 @@ func (t EditFile) checkSeen(ctx context.Context, input json.RawMessage) error {
 }
 
 func (t EditFile) plan(ctx context.Context, input json.RawMessage) (*editPlan, error) {
+	if wholeFileForm(input) {
+		return t.planWhole(ctx, input)
+	}
 	input = repairEdits(input)
 	var in struct {
 		Path       string    `json:"path"`
@@ -682,6 +688,9 @@ func (t EditFile) Run(ctx context.Context, input json.RawMessage) (string, error
 			return "", NoChange(err)
 		}
 		stale = "[" + pr.Path + " had changed on disk since you last read it; old_string still matched the current text exactly, so the edit was applied]"
+		if wholeFileForm(input) {
+			stale = "[" + pr.Path + " had changed on disk since you last read it; it still held the text the user's version was made from, so it was written]"
+		}
 	}
 	pl, err := t.plan(ctx, input)
 	if err != nil {
@@ -739,23 +748,67 @@ func (t EditFile) Preview(ctx context.Context, input json.RawMessage) (string, e
 	return diff.Unified(pl.display, pl.before, pl.after, 3), nil
 }
 
-// WithContent implements ContentWriter: one edit whose old_string is the
-// whole file as it was when the user was shown it. That keeps edit_file's
-// own guard, which lets an edit through on a file never read because it
-// names exactly what it replaces, and a file that changed while the user
-// had it open fails to match rather than losing that change. An empty
-// file has no text to name, so it cannot be restated this way.
+// WithContent implements ContentWriter: the user's whole version of the
+// file, with the hash of the text it was made from. The input holds the
+// file once however large it is, and plan refuses it when the file no
+// longer matches that hash, so a file that changed while the user was
+// editing is never overwritten. The hash is exact where matching an
+// old_string would have been fuzzy. An empty file needs no special case.
 func (t EditFile) WithContent(input json.RawMessage, before, content string) (json.RawMessage, error) {
-	if before == "" {
-		return nil, errors.New("the file is empty, so an edit cannot name the text it replaces")
-	}
 	var in struct {
 		Path string `json:"path"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, err
 	}
-	return json.Marshal(map[string]string{"path": in.Path, "old_string": before, "new_string": content})
+	return json.Marshal(map[string]string{"path": in.Path, "content": content, ExpectedSHA256Key: ContentHash(before)})
+}
+
+// wholeFileForm reports whether input is the agent's replay of a user's
+// edited file (see WithContent) rather than something the model wrote.
+func wholeFileForm(input json.RawMessage) bool {
+	var probe map[string]json.RawMessage
+	if json.Unmarshal(input, &probe) != nil {
+		return false
+	}
+	_, ok := probe[ExpectedSHA256Key]
+	return ok
+}
+
+// planWhole plans the whole-file form: the file must still hold the text
+// the hash names, and then it holds content.
+func (t EditFile) planWhole(ctx context.Context, input json.RawMessage) (*editPlan, error) {
+	var in struct {
+		Path    string  `json:"path"`
+		Content *string `json:"content"`
+		Sum     string  `json:"expected_sha256"`
+	}
+	if err := decode(input, &in); err != nil {
+		return nil, err
+	}
+	if in.Content == nil {
+		return nil, errors.New("invalid input: content is missing")
+	}
+	display := displayPath(rootOf(t.Root, t.WS), in.Path)
+	p, err := resolveWriteOn(t.WS, t.Root, in.Path)
+	if err != nil {
+		return nil, err
+	}
+	data, err := readFileOf(ctx, t.WS, p)
+	if err != nil {
+		return nil, err
+	}
+	if isBinary(data) {
+		return nil, &ErrPriorRead{Path: display, Verb: "edit", Cause: CauseBinary}
+	}
+	before, shape := decodeText(data)
+	if err := checkContentHash(in.Sum, before, display); err != nil {
+		return nil, err
+	}
+	if err := checkWriteSize("the edited "+display, len(*in.Content), "a file this large has to be edited with a bash command instead"); err != nil {
+		return nil, err
+	}
+	return &editPlan{path: p, display: display, before: before, after: *in.Content, replacements: 1, shape: shape}, nil
 }
 
 // Result computes what applying the edit would produce, without writing:

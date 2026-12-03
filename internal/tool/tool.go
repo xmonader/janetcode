@@ -776,9 +776,9 @@ type Previewer interface {
 // write runs through the tool the model chose and every check that tool
 // makes (the workspace boundary, the read-before-write guard, the shape
 // the file already has) rather than through a side door. before is the
-// content Result reported; a tool that names the text it replaces names
-// that, so a file that changed while the user was editing fails to match
-// instead of being overwritten.
+// content Result reported: the input WithContent returns carries its
+// hash (ExpectedSHA256Key), so a file that changed while the user was
+// editing is refused instead of being overwritten.
 type ContentWriter interface {
 	Result(ctx context.Context, input json.RawMessage) (path, before, after string, err error)
 	WithContent(input json.RawMessage, before, content string) (json.RawMessage, error)

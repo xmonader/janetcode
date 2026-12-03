@@ -52,6 +52,7 @@ func (t WriteFile) Run(ctx context.Context, input json.RawMessage) (string, erro
 	var in struct {
 		Path    string `json:"path"`
 		Content string `json:"content"`
+		Sum     string `json:"expected_sha256"`
 	}
 	if err := decode(input, &in); err != nil {
 		return "", err
@@ -80,6 +81,18 @@ func (t WriteFile) Run(ctx context.Context, input json.RawMessage) (string, erro
 	oldText, shape := "", form{Charset: "utf-8"}
 	if existed {
 		oldText, shape = decodeText(old)
+	}
+	if in.Sum != "" {
+		// The user's edited version of what the prompt showed (see
+		// ExpectedSHA256Key), judged against the text the prompt saw: a
+		// file binary or missing then showed as empty.
+		seen := oldText
+		if existed && isBinary(old) {
+			seen = ""
+		}
+		if err := checkContentHash(in.Sum, seen, displayPath(rootOf(t.Root, t.WS), in.Path)); err != nil {
+			return "", err
+		}
 	}
 	data, err := encodeChecked(in.Content, shape, "content", "write the head with write_file and append the rest with edit_file")
 	if err != nil {
@@ -123,6 +136,7 @@ func (t WriteFile) Result(ctx context.Context, input json.RawMessage) (path, bef
 	var in struct {
 		Path    string `json:"path"`
 		Content string `json:"content"`
+		Sum     string `json:"expected_sha256"`
 	}
 	if err := decode(input, &in); err != nil {
 		return "", "", "", err
@@ -137,15 +151,16 @@ func (t WriteFile) Result(ctx context.Context, input json.RawMessage) (path, bef
 	return p, before, in.Content, nil
 }
 
-// WithContent implements ContentWriter: the same write, of content.
-func (t WriteFile) WithContent(input json.RawMessage, _, content string) (json.RawMessage, error) {
+// WithContent implements ContentWriter: the same write, of content, made
+// only if the file still holds the text before (see ExpectedSHA256Key).
+func (t WriteFile) WithContent(input json.RawMessage, before, content string) (json.RawMessage, error) {
 	var in struct {
 		Path string `json:"path"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, err
 	}
-	return json.Marshal(map[string]string{"path": in.Path, "content": content})
+	return json.Marshal(map[string]string{"path": in.Path, "content": content, ExpectedSHA256Key: ContentHash(before)})
 }
 
 // Preview implements Previewer: a diff against the existing file, or the
@@ -154,6 +169,7 @@ func (t WriteFile) Preview(ctx context.Context, input json.RawMessage) (string, 
 	var in struct {
 		Path    string `json:"path"`
 		Content string `json:"content"`
+		Sum     string `json:"expected_sha256"`
 	}
 	if err := decode(input, &in); err != nil {
 		return "", err
