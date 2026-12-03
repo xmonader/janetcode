@@ -152,6 +152,7 @@ var flagWhen = map[string]string{
 var configWhen = map[string][2]string{
 	"provider":                     {"which backend to talk to", "you have more than one configured"},
 	"model":                        {"the model id used when nothing overrides it", "the default is not the one you want"},
+	"favorite_models":              {"models alt+j and /model next cycle through, as \"provider model\" entries", "you alternate between a cheap model for chores and a strong one for the hard step"},
 	"max_tokens":                   {"cap on one reply's output tokens", "answers are being cut off, or are longer than you want to pay for"},
 	"effort":                       {"Anthropic thinking effort: low to max", "the work is worth more thinking, or is not"},
 	"thinking":                     {"whether to ask for reasoning at all", "a model or a task where reasoning is not worth the latency"},

@@ -84,15 +84,16 @@
 <tr><td><code>/admit</code></td><td><code>[path...|mode explicit|workspace|remove path|clear]</code></td><td>file admission: which files the model may edit; alone shows the mode and what is admitted, a path admits it, mode explicit refuses edits to anything else</td></tr>
 <tr><td><code>/attach</code></td><td><code>&lt;path...&gt;</code></td><td>attach files or directories as read-only context; they cannot be edited until admitted</td></tr>
 <tr><td><code>/btw</code></td><td><code>&lt;question&gt;</code></td><td>ask a side question that is not stored as a user turn</td></tr>
-<tr><td><code>/copy</code></td><td></td><td>copy the last assistant reply to the clipboard</td></tr>
+<tr><td><code>/copy</code></td><td><code>[code [n] | all]</code></td><td>copy the last assistant reply; code copies its last (or nth) code block, all the whole conversation as markdown (alt+y copies the last code block)</td></tr>
 <tr><td><code>/voice</code></td><td><code>[stop]</code></td><td>record a prompt from the microphone; <code>/voice</code> again stops, and the transcript lands in the input to read and send</td></tr>
 <tr><td><code>/config</code></td><td><code>[key=value]</code></td><td>set a catalogued config key, or list settable keys</td></tr>
 <tr><td><code>/doctor</code></td><td><code>[mcp|security [json]]</code></td><td>run a setup checkup; reports facts, changes nothing. <code>/doctor mcp</code> is the extension report: every MCP server, hook and skill with its source, trust and capabilities (same as <code>/inspect extensions</code>). <code>/doctor security</code> is the security report: binary, sandbox, trust stores, provider endpoints, privacy settings (same as <code>/inspect security</code>)</td></tr>
 <tr><td><code>/title</code></td><td><code>&lt;text&gt;</code></td><td>name this session (titles are generated after the first turn)</td></tr>
 <tr><td><code>/history</code></td><td><code>&lt;words&gt;</code></td><td>find earlier sessions in any directory whose conversation mentions the words</td></tr>
-<tr><td><code>/find</code></td><td><code>&lt;text&gt;</code></td><td>jump to the next line matching text; repeat to continue</td></tr>
+<tr><td><code>/find</code></td><td><code>[text]</code></td><td>open the find bar (also ctrl+f on an empty prompt): matches highlighted as you type, smart-case, enter/n and up/N step, folded tool output searched too</td></tr>
 <tr><td><code>/status</code></td><td></td><td>is the work verified right now: every check the session ran with its status (passed, failed, not_run, cancelled, environmental, flaky, inconclusive), exit code, timing and whether it still counts or predates the latest edit, and the final status that decides whether a success claim is backed</td></tr>
-<tr><td><code>/stats</code></td><td></td><td>session statistics: turns, model calls, tool calls per tool, tokens, cost</td></tr>
+<tr><td><code>/settings</code></td><td></td><td>edit every setting /config knows in a form: toggles, choices and values checked as you type</td></tr>
+<tr><td><code>/stats</code></td><td><code>[history [all]]</code></td><td>session statistics: turns, model calls, tool calls per tool, tokens, cost; history shows per-day and per-month totals across saved sessions</td></tr>
 <tr><td><code>/undo</code></td><td><code>[preview | n | about &lt;description&gt; | apply [--force]]</code></td><td>revert everything the last turn changed (git snapshot; file copies outside git); preview only lists it; n reverts one change from /changes; about &lt;description&gt; previews only the changes matching it, apply reverts that preview (--force if the preview has mixed changes or a coupling warning)</td></tr>
 <tr><td><code>/changes</code></td><td><code>[n]</code></td><td>this session&#x27;s file changes grouped by turn and intent; n shows one change&#x27;s hunks</td></tr>
 <tr><td><code>/tour</code></td><td><code>[turn] [all]</code></td><td>review a turn&#x27;s changes riskiest hunk first, each with its stated intent; reformatting and renames collapsed behind a count (all shows them); ends with the comprehension debt</td></tr>
@@ -144,7 +145,7 @@
 <tr><td><code>/loop</code></td><td><code>[duration] [prompt|off|cancel id]</code></td><td>session-scoped repeating prompt; restored on resume of this session</td></tr>
 <tr><td><code>/settle</code></td><td></td><td>mark this session done with (or active again); settled sessions list last in /resume</td></tr>
 <tr><td><code>/connect</code></td><td></td><td>connect to a provider (preset or custom API) and pick a model</td></tr>
-<tr><td><code>/model</code></td><td><code>[name]</code></td><td>pick a model from a list, or set one by name</td></tr>
+<tr><td><code>/model</code></td><td><code>[name | fav | next | prev]</code></td><td>pick a model from a list, or set one by name; fav marks the current model a favorite, next/prev cycle favorites (alt+j)</td></tr>
 <tr><td><code>/usage</code></td><td></td><td>tokens and cost for this session</td></tr>
 <tr><td><code>/budget</code></td><td><code>[usd|off]</code></td><td>stop the session once it has spent this much; alone says what the ceiling is and what is left</td></tr>
 <tr><td><code>/export</code></td><td><code>[file.md]</code></td><td>write this session as a Markdown transcript</td></tr>
