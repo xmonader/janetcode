@@ -477,7 +477,7 @@ func MetaOf(mi llm.ModelInfo) ModelMeta {
 
 // zeroPrice reports a price that is present but says nothing.
 func zeroPrice(p *llm.Price) bool {
-	return p != nil && *p == (llm.Price{})
+	return p != nil && p.Input == 0 && p.Output == 0 && p.CacheRead == 0 && p.CacheWrite == 0 && len(p.Tiers) == 0
 }
 
 // sameMeta reports whether two model metadata records say the same thing.
@@ -496,5 +496,7 @@ func sameMeta(a, b ModelMeta) bool {
 	case a.Price == nil || b.Price == nil:
 		return false
 	}
-	return *a.Price == *b.Price
+	// Tiers never reach the config file, so the flat fields are the whole price.
+	return a.Price.Input == b.Price.Input && a.Price.Output == b.Price.Output &&
+		a.Price.CacheRead == b.Price.CacheRead && a.Price.CacheWrite == b.Price.CacheWrite
 }

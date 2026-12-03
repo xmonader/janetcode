@@ -10,9 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -37,6 +39,75 @@ type Entry struct {
 	Output     float64 `json:"output_cost_per_token"`
 	CacheRead  float64 `json:"cache_read_input_token_cost"`
 	CacheWrite float64 `json:"cache_creation_input_token_cost"`
+
+	// TieredRaw is the "tiered_pricing" list as written. It is kept raw
+	// and decoded apart from the flat rates so that one malformed tier
+	// costs only the tiers, never the entry or the whole table.
+	TieredRaw json.RawMessage `json:"tiered_pricing,omitempty"`
+	// Tiers are the decoded, validated tiers (per million tokens), set
+	// only for an entry with no flat rate of its own: a flat price keeps
+	// meaning exactly what it did.
+	Tiers []llm.PriceTier `json:"-"`
+}
+
+// settle decides whether e is a priced model. An entry with a flat rate is
+// kept as is. One with only tiered pricing takes its rates from the tiers,
+// when they are sound; otherwise it is dropped like any unpriced model.
+func (e *Entry) settle() bool {
+	raw := e.TieredRaw
+	e.TieredRaw = nil
+	if e.Input != 0 || e.Output != 0 {
+		return true
+	}
+	tiers := parseTiers(raw)
+	if len(tiers) == 0 {
+		return false
+	}
+	e.Tiers = tiers
+	e.Input, e.Output = tiers[0].Input/1e6, tiers[0].Output/1e6
+	e.CacheRead, e.CacheWrite = tiers[0].CacheRead/1e6, tiers[0].CacheWrite/1e6
+	return true
+}
+
+// parseTiers reads LiteLLM's tiered_pricing list. Tiers are all-or-
+// nothing: a gap or overlap, a non-finite or negative number, or a tier
+// with no input and output rate would make the choice of tier a guess, so
+// any such tier discards the list and the model stays unpriced rather
+// than priced wrongly. Ranges are token counts, [lo, hi], contiguous
+// from zero.
+func parseTiers(raw json.RawMessage) []llm.PriceTier {
+	if len(raw) == 0 {
+		return nil
+	}
+	var in []struct {
+		Input      float64   `json:"input_cost_per_token"`
+		Output     float64   `json:"output_cost_per_token"`
+		CacheRead  float64   `json:"cache_read_input_token_cost"`
+		CacheWrite float64   `json:"cache_creation_input_token_cost"`
+		Range      []float64 `json:"range"`
+	}
+	if json.Unmarshal(raw, &in) != nil || len(in) == 0 {
+		return nil
+	}
+	for _, t := range in {
+		if len(t.Range) != 2 {
+			return nil
+		}
+	}
+	sort.Slice(in, func(i, j int) bool { return in[i].Range[0] < in[j].Range[0] })
+	ok := func(f float64) bool { return f >= 0 && !math.IsNaN(f) && !math.IsInf(f, 0) }
+	out := make([]llm.PriceTier, 0, len(in))
+	next := 0.0
+	for _, t := range in {
+		if !ok(t.Range[0]) || !ok(t.Range[1]) || t.Range[0] != next || t.Range[1] <= t.Range[0] ||
+			t.Range[1] > math.MaxInt32 || !ok(t.Input) || !ok(t.Output) || !ok(t.CacheRead) || !ok(t.CacheWrite) ||
+			(t.Input == 0 && t.Output == 0) {
+			return nil
+		}
+		next = t.Range[1]
+		out = append(out, llm.PriceTier{MaxPrompt: int(t.Range[1]), Input: t.Input * 1e6, Output: t.Output * 1e6, CacheRead: t.CacheRead * 1e6, CacheWrite: t.CacheWrite * 1e6})
+	}
+	return out
 }
 
 // Table is the parsed rate table.
@@ -62,7 +133,7 @@ func Parse(data []byte) (*Table, error) {
 	if err := json.Unmarshal(data, &direct); err == nil {
 		t := &Table{Models: make(map[string]Entry, len(direct))}
 		for name, e := range direct {
-			if name == "sample_spec" || (e.Input == 0 && e.Output == 0) {
+			if name == "sample_spec" || !e.settle() {
 				continue
 			}
 			t.Models[strings.ToLower(name)] = e
@@ -82,7 +153,7 @@ func Parse(data []byte) (*Table, error) {
 			continue
 		}
 		var e Entry
-		if json.Unmarshal(v, &e) != nil || (e.Input == 0 && e.Output == 0) {
+		if json.Unmarshal(v, &e) != nil || !e.settle() {
 			continue
 		}
 		t.Models[strings.ToLower(name)] = e
@@ -210,6 +281,7 @@ func (t *Table) PriceFor(model string) *llm.Price {
 				Output:     e.Output * 1e6,
 				CacheRead:  e.CacheRead * 1e6,
 				CacheWrite: e.CacheWrite * 1e6,
+				Tiers:      e.Tiers,
 			}
 		}
 	}

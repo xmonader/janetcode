@@ -262,6 +262,53 @@ type Price struct {
 	Output     float64 `json:"output"`
 	CacheRead  float64 `json:"cache_read"`
 	CacheWrite float64 `json:"cache_write"`
+	// Tiers, when set, are rates that depend on how large a call's prompt
+	// is (Qwen bills a prompt past 256K at three times the rate). They
+	// come only from the rate table, never from the config file. The
+	// fields above then hold the first tier's rates, which is what any
+	// view that cannot see single calls prices at; a view that can (see
+	// ForPrompt) picks the tier. Ascending by MaxPrompt.
+	Tiers []PriceTier `json:"-"`
+}
+
+// PriceTier is the rates for calls whose prompt fits in MaxPrompt tokens
+// and is larger than the tier before it. Per million tokens, like Price.
+type PriceTier struct {
+	MaxPrompt  int
+	Input      float64
+	Output     float64
+	CacheRead  float64
+	CacheWrite float64
+}
+
+// ForPrompt is the flat price one call of promptTokens (input plus cache
+// tokens) is billed at. A price without tiers is its own answer; a prompt
+// beyond the last tier is billed at the last tier, since the table
+// cannot say more. The result never carries tiers.
+func (p *Price) ForPrompt(promptTokens int) *Price {
+	if p == nil || len(p.Tiers) == 0 {
+		return p
+	}
+	t := p.Tiers[len(p.Tiers)-1]
+	for _, c := range p.Tiers {
+		if promptTokens <= c.MaxPrompt {
+			t = c
+			break
+		}
+	}
+	return &Price{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite}
+}
+
+// PromptTokens is the size of the prompt a call carried: fresh input plus
+// both kinds of cached input, which every tier boundary counts.
+func (u Usage) PromptTokens() int {
+	return u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens
+}
+
+// CallCost prices one model call. Unlike Cost, which prices a total at
+// one rate, it picks the price tier the call's own prompt size falls in.
+func (u Usage) CallCost(p *Price) (usd float64, ok bool) {
+	return u.Cost(p.ForPrompt(u.PromptTokens()))
 }
 
 // UnmarshalJSON reads a price, accepting "cached_input" as another name for
