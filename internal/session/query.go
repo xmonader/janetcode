@@ -50,7 +50,7 @@ func QueryEvents(events []Event, f QueryFilter) []EventHit {
 		}
 		snip := e.Output
 		if snip == "" && e.Message != nil {
-			snip = e.Message.Text()
+			snip = e.Message.TypedText()
 		}
 		snip = truncRunes(snip, 120)
 		out = append(out, EventHit{Event: e, Kind: k, Snippet: snip})

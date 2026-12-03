@@ -56,7 +56,7 @@ func Turns(events []Event) []TurnPrompt {
 			continue
 		}
 		seen[e.Turn] = true
-		text[e.Turn] = e.Message.Text()
+		text[e.Turn] = e.Message.TypedText()
 	}
 	out := make([]TurnPrompt, 0, maxTurn)
 	for t := 1; t <= maxTurn; t++ {

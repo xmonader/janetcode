@@ -127,6 +127,32 @@ func (m Message) Text() string {
 	return sb.String()
 }
 
+// TypedText is what the person typed in a user message: the text blocks
+// the harness did not write. A repository map, skills or a hook note ride
+// in the same message as separate Synthetic blocks, and Text() glues them
+// on with no separator ("continue[repository map: ..."), so anything that
+// shows or searches the user's words wants this instead. A message with
+// no typed text (a harness-written turn) falls back to Text().
+//
+// Sessions recorded before the map was flagged Synthetic carry it as an
+// unflagged block starting "[repository map:"; that legacy form is
+// skipped here too.
+func (m Message) TypedText() string {
+	var sb strings.Builder
+	typed := false
+	for _, b := range m.Blocks {
+		if b.Type != BlockText || b.Synthetic || strings.HasPrefix(b.Text, "[repository map:") {
+			continue
+		}
+		typed = true
+		sb.WriteString(b.Text)
+	}
+	if !typed {
+		return m.Text()
+	}
+	return sb.String()
+}
+
 // WireID is the id a block goes out to the provider under: the
 // provider's own, when the harness renamed the call.
 func (b Block) WireID() string {

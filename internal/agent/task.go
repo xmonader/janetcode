@@ -173,7 +173,7 @@ func (c ChildLog) Steps() []ChildStep {
 	for _, msg := range c.Messages {
 		switch msg.Role {
 		case llm.RoleUser:
-			if t := strings.TrimSpace(msg.Text()); t != "" {
+			if t := strings.TrimSpace(msg.TypedText()); t != "" {
 				out = append(out, ChildStep{Kind: "prompt", Text: t})
 			}
 		case llm.RoleAssistant:
