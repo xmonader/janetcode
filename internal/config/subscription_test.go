@@ -3,7 +3,7 @@ package config
 import "testing"
 
 func TestSubscriptionPresets(t *testing.T) {
-	want := map[string]bool{"zai-coding-plan": true, "dashscope-coding": true}
+	want := map[string]bool{"zai-coding-plan": true, "dashscope-coding": true, "opencode-go": true}
 	for _, p := range Presets {
 		if p.Subscription != want[p.Name] {
 			t.Errorf("preset %s: Subscription = %v", p.Name, p.Subscription)

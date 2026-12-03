@@ -216,7 +216,13 @@ var Presets = []Preset{
 	{"openai", "OpenAI", "openai", "https://api.openai.com/v1", false},
 	{"openai-responses", "OpenAI (Responses API, keeps reasoning between calls)", "responses", "https://api.openai.com/v1", false},
 	{"openrouter", "OpenRouter", "openai", "https://openrouter.ai/api/v1", false},
-	{"opencode-go", "OpenCode Go", "openai", "https://opencode.ai/inference/go/v1", false},
+	// OpenCode Go is a fixed monthly plan with a shared usage allowance
+	// ("$10/month", https://opencode.ai/docs/go/, read 2026-12-03). Past the
+	// allowance it bills pay-as-you-go only if the user turns on Extra
+	// Usage, which janetcode cannot see, so overage cost is not separated.
+	// Zen stays metered: https://opencode.ai/zen says "The models above are
+	// priced per token" and points to Go for a fixed plan.
+	{"opencode-go", "OpenCode Go", "openai", "https://opencode.ai/inference/go/v1", true},
 	{"opencode-zen", "OpenCode Zen", "openai", "https://opencode.ai/inference/v1", false},
 	{"dashscope-coding", "Alibaba Qwen coding plan", "openai", "https://coding-intl.dashscope.aliyuncs.com/v1", true},
 	{"dashscope", "Alibaba Model Studio (Qwen)", "openai", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", false},
