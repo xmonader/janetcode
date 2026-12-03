@@ -162,6 +162,33 @@ type Preset struct {
 	Label   string
 	Type    string
 	BaseURL string
+	// Subscription marks a flat-rate plan (a coding plan): usage is paid
+	// by the month, so a per-token figure is a list-price equivalent and
+	// not money spent.
+	Subscription bool
+}
+
+// SubscriptionFor reports whether model is served by a flat-rate plan
+// provider: the provider RouteFor picks for it is a subscription preset,
+// by name or, for a custom entry, by the preset's endpoint.
+func (c *Config) SubscriptionFor(model string) bool {
+	name, ok := c.RouteFor(model)
+	if !ok {
+		return false
+	}
+	if p, ok := FindPreset(name); ok && p.Subscription {
+		return true
+	}
+	url := strings.TrimRight(c.Providers[name].BaseURL, "/")
+	if url == "" {
+		return false
+	}
+	for _, p := range Presets {
+		if p.Subscription && strings.TrimRight(p.BaseURL, "/") == url {
+			return true
+		}
+	}
+	return false
 }
 
 // SuggestedModels is the model /connect highlights first for a preset,
@@ -185,29 +212,29 @@ var litellmPrefix = map[string]string{
 
 // Presets lists the known backends in menu order.
 var Presets = []Preset{
-	{"anthropic", "Anthropic", "anthropic", ""},
-	{"openai", "OpenAI", "openai", "https://api.openai.com/v1"},
-	{"openai-responses", "OpenAI (Responses API, keeps reasoning between calls)", "responses", "https://api.openai.com/v1"},
-	{"openrouter", "OpenRouter", "openai", "https://openrouter.ai/api/v1"},
-	{"opencode-go", "OpenCode Go", "openai", "https://opencode.ai/inference/go/v1"},
-	{"opencode-zen", "OpenCode Zen", "openai", "https://opencode.ai/inference/v1"},
-	{"dashscope-coding", "Alibaba Qwen coding plan", "openai", "https://coding-intl.dashscope.aliyuncs.com/v1"},
-	{"dashscope", "Alibaba Model Studio (Qwen)", "openai", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"},
-	{"deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1"},
-	{"moonshot", "Moonshot (Kimi)", "openai", "https://api.moonshot.ai/v1"},
-	{"zai-coding-plan", "Z.ai Coding Plan (GLM)", "openai", "https://api.z.ai/api/coding/paas/v4"},
-	{"zhipu", "Zhipu (GLM)", "openai", "https://open.bigmodel.cn/api/paas/v4"},
-	{"minimax", "MiniMax", "openai", "https://api.minimax.io/v1"},
-	{"gemini", "Google Gemini", "gemini", "https://generativelanguage.googleapis.com/v1beta"},
-	{"gemini-openai", "Google Gemini (OpenAI-compatible endpoint)", "openai", "https://generativelanguage.googleapis.com/v1beta/openai"},
-	{"xai", "xAI (Grok)", "openai", "https://api.x.ai/v1"},
-	{"mistral", "Mistral", "openai", "https://api.mistral.ai/v1"},
-	{"groq", "Groq", "openai", "https://api.groq.com/openai/v1"},
-	{"cerebras", "Cerebras", "openai", "https://api.cerebras.ai/v1"},
-	{"together", "Together", "openai", "https://api.together.xyz/v1"},
-	{"fireworks", "Fireworks", "openai", "https://api.fireworks.ai/inference/v1"},
-	{"ollama", "Ollama (local, no key)", "openai", "http://localhost:11434/v1"},
-	{"lmstudio", "LM Studio (local, no key)", "openai", "http://localhost:1234/v1"},
+	{"anthropic", "Anthropic", "anthropic", "", false},
+	{"openai", "OpenAI", "openai", "https://api.openai.com/v1", false},
+	{"openai-responses", "OpenAI (Responses API, keeps reasoning between calls)", "responses", "https://api.openai.com/v1", false},
+	{"openrouter", "OpenRouter", "openai", "https://openrouter.ai/api/v1", false},
+	{"opencode-go", "OpenCode Go", "openai", "https://opencode.ai/inference/go/v1", false},
+	{"opencode-zen", "OpenCode Zen", "openai", "https://opencode.ai/inference/v1", false},
+	{"dashscope-coding", "Alibaba Qwen coding plan", "openai", "https://coding-intl.dashscope.aliyuncs.com/v1", true},
+	{"dashscope", "Alibaba Model Studio (Qwen)", "openai", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", false},
+	{"deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1", false},
+	{"moonshot", "Moonshot (Kimi)", "openai", "https://api.moonshot.ai/v1", false},
+	{"zai-coding-plan", "Z.ai Coding Plan (GLM)", "openai", "https://api.z.ai/api/coding/paas/v4", true},
+	{"zhipu", "Zhipu (GLM)", "openai", "https://open.bigmodel.cn/api/paas/v4", false},
+	{"minimax", "MiniMax", "openai", "https://api.minimax.io/v1", false},
+	{"gemini", "Google Gemini", "gemini", "https://generativelanguage.googleapis.com/v1beta", false},
+	{"gemini-openai", "Google Gemini (OpenAI-compatible endpoint)", "openai", "https://generativelanguage.googleapis.com/v1beta/openai", false},
+	{"xai", "xAI (Grok)", "openai", "https://api.x.ai/v1", false},
+	{"mistral", "Mistral", "openai", "https://api.mistral.ai/v1", false},
+	{"groq", "Groq", "openai", "https://api.groq.com/openai/v1", false},
+	{"cerebras", "Cerebras", "openai", "https://api.cerebras.ai/v1", false},
+	{"together", "Together", "openai", "https://api.together.xyz/v1", false},
+	{"fireworks", "Fireworks", "openai", "https://api.fireworks.ai/inference/v1", false},
+	{"ollama", "Ollama (local, no key)", "openai", "http://localhost:11434/v1", false},
+	{"lmstudio", "LM Studio (local, no key)", "openai", "http://localhost:1234/v1", false},
 }
 
 // FindPreset returns the preset called name.
