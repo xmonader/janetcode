@@ -32,13 +32,32 @@ type ModelUsage struct {
 // Cost is the model's spend: the provider's figure when it reported one,
 // else the estimate from p. A tiered price is applied call by call from
 // what was recorded as the calls arrived; only if some calls predate a
-// price being known does it fall back to pricing the total at p's first
-// tier.
+// price being known does it fall back to pricing the total at the tier
+// an average call falls in (an estimate, which callers that label cost
+// "est." already say).
 func (r ModelUsage) Cost(p *llm.Price) (usd float64, ok bool) {
-	if r.Usage.CostUSD <= 0 && p != nil && len(p.Tiers) > 0 && r.Calls > 0 && r.TierCalls == r.Calls {
-		return r.TierUSD, true
+	if r.Usage.CostUSD <= 0 && p != nil && len(p.Tiers) > 0 && r.Calls > 0 {
+		if r.TierCalls == r.Calls {
+			return r.TierUSD, true
+		}
+		return r.Usage.AveragedCost(p, r.Calls)
 	}
 	return r.Usage.Cost(p)
+}
+
+// Since is what this model spent after base, a snapshot of its row taken
+// earlier. The tier figures subtract too, so the difference can still be
+// priced call by call.
+func (r ModelUsage) Since(base ModelUsage) ModelUsage {
+	r.Calls -= base.Calls
+	r.Usage.InputTokens -= base.Usage.InputTokens
+	r.Usage.OutputTokens -= base.Usage.OutputTokens
+	r.Usage.CacheReadTokens -= base.Usage.CacheReadTokens
+	r.Usage.CacheWriteTokens -= base.Usage.CacheWriteTokens
+	r.Usage.CostUSD -= base.Usage.CostUSD
+	r.TierUSD -= base.TierUSD
+	r.TierCalls -= base.TierCalls
+	return r
 }
 
 // noteModel attributes one call to the model that served it. Called with

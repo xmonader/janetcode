@@ -108,13 +108,11 @@ func (a *Agent) dryEstimate(acts []DryAction) DryEstimate {
 			continue
 		}
 		est.SpentCalls += calls
-		u := cur.Usage
-		u.InputTokens -= b.Usage.InputTokens
-		u.OutputTokens -= b.Usage.OutputTokens
-		u.CacheReadTokens -= b.Usage.CacheReadTokens
-		u.CacheWriteTokens -= b.Usage.CacheWriteTokens
-		u.CostUSD -= b.Usage.CostUSD
-		c, ok := u.Cost(a.PriceOf(cur.Model))
+		// Per call where the tier figures cover the dry run's calls, else
+		// at the tier an average call falls in.
+		spent := cur.Since(b)
+		u := spent.Usage
+		c, ok := spent.Cost(a.PriceOf(cur.Model))
 		if !ok {
 			continue
 		}

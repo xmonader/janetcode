@@ -311,6 +311,18 @@ func (u Usage) CallCost(p *Price) (usd float64, ok bool) {
 	return u.Cost(p.ForPrompt(u.PromptTokens()))
 }
 
+// AveragedCost prices a total made of calls model calls when the calls
+// themselves are not known: at the tier an average call's prompt falls
+// in, which is an estimate (a few huge calls among small ones average
+// into a lower tier than they were billed at). With one call, or a flat
+// price, it is exactly Cost.
+func (u Usage) AveragedCost(p *Price, calls int) (usd float64, ok bool) {
+	if calls < 1 {
+		calls = 1
+	}
+	return u.Cost(p.ForPrompt(u.PromptTokens() / calls))
+}
+
 // UnmarshalJSON reads a price, accepting "cached_input" as another name for
 // "cache_read": the cached-input rate a provider's price page calls it.
 func (p *Price) UnmarshalJSON(b []byte) error {

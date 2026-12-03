@@ -84,3 +84,42 @@ func TestTieredCostSurvivesRestore(t *testing.T) {
 		t.Fatalf("restored cost = %v, want %v", usd, want)
 	}
 }
+
+// A dry run's estimate is priced from its own calls, one tier per call:
+// the call before the dry run is left out, and a 100k and a 300k call
+// are not priced as two 200k ones.
+func TestDryRunEstimatePricesTieredCallsPerCall(t *testing.T) {
+	a := &Agent{}
+	a.UpdateSettings(func(s *Settings) { s.Model = "qwen3.7-plus"; s.Price = tieredPrice() })
+	a.Prices = func(string) *llm.Price { return tieredPrice() }
+	a.addUsage("qwen3.7-plus", llm.Usage{InputTokens: 900_000}) // before the dry run
+	a.SetDryRun(true)
+	a.addUsage("qwen3.7-plus", llm.Usage{InputTokens: 100_000, OutputTokens: 1000})
+	a.addUsage("qwen3.7-plus", llm.Usage{InputTokens: 300_000, OutputTokens: 1000})
+
+	want := (0.1*0.4 + 0.001*1.6) + (0.3*1.2 + 0.001*4.8)
+	e := a.DryRunPlan().Estimate
+	if e.SpentCalls != 2 || !e.SpentKnown || e.CostSource != "list price" || math.Abs(e.SpentUSD-want) > 1e-9 {
+		t.Fatalf("estimate = %+v, want $%v over 2 calls", e, want)
+	}
+	// Averaged, both calls would sit at 200k, in the cheap tier.
+	avg := (0.4*0.4 + 0.002*1.6)
+	if math.Abs(avg-want) < 1e-6 {
+		t.Fatal("the test cannot tell per-call from averaged pricing")
+	}
+}
+
+// Calls recorded before a price was known leave no per-call figure. The
+// total is then priced at the tier an average call falls in, not at the
+// first tier: two 200k calls cost the cheap rate, two 300k calls do not.
+func TestModelUsageWithoutTierFiguresPricesAtTheAverageCall(t *testing.T) {
+	p := tieredPrice()
+	small := ModelUsage{Model: "m", Calls: 2, Usage: llm.Usage{InputTokens: 400_000}}
+	big := ModelUsage{Model: "m", Calls: 2, Usage: llm.Usage{InputTokens: 600_000}}
+	if got, _ := small.Cost(p); math.Abs(got-0.4*0.4) > 1e-9 {
+		t.Fatalf("small = %v, want the first tier", got)
+	}
+	if got, _ := big.Cost(p); math.Abs(got-0.6*1.2) > 1e-9 {
+		t.Fatalf("big = %v, want the second tier", got)
+	}
+}
