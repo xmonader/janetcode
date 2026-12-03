@@ -22,10 +22,13 @@ type looper struct {
 	fake
 	reasoning []string
 	streamed  []int
+	// cacheKeyed is a provider whose prompt cache keys on the tier, as
+	// OpenRouter documents for most models.
+	cacheKeyed bool
 }
 
-func (*looper) SupportsEffort() bool        { return true }
-func (*looper) EffortOutsideCacheKey() bool { return true }
+func (*looper) SupportsEffort() bool          { return true }
+func (f *looper) EffortOutsideCacheKey() bool { return !f.cacheKeyed }
 
 func (f *looper) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
 	i := len(f.requests)
@@ -269,5 +272,31 @@ func TestThinkWatchWindowBounded(t *testing.T) {
 	}
 	if len(w.window) > 2*thinkRepeatWindow {
 		t.Fatalf("window holds %d bytes, want at most %d", len(w.window), 2*thinkRepeatWindow)
+	}
+}
+
+// The retry after a loop asks for the floor even where moving the tier
+// costs a cache read: the session's tier just produced a runaway on this
+// history, and a second one ends the turn, which costs more than one
+// prompt billed uncached. OpenRouter keys its cache on the tier, and the
+// retry there kept "high" and looped again in a live run.
+func TestReasoningLoopRetryLowersTheTierEvenWhenTheCacheKeysOnIt(t *testing.T) {
+	f := &looper{
+		fake:       fake{responses: []*llm.Response{nil, {Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{toolUse("r1", "read_file")}}, StopReason: llm.StopToolUse}, text("concise answer")}},
+		reasoning:  []string{loopingReasoning(t, 6_000, 90_000), "", ""},
+		cacheKeyed: true,
+	}
+	if _, err := runLooper(t, f, nil); err != nil {
+		t.Fatal(err)
+	}
+	// The retry and every call after it in the turn stay at the floor:
+	// going back to the tier that looped looped again in a live run.
+	if len(f.requests) != 3 {
+		t.Fatalf("model calls = %d, want 3", len(f.requests))
+	}
+	for i, r := range f.requests[1:] {
+		if r.Effort != effortFloorTier {
+			t.Fatalf("call %d after the cut asked for %q, want %q", i+1, r.Effort, effortFloorTier)
+		}
 	}
 }

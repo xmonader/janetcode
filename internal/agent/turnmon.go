@@ -103,8 +103,9 @@ type turnMonitor struct {
 	// continueCutReply has answered it.
 	planCuts   int
 	planCutNow bool
-	// thinkLowNext asks the call after a runaway-reasoning cut for the
-	// lowest tier, once (thinkloop.go).
+	// thinkLowNext asks every call after a runaway-reasoning cut, to the
+	// end of the turn, for the lowest tier (thinkloop.go): a live run that
+	// went back to its tier after one low call looped again and ended.
 	thinkLowNext bool
 	// burstRan is how many calls of a reply the burst cap cut down were
 	// run, until the note saying so goes out with their results.
