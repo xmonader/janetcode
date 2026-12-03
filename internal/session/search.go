@@ -96,6 +96,89 @@ func Search(dir, cwd, query string, limit int) ([]Hit, error) {
 	return hits, nil
 }
 
+// ConversationText is what was said in a conversation, for searching it:
+// the text the person typed and the assistant's replies, joined by
+// newlines. Tool calls and their output, thinking, and text the harness
+// wrote into the user role (notes, the repository map) are left out, so
+// a search for a word finds the conversations that talked about it rather
+// than every one that happened to read a file containing it. The result
+// is cut at limit bytes, on a rune boundary, so a long session costs a
+// bounded amount to hold and to scan.
+func ConversationText(msgs []llm.Message, limit int) string {
+	var sb strings.Builder
+	full := false
+	add := func(t string) {
+		if t = strings.TrimSpace(t); t == "" || full {
+			return
+		}
+		sep := ""
+		if sb.Len() > 0 {
+			sep = "\n"
+		}
+		room := limit - sb.Len() - len(sep)
+		if len(t) > room {
+			full = true
+			for room > 0 && !utf8.RuneStart(t[room]) {
+				room--
+			}
+			if room <= 0 {
+				return
+			}
+			t = t[:room]
+		}
+		sb.WriteString(sep)
+		sb.WriteString(t)
+	}
+	for _, m := range msgs {
+		if m.Role != llm.RoleAssistant && !RealUser(m) {
+			continue
+		}
+		for _, b := range m.Blocks {
+			if b.Type != llm.BlockText || b.Synthetic || strings.HasPrefix(b.Text, "[repository map:") {
+				continue
+			}
+			add(b.Text)
+		}
+		if full {
+			break
+		}
+	}
+	return sb.String()
+}
+
+// ConversationTexts reads the conversation text (see ConversationText)
+// of each session id in dir, one parse per file, keyed by id. A session
+// that cannot be read is left out rather than failing the rest: the
+// caller is a search that can still match it on its title.
+func ConversationTexts(dir string, ids []string, limit int) map[string]string {
+	out := make(map[string]string, len(ids))
+	for _, id := range ids {
+		path, err := pathOf(dir, id)
+		if err != nil {
+			continue
+		}
+		_, msgs, _, err := open(path, id, nil)
+		if err != nil {
+			continue
+		}
+		out[id] = ConversationText(msgs, limit)
+	}
+	return out
+}
+
+// Snippet is the line of text around the first place word (lowercase)
+// appears in it, clipped for a one-line display; "" when it is not there.
+func Snippet(text, word string) string {
+	if word == "" {
+		return ""
+	}
+	i := strings.Index(strings.ToLower(text), word)
+	if i < 0 {
+		return ""
+	}
+	return snippetAround(text, i)
+}
+
 // snippetAround returns the line of text around byte offset at, which the
 // caller found in a lowercased copy of it.
 //

@@ -139,6 +139,17 @@ func (n Node) Note() string {
 // parent links of the listing they came from, so it is not itself a
 // lineage to filter again.
 func FilterLineage(nodes []Node, query string) []Node {
+	return FilterLineageBy(nodes, query, func(n Node, word string) bool {
+		return strings.Contains(strings.ToLower(n.SearchKey()), word)
+	})
+}
+
+// FilterLineageBy is FilterLineage with the match left to has, which
+// reports whether node n contains word (already lowercase). The resume
+// picker uses it to look in what was said as well as the title, without
+// gluing a conversation onto every key and lowercasing it again on each
+// keystroke.
+func FilterLineageBy(nodes []Node, query string, has func(n Node, word string) bool) []Node {
 	words := strings.Fields(strings.ToLower(strings.TrimSpace(query)))
 	if len(words) == 0 {
 		return append([]Node(nil), nodes...)
@@ -146,10 +157,9 @@ func FilterLineage(nodes []Node, query string) []Node {
 	hit := make([]bool, len(nodes))
 	keep := make([]bool, len(nodes))
 	for i, n := range nodes {
-		key := strings.ToLower(n.SearchKey())
 		ok := true
 		for _, w := range words {
-			if !strings.Contains(key, w) {
+			if !has(n, w) {
 				ok = false
 				break
 			}
