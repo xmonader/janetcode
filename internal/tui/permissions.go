@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/i18n"
@@ -468,13 +469,26 @@ func (m *model) permissionNotice() string {
 	return fitLine("  "+line, room)
 }
 
-// permissionWhy is the dim row "Asked because …; to stop: …": which layer
-// asked and how to stop it asking. One line, like permissionImpact.
-func (m *model) permissionWhy() string {
+// permissionWhyRows is the plain text of the "Asked because …; to stop: …"
+// rows: which layer asked and how to stop it asking. It wraps to at most
+// two rows. One row clipped the "to stop" half, which is the part the user
+// acts on; if even two are too few, it is the end that gives way.
+func (m *model) permissionWhyRows() []string {
 	if m.pending == nil || m.pending.call.Why == "" {
-		return ""
+		return nil
 	}
-	return fitLine("  "+m.styles.dim.Render(sanitize(m.pending.call.Explain())), m.width-4)
+	room := m.width - 4
+	if room < 10 {
+		return nil
+	}
+	rows := strings.Split(ansi.Wordwrap(sanitize(m.pending.call.Explain()), room-2, ""), "\n")
+	if len(rows) > 2 {
+		rows = []string{rows[0], strings.Join(rows[1:], " ")}
+	}
+	for i := range rows {
+		rows[i] = fitLine("  "+rows[i], room)
+	}
+	return rows
 }
 
 // permissionImpact is the extra dim row shown under the notice while a

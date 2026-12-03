@@ -121,9 +121,8 @@ func (m *model) footerHeight() int {
 		// its reach costs the layout nothing.
 		h++
 	}
-	if m.pending != nil && m.pending.call.Why != "" {
-		h++ // the dim "Asked because …; to stop: …" row (permissionWhy)
-	}
+	// The dim "Asked because …; to stop: …" rows, one or two (permissionWhyRows).
+	h += len(m.permissionWhyRows())
 	if m.mode() == modePrompt && len(m.completions()) > 0 {
 		// The menu always claims the same height, however many rows it has
 		// to show: narrowing it as you type used to resize the viewport on
