@@ -29,3 +29,37 @@ func TestTabCompletesACommandArgument(t *testing.T) {
 		t.Fatalf("tab after /jobs ki = %q", got)
 	}
 }
+
+// /copy completes its words, and after "code" the last reply's blocks by
+// number, each named by its first line.
+func TestTabCompletesCopy(t *testing.T) {
+	h, _ := copyHarness(t, threeBlocks)
+	h.keys("/copy c")
+	h.update(tea.KeyMsg{Type: tea.KeyTab})
+	if got := h.m.input.Value(); got != "/copy code " {
+		t.Fatalf("tab after /copy c = %q", got)
+	}
+	rows, _ := h.m.menu()
+	if len(rows) != 3 || rows[0].name != "1" || rows[1].help != "2 lines · line a" {
+		t.Fatalf("rows after /copy code = %+v", rows)
+	}
+	h.keys("3")
+	h.update(tea.KeyMsg{Type: tea.KeyTab})
+	if got := h.m.input.Value(); got != "/copy code 3 " {
+		t.Fatalf("tab after /copy code 3 = %q", got)
+	}
+	h.m.input.SetValue("")
+	h.keys("/copy a")
+	h.update(tea.KeyMsg{Type: tea.KeyTab})
+	if got := h.m.input.Value(); got != "/copy all " {
+		t.Fatalf("tab after /copy a = %q", got)
+	}
+	if rows, _ := h.m.menu(); len(rows) != 0 {
+		t.Fatalf("/copy all still offers %+v", rows)
+	}
+	h.m.input.SetValue("")
+	h.keys("/copy code 9")
+	if rows, _ := h.m.menu(); len(rows) != 0 {
+		t.Fatalf("/copy code 9 offers %+v for a reply with 3 blocks", rows)
+	}
+}

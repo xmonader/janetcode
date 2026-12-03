@@ -51,6 +51,7 @@ var argCompleters = map[string]func(m *model, partial string) []command{
 	"/diff":     (*model).completeFile,
 	"/agents":   (*model).completeAgents,
 	"/jobs":     (*model).completeJobs,
+	"/copy":     (*model).completeCopy,
 }
 
 // commands is the shared slash table with the terminal's completions.

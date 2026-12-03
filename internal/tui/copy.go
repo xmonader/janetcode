@@ -80,6 +80,39 @@ func (m *model) copyCodeBlock(n int) {
 	m.copyOut(block, fmt.Sprintf("code block %d of %d (%s)", n, len(blocks), plural(strings.Count(block, "\n")+1, "line")))
 }
 
+// completeCopy offers /copy's words, and after "code" the last reply's
+// blocks by number, each shown by its first line so the right one can be
+// picked without counting fences.
+func (m *model) completeCopy(partial string) []command {
+	sub, rest, more := strings.Cut(partial, " ")
+	if !more {
+		var out []command
+		for _, c := range []command{
+			{name: "code", help: "the last code block of the last reply; code n the nth"},
+			{name: "all", help: "the whole conversation as markdown"},
+		} {
+			if strings.HasPrefix(c.name, sub) {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	if sub != "code" || strings.Contains(strings.TrimLeft(rest, " "), " ") {
+		return nil
+	}
+	rest = strings.TrimLeft(rest, " ")
+	var out []command
+	for i, b := range codeBlocks(m.lastReply()) {
+		n := strconv.Itoa(i + 1)
+		if !strings.HasPrefix(n, rest) {
+			continue
+		}
+		first, _, _ := strings.Cut(strings.TrimSpace(b), "\n")
+		out = append(out, command{name: n, help: plural(strings.Count(b, "\n")+1, "line") + " · " + sanitize(first)})
+	}
+	return out
+}
+
 // keyCopyCode is /copy code on a key: the block a reply ends with is the
 // one most often wanted, and typing the command for it every time costs
 // more than the copy saves.
