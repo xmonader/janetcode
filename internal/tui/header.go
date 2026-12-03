@@ -28,6 +28,10 @@ func (m *model) headerView() string {
 	branch := ""
 	if m.branch != "" {
 		branch = " ⎇ " + m.branch
+		if m.dirty {
+			// Plain mode keeps this as is: "*" is already ASCII.
+			branch += "*"
+		}
 	}
 	prefix := ""
 	switch modes := m.opts.Agent.Settings(); {

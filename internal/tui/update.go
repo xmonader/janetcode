@@ -121,6 +121,15 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case tea.FocusMsg:
 		m.term.focused = true
+		// Work done in another window while this one was away.
+		return m.checkDirty(), true
+
+	case gitDirtyMsg:
+		m.dirtyBusy = false
+		if msg.dirty != m.dirty {
+			m.dirty = msg.dirty
+			m.refresh(false)
+		}
 		return nil, true
 
 	case tea.BlurMsg:
@@ -258,6 +267,9 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 
 	case agentDoneMsg:
 		m.drainEvents()
+		// Read before finishTurn: a goal's next round starts inside it and
+		// resets the flag from its own goroutine.
+		mutated := m.opts.Agent.LastTurnMutated()
 		cmd := m.finishTurn(msg)
 		if msg.err == nil && m.opts.Memory != nil && m.opts.AutoMemory && m.opts.Memory.AutoAllowed() && (m.opts.Agent.LastTurnMutated() || memory.LooksLikeFeedback(m.hist.lastUser)) {
 			cmd = tea.Batch(cmd, m.extractMemory())
@@ -269,6 +281,9 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if msg.err == nil && m.opts.AutoTitle && m.opts.Session != nil && m.opts.Session.Meta.Title == "" && len(m.opts.Agent.Messages) >= 2 {
 			cmd = tea.Batch(cmd, m.autoTitle())
+		}
+		if mutated {
+			cmd = tea.Batch(cmd, m.checkDirty())
 		}
 		m.refresh(false)
 		return cmd, true

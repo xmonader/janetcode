@@ -154,6 +154,8 @@ type model struct {
 	connectGen     int
 	quitting       bool
 	branch         string
+	dirty          bool // uncommitted changes in the work tree (see checkDirty)
+	dirtyBusy      bool // a git status run is in flight
 	// sline is the user's status line command's output (see statusline.go).
 	sline statusLine
 	// gutterOff is the hysteresis latch for the transcript margin: it
@@ -383,7 +385,7 @@ func (m *model) Init() tea.Cmd {
 	if m.opts.TrustGate.NeedsDecision(m.opts.Cwd) {
 		ask = m.trustPicker()
 	}
-	return tea.Batch(textarea.Blink, m.spinner.Tick, tick(), tea.SetWindowTitle(m.windowTitle()), ask, m.checkUpdate())
+	return tea.Batch(textarea.Blink, m.spinner.Tick, tick(), tea.SetWindowTitle(m.windowTitle()), ask, m.checkUpdate(), m.checkDirty())
 }
 
 func tick() tea.Cmd {
