@@ -344,6 +344,15 @@ func (m *model) updateBackground(msg tea.Msg) (tea.Cmd, bool) {
 		m.handleRecap(msg)
 		return nil, true
 
+	case sessionTextMsg:
+		// The picker may have closed (or a new one opened) while the read
+		// ran; the result only matters to the one that asked.
+		msg.sp.loaded(msg)
+		if m.picker == msg.sp.p {
+			m.refresh(false)
+		}
+		return nil, true
+
 	case btwMsg:
 		if msg.err != nil {
 			m.transcript.errorf("btw: %v", msg.err)

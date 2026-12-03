@@ -2,14 +2,10 @@ package tui
 
 import (
 	"strings"
-	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-
-	"github.com/xmonader/janetcode/internal/session"
-	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // The /connect dialog had the only searchable list in the interface;
@@ -46,6 +42,15 @@ type picker struct {
 	filter func(rows []row, query string) []row
 	// freeText allows enter with no match, handing over the typed text.
 	freeText bool
+	// search is called once, the first time anything is typed, so a
+	// picker that searches more than its rows show (the session picker
+	// looks in what was said) loads that only when someone searches,
+	// rather than on every open or every keystroke.
+	search   func()
+	searched bool
+	// detail is a line under the rows about the highlighted one: the
+	// session picker shows the stretch of conversation a search matched.
+	detail func(r row) string
 }
 
 // pickerMinWidth is the narrowest the picker box is drawn; a narrower
@@ -122,6 +127,10 @@ func (m *model) handlePickerKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	}
 	var cmd tea.Cmd
 	p.field, cmd = p.field.Update(msg)
+	if p.search != nil && !p.searched && strings.TrimSpace(p.field.Value()) != "" {
+		p.searched = true
+		p.search()
+	}
 	m.pickerPreview()
 	m.refresh(false)
 	return cmd, true
@@ -170,9 +179,23 @@ func (m *model) pickerView(height int) string {
 		if p.preview != nil {
 			chrome += 1 + strings.Count(m.themeSwatch(), "\n") + 1
 		}
+		if p.detail != nil {
+			chrome++
+		}
 		budget := fitRows(height, chrome)
 		p.winRows = budget
 		lines = append(lines, renderRows(m.styles, rows, idx, inner, budget)...)
+	}
+	// The detail line is always drawn when the picker has one, blank or
+	// not, so the box does not jump a line as the highlight moves. With
+	// nothing matching it is asked about the zero row, so it can still
+	// say a search is not finished.
+	if p.detail != nil {
+		var r row
+		if len(rows) > 0 {
+			r = rows[idx]
+		}
+		add("  " + m.styles.dim.Render(p.detail(r)))
 	}
 	if p.preview != nil && len(rows) > 0 {
 		add("")
@@ -189,89 +212,4 @@ func (m *model) pickerView(height int) string {
 	add(m.styles.faint.Render(help))
 	box := m.styles.dialog.Width(w - 2).Render(strings.Join(lines, "\n"))
 	return clipHeight(lipgloss.Place(m.width, height, lipgloss.Center, lipgloss.Center, box), height)
-}
-
-// openSessionPicker lists the sessions recorded for this directory in a
-// searchable list, with the title, how long ago it was touched and how
-// many messages it holds. Forks are indented under the session they were
-// copied from (see session.Lineage), so the list shows where a
-// conversation came from; searching keeps a match's parents for that
-// same reason. /resume <n|id> still works without it.
-func (m *model) openSessionPicker() tea.Cmd {
-	infos, err := session.List(dirOf(m.opts.Session), m.opts.Cwd)
-	if err != nil {
-		m.transcript.errorf("list sessions: %v", err)
-		m.refresh(false)
-		return nil
-	}
-	cur := m.opts.Session.Meta.ID
-	// A session with nothing in it is not worth reopening; this one is
-	// listed, marked, so its own forks hang under it rather than reading
-	// as forks of something that is not here.
-	var keep []session.Info
-	for _, in := range infos {
-		if in.Messages > 0 || in.Meta.ID == cur {
-			keep = append(keep, in)
-		}
-	}
-	nodes := session.Lineage(keep, cur)
-	var rows []row
-	for _, n := range nodes {
-		in := n.Info
-		tag := n.Mark()
-		if note := n.Note(); note != "" {
-			tag = note
-		}
-		rows = append(rows, row{
-			key:   n.SearchKey(),
-			cells: []string{in.Meta.ID, textfmt.Age(time.Since(in.Updated)), textfmt.Plural(in.Messages, "msg"), n.Prefix() + in.Label()},
-			tag:   tag,
-			name:  in.Meta.ID,
-		})
-	}
-	if len(rows) == 0 || (len(rows) == 1 && rows[0].name == cur) {
-		m.transcript.info("no earlier sessions in " + shortPath(m.opts.Cwd))
-		m.refresh(false)
-		return nil
-	}
-	return m.openPicker(&picker{
-		title:    "Reopen a session",
-		hint:     "most recent activity first, forks under what they branched off · type to search titles and ids",
-		rows:     rows,
-		freeText: true,
-		filter: func(rs []row, query string) []row {
-			kept := session.FilterLineage(nodes, query)
-			keep := make(map[string]bool, len(kept))
-			context := make(map[string]bool, len(kept))
-			for _, n := range kept {
-				keep[n.Info.Meta.ID] = true
-				context[n.Info.Meta.ID] = n.Context
-			}
-			var out []row
-			for _, r := range rs {
-				if !keep[r.name] {
-					continue
-				}
-				if context[r.name] && r.tag == "" {
-					r.tag = "parent of a match"
-				}
-				out = append(out, r)
-			}
-			return out
-		},
-		choose: func(r row, typed string) tea.Cmd {
-			id := r.name
-			if id == "" {
-				id = typed
-			}
-			if id == cur {
-				m.note("already in this session")
-				m.refresh(false)
-				return nil
-			}
-			m.resume(id)
-			m.refresh(false)
-			return nil
-		},
-	})
 }
