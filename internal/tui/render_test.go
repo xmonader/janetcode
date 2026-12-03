@@ -589,6 +589,29 @@ func TestFocusTracksTerminal(t *testing.T) {
 	}
 }
 
+// TestBannerBreaksAtTheSeparatorAndDoesNotRepeatTheBrand: the header
+// already says "janetcode", and a banner that wraps at its " · " must not
+// leave the dot dangling at the end of the first line.
+func TestBannerBreaksAtTheSeparatorAndDoesNotRepeatTheBrand(t *testing.T) {
+	h := newHarness(t)
+	h.m.opts.Cwd = "/tmp/a/rather/long/working/directory/for/a/narrow/window"
+	h.update(tea.WindowSizeMsg{Width: 50, Height: 40})
+	h.m.transcript.entries = nil
+	h.m.transcript.banner(h.m.welcome(""))
+	v := plain(h.m.View())
+	if n := strings.Count(v, "janetcode"); n != 1 {
+		t.Errorf("the brand should appear once (header only), found %d:\n%s", n, v)
+	}
+	for _, l := range strings.Split(v, "\n") {
+		if strings.HasSuffix(strings.TrimSpace(l), "·") {
+			t.Errorf("dangling separator at the end of %q:\n%s", l, v)
+		}
+	}
+	if !strings.Contains(v, "working in") {
+		t.Errorf("banner lost its working-directory line:\n%s", v)
+	}
+}
+
 // TestEphemeralNoticeRow: paste-chip and outside branch-changed occupy
 // the reserved notice row for about three seconds, then leave it blank,
 // and do not append a lasting transcript line. A queued-message notice
@@ -663,7 +686,7 @@ func TestShortWindowScalesTheInterface(t *testing.T) {
 	if h.m.compactMode() || h.m.tight() {
 		t.Fatal("a 40-row window is neither compact nor tight")
 	}
-	if !strings.Contains(plain(h.m.View()), "janetcode test") {
+	if !strings.Contains(plain(h.m.View()), "test · working in") {
 		t.Fatal("the welcome banner should be shown in a tall window")
 	}
 	h.update(tea.WindowSizeMsg{Width: 90, Height: 18})
@@ -677,12 +700,12 @@ func TestShortWindowScalesTheInterface(t *testing.T) {
 	if !h.m.tight() {
 		t.Fatal("a 14-row window is tight")
 	}
-	if strings.Contains(plain(h.m.View()), "janetcode test ·") {
+	if strings.Contains(plain(h.m.View()), "test · working in") {
 		t.Fatalf("the welcome banner survived a tight window:\n%s", plain(h.m.View()))
 	}
 	// Nothing is persisted: growing the window puts it back.
 	h.update(tea.WindowSizeMsg{Width: 90, Height: 40})
-	if h.m.tight() || h.m.compactMode() || !strings.Contains(plain(h.m.View()), "janetcode test") {
+	if h.m.tight() || h.m.compactMode() || !strings.Contains(plain(h.m.View()), "test · working in") {
 		t.Fatal("the compact choice outlived the window that caused it")
 	}
 }

@@ -1,6 +1,6 @@
  ✦ janetcode fake/m                            /home/u/proj
-✦ janetcode test · working in /home/u/proj
-edits and commands ask first · @file attaches ·
+test · working in /home/u/proj
+edits and commands ask first · @file attaches
   !cmd runs · /undo reverts · /help
 
 ❯ Some tests in this repo are failing. Find out why and

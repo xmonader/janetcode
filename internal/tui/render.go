@@ -986,18 +986,14 @@ func helpSheet(sty *styles, text string, width int) string {
 	return strings.Join(out, "\n")
 }
 
-// renderBanner draws the opening banner dimmed, with the name at the
-// start of its first line in the brand's colours.
+// renderBanner draws the opening banner dimmed. The header above already
+// carries the brand, so the banner does not repeat it. A line that wraps
+// at a separator loses the separator: a list that continues on the next
+// line does not need a dangling dot to say so.
 func (t *transcript) renderBanner(text string, width int) string {
-	const name = "janetcode "
-	if !strings.HasPrefix(text, name) {
-		return t.styles.dim.Render(wrapAtDots(text, width-2, "  "))
-	}
-	lines := strings.Split(wrapAtDots(brandSpark+" "+text, width-2, "  "), "\n")
-	head := strings.TrimPrefix(lines[0], brandSpark+" "+name)
-	lines[0] = brandName(t.styles, t.styleName != "light") + " " + t.styles.dim.Render(head)
-	for i := 1; i < len(lines); i++ {
-		lines[i] = t.styles.dim.Render(lines[i])
+	lines := strings.Split(wrapAtDots(text, width-2, "  "), "\n")
+	for i, l := range lines {
+		lines[i] = t.styles.dim.Render(strings.TrimSuffix(l, " ·"))
 	}
 	return strings.Join(lines, "\n")
 }

@@ -724,7 +724,7 @@ func TestClearAndResumeBanners(t *testing.T) {
 	h.keys("/clear")
 	h.enter()
 	v := plain(h.m.View())
-	if !strings.Contains(v, "janetcode test") || !strings.Contains(v, "@file attaches") {
+	if !strings.Contains(v, "test · working in") || !strings.Contains(v, "@file attaches") {
 		t.Errorf("the welcome banner did not come back after /clear:\n%s", v)
 	}
 	if strings.Contains(plain(h.m.headerView()), "an older conversation") {
@@ -740,7 +740,7 @@ func TestClearAndResumeBanners(t *testing.T) {
 	if !strings.Contains(v, "resumed session "+old) {
 		t.Errorf("no resumed banner:\n%s", v)
 	}
-	if n := strings.Count(v, "janetcode test"); n != 1 {
+	if n := strings.Count(v, "working in"); n != 1 {
 		t.Errorf("the resumed banner should replace the welcome, found %d banners:\n%s", n, v)
 	}
 	if !strings.Contains(v, "hello back") {
