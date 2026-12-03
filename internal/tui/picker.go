@@ -6,6 +6,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // The /connect dialog had the only searchable list in the interface;
@@ -51,7 +53,31 @@ type picker struct {
 	// detail is a line under the rows about the highlighted one: the
 	// session picker shows the stretch of conversation a search matched.
 	detail func(r row) string
+	// rename, when set, lets ctrl+r retitle the highlighted row without
+	// leaving the list: titleOf is what the field starts with, and rename
+	// stores the new title or says why it could not.
+	rename  func(r row, title string) error
+	titleOf func(r row) string
+	// mode is what the keyboard is doing: browsing the list, or typing a
+	// new name for target into edit.
+	mode   pickerMode
+	edit   textinput.Model
+	target row
+	// note is the outcome of the last rename, shown on the status line
+	// until the next key.
+	note string
 }
+
+type pickerMode int
+
+const (
+	pickerBrowse pickerMode = iota
+	pickerRenaming
+)
+
+// hasStatus is whether the picker draws a status line under its rows:
+// for a detail, or for the rename field and its outcome.
+func (p *picker) hasStatus() bool { return p.detail != nil || p.rename != nil }
 
 // pickerMinWidth is the narrowest the picker box is drawn; a narrower
 // terminal clips it rather than crashing.
@@ -94,7 +120,29 @@ func (m *model) pickerRows() ([]row, int) {
 // handlePickerKey drives the modal; every key is consumed.
 func (m *model) handlePickerKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	p := m.picker
+	if p.mode == pickerRenaming {
+		return m.pickerRenameKey(msg), true
+	}
+	p.note = ""
 	switch keyName(msg) {
+	case "ctrl+r":
+		if p.rename == nil {
+			break
+		}
+		if rows, idx := m.pickerRows(); len(rows) > 0 {
+			p.target, p.mode = rows[idx], pickerRenaming
+			p.edit = textinput.New()
+			p.edit.Prompt = ""
+			p.edit.CharLimit = 200
+			if p.titleOf != nil {
+				p.edit.SetValue(p.titleOf(p.target))
+			}
+			p.edit.CursorEnd()
+			p.field.Blur()
+			p.edit.Focus()
+		}
+		m.refresh(false)
+		return textinput.Blink, true
 	case "esc", "ctrl+c":
 		cancel := p.cancel
 		m.closePicker()
@@ -134,6 +182,37 @@ func (m *model) handlePickerKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	m.pickerPreview()
 	m.refresh(false)
 	return cmd, true
+}
+
+// pickerRenameKey drives the rename field: enter stores the title, esc
+// leaves the old one, anything else edits it.
+func (m *model) pickerRenameKey(msg tea.KeyMsg) tea.Cmd {
+	p := m.picker
+	switch keyName(msg) {
+	case "esc", "ctrl+c":
+		p.note = "rename cancelled"
+	case "enter":
+		// Control characters would reach the terminal every time the
+		// title is drawn; a pasted newline is already a space here.
+		title := strings.TrimSpace(sanitize(p.edit.Value()))
+		if title == "" {
+			p.note = "a title cannot be empty; kept the old one"
+		} else if err := p.rename(p.target, title); err != nil {
+			p.note = "rename failed: " + err.Error()
+		} else {
+			p.note = "renamed to " + textfmt.Clip(title, 40)
+		}
+	default:
+		var cmd tea.Cmd
+		p.edit, cmd = p.edit.Update(msg)
+		m.refresh(false)
+		return cmd
+	}
+	p.mode = pickerBrowse
+	p.edit.Blur()
+	p.field.Focus()
+	m.refresh(false)
+	return nil
 }
 
 // pickerPreview tells the picker about the highlighted row, if it asked.
@@ -179,7 +258,7 @@ func (m *model) pickerView(height int) string {
 		if p.preview != nil {
 			chrome += 1 + strings.Count(m.themeSwatch(), "\n") + 1
 		}
-		if p.detail != nil {
+		if p.hasStatus() {
 			chrome++
 		}
 		budget := fitRows(height, chrome)
@@ -190,12 +269,8 @@ func (m *model) pickerView(height int) string {
 	// not, so the box does not jump a line as the highlight moves. With
 	// nothing matching it is asked about the zero row, so it can still
 	// say a search is not finished.
-	if p.detail != nil {
-		var r row
-		if len(rows) > 0 {
-			r = rows[idx]
-		}
-		add("  " + m.styles.dim.Render(p.detail(r)))
+	if p.hasStatus() {
+		add("  " + m.pickerStatus(rows, idx, inner-2))
 	}
 	if p.preview != nil && len(rows) > 0 {
 		add("")
@@ -203,6 +278,12 @@ func (m *model) pickerView(height int) string {
 	}
 	add("")
 	help := "↑↓ move · enter select · esc close"
+	switch {
+	case p.mode == pickerRenaming:
+		help = "enter saves the title · esc keeps the old one"
+	case p.rename != nil:
+		help = "↑↓ move · enter select · ctrl+r rename · esc close"
+	}
 	if p.preview != nil {
 		help = "↑↓ preview · enter keep · esc restore"
 	}
@@ -212,4 +293,27 @@ func (m *model) pickerView(height int) string {
 	add(m.styles.faint.Render(help))
 	box := m.styles.dialog.Width(w - 2).Render(strings.Join(lines, "\n"))
 	return clipHeight(lipgloss.Place(m.width, height, lipgloss.Center, lipgloss.Center, box), height)
+}
+
+// pickerStatus is the line under the rows: the rename field while one is
+// typed, the outcome of the last rename, or else the detail of the
+// highlighted row (the zero row when nothing matches, so a picker can
+// still say a search is not finished).
+func (m *model) pickerStatus(rows []row, idx, width int) string {
+	p := m.picker
+	switch {
+	case p.mode == pickerRenaming:
+		label := "new title › "
+		p.edit.Width = max(width-len(label)-1, 1)
+		return m.styles.accent.Render(label) + p.edit.View()
+	case p.note != "":
+		return m.styles.key.Render(p.note)
+	case p.detail != nil:
+		var r row
+		if len(rows) > 0 {
+			r = rows[idx]
+		}
+		return m.styles.dim.Render(p.detail(r))
+	}
+	return ""
 }

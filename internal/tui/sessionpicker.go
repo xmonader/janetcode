@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -74,6 +75,8 @@ func (m *model) openSessionPicker() tea.Cmd {
 		search:   sp.load,
 		detail:   sp.detail,
 		choose:   sp.choose,
+		rename:   sp.rename,
+		titleOf:  sp.titleOf,
 	}
 	sp.build()
 	if rows := sp.p.rows; len(rows) == 0 || (len(rows) == 1 && rows[0].name == cur) {
@@ -211,6 +214,52 @@ func (sp *sessionPicker) detail(r row) string {
 		}
 	}
 	return ""
+}
+
+// info is the listed session id, and whether it is listed.
+func (sp *sessionPicker) info(id string) (*session.Info, bool) {
+	for i := range sp.infos {
+		if sp.infos[i].Meta.ID == id {
+			return &sp.infos[i], true
+		}
+	}
+	return nil, false
+}
+
+// titleOf is what the rename field starts with: the title, or the first
+// thing asked when there is none, so a rename is usually an edit.
+func (sp *sessionPicker) titleOf(r row) string {
+	in, ok := sp.info(r.name)
+	if !ok {
+		return ""
+	}
+	if t := session.CleanTitle(in.Meta.Title); t != "" {
+		return t
+	}
+	return in.Preview
+}
+
+// rename stores a new title for the highlighted session and redraws the
+// list with it. The session being run is renamed through its own handle,
+// as /title does, so its in-memory metadata and the file agree; any
+// other is rewritten on disk by id, which refuses one another janetcode
+// has open.
+func (sp *sessionPicker) rename(r row, title string) error {
+	in, ok := sp.info(r.name)
+	if !ok {
+		return fmt.Errorf("session %s is no longer listed", r.name)
+	}
+	if r.name == sp.cur {
+		sp.m.titleGen++ // a pending generated title must not overwrite this
+		if err := sp.m.opts.Session.SetTitle(title); err != nil {
+			return err
+		}
+	} else if err := session.ModifyMeta(sp.dir, r.name, func(meta *session.Meta) { meta.Title = title }); err != nil {
+		return err
+	}
+	in.Meta.Title = title
+	sp.build()
+	return nil
 }
 
 // choose resumes the highlighted session, or the id typed when nothing

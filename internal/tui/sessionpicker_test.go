@@ -133,3 +133,130 @@ func TestResumePickerSearchResultAfterClose(t *testing.T) {
 		t.Fatalf("the next picker's search:\n%s", v)
 	}
 }
+
+// rowLine is the listing line naming text, "" when none does.
+func rowLine(h *harness, text string) string {
+	for _, l := range strings.Split(plain(h.m.View()), "\n") {
+		if strings.Contains(l, text) {
+			return l
+		}
+	}
+	return ""
+}
+
+// highlight moves the picker's highlight to the row naming text.
+func highlight(t *testing.T, h *harness, text string) {
+	t.Helper()
+	for i := 0; i < 20; i++ {
+		if strings.Contains(rowLine(h, text), "▸") {
+			return
+		}
+		h.update(tea.KeyMsg{Type: tea.KeyDown})
+	}
+	t.Fatalf("no row %q to highlight:\n%s", text, plain(h.m.View()))
+}
+
+// /title renamed only the session you were in; any other had to be
+// resumed first. ctrl+r in the picker renames the highlighted one where
+// it stands, and the title is on disk afterwards.
+func TestResumePickerRenamesInPlace(t *testing.T) {
+	h := newHarness(t)
+	other := pastSession(t, h, "old name", llm.TextMessage(llm.RoleUser, "hi"))
+	h.keys("/resume")
+	h.enter()
+	if v := plain(h.m.View()); !strings.Contains(v, "ctrl+r rename") {
+		t.Fatalf("the footer does not name the rename key:\n%s", v)
+	}
+	highlight(t, h, "old name")
+
+	// esc leaves the old title.
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	if v := plain(h.m.View()); !strings.Contains(v, "new title › old name") || !strings.Contains(v, "esc keeps the old one") {
+		t.Fatalf("rename field:\n%s", v)
+	}
+	h.keys(" typed")
+	h.update(tea.KeyMsg{Type: tea.KeyEsc})
+	if h.m.picker == nil {
+		t.Fatal("esc in the rename field closed the picker")
+	}
+	if v := plain(h.m.View()); !strings.Contains(v, "rename cancelled") || !strings.Contains(v, "old name") || strings.Contains(v, "typed") {
+		t.Fatalf("after esc:\n%s", v)
+	}
+
+	// An empty title is refused.
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlU})
+	h.enter()
+	if v := plain(h.m.View()); !strings.Contains(v, "cannot be empty") || !strings.Contains(v, "old name") {
+		t.Fatalf("empty title:\n%s", v)
+	}
+
+	// enter stores it: on screen, on disk, and the picker stays open. A
+	// pasted line break and an escape sequence do not reach the title.
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlU})
+	h.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("the\nlexer rewrite\x1b"), Paste: true})
+	h.enter()
+	if h.m.picker == nil {
+		t.Fatal("renaming closed the picker")
+	}
+	v := plain(h.m.View())
+	if !strings.Contains(v, "renamed to") || rowLine(h, "lexer rewrite") == "" || strings.Contains(v, "old name") {
+		t.Fatalf("after rename:\n%s", v)
+	}
+	got, _, err := session.Open(dirOf(h.m.opts.Session), other.Meta.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(got.Meta.Title, "\n\x1b") || !strings.Contains(got.Meta.Title, "lexer rewrite") {
+		t.Fatalf("stored title = %q", got.Meta.Title)
+	}
+	// The new title is what the search finds.
+	h.keys("lexer")
+	if rowLine(h, "lexer rewrite") == "" {
+		t.Fatalf("search does not find the new title:\n%s", plain(h.m.View()))
+	}
+}
+
+// The session being run is renamed through its own handle, like /title,
+// so its metadata in memory does not go stale and overwrite the file.
+func TestResumePickerRenamesTheCurrentSession(t *testing.T) {
+	h := newHarness(t)
+	pastSession(t, h, "another", llm.TextMessage(llm.RoleUser, "hi"))
+	said := llm.TextMessage(llm.RoleUser, "what we are doing now")
+	if _, err := h.m.opts.Session.Append(session.Event{Type: session.TypeUserMessage, Surface: true, Message: &said}); err != nil {
+		t.Fatal(err)
+	}
+	h.keys("/resume")
+	h.enter()
+	highlight(t, h, "current")
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlU})
+	h.keys("here and now")
+	h.enter()
+	if got := h.m.opts.Session.Title(); got != "here and now" {
+		t.Fatalf("current session title = %q", got)
+	}
+	if rowLine(h, "here and now") == "" {
+		t.Fatalf("the list does not show the new title:\n%s", plain(h.m.View()))
+	}
+}
+
+// A session another janetcode has open is not rewritten under it.
+func TestResumePickerRenameRefusesAHeldSession(t *testing.T) {
+	h := newHarness(t)
+	other := pastSession(t, h, "busy one", llm.TextMessage(llm.RoleUser, "hi"))
+	if err := other.Acquire(); err != nil {
+		t.Fatal(err)
+	}
+	defer other.Release()
+	h.keys("/resume")
+	h.enter()
+	highlight(t, h, "busy one")
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	h.keys("!")
+	h.enter()
+	if v := plain(h.m.View()); !strings.Contains(v, "rename failed") || rowLine(h, "busy one!") != "" {
+		t.Fatalf("held session renamed:\n%s", v)
+	}
+}
