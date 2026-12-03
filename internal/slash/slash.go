@@ -43,7 +43,7 @@ var Commands = withIdle([]Command{
 	{Name: "/history", Args: "<words>", Help: "find earlier sessions in any directory whose conversation mentions the words"},
 	{Name: "/find", Args: "[text]", Help: "find text in the transcript: matches highlighted, enter/n next, N previous, esc back"},
 	{Name: "/status", Args: "", Help: "is the work verified right now: every check the session ran with its status (passed, failed, not_run, cancelled, environmental, flaky, inconclusive), exit code, timing and whether it still counts or predates the latest edit, and the final status that decides whether a success claim is backed"},
-	{Name: "/stats", Args: "", Help: "session statistics: turns, model calls, tool calls per tool, tokens, cost"},
+	{Name: "/stats", Args: "[history [all]]", Help: "session statistics: turns, model calls, tool calls per tool, tokens, cost; history totals saved sessions per day and month"},
 	{Name: "/perf", Args: "", Help: "where the time went: model, tools, waiting on you, the harness itself"},
 	{Name: "/undo", Args: "[preview | n | turn <n> [--files-only] | about <description> | apply [--force]]", Help: "revert everything the last turn changed (git snapshot; file copies outside git); preview only lists it; n reverts one change from /changes; turn <n> previews putting the whole work tree back to before that turn and rewinding the conversation with it (--files-only keeps the conversation); about <description> previews only the changes matching it; apply carries out the last preview (--force if it has mixed changes or a coupling warning)"},
 	{Name: "/changes", Args: "[n]", Help: "this session's file changes grouped by turn and intent; n shows one change's hunks"},

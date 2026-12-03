@@ -361,6 +361,13 @@ var dispatch = map[string]cmdHandler{
 		return nil, false
 	},
 	"/stats": func(m *model, text string, fields []string) (tea.Cmd, bool) {
+		if len(fields) > 1 && strings.EqualFold(fields[1], "history") {
+			return m.statsHistoryCommand(fields[2:]), true
+		}
+		if len(fields) > 1 {
+			m.transcript.errorf("use /stats, or /stats history [all]")
+			return nil, false
+		}
 		m.statsCommand()
 		return nil, false
 	},

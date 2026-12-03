@@ -726,7 +726,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /cua [on|off|doctor]  (start Cua Driver as an MCP desktop server)
 /context-window [size|default]  (this session's context window: 200k, 1m; compaction runs at three quarters of it)
 /effort [tier|up|down]  (how hard the model thinks: low, medium, high, xhigh, max)
-/usage     /stats (turns, model calls, tool calls per tool, tokens, cost, what the harness had to recover)
+/usage     /stats (turns, model calls, tool calls per tool, tokens, cost, what the harness had to recover); /stats history [all] totals the saved sessions of this folder (or every folder) per day for two weeks and per month: sessions, turns, prompts, tokens and cost, marked est. when priced from the rate table and unpriced when unknown
 /perf      (where the wall clock went: the model, the tools, waiting on you, the harness itself)
 /resume (searchable list of earlier sessions; /resume <n or id> reopens one directly)   /verbose   /settle (list it last)
 /undo [preview | turn <n> | about <description> | apply]  /redo  /find [X]  /cost  /mcp [trust | auth <server> | logout <server>]

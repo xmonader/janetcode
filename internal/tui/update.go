@@ -124,6 +124,11 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		// Work done in another window while this one was away.
 		return m.checkDirty(), true
 
+	case statsHistMsg:
+		m.showStatsHistory(msg)
+		m.refresh(false)
+		return nil, true
+
 	case gitDirtyMsg:
 		m.dirtyBusy = false
 		if msg.dirty != m.dirty {

@@ -156,6 +156,7 @@ type model struct {
 	branch         string
 	dirty          bool // uncommitted changes in the work tree (see checkDirty)
 	dirtyBusy      bool // a git status run is in flight
+	statsBusy      bool // a /stats history run is in flight
 	// sline is the user's status line command's output (see statusline.go).
 	sline statusLine
 	// gutterOff is the hysteresis latch for the transcript margin: it
