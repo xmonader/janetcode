@@ -20,6 +20,7 @@ import (
 	"github.com/xmonader/janetcode/internal/prompt"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
+	"github.com/xmonader/janetcode/internal/tool"
 )
 
 type model struct {
@@ -100,6 +101,11 @@ type model struct {
 	hist historyState
 	// hsearch is the reverse history search while it is open (ctrl+r).
 	hsearch *histSearch
+	// shin is the field typing into a running command while it is open.
+	shin *shellInputState
+	// bangRunning registers the user's own !command while it runs, so
+	// the shell-input key can type into it as into the model's.
+	bangRunning *tool.Running
 	// keys is which key runs which prompt action: the defaults with the
 	// config file's keybindings applied. chord is the first key of a
 	// two-key binding while the second is awaited.
@@ -238,6 +244,7 @@ func newModel(opts Options) *model {
 		spinner:    sp,
 		term:       newTermIntegration(),
 	}
+	m.bangRunning = &tool.Running{}
 	m.keys = keymap.Default()
 	if opts.Config != nil {
 		m.followupOn = opts.Config.FollowupEnabled()

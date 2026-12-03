@@ -172,7 +172,7 @@ with the keys they have in your session (your changes included):
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
 `effort`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
-`history_search`, `external_editor`, `page_up`, `page_down`, `find` and `voice`
+`history_search`, `external_editor`, `page_up`, `page_down`, `find`, `shell_input` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is
 a key, a list of keys, or `""` to unbind the action; an action you name
@@ -686,6 +686,7 @@ again; it does not become a line in the transcript.
 ```
 @path            attach a file, an image (png/jpg/gif/webp), or a directory listing; tab completes
 ctrl+g           move the command running in the foreground to the background, as a job
+alt+i            type a line into the running command (a y/n, a password), or the newest job taking input; tab hides it, and the line is never saved or shown
 ctrl+x           write the prompt in $VISUAL or $EDITOR (vi if neither is set); what you save becomes the prompt, a non-zero exit (vim's :cq) keeps it as it was
 ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, pngpaste on macOS)
 !command         run a shell command here; its output is shown and shared with the model

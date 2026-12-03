@@ -51,6 +51,9 @@ const (
 	// modeFind is the find bar over the transcript (ctrl+f, /find):
 	// typed text is the query, and the keys step through the matches.
 	modeFind
+	// modeShell is the one-line field typing into a running command
+	// (see shellinput.go). It replaces the composer, not the window.
+	modeShell
 )
 
 func (k uiMode) String() string {
@@ -77,6 +80,8 @@ func (k uiMode) String() string {
 		return "search"
 	case modeFind:
 		return "find"
+	case modeShell:
+		return "shell"
 	}
 	return "unknown"
 }
@@ -106,6 +111,8 @@ func (m *model) mode() uiMode {
 		return modeDeny
 	case m.pending != nil:
 		return modeApprove
+	case m.shin != nil:
+		return modeShell
 	case m.hsearch != nil:
 		return modeSearch
 	case m.fbar != nil:

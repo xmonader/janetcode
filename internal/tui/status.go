@@ -354,6 +354,7 @@ func (m *model) statusView() string {
 		if k := m.keys.First(keymap.Background); k != "" && len(m.opts.Running.List()) > 0 {
 			hint += " · " + k + " backgrounds it"
 		}
+		hint += m.shellInputHint()
 		left = m.spinner.View() + " " + m.styles.dim.Render(m.turn.phaseText()+" · "+el+hint)
 	case m.status != "":
 		left = m.styles.dim.Render(m.status)
@@ -603,6 +604,9 @@ func (m *model) footerView() string {
 	// cursor while typing. A permission prompt uses that row and keeps
 	// this box, so the transcript does not move.
 	parts := []string{m.footerNotice()}
+	if m.mode() == modeShell {
+		parts[0] = m.shellInputNotice()
+	}
 	if imp := m.permissionImpact(); imp != "" {
 		parts = append(parts, imp)
 	}
@@ -677,6 +681,9 @@ func (m *model) footerView() string {
 		} else {
 			lines[i] = "  " + lines[i]
 		}
+	}
+	if m.mode() == modeShell {
+		lines = m.shellInputLines()
 	}
 	parts = append(parts, box.Width(m.width-2-m.gutter()).Render(strings.Join(lines, "\n")))
 	parts = append(parts, m.statusLineView()...)

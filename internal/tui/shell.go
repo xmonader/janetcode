@@ -52,12 +52,12 @@ func (m *model) shell(cmdline string) tea.Cmd {
 	m.startTurn("running your command")
 	ctx, cancel := context.WithCancel(m.life)
 	m.turn.cancel = cancel
-	send, cwd := m.send, m.opts.Cwd
+	send, cwd, running := m.send, m.opts.Cwd, m.bangRunning
 	m.repin()
 	m.refresh(false)
 	go func() {
 		start := time.Now()
-		out, err := tool.Bash{Root: cwd}.Run(ctx, input)
+		out, err := tool.Bash{Root: cwd, Running: running, UserAnswers: true}.Run(ctx, input)
 		send(shellDoneMsg{call: call, output: out, err: err, dur: time.Since(start)})
 	}()
 	return m.spinner.Tick

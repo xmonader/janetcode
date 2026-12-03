@@ -104,6 +104,7 @@ func (m *model) helpText() string {
 		"/verbose does the whole transcript",
 		keyed(k(keymap.Redraw), "%s redraw"))
 	helpLine(&sb, keyed(k(keymap.Background), "%s moves a command running in the foreground to the background: it becomes a job and keeps running, and the turn goes on"))
+	helpLine(&sb, keyed(k(keymap.ShellInput), "%s types a line into the running command, or the newest job taking input: tab hides it for a password, and the line is never saved or shown"))
 	helpLine(&sb, "typing while the model works queues the message; it is sent when the turn ends",
 		keyed(k(keymap.Steer), "%s hands it to the running turn instead"),
 		keyed(k(keymap.HistoryPrev), "%s takes the last queued one back"),

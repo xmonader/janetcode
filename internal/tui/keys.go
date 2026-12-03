@@ -157,6 +157,7 @@ var modeKeys = map[uiMode]keyAction{
 	modeApprove: (*model).handlePendingKey,
 	modeSearch:  (*model).handleSearchKey,
 	modeFind:    (*model).handleFindKey,
+	modeShell:   (*model).handleShellInputKey,
 }
 
 // chipPaste turns a file dropped into the prompt into one chip. It is
@@ -316,6 +317,7 @@ var actionKeys = map[keymap.Action]keyAction{
 	keymap.Quit:           (*model).keyEOF,
 	keymap.Expand:         (*model).keyFold,
 	keymap.Background:     (*model).keyBackground,
+	keymap.ShellInput:     (*model).keyShellInput,
 	keymap.Steer:          (*model).keySteer,
 	keymap.Redraw:         (*model).keyClearScreen,
 	keymap.ModeCycle:      (*model).keyCycleMode,

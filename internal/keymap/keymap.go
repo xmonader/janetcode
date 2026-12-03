@@ -49,6 +49,7 @@ const (
 	Voice          Action = "voice"
 	CopyCode       Action = "copy_code"
 	Palette        Action = "palette"
+	ShellInput     Action = "shell_input"
 )
 
 // Def is one action's entry in the table.
@@ -68,6 +69,7 @@ var Defs = []Def{
 	{Quit, []string{"ctrl+d"}, "quit, on an empty prompt"},
 	{Expand, []string{"ctrl+o"}, "expand the last turn's folded output (again folds it)"},
 	{Background, []string{"ctrl+g"}, "move the foreground command to the background as a job"},
+	{ShellInput, []string{"alt+i"}, "type a line into the running command (a y/n, a password)"},
 	{Steer, []string{"ctrl+s"}, "hand what you typed to the running turn instead of queueing it"},
 	{Redraw, []string{"ctrl+l"}, "redraw the screen"},
 	{ModeCycle, []string{"shift+tab"}, "cycle ask → plan → auto → yolo"},
