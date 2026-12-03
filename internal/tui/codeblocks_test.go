@@ -22,6 +22,9 @@ func TestCodeBlocks(t *testing.T) {
 		{"inline triple backticks are not a fence", "use ```x``` here\n```\nreal\n```", []string{"real"}},
 		{"indented in a list item", "1. run:\n   ```sh\n   go test ./...\n     -race\n   ```", []string{"go test ./...\n  -race"}},
 		{"unclosed runs to the end", "```go\na\nb", []string{"a\nb"}},
+		{"unclosed keeps no trailing newline", "```go\na\nb\n", []string{"a\nb"}},
+		{"a deeply indented fence is content", "```python\ndef f():\n    \"\"\"\n    ```\n    x\n    ```\n    \"\"\"\n```\nafter", []string{"def f():\n    \"\"\"\n    ```\n    x\n    ```\n    \"\"\""}},
+		{"closer slightly indented", "```\na\n  ```", []string{"a"}},
 		{"empty block", "```\n```", []string{""}},
 		{"crlf", "```\r\nx\r\n```\r\n", []string{"x"}},
 	}

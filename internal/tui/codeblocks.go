@@ -26,10 +26,15 @@ func codeBlocks(md string) []string {
 		var body []string
 		j := i + 1
 		for ; j < len(lines); j++ {
-			if closesFence(lines[j], ch, n) {
+			if closesFence(lines[j], indent, ch, n) {
 				break
 			}
 			body = append(body, dedent(lines[j], indent))
+		}
+		if j == len(lines) && len(body) > 0 && strings.TrimSpace(body[len(body)-1]) == "" {
+			// Unclosed: the reply's own final newline is not a line of
+			// the block.
+			body = body[:len(body)-1]
 		}
 		out = append(out, strings.Join(body, "\n"))
 		i = j
@@ -57,10 +62,13 @@ func openingFence(line string) (indent int, ch byte, n int, ok bool) {
 	return indent, ch, n, true
 }
 
-// closesFence reports whether line closes a block opened by n of ch.
-func closesFence(line string, ch byte, n int) bool {
+// closesFence reports whether line closes a block opened by n of ch at
+// indent. A fence indented more than three spaces past the opener is the
+// block's content (a docstring showing a markdown example), as markdown
+// reads it, not its end.
+func closesFence(line string, indent int, ch byte, n int) bool {
 	t := strings.TrimSpace(line)
-	if len(t) < n {
+	if len(line)-len(strings.TrimLeft(line, " \t")) > indent+3 || len(t) < n {
 		return false
 	}
 	for i := 0; i < len(t); i++ {
