@@ -127,6 +127,9 @@ func (m *model) handleOverlayKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if m.ov.kind == overlayJobs {
 		return m.handleJobsKey(msg), true
 	}
+	if m.ov.kind == overlaySettings {
+		return m.handleSettingsKey(msg), true
+	}
 	if m.ov.kind == overlayTodos {
 		return m.handleTodosKey(msg), true
 	}
@@ -196,6 +199,8 @@ func (m *model) overlayView(height int) string {
 			return m.jobDetailView(height)
 		}
 		return m.jobsListView(height)
+	case overlaySettings:
+		return m.settingsView(height)
 	case overlayTodos:
 		return m.todosOverlayView(height)
 	case overlayTrajectory:

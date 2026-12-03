@@ -37,6 +37,7 @@ var Commands = withIdle([]Command{
 	{Name: "/recap", Args: "", Help: "a short \"where was I\" summary of the session so far; shown to you only, never added to the conversation (recap_idle_minutes writes one on its own when you return from a break)"},
 	{Name: "/copy", Args: "[code [n] | all]", Help: "copy the last assistant reply to the clipboard; code copies its last code block, code n its nth, without fences or styling; all copies the conversation as markdown (your prompts, the replies, a line per tool call; secrets redacted)", KeyHelp: "; alt+y copies the last code block"},
 	{Name: "/config", Args: "[key=value]", Help: "set a catalogued config key, or list settable keys"},
+	{Name: "/settings", Args: "", Help: "a form of every key /config sets: current values, edited in place, saved together"},
 	{Name: "/doctor", Args: "", Help: "run a setup checkup; reports facts, changes nothing"},
 	{Name: "/title", Args: "<text>", Help: "name this session (titles are generated after the first turn)"},
 	{Name: "/history", Args: "<words>", Help: "find earlier sessions in any directory whose conversation mentions the words"},

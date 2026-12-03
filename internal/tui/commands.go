@@ -289,6 +289,9 @@ var dispatch = map[string]cmdHandler{
 		m.configCommand(cmdArg(text, fields))
 		return nil, false
 	},
+	"/settings": func(m *model, text string, fields []string) (tea.Cmd, bool) {
+		return m.settingsCommand(), true
+	},
 	"/doctor": func(m *model, text string, fields []string) (tea.Cmd, bool) {
 		if req, ok := inspect.DoctorSubject(cmdArg(text, fields)); ok {
 			m.inspectCommand(req)
