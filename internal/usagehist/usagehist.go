@@ -33,16 +33,70 @@ const MaxFiles = 3000
 // A variable so a test can shrink it.
 var maxLine = 64 * 1024 * 1024
 
-const cacheVersion = 1
+const cacheVersion = 2
 
 // ModelDay is one model's spend in one day. Usage is every token; Reported
 // is the summed price providers sent with their responses, and Unreported
 // the tokens of calls that sent none, which are the only ones that need a
-// price table (and so are the only estimated ones).
+// price table (and so are the only estimated ones). Bands splits
+// Unreported by prompt size, because a model priced by prompt size bills
+// each call at the tier its own prompt falls in, and a sum cannot say how
+// many calls were large.
 type ModelDay struct {
 	Usage      llm.Usage
 	Reported   float64
 	Unreported llm.Usage
+	Bands      map[int]*Band `json:"bands,omitempty"`
+}
+
+// Band is the unreported usage of the calls whose prompt falls between
+// one edge and the next.
+type Band struct {
+	Calls int
+	Usage llm.Usage
+}
+
+// bandEdges are the prompt sizes (tokens) calls are grouped under: the
+// tier boundaries LiteLLM's table uses (32k to 512k, and the million
+// contexts). A log is read once and cached before any price is known, so
+// the boundaries cannot come from the price; a tier boundary that is not
+// on this list is priced at the average call of the band it cuts (see
+// unreportedCost). Ascending. A call over the last edge is in bandOver.
+var bandEdges = []int{32_000, 64_000, 100_000, 128_000, 200_000, 256_000, 272_000, 512_000, 1_000_000}
+
+const bandOver = 1 << 30
+
+func bandOf(promptTokens int) int {
+	for _, e := range bandEdges {
+		if promptTokens <= e {
+			return e
+		}
+	}
+	return bandOver
+}
+
+// bandRange is the smallest and largest prompt a call in band can have.
+func bandRange(band int) (lo, hi int) {
+	prev := 0
+	for _, e := range bandEdges {
+		if e == band {
+			return prev + 1, e
+		}
+		prev = e
+	}
+	return prev + 1, bandOver
+}
+
+func (md *ModelDay) band(key int) *Band {
+	if md.Bands == nil {
+		md.Bands = map[int]*Band{}
+	}
+	b := md.Bands[key]
+	if b == nil {
+		b = &Band{}
+		md.Bands[key] = b
+	}
+	return b
 }
 
 func (md *ModelDay) add(u llm.Usage) {
@@ -52,12 +106,50 @@ func (md *ModelDay) add(u llm.Usage) {
 		return
 	}
 	md.Unreported.Add(u)
+	b := md.band(bandOf(u.PromptTokens()))
+	b.Calls++
+	b.Usage.Add(u)
 }
 
 func (md *ModelDay) merge(o *ModelDay) {
 	md.Usage.Add(o.Usage)
 	md.Reported += o.Reported
 	md.Unreported.Add(o.Unreported)
+	for k, ob := range o.Bands {
+		b := md.band(k)
+		b.Calls += ob.Calls
+		b.Usage.Add(ob.Usage)
+	}
+}
+
+// unreportedCost prices the calls that carried no provider figure. A
+// tiered price is applied band by band: exact when no tier boundary falls
+// inside a band, else the band is priced at its average call.
+func (md *ModelDay) unreportedCost(p *llm.Price) (float64, bool) {
+	if p == nil || len(p.Tiers) == 0 || len(md.Bands) == 0 {
+		return md.Unreported.Cost(p)
+	}
+	var usd float64
+	for key, b := range md.Bands {
+		lo, hi := bandRange(key)
+		var c float64
+		var ok bool
+		if sameRates(p.ForPrompt(lo), p.ForPrompt(hi)) {
+			c, ok = b.Usage.Cost(p.ForPrompt(hi))
+		} else {
+			c, ok = b.Usage.AveragedCost(p, b.Calls)
+		}
+		if !ok {
+			return 0, false
+		}
+		usd += c
+	}
+	return usd, true
+}
+
+// sameRates is whether two flat prices bill identically.
+func sameRates(a, b *llm.Price) bool {
+	return a.Input == b.Input && a.Output == b.Output && a.CacheRead == b.CacheRead && a.CacheWrite == b.CacheWrite
 }
 
 // DayAgg is what one session did on one local calendar day.
@@ -234,7 +326,7 @@ func (b Bucket) Cost(price func(model string) *llm.Price) Cost {
 		if price != nil {
 			p = price(model)
 		}
-		usd, ok := u.Cost(p)
+		usd, ok := md.unreportedCost(p)
 		if !ok {
 			c.Unpriced = true
 			continue
