@@ -291,6 +291,7 @@ var helpKeys = []struct {
 	{"/verbose", "ctrl+o", keymap.Expand},
 	{"/checkpoints", "esc esc", keymap.Cancel},
 	{"/followup", "tab", keymap.Complete},
+	{"/copy", "alt+y", keymap.CopyCode},
 }
 
 // commandDesc is a command's description with its key clause: the clause

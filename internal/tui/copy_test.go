@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -181,5 +182,53 @@ func TestCopyAll(t *testing.T) {
 	runCopy(empty, "/copy all")
 	if len(got) != 1 || !strings.Contains(plain(empty.m.View()), "no conversation to copy yet") {
 		t.Fatalf("empty /copy all copied; view:\n%s", plain(empty.m.View()))
+	}
+}
+
+var altY = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}, Alt: true}
+
+func TestAltYCopiesTheLastCodeBlock(t *testing.T) {
+	h, got := copyHarness(t, threeBlocks)
+	h.keys("half a prompt")
+	h.update(altY)
+	if len(*got) != 1 || (*got)[0] != "go test ./..." {
+		t.Fatalf("alt+y copied %q", *got)
+	}
+	if h.m.status != "copied code block 3 of 3 (1 line)" {
+		t.Fatalf("status = %q", h.m.status)
+	}
+	if v := h.m.input.Value(); v != "half a prompt" {
+		t.Fatalf("alt+y changed the prompt: %q", v)
+	}
+
+	none := newHarness(t)
+	var copied bool
+	none.m.copyText = func(string) error { copied = true; return nil }
+	none.update(altY)
+	if copied || !strings.Contains(plain(none.m.View()), "no assistant reply to copy a code block from") {
+		t.Fatalf("alt+y with no reply copied %v; view:\n%s", copied, plain(none.m.View()))
+	}
+}
+
+// The key goes through the keymap like every other: moved, the old key
+// does nothing, and /help names the key it has now.
+func TestCopyCodeKeyRebinds(t *testing.T) {
+	h := harnessWithKeys(t, `{"copy_code": "f4"}`, false)
+	h.m.copyText = func(string) error { t.Fatal("copied with no reply"); return nil }
+	h.update(altY)
+	if strings.Contains(plain(h.m.View()), "no assistant reply to copy a code block from") {
+		t.Fatalf("alt+y still runs copy_code after it moved:\n%s", plain(h.m.View()))
+	}
+	h.update(tea.KeyMsg{Type: tea.KeyF4})
+	if !strings.Contains(plain(h.m.View()), "no assistant reply to copy a code block from") {
+		t.Fatalf("f4 does not run copy_code:\n%s", plain(h.m.View()))
+	}
+	if full := strings.Join(strings.Fields(h.m.helpText()), " "); !strings.Contains(full, "f4 copies the last code block") || strings.Contains(full, "alt+y") {
+		t.Fatalf("/help all does not name f4 for /copy:\n%s", full)
+	}
+
+	unbound := harnessWithKeys(t, `{"copy_code": ""}`, false)
+	if full := unbound.m.helpText(); strings.Contains(full, "copies the last code block") {
+		t.Fatalf("/help all names a key copy_code does not have:\n%s", full)
 	}
 }

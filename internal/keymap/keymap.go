@@ -46,6 +46,7 @@ const (
 	PageUp         Action = "page_up"
 	PageDown       Action = "page_down"
 	Voice          Action = "voice"
+	CopyCode       Action = "copy_code"
 )
 
 // Def is one action's entry in the table.
@@ -71,6 +72,7 @@ var Defs = []Def{
 	{Agents, []string{"ctrl+t"}, "open the subagents overlay (/agents)"},
 	{Effort, []string{"alt+e"}, "cycle how hard the model thinks (/effort)"},
 	{PasteImage, []string{"ctrl+v"}, "paste a clipboard image into the prompt"},
+	{CopyCode, []string{"alt+y"}, "copy the last code block of the last reply (/copy code)"},
 	{Complete, []string{"tab"}, "complete a command, argument or @path; accept the suggested follow-up"},
 	{HistoryPrev, []string{"up"}, "previous prompt (or move up in an open menu)"},
 	{HistoryNext, []string{"down"}, "next prompt (or move down in an open menu)"},

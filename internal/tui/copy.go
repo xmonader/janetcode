@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/present"
 	"github.com/xmonader/janetcode/internal/secret"
@@ -76,6 +78,15 @@ func (m *model) copyCodeBlock(n int) {
 	}
 	block := blocks[n-1]
 	m.copyOut(block, fmt.Sprintf("code block %d of %d (%s)", n, len(blocks), plural(strings.Count(block, "\n")+1, "line")))
+}
+
+// keyCopyCode is /copy code on a key: the block a reply ends with is the
+// one most often wanted, and typing the command for it every time costs
+// more than the copy saves.
+func (m *model) keyCopyCode(tea.KeyMsg) (tea.Cmd, bool) {
+	m.copyCodeBlock(0)
+	m.refresh(false)
+	return nil, true
 }
 
 // copyConversation copies the conversation as markdown (see
