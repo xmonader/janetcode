@@ -281,7 +281,7 @@ var dispatch = map[string]cmdHandler{
 		return m.btwCommand(cmdArg(text, fields)), true
 	},
 	"/copy": func(m *model, text string, fields []string) (tea.Cmd, bool) {
-		m.copyCommand()
+		m.copyCommand(cmdArg(text, fields))
 		return nil, false
 	},
 	"/config": func(m *model, text string, fields []string) (tea.Cmd, bool) {

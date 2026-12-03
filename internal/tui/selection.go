@@ -187,9 +187,7 @@ func (m *model) mouseSelect(msg tea.MouseMsg) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// copySelection puts the selection on the clipboard: the system's
-// helper, else OSC 52, which reaches the local clipboard through ssh in
-// the terminals that support it.
+// copySelection puts the selection on the clipboard (see clip).
 func (m *model) copySelection() {
 	text := m.viewport.selectedText()
 	if text == "" {
@@ -198,16 +196,13 @@ func (m *model) copySelection() {
 		return
 	}
 	lines := strings.Count(text, "\n") + 1
-	copyText := m.copyText
-	if copyText == nil {
-		copyText = writeClipboardText
-	}
-	if err := copyText(text); err == nil {
-		m.status = fmt.Sprintf("copied %s · click clears the selection", plural(lines, "line"))
-	} else if osc52(text) {
-		m.status = fmt.Sprintf("sent %s to the terminal's clipboard (OSC 52) · click clears the selection", plural(lines, "line"))
-	} else {
+	switch osc, err := m.clip(text); {
+	case err != nil:
 		m.status = "could not copy: " + err.Error()
+	case osc:
+		m.status = fmt.Sprintf("sent %s to the terminal's clipboard (OSC 52) · click clears the selection", plural(lines, "line"))
+	default:
+		m.status = fmt.Sprintf("copied %s · click clears the selection", plural(lines, "line"))
 	}
 	m.refresh(false)
 }

@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -112,24 +111,4 @@ func saveClipboardImage(data []byte) (string, error) {
 		return "", err
 	}
 	return p, nil
-}
-
-func (m *model) copyCommand() {
-	text := ""
-	if m.opts.Agent != nil {
-		text = m.opts.Agent.LastAssistantText()
-	}
-	if text == "" {
-		m.transcript.errorf("no assistant reply to copy")
-		return
-	}
-	fn := m.copyText
-	if fn == nil {
-		fn = writeClipboardText
-	}
-	if err := fn(text); err != nil {
-		m.transcript.info("copy (clipboard unavailable): " + err.Error() + "\n" + text)
-		return
-	}
-	m.note("copied last reply (" + strconv.Itoa(len(text)) + " bytes)")
 }
