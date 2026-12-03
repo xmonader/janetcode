@@ -140,6 +140,13 @@ func (m *model) footerNotice() string {
 		}
 		return fitLine(head+m.styles.dim.Render(tail), m.width-1)
 	case m.pending != nil:
+		// The prompt owns the row, but messages typed meanwhile are still
+		// waiting; their count is kept in view, and the call's line is
+		// the part clipped to make room for it.
+		if n := len(m.turn.queued); n > 0 {
+			tail := m.styles.faint.Render(" · " + strings.TrimSuffix(i18n.Tf("queued %d · ", n), " · "))
+			return fitLine(m.permissionNotice(), room-lipgloss.Width(tail)) + tail
+		}
 		return m.permissionNotice()
 	case len(m.turn.steering) > 0 && len(m.turn.queued) > 0:
 		return fitLine("  "+m.styles.warn.Render(fmt.Sprintf("steering %d", len(m.turn.steering)))+m.styles.faint.Render(fmt.Sprintf(" · queued %d · ", len(m.turn.queued)))+m.styles.dim.Render(textfmt.OneLine(m.turn.queued[len(m.turn.queued)-1])), room)
@@ -610,8 +617,8 @@ func (m *model) footerView() string {
 	if imp := m.permissionImpact(); imp != "" {
 		parts = append(parts, imp)
 	}
-	if w := m.permissionWhy(); w != "" {
-		parts = append(parts, w)
+	for _, w := range m.permissionWhyRows() {
+		parts = append(parts, m.styles.dim.Render(w))
 	}
 	// The command menu and the @path menu are the same menu: same rows,
 	// same highlight, same footer line, same height whatever is in them.
