@@ -313,6 +313,10 @@ type Agent struct {
 	// call ends and the model is told to act, up to maxPlanCuts times a
 	// turn (planbudget.go).
 	PlanBudget int
+	// ReasoningCeiling is the most reasoning, in characters, one call may
+	// stream before it is cut as a runaway (thinkloop.go). Zero is
+	// defaultReasoningCeiling; negative is no ceiling.
+	ReasoningCeiling int
 	// SpecReview, when set, sends a turn that changed files and passed its
 	// checks back once to hold the change against the task (specreview.go).
 	SpecReview bool
@@ -749,6 +753,13 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 			a.appendHarnessText(rejectedCallNote(err, a.toolNames()))
 			continue
 		}
+		if err != nil && thinkRunaway(err) && ctx.Err() == nil {
+			retry, stop := a.reasoningRunaway(err, &gates, emit)
+			if retry {
+				continue
+			}
+			return stop
+		}
 		if err != nil {
 			err = llm.AsToolCallRejected(err)
 			// Nothing appended: the trailing user message stays and the next
@@ -818,6 +829,7 @@ type turnGates struct {
 	diagRounds, cutReplies    int
 	rejectedCalls             int
 	truncatedReplies          int
+	reasoningLoops            int
 	specReviewed              bool
 	edgeNoted                 bool
 	ledger                    ledgerState
@@ -840,6 +852,7 @@ func (a *Agent) openTurn(ctx context.Context, blocks []llm.Block, emit func(Even
 	a.resetDiagnostics()
 	a.outBoost = 0
 	a.planCuts, a.planCutNow = 0, false
+	a.thinkLowNext = false
 	a.pl.startTurn()
 	a.effort.start(a.Settings().Effort)
 	a.reviewSteps = -1

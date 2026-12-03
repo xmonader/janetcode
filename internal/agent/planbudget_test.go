@@ -49,6 +49,8 @@ func TestPlanBudgetEndsLongPlans(t *testing.T) {
 	a, _ := newAgent(t, &f.fake, nil)
 	a.Provider = f
 	a.PlanBudget = 1_000
+	// The thinker's reasoning is one letter repeated, which is a loop.
+	a.Off = map[string]bool{"thinkloop": true}
 	if err := a.Run(context.Background(), "go", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +89,7 @@ func TestPlanBudgetLeavesActingRepliesAlone(t *testing.T) {
 	a, _ := newAgent(t, &f.fake, nil)
 	a.Provider = f
 	a.PlanBudget = 1_000
-	a.Off = map[string]bool{"planbudget": true}
+	a.Off = map[string]bool{"planbudget": true, "thinkloop": true}
 	if err := a.Run(context.Background(), "go", nil); err != nil {
 		t.Fatal(err)
 	}

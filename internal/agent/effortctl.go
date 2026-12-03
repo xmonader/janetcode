@@ -243,6 +243,15 @@ func (a *Agent) effortControlled(prov llm.Provider, emit func(Event)) bool {
 // which.
 func (a *Agent) callEffort(prov llm.Provider, emit func(Event)) (tier string, steered bool) {
 	set := a.Settings().Effort
+	if a.thinkLowNext {
+		// The call after a runaway-reasoning cut asks for the floor
+		// whether or not the controller is on, wherever that costs no
+		// cache: the tier the session set just produced a loop.
+		a.thinkLowNext = false
+		if prov != nil && llm.HonoursEffort(prov) && llm.EffortChangeKeepsCache(prov) {
+			return effortFloorTier, true
+		}
+	}
 	if !a.effortControlled(prov, emit) {
 		return set, false
 	}

@@ -42,7 +42,7 @@ func (a *Agent) call(ctx context.Context, emit func(Event)) (*llm.Response, erro
 		if err == nil {
 			return resp, nil
 		}
-		if ctx.Err() != nil || errors.Is(err, ErrBudget) {
+		if ctx.Err() != nil || errors.Is(err, ErrBudget) || thinkRunaway(err) {
 			return nil, err
 		}
 		// What the failed call streamed is void, as before a fallback:
@@ -72,7 +72,7 @@ func (a *Agent) call(ctx context.Context, emit func(Event)) (*llm.Response, erro
 			a.stats.routed()
 			return resp, nil
 		}
-		if ctx.Err() != nil || errors.Is(err, ErrBudget) {
+		if ctx.Err() != nil || errors.Is(err, ErrBudget) || thinkRunaway(err) {
 			return nil, err
 		}
 		if *streamed {
@@ -147,6 +147,7 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	a.usageMu.Unlock()
 	plan := a.newPlanWatch()
 	burst := a.newBurstWatch()
+	think := a.newThinkWatch()
 	effort, steered := a.callEffort(prov, emit)
 	callCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -185,6 +186,9 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 		if burst.note(e) {
 			cancel(errBurstCap)
 		}
+		if cause := think.note(e); cause != nil {
+			cancel(cause)
+		}
 	})
 	// Capture the original call's spend before a harness cut replaces its
 	// response. The synthetic reply will carry it into recordReply once.
@@ -199,6 +203,13 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 		resp, err = burst.reply(model), nil
 		resp.Usage = u
 		a.burstRan, a.burstRepeat = len(resp.Message.ToolUses()), burst.repeat
+	}
+	if ctx.Err() == nil && err != nil && thinkRunaway(context.Cause(callCtx)) {
+		// The runaway reasoning is dropped whole: the error keeps it out
+		// of the history, and the turn loop decides whether to retry.
+		cause := context.Cause(callCtx)
+		a.debugf("reasoning cut after %d chars (window ratio %.3f): %v", think.chars, think.ratio, cause)
+		err = cause
 	}
 	took := time.Since(start)
 	a.lastTTFT, a.lastDecode = 0, 0
