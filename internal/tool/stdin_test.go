@@ -5,6 +5,7 @@ package tool
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"regexp"
@@ -237,5 +238,129 @@ func TestBashEventLoopPromptIsSeen(t *testing.T) {
 	id, _ := strconv.Atoi(jobIDRe.FindStringSubmatch(out)[1])
 	if r := jobRun(t, jobs, fmt.Sprintf(`{"action":"stdin","id":%d,"text":""}`, id)); !strings.Contains(r, "name=demo") {
 		t.Fatalf("enter took no default: %q", r)
+	}
+}
+
+// startForeground runs a foreground bash call with input registered with
+// run, and returns once it is registered, with the channel its result
+// arrives on.
+func startForeground(t *testing.T, b Bash, run *Running, input map[string]any) <-chan string {
+	t.Helper()
+	b.Running = run
+	ch := make(chan string, 1)
+	go func() {
+		raw, _ := json.Marshal(input)
+		out, err := b.Run(context.Background(), raw)
+		if err != nil {
+			out = "error: " + err.Error()
+		}
+		ch <- out
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for len(run.List()) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the command never registered")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return ch
+}
+
+// A line the user types into a running foreground command reaches its
+// read, where it used to get EOF.
+func TestForegroundCommandTakesTypedInput(t *testing.T) {
+	needsProc(t)
+	run := &Running{}
+	ch := startForeground(t, Bash{Root: t.TempDir()}, run, map[string]any{"command": `sleep 1; read -r x; echo "got:$x"`, "timeout_ms": 20000})
+	fg := run.List()[0]
+	if !fg.Input {
+		t.Fatalf("a command with a held-open stdin does not say it takes input: %+v", fg)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := run.WriteInput(ctx, fg.ID, "hunter2"); err != nil {
+		t.Fatal(err)
+	}
+	if out := <-ch; !strings.Contains(out, "got:hunter2") {
+		t.Fatalf("got %q", out)
+	}
+}
+
+// Once the watcher has given the command its EOF, typing is refused with
+// a reason rather than written to a closed pipe, and a finished command
+// refuses too.
+func TestForegroundInputRefusedWhenClosed(t *testing.T) {
+	needsProc(t)
+	run := &Running{}
+	ch := startForeground(t, Bash{Root: t.TempDir()}, run, map[string]any{"command": `cat; sleep 1; echo done`, "timeout_ms": 20000})
+	id := run.List()[0].ID
+	deadline := time.Now().Add(5 * time.Second)
+	for l := run.List(); len(l) > 0 && l[0].Input; l = run.List() {
+		if time.Now().After(deadline) {
+			t.Fatal("cat never got its EOF")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := run.WriteInput(context.Background(), id, "late"); !errors.Is(err, ErrInputClosed) {
+		t.Fatalf("err = %v, want ErrInputClosed", err)
+	}
+	if out := <-ch; strings.Contains(out, "late") || !strings.Contains(out, "done") {
+		t.Fatalf("got %q", out)
+	}
+	if err := run.WriteInput(context.Background(), id, "x"); err == nil {
+		t.Fatal("a finished command took input")
+	}
+}
+
+// A command given its stdin up front has no pipe to type into, and says
+// so rather than offering one.
+func TestForegroundInputRefusedWithStdinGiven(t *testing.T) {
+	needsProc(t)
+	run := &Running{}
+	ch := startForeground(t, Bash{Root: t.TempDir()}, run, map[string]any{"command": `read -r x; sleep 1; echo "got:$x"`, "stdin": "given\n", "timeout_ms": 20000})
+	fg := run.List()[0]
+	if fg.Input {
+		t.Fatalf("stdin given up front, yet the command offers input: %+v", fg)
+	}
+	if err := run.WriteInput(context.Background(), fg.ID, "typed"); err == nil {
+		t.Fatal("a command with its stdin given took typed input")
+	}
+	if out := <-ch; !strings.Contains(out, "got:given") {
+		t.Fatalf("got %q", out)
+	}
+}
+
+// A command that asked a question became a job: its stdin is the job's,
+// and the foreground write says so instead of racing the job tool.
+func TestForegroundInputAfterPromptIsHanded(t *testing.T) {
+	needsProc(t)
+	jobs := &Jobs{Dir: t.TempDir()}
+	defer jobs.KillAll()
+	run := &Running{}
+	ch := startForeground(t, Bash{Root: t.TempDir(), Jobs: jobs}, run, map[string]any{"command": `printf 'Password: '; read -r x; echo "got:$x"`, "timeout_ms": 20000})
+	id := run.List()[0].ID
+	if out := <-ch; !strings.Contains(out, "waiting for input") {
+		t.Fatalf("got %q", out)
+	}
+	if err := run.WriteInput(context.Background(), id, "x"); err == nil {
+		t.Fatal("a promoted command still took foreground input")
+	}
+	list := jobs.Running()
+	if len(list) != 1 || !jobs.AcceptsInput(list[0].ID) {
+		t.Fatalf("the promoted job does not accept input: %+v", list)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := jobs.Write(ctx, list[0].ID, "s3cret"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jobs.Wait(ctx, list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if jobs.AcceptsInput(list[0].ID) {
+		t.Fatal("a finished job still accepts input")
+	}
+	if out, _ := jobs.Output(list[0].ID, 0); !strings.Contains(out, "got:s3cret") {
+		t.Fatalf("job output %q", out)
 	}
 }

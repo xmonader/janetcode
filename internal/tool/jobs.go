@@ -128,6 +128,19 @@ func (j *Jobs) Running() []Job {
 	return out
 }
 
+// AcceptsInput reports whether job id is running with a stdin that can
+// still be written to, so a caller offering to type into it does not
+// offer a job that would only refuse.
+func (j *Jobs) AcceptsInput(id int) bool {
+	job := j.find(id)
+	if job == nil {
+		return false
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return !job.Done && job.stdin != nil && job.stdinErr == nil && !processDone(job.cmd)
+}
+
 // Start launches the command in its own process group with output going
 // to a file, and returns immediately.
 func (j *Jobs) Start(root, command string) (*Job, error) {

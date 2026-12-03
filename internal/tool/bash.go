@@ -256,7 +256,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		defer close(stopIdle)
 		go watchIdle(out, inlineIdle, killCmd, idleFired, stopIdle)
 	}
-	fg := t.Running.add(in.Command, cmd, out)
+	fg := t.Running.add(in.Command, cmd, out, pipe)
 	defer t.Running.remove(fg)
 	var hold <-chan time.Time
 	if t.HoldLimit > 0 && t.Jobs != nil && timeout > t.HoldLimit && !inline {

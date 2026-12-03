@@ -1,12 +1,16 @@
 package tool
 
 import (
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/xmonader/janetcode/internal/pipewrite"
 )
 
 // inputPipe is the write end of a foreground command's stdin, held open
@@ -63,6 +67,52 @@ func (p *inputPipe) unhand() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.handed = false
+}
+
+// open reports whether the pipe can still be written to here: not closed
+// and not handed to a job.
+func (p *inputPipe) open() bool {
+	if p == nil {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return !p.closed && !p.handed
+}
+
+// Why a write to a foreground command's stdin was refused. ErrInputHanded
+// is the one a caller can do something about: the command became a job,
+// and the job registry now owns its stdin.
+var (
+	ErrInputClosed = errors.New("the command's input is closed: it has already read to the end")
+	ErrInputHanded = errors.New("the command moved to the background: its input belongs to the job now")
+)
+
+// write puts data on the pipe for the user. It holds the lock for the
+// whole write, so the watcher cannot close the pipe under it and a
+// promotion cannot hand over a pipe with half a line in it; ctx bounds
+// how long either of them can be kept waiting. A write the command only
+// took part of ends the pipe, as the job registry does: the next line
+// would otherwise be read as that line's tail.
+func (p *inputPipe) write(ctx context.Context, data []byte) error {
+	if p == nil {
+		return errors.New("this command was given no input to type into")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	switch {
+	case p.handed:
+		return ErrInputHanded
+	case p.closed:
+		return ErrInputClosed
+	}
+	_, err := pipewrite.Write(ctx, p.w, data)
+	var partial *pipewrite.PartialError
+	if errors.As(err, &partial) {
+		p.closed = true
+		_ = p.w.Close()
+	}
+	return err
 }
 
 func (p *inputPipe) sawRead() bool {

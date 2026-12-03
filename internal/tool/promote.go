@@ -2,11 +2,13 @@ package tool
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -32,6 +34,9 @@ type foreground struct {
 	started time.Time
 	out     *swapBuffer
 	cmd     *exec.Cmd
+	// pipe is the command's held-open stdin, or nil when it has none to
+	// write to (stdin given up front, an inline check, the sandbox).
+	pipe    *inputPipe
 	promote chan struct{}
 	// handed carries the job id the command became, or 0 when the
 	// handover did not happen, so a caller that asked for the promotion
@@ -58,6 +63,9 @@ type Foreground struct {
 	Command string
 	Started time.Time
 	Pid     int
+	// Input reports that the command's stdin is still open, so the user
+	// can type into it (see WriteInput).
+	Input bool
 }
 
 // List returns the foreground commands that could be promoted, oldest first.
@@ -73,7 +81,7 @@ func (r *Running) List() []Foreground {
 		if f.cmd.Process != nil {
 			pid = f.cmd.Process.Pid
 		}
-		out = append(out, Foreground{ID: f.id, Command: f.command, Started: f.started, Pid: pid})
+		out = append(out, Foreground{ID: f.id, Command: f.command, Started: f.started, Pid: pid, Input: f.pipe.open()})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
@@ -127,7 +135,26 @@ func (r *Running) PromoteLatest() (int, error) {
 	return r.Promote(list[len(list)-1].ID)
 }
 
-func (r *Running) add(command string, cmd *exec.Cmd, out *swapBuffer) *foreground {
+// WriteInput types a line into foreground command id's stdin, for a user
+// answering what it asks. The line goes as given plus a newline. It
+// cannot outlast ctx, and it does not change what happens when nobody
+// types: a command that reads with nothing written still gets its EOF or
+// its promotion from the watcher.
+func (r *Running) WriteInput(ctx context.Context, id int, line string) error {
+	if r == nil {
+		return errors.New("no command is running in the foreground")
+	}
+	r.mu.Lock()
+	f := r.live[id]
+	r.mu.Unlock()
+	if f == nil {
+		return fmt.Errorf("no foreground command %d", id)
+	}
+	line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+	return f.pipe.write(ctx, []byte(line+"\n"))
+}
+
+func (r *Running) add(command string, cmd *exec.Cmd, out *swapBuffer, pipe *inputPipe) *foreground {
 	if r == nil {
 		return nil
 	}
@@ -137,7 +164,7 @@ func (r *Running) add(command string, cmd *exec.Cmd, out *swapBuffer) *foregroun
 	if r.live == nil {
 		r.live = map[int]*foreground{}
 	}
-	f := &foreground{id: r.next, command: command, started: time.Now(), out: out, cmd: cmd, promote: make(chan struct{}), handed: make(chan int, 1)}
+	f := &foreground{id: r.next, command: command, started: time.Now(), out: out, cmd: cmd, pipe: pipe, promote: make(chan struct{}), handed: make(chan int, 1)}
 	r.live[f.id] = f
 	return f
 }
