@@ -232,7 +232,9 @@ func (s *server) workspace() workspace {
 			ws.Ptc = append(ws.Ptc, ptcSummary(run))
 		}
 	}
-	if usd, _, _, ok := ag.SessionCost(); ok {
+	if c, ok := ag.CostLabel(); ok && ag.SubscriptionOnly() {
+		ws.Cost = c
+	} else if usd, _, _, ok := ag.SessionCost(); ok {
 		ws.Cost = llm.FormatUSD(usd)
 	}
 	if b, ok := prompt.GitBranch(s.cwd()); ok && b != "" {

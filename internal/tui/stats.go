@@ -28,7 +28,12 @@ func (m *model) statsCommand() {
 	if pct, ok := ag.CacheRate(); ok {
 		fmt.Fprintf(&sb, " · cache hit %d%%", pct)
 	}
-	if usd, _, _, ok := ag.SessionCost(); ok {
+	if ag.SubscriptionOnly() {
+		// A list-price equivalent is not a cost; CostLabel says so.
+		if c, ok := ag.CostLabel(); ok {
+			sb.WriteString(" · " + c)
+		}
+	} else if usd, _, _, ok := ag.SessionCost(); ok {
 		sb.WriteString(" · cost " + llm.FormatUSD(usd))
 	}
 	if st.Saves() > 0 {

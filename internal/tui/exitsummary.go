@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -39,11 +38,7 @@ func (m *model) exitSummary() string {
 		return "session " + sess.Label() + " · nothing new this run\n" + tail + resume
 	}
 	parts := []string{"session " + sess.Label()}
-	if usd, source, _, known := ag.SessionCost(); known {
-		c := llm.FormatUSD(usd)
-		if source != "reported" {
-			c += " est."
-		}
+	if c, ok := ag.CostLabel(); ok {
 		parts = append(parts, c)
 	}
 	u := ag.UsageSnapshot()

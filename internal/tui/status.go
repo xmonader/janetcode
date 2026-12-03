@@ -322,13 +322,10 @@ func (m *model) usagePart() string {
 // every frame would say less than /cost explains.
 func (m *model) costPart() string {
 	a := m.opts.Agent
-	usd, source, _, known := a.SessionCost()
-	if !known || (usd == 0 && a.UsageSnapshot() == (llm.Usage{})) {
+	usd, _, _, _ := a.SessionCost()
+	s, ok := a.CostLabel()
+	if !ok || (usd == 0 && a.UsageSnapshot() == (llm.Usage{})) {
 		return ""
-	}
-	s := llm.FormatUSD(usd)
-	if source != "reported" {
-		s += " est."
 	}
 	style := m.styles.faint
 	if ceiling := a.MaxCost(); ceiling > 0 {

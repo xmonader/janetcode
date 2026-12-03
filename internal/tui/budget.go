@@ -25,7 +25,12 @@ func (m *model) budgetCommand(arg string) {
 			m.note("no cost budget · /budget 0.50 stops the session once it has spent that much")
 			return
 		}
-		m.note("cost budget " + m.budgetStatus() + " · /budget off removes it")
+		line := "cost budget " + m.budgetStatus() + " · /budget off removes it" + m.budgetSubscriptionNote()
+		if strings.Contains(line, "\n") {
+			m.transcript.info(line)
+		} else {
+			m.note(line)
+		}
 	default:
 		usd, err := agent.ParseBudget(arg)
 		if err != nil {
@@ -42,7 +47,7 @@ func (m *model) budgetCommand(arg string) {
 			return
 		}
 		a.SetMaxCost(usd)
-		line := "cost budget " + m.budgetStatus() + " · the session stops when it crosses that, give or take the model call in flight"
+		line := "cost budget " + m.budgetStatus() + " · the session stops when it crosses that, give or take the model call in flight" + m.budgetSubscriptionNote()
 		snap := a.UsageSnapshot()
 		if _, _, _, known := a.SessionCost(); !known && snap.InputTokens+snap.OutputTokens > 0 {
 			// A ceiling measured against an unknown spend never fires,
@@ -60,6 +65,16 @@ func (m *model) budgetCommand(arg string) {
 			m.note(line)
 		}
 	}
+}
+
+// budgetSubscriptionNote says what a budget measures on a flat-rate plan,
+// where nothing is billed per token: the list-price equivalent, so a
+// ceiling still works as a limit on how much the session does.
+func (m *model) budgetSubscriptionNote() string {
+	if m.opts.Agent.UsesSubscription() {
+		return "\nthis provider is a subscription: the budget counts the list-price equivalent of the tokens, not money spent"
+	}
+	return ""
 }
 
 // budgetStatus is the spend against the ceiling, for the status line and
