@@ -131,7 +131,16 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		m.editorDone(msg)
 		return nil, true
 
+	case openedMsg:
+		m.opened(msg)
+		return nil, true
+
 	case tea.MouseMsg:
+		// ctrl+click first: it opens what is under the pointer and must
+		// never also start a selection or fold the entry it lands on.
+		if cmd, handled := m.ctrlMouse(msg); handled {
+			return cmd, true
+		}
 		if cmd, handled := m.mouseSelect(msg); handled {
 			return cmd, true
 		}

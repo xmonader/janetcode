@@ -60,9 +60,16 @@ type model struct {
 	queue      *eventQueue
 	viewport   scroller
 	// drag is a mouse selection in progress (see selection.go).
-	drag    drag
-	input   textarea.Model
-	spinner spinner.Model
+	drag drag
+	// ctrlHeld is a ctrl+click in progress: the release that ends it is
+	// swallowed too, so it can neither fold an entry nor end a selection
+	// (see mouse_open.go).
+	ctrlHeld bool
+	// openBrowser opens a URL on the desktop; nil is mcp.OpenBrowser.
+	// Tests swap it.
+	openBrowser func(string) error
+	input       textarea.Model
+	spinner     spinner.Model
 
 	width, height int
 	ready         bool
