@@ -216,6 +216,11 @@ type Config struct {
 	// negative disables the bound.
 	StreamIdleTimeout int `json:"stream_idle_timeout,omitempty"`
 	StreamMaxDuration int `json:"stream_max_duration,omitempty"`
+	// SubagentStreamIdle is the idle bound, in seconds, for read-only
+	// subagents' streamed calls: shorter than StreamIdleTimeout (it never
+	// lengthens it), because a reader is cheap to ask again and its
+	// parent is waiting. Zero means 120; negative uses the main bound.
+	SubagentStreamIdle int `json:"subagent_stream_idle_timeout,omitempty"`
 	// Fingerprint sends a few canary prompts with known answers at the
 	// start of a session and compares the replies with the fingerprint
 	// stored for the route, to catch a gateway serving another model, or

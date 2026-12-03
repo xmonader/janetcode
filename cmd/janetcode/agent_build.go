@@ -347,7 +347,7 @@ func newAgentBuilder(d agentDeps, sess *session.Session, history []llm.Message) 
 	return &agentBuilder{
 		d: d, sess: sess, history: history, off: envOff(),
 		cd:      agent.NewCD(d.cwd),
-		task:    &agent.Task{Root: d.cwd, Models: d.models},
+		task:    &agent.Task{Root: d.cwd, Models: d.models, ReadOnlyStreamIdle: time.Duration(d.cfg.SubagentStreamIdle) * time.Second},
 		archive: agent.NewArchive(session.ArchiveDir(d.sessDir, d.cwd)),
 		ws:      tool.NewLocal(d.cwd),
 		seen:    &tool.Seen{},

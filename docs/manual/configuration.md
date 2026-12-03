@@ -1211,6 +1211,14 @@ disable it.
 { "stream_idle_timeout": 240, "stream_max_duration": 900 }
 ```
 
+Subagents get a second chance: when the stream of one of their model calls
+stalls, the call is made once more before the subagent fails. Read-only
+subagents also use a shorter idle bound, `subagent_stream_idle_timeout`
+(seconds, default 120; it can only shorten `stream_idle_timeout`, and a
+negative value uses the main bound). A subagent that stops at its iteration
+or tool-call limit, or on a second stall, hands its partial findings back to
+the parent instead of an error.
+
 ### The model fingerprint (experimental)
 
 An opt-in check that the route serves the model it names. It is off by
