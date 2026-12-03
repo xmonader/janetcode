@@ -104,6 +104,9 @@ type ToolCall struct {
 	// version at the prompt, and that version is what runs. Set once the
 	// prompt has been answered.
 	UserEdited bool
+	// userText is the user's version itself, kept so a write that fails
+	// can save it rather than lose it (see keepUserVersion).
+	userText string
 }
 
 // Proposal is one file as a pending call would leave it.

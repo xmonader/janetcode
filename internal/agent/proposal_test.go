@@ -151,8 +151,19 @@ func TestUserEditRefusedWhenTheFileMoved(t *testing.T) {
 	if data, _ := os.ReadFile(filepath.Join(root, "a.txt")); string(data) != "alpha\nbeta\ngamma\n" {
 		t.Fatalf("file = %q, want the change made meanwhile kept", data)
 	}
-	if res := toolResults(a); len(res) != 1 || !strings.Contains(res[0], "changed while the user was editing") {
+	res := toolResults(a)
+	if len(res) != 1 || !strings.Contains(res[0], "changed while the user was editing") {
 		t.Fatalf("result = %q", res)
+	}
+	// The user's work is not thrown away with the refusal.
+	_, kept, ok := strings.Cut(res[0], "The user's version was kept at ")
+	if !ok {
+		t.Fatalf("the refusal does not say where the user's version is: %q", res[0])
+	}
+	kept = strings.TrimSuffix(strings.Fields(kept)[0], ".")
+	defer os.Remove(kept)
+	if data, err := os.ReadFile(kept); err != nil || string(data) != "mine\n" {
+		t.Fatalf("kept file = %q, %v", data, err)
 	}
 }
 

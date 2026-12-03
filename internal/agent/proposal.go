@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -43,8 +44,36 @@ func (a *Agent) offerProposal(ctx context.Context, t tool.Tool, u *llm.Block, ca
 // gates that judge an input are put to the new one too, so an edit at the
 // prompt is never a way past the accept locks, the test guard, the
 // session mode or a deny rule. It returns why the call must not run, or
-// "" once u and call carry the user's version.
+// "" once u and call carry the user's version. A refusal keeps the user's
+// text (see keepUserVersion) and says where.
 func (a *Agent) takeUserVersion(ctx context.Context, t tool.Tool, u *llm.Block, call *ToolCall, edited string) string {
+	r := a.useUserVersion(ctx, t, u, call, edited)
+	if r != "" && call.Proposal != nil {
+		r += keepUserVersion(call.Proposal.Path, edited)
+	}
+	return r
+}
+
+// keepUserVersion saves the user's text when it could not be written,
+// and returns the sentence naming where ("" if it could not be saved
+// either). The user may have spent minutes on it, and the file their
+// editor saved to is gone by now; a refusal that also threw their work
+// away would make e a gamble.
+func keepUserVersion(path, text string) string {
+	f, err := os.CreateTemp("", "janetcode-yours-*"+filepath.Ext(path))
+	if err != nil {
+		return ""
+	}
+	_, werr := f.WriteString(text)
+	if cerr := f.Close(); werr != nil || cerr != nil {
+		os.Remove(f.Name())
+		return ""
+	}
+	return " The user's version was kept at " + f.Name() + "."
+}
+
+// useUserVersion is takeUserVersion without keeping a refused text.
+func (a *Agent) useUserVersion(ctx context.Context, t tool.Tool, u *llm.Block, call *ToolCall, edited string) string {
 	cw, ok := t.(tool.ContentWriter)
 	if !ok || call.Proposal == nil {
 		return "Not run: the user's edit could not be applied to this call."
@@ -85,6 +114,7 @@ func (a *Agent) takeUserVersion(ctx context.Context, t tool.Tool, u *llm.Block, 
 		return fmt.Sprintf("Not run: the user's edited version is denied by permission rule %s.", rule)
 	}
 	u.Input, call.Input, call.UserEdited = in, in, true
+	call.userText = edited
 	// The prompt showed the user's diff; the transcript keeps showing it
 	// once the call runs, not the model's.
 	call.Preview = diff.Unified(label, p.Before, edited, 3)
