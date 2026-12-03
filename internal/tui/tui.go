@@ -62,6 +62,8 @@ type model struct {
 	viewport   scroller
 	// drag is a mouse selection in progress (see selection.go).
 	drag drag
+	// click counts presses toward a double or triple click.
+	click clicks
 	// ctrlHeld is a ctrl+click in progress: the release that ends it is
 	// swallowed too, so it can neither fold an entry nor end a selection
 	// (see mouse_open.go).

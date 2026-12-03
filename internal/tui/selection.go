@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/rivo/uniseg"
 	"golang.org/x/term"
 )
 
@@ -113,6 +116,88 @@ type drag struct {
 	pressed, moved bool
 	at             cell
 	y              int // the screen row the press was on, for a click
+	// multi marks the second or third press of a double or triple click:
+	// it selected a word or a line on the press, so its release copies
+	// instead of folding.
+	multi bool
+}
+
+// doubleClickGap is how soon after a press the next one at the same
+// cell counts as a double (then triple) click.
+const doubleClickGap = 400 * time.Millisecond
+
+// clickNow is the clock the multi-click timing reads; tests replace it.
+var clickNow = time.Now
+
+// clicks is the run of presses on one cell, to tell a double click from
+// two single ones.
+type clicks struct {
+	at     time.Time
+	x, y   int
+	n      int
+	folded *entry // the entry the last single click folded, so a double click can put it back
+}
+
+// press counts a left press at (x, y) and returns its place in the run.
+func (c *clicks) press(x, y int) int {
+	now := clickNow()
+	if c.n > 0 && x == c.x && y == c.y && now.Sub(c.at) < doubleClickGap {
+		c.n = c.n%3 + 1
+	} else {
+		c.n = 1
+	}
+	c.at, c.x, c.y = now, x, y
+	return c.n
+}
+
+// wordSpan is the display columns [a, b) of the word (a run of non-space
+// characters) under column col of a plain line, empty when col is on a
+// blank or past the end.
+func wordSpan(plain string, col int) (a, b int) {
+	type span struct {
+		from, to int
+		space    bool
+	}
+	var cells []span
+	x := 0
+	g := uniseg.NewGraphemes(plain)
+	for g.Next() {
+		w := max(1, g.Width())
+		rs := g.Runes()
+		cells = append(cells, span{x, x + w, len(rs) > 0 && unicode.IsSpace(rs[0])})
+		x += w
+	}
+	at := -1
+	for i, c := range cells {
+		if col >= c.from && col < c.to {
+			at = i
+			break
+		}
+	}
+	if at < 0 || cells[at].space {
+		return col, col
+	}
+	i, j := at, at
+	for i > 0 && !cells[i-1].space {
+		i--
+	}
+	for j < len(cells)-1 && !cells[j+1].space {
+		j++
+	}
+	return cells[i].from, cells[j].to
+}
+
+// selectMulti selects the word (double click) or the text of the whole
+// line (triple) under c, drawing it as a drag would.
+func (m *model) selectMulti(c cell, n int) {
+	plain := ansi.Strip(m.viewport.lines[c.line])
+	a, b := wordSpan(plain, c.col)
+	if n >= 3 {
+		a, b = 0, ansi.StringWidth(strings.TrimRight(plain, " "))
+	}
+	if b > a {
+		m.viewport.setSelection(cell{c.line, a}, cell{c.line, b})
+	}
 }
 
 // transcriptCell maps a screen position to a content cell, ok false off
@@ -148,8 +233,19 @@ func (m *model) mouseSelect(msg tea.MouseMsg) (tea.Cmd, bool) {
 		if !ok {
 			return nil, false
 		}
+		n := m.click.press(msg.X, msg.Y)
+		// The first click of a double click already folded the entry;
+		// put it back so the selection lands on the text that was clicked.
+		if undo := m.click.folded; undo != nil && n > 1 {
+			undo.expanded = !undo.expanded
+			m.refresh(false)
+		}
+		m.click.folded = nil
 		m.viewport.clearSelection()
-		m.drag = drag{pressed: true, at: c, y: msg.Y}
+		m.drag = drag{pressed: true, at: c, y: msg.Y, multi: n > 1}
+		if n > 1 {
+			m.selectMulti(c, n)
+		}
 		m.refresh(false)
 		return nil, true
 	case msg.Action == tea.MouseActionMotion && m.drag.pressed:
@@ -167,6 +263,7 @@ func (m *model) mouseSelect(msg tea.MouseMsg) (tea.Cmd, bool) {
 		}
 		if c != m.drag.at {
 			m.drag.moved = true
+			m.click.n = 0 // a drag is not half of a double click
 		}
 		var cmd tea.Cmd
 		if m.drag.moved {
@@ -178,6 +275,10 @@ func (m *model) mouseSelect(msg tea.MouseMsg) (tea.Cmd, bool) {
 	case msg.Action == tea.MouseActionRelease && m.drag.pressed:
 		d := m.drag
 		m.drag = drag{}
+		if d.multi && !d.moved {
+			m.copySelection()
+			return nil, true
+		}
 		if !d.moved {
 			return nil, m.clickTranscript(d.y)
 		}

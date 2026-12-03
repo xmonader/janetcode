@@ -734,6 +734,7 @@ func (m *model) clickTranscript(y int) bool {
 		return false
 	}
 	e.expanded, e.final = !e.expanded, false
+	m.click.folded = e
 	if e.expanded {
 		m.status = "expanded · click again to fold"
 	} else {
