@@ -111,3 +111,75 @@ func TestCopyCodeClipboardUnavailable(t *testing.T) {
 		t.Fatalf("status = %q", h.m.status)
 	}
 }
+
+func TestConversationMarkdown(t *testing.T) {
+	cwd := t.TempDir()
+	msgs := []llm.Message{
+		{Role: llm.RoleUser, Blocks: []llm.Block{
+			{Type: llm.BlockText, Text: "fix the failing test"},
+			{Type: llm.BlockText, Text: "skill body the user never typed", Synthetic: true},
+			{Type: llm.BlockText, Text: "<skill name=\"go\" source=\"x\">\nbody\n</skill>"},
+			{Type: llm.BlockText, Text: "<hook-context>\nnote\n</hook-context>"},
+			{Type: llm.BlockText, Text: "[repository map: 3 files]\nmain.go"},
+		}},
+		{Role: llm.RoleAssistant, Blocks: []llm.Block{
+			{Type: llm.BlockThinking, Text: "private reasoning"},
+			{Type: llm.BlockText, Text: "Running the tests."},
+			{Type: llm.BlockToolUse, ID: "1", Name: "bash", Input: []byte(`{"command":"go test ./..."}`)},
+			{Type: llm.BlockToolUse, ID: "2", Name: "mcp__svc__call", Input: []byte(`{"api_key":"hunter2-secret-value"}`)},
+		}},
+		{Role: llm.RoleUser, Blocks: []llm.Block{
+			{Type: llm.BlockToolResult, ToolUseID: "1", Text: "FAIL TestX tool output"},
+		}},
+		llm.HarnessMessage(llm.RoleUser, "[goal round 2] keep going"),
+		{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockText, Text: "Fixed:\n\n```go\nx := 1\n```"}}},
+		{Role: llm.RoleUser, Blocks: []llm.Block{{Type: llm.BlockText, Text: "thanks"}, {Type: llm.BlockImage, MediaType: "image/png", Data: "AAAA"}}},
+	}
+	md, prompts := conversationMarkdown(msgs, cwd)
+	want := "## User\n\nfix the failing test\n\n" +
+		"## Assistant\n\nRunning the tests.\n\n- bash: go test ./...\n\n- mcp__svc__call: {api_key}\n\nFixed:\n\n```go\nx := 1\n```\n\n" +
+		"## User\n\nthanks\n\n*(image attached)*\n"
+	if md != want || prompts != 2 {
+		t.Fatalf("prompts %d, markdown:\n%s\nwant:\n%s", prompts, md, want)
+	}
+
+	if md, n := conversationMarkdown([]llm.Message{llm.HarnessMessage(llm.RoleUser, "[compacted]")}, cwd); md != "" || n != 0 {
+		t.Fatalf("harness-only conversation = %q, %d", md, n)
+	}
+}
+
+func TestCopyAll(t *testing.T) {
+	key := "sk-ant-" + strings.Repeat("a1B2", 8)
+	h := newHarness(t, &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "Here:\n\n```sh\necho ok\n```"), StopReason: llm.StopEndTurn})
+	h.keys("use the key " + key + " please")
+	h.enter()
+	h.pump(func() bool { return !h.m.turn.running })
+	var got []string
+	h.m.copyText = func(s string) error { got = append(got, s); return nil }
+
+	runCopy(h, "/copy all")
+	if len(got) != 1 {
+		t.Fatalf("copied %d times; view:\n%s", len(got), plain(h.m.View()))
+	}
+	if strings.Contains(got[0], key) || !strings.Contains(got[0], "use the key [redacted] please") {
+		t.Fatalf("the key was not redacted:\n%s", got[0])
+	}
+	if !strings.Contains(got[0], "## Assistant\n\nHere:\n\n```sh\necho ok\n```") {
+		t.Fatalf("copy lacks the reply:\n%s", got[0])
+	}
+	if want := "copied the conversation (1 prompt, 11 lines), 1 secret redacted"; h.m.status != want {
+		t.Fatalf("status = %q, want %q", h.m.status, want)
+	}
+
+	runCopy(h, "/copy all now")
+	if len(got) != 1 || !strings.Contains(plain(h.m.View()), copyUsage) {
+		t.Fatalf("/copy all now copied; view:\n%s", plain(h.m.View()))
+	}
+
+	empty := newHarness(t)
+	empty.m.copyText = func(s string) error { got = append(got, s); return nil }
+	runCopy(empty, "/copy all")
+	if len(got) != 1 || !strings.Contains(plain(empty.m.View()), "no conversation to copy yet") {
+		t.Fatalf("empty /copy all copied; view:\n%s", plain(empty.m.View()))
+	}
+}

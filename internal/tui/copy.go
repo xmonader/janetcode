@@ -4,6 +4,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/present"
+	"github.com/xmonader/janetcode/internal/secret"
+	"github.com/xmonader/janetcode/internal/session"
 )
 
 const copyUsage = "usage: /copy [code [n] | all]"
@@ -26,6 +31,8 @@ func (m *model) copyCommand(arg string) {
 			n = v
 		}
 		m.copyCodeBlock(n)
+	case f[0] == "all" && len(f) == 1:
+		m.copyConversation()
 	default:
 		m.transcript.errorf("%s", copyUsage)
 	}
@@ -69,6 +76,105 @@ func (m *model) copyCodeBlock(n int) {
 	}
 	block := blocks[n-1]
 	m.copyOut(block, fmt.Sprintf("code block %d of %d (%s)", n, len(blocks), plural(strings.Count(block, "\n")+1, "line")))
+}
+
+// copyConversation copies the conversation as markdown (see
+// conversationMarkdown), with every credential-shaped span redacted: the
+// copy is headed for an issue or a chat, and a token the model echoed in
+// a command line should not travel with it.
+func (m *model) copyConversation() {
+	var msgs []llm.Message
+	if m.opts.Agent != nil {
+		msgs = m.opts.Agent.MessagesSnapshot()
+	}
+	md, prompts := conversationMarkdown(msgs, m.opts.Cwd)
+	if prompts == 0 {
+		m.transcript.errorf("no conversation to copy yet")
+		return
+	}
+	md, redacted := secret.Redact(md)
+	what := fmt.Sprintf("the conversation (%s, %s)", plural(prompts, "prompt"), plural(strings.Count(md, "\n"), "line"))
+	if redacted > 0 {
+		what += fmt.Sprintf(", %s redacted", plural(redacted, "secret"))
+	}
+	m.copyOut(md, what)
+}
+
+// conversationMarkdown is the conversation as a reader would want it
+// pasted into an issue or a note: what the user typed, what the model
+// answered, and one line per tool call saying what it did. Tool output and
+// thinking stay out, as they would bury the exchange, and so does
+// everything the harness wrote into the user's turn (attached skills and
+// memory, the repository map, hook context, undo and goal notes), which
+// the user never typed. prompts counts the user's own messages.
+func conversationMarkdown(msgs []llm.Message, cwd string) (md string, prompts int) {
+	var sb strings.Builder
+	last := llm.Role("")
+	section := func(r llm.Role) {
+		if r == last {
+			return
+		}
+		last = r
+		if r == llm.RoleUser {
+			sb.WriteString("## User\n\n")
+		} else {
+			sb.WriteString("## Assistant\n\n")
+		}
+	}
+	for _, msg := range msgs {
+		typed := false
+		for _, b := range msg.Blocks {
+			switch {
+			case b.Type == llm.BlockText && msg.Role == llm.RoleUser:
+				text := strings.TrimSpace(b.Text)
+				if text == "" || harnessText(b) {
+					continue
+				}
+				section(llm.RoleUser)
+				sb.WriteString(text + "\n\n")
+				typed = true
+			case b.Type == llm.BlockImage && msg.Role == llm.RoleUser:
+				section(llm.RoleUser)
+				sb.WriteString("*(image attached)*\n\n")
+			case b.Type == llm.BlockText:
+				if text := strings.TrimSpace(b.Text); text != "" {
+					section(llm.RoleAssistant)
+					sb.WriteString(text + "\n\n")
+				}
+			case b.Type == llm.BlockToolUse:
+				section(llm.RoleAssistant)
+				line := "- " + b.Name
+				if sum := present.ToolSummary(b.Name, string(b.Input), 100, cwd); sum != "" {
+					line += ": " + sum
+				}
+				sb.WriteString(line + "\n\n")
+			}
+		}
+		if typed {
+			prompts++
+		}
+	}
+	if prompts == 0 {
+		return "", 0
+	}
+	return strings.TrimRight(sb.String(), "\n") + "\n", prompts
+}
+
+// harnessText reports a user-role text block the harness wrote rather
+// than the user: the ones marked so, the notes it writes on the user's
+// behalf, and the attachments the hook and skill paths (and older
+// sessions) leave unmarked.
+func harnessText(b llm.Block) bool {
+	text := strings.TrimSpace(b.Text)
+	if b.Synthetic || session.HarnessNote(text) {
+		return true
+	}
+	for _, p := range []string{"[repository map:", "<hook-context>", "<skill name="} {
+		if strings.HasPrefix(text, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // copyOut puts text on the clipboard and says what was copied, in the
