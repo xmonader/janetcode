@@ -106,3 +106,29 @@ func TestStatusLineGaugeOutranksTokenCounts(t *testing.T) {
 		t.Fatalf("at 110 columns the gauge and the cost should both be whole: %q", v)
 	}
 }
+
+// The turn's cost on the status text is what the session total grew by,
+// priced call by call: summing the turn's tokens and pricing the sum put
+// a long-prompt call at the cheapest tier, and a second turn's figure
+// must not include the first's.
+func TestTurnCostIsTheSessionDeltaAtEachCallsTier(t *testing.T) {
+	turn := func(in int) *llm.Response {
+		return &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "ok"), StopReason: llm.StopEndTurn,
+			Usage: llm.Usage{InputTokens: in}}
+	}
+	h := newHarness(t, turn(1000), turn(2000))
+	h.m.width = 160
+	h.m.opts.Agent.Price = &llm.Price{Input: 1, Output: 1, Tiers: []llm.PriceTier{
+		{MaxPrompt: 1500, Input: 1, Output: 1}, {MaxPrompt: 1 << 30, Input: 10, Output: 10}}}
+	for _, p := range []string{"first", "second"} {
+		h.keys(p)
+		h.enter()
+		h.pump(func() bool { return !h.m.turn.running })
+	}
+	// The second call (2000 tokens) is past the 1500 boundary: $10 per
+	// million, $0.02. Pricing the sum at the first tier said $0.002, and
+	// a running total would have said $0.021.
+	if !strings.Contains(h.m.status, "$0.02 est.") || strings.Contains(h.m.status, "$0.021") {
+		t.Fatalf("status = %q", h.m.status)
+	}
+}

@@ -209,6 +209,12 @@ func (m *model) startTurn(phase string) {
 	// A turn that ends without EvTurnDone (an error, a cancel) must not
 	// report the previous turn's cost and tokens as its own.
 	m.lastVerdict, m.lastTurn, m.lastTurnTokens = "", "", ""
+	if ag := m.opts.Agent; ag != nil {
+		m.turnCostStart, _, _, _ = ag.SessionCost()
+		// A session nothing has priced yet starts from zero once the
+		// first call is priced; the delta is still the turn's own.
+		m.turnCostKnown = true
+	}
 	m.turn.setPhase(phase)
 	if phase == "thinking" {
 		m.transcript.apply(agent.Event{Kind: agent.EvThinking})

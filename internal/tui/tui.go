@@ -37,6 +37,10 @@ type model struct {
 	// the sessions with something in them that /clear, /fork or /resume
 	// moved away from, so the summary can still name them.
 	turnsAtSwitch int
+	// turnCostStart is the session cost when the running turn started,
+	// so the turn reports what it added (see EvTurnDone).
+	turnCostStart float64
+	turnCostKnown bool
 	leftSessions  []*session.Session
 	// voiceStop is open while /voice records; closing it stops the
 	// recording and starts the transcription.

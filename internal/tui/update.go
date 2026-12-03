@@ -580,9 +580,15 @@ func (m *model) applyEvent(ev agent.Event) {
 		// line is cut from the right, and "$0…" kept the half nobody
 		// reads while the gauge on the right already shows the tokens.
 		var parts []string
-		if usd, ok := u.Cost(m.opts.Agent.Settings().Price); ok {
-			c := llm.FormatUSD(usd)
-			if u.CostSource(m.opts.Agent.Settings().Price) != "reported" {
+		// The turn's cost is what the session's total grew by: that total
+		// prices every call at its own tier, where pricing the turn's
+		// summed tokens put a long-prompt turn at the cheapest tier.
+		if usd, source, _, ok := m.opts.Agent.SessionCost(); ok && m.turnCostKnown {
+			c := llm.FormatUSD(max(usd-m.turnCostStart, 0))
+			switch {
+			case m.opts.Agent.SubscriptionOnly():
+				c = "~" + c + " list"
+			case source != "reported":
 				c += " est."
 			}
 			parts = append(parts, c)

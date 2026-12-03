@@ -1241,8 +1241,8 @@ func (s *server) statusOf(f sessionState) statusPayload {
 		st.DryRun = s.opts.Agent.DryRunOn()
 		st.Mode = sessionMode(s.opts.Agent)
 		st.Effort = modes.Effort
-		if usd, ok := s.opts.Agent.UsageSnapshot().Cost(modes.Price); ok {
-			st.Cost = llm.FormatUSD(usd)
+		if label, ok := s.opts.Agent.CostLabel(); ok {
+			st.Cost = label
 		}
 		est := s.opts.Agent.TokenEstimate()
 		if !f.running {
