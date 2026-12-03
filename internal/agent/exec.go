@@ -470,12 +470,19 @@ func (a *Agent) authorize(ctx context.Context, t tool.Tool, u *llm.Block, call *
 		return nil, r, nil
 	}
 	a.notifyHook("permission_prompt", "janetcode needs your permission to use "+u.Name)
-	d, reason, suggested, askErr := a.ask(ctx, u, call, subject, mustAsk)
+	a.offerProposal(ctx, t, u, call)
+	d, reason, suggested, edited, askErr := a.ask(ctx, u, call, subject, mustAsk)
 	if askErr != nil {
 		basis = "the user (no answer)"
 		return nil, "", askErr
 	}
 	basis = a.answerBasis(d)
+	if edited != nil {
+		if r := a.takeUserVersion(ctx, t, u, call, *edited); r != "" {
+			basis = "the user's edit"
+			return nil, r, nil
+		}
+	}
 	if r := a.applyDecision(d, reason, suggested, u.Name, mustAsk, emit); r != "" {
 		return nil, r, nil
 	}
@@ -584,7 +591,7 @@ func (a *Agent) mustPrompt(t tool.Tool, u *llm.Block, mustAsk bool, verdict perm
 
 // ask puts the call to the user and records what came back. suggested is
 // the rule AllowAlways would save, which applyDecision needs.
-func (a *Agent) ask(ctx context.Context, u *llm.Block, call *ToolCall, subject string, mustAsk bool) (Decision, string, perm.Rule, error) {
+func (a *Agent) ask(ctx context.Context, u *llm.Block, call *ToolCall, subject string, mustAsk bool) (Decision, string, perm.Rule, *string, error) {
 	if a.Impact != nil && editTool(u.Name) && !a.Off["impact"] {
 		call.Impact = a.Impact(ctx, *call)
 	}
@@ -624,10 +631,15 @@ func (a *Agent) ask(ctx context.Context, u *llm.Block, call *ToolCall, subject s
 		d      Decision
 		reason string
 		chosen string
+		edited *string
 		err    error
 	)
 	asked := time.Now()
 	switch ap := a.Approver.(type) {
+	case EditApprover:
+		var ans Approval
+		ans, err = ap.ApproveWithEdit(ctx, *call)
+		d, reason, chosen, edited = ans.Decision, ans.Reason, ans.Rule, ans.Edited
 	case RuleApprover:
 		d, reason, chosen, err = ap.ApproveWithRule(ctx, *call)
 	case ReasonApprover:
@@ -637,7 +649,12 @@ func (a *Agent) ask(ctx context.Context, u *llm.Block, call *ToolCall, subject s
 	}
 	a.waited(ctx, time.Since(asked))
 	if err != nil {
-		return 0, "", perm.Rule{}, err
+		return 0, "", perm.Rule{}, nil, err
+	}
+	// An edit is taken only for a call that offered one, so no approver
+	// can hand content to a call that was never a single-file write.
+	if call.Proposal == nil || d == Deny {
+		edited = nil
 	}
 	// Saving a wider or narrower rung than the default makes that rung
 	// the shape this answer is about, so it is the one the ledger counts.
@@ -659,7 +676,7 @@ func (a *Agent) ask(ctx context.Context, u *llm.Block, call *ToolCall, subject s
 	if shape != "" && call.Warning != "" && d != Deny {
 		ledger.MarkWarned(shape)
 	}
-	return d, reason, suggested, nil
+	return d, reason, suggested, edited, nil
 }
 
 // learnedNote is the ledger's note for one rule shape, or "" when the
@@ -820,6 +837,16 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		out = "Error: " + err.Error()
 		if ctx.Err() != nil {
 			out = cancelledResult
+		}
+	}
+	if call.UserEdited {
+		// First, where it cannot be missed: the result echoes the user's
+		// text, and a model that skims it would otherwise put its own
+		// version back on the next call.
+		if isErr {
+			out = "[This was the user's edited version of your change; it was not written.]\n" + out
+		} else {
+			out = UserEditedNote + "\n" + out
 		}
 	}
 	a.bashAuditAfter(ctx, u, shellBefore)

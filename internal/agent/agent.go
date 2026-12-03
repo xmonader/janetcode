@@ -95,6 +95,24 @@ type ToolCall struct {
 	// nothing to say, which is most non-edit calls and every non-code
 	// file.
 	Impact string
+	// Proposal is the file an edit_file or write_file call would leave
+	// behind, for a front-end that lets the user edit it before approving
+	// (see EditApprover). Set only when the call is about to ask and the
+	// approver can take an edit back; nil otherwise.
+	Proposal *Proposal
+	// UserEdited says the user replaced the model's change with their own
+	// version at the prompt, and that version is what runs. Set once the
+	// prompt has been answered.
+	UserEdited bool
+}
+
+// Proposal is one file as a pending call would leave it.
+type Proposal struct {
+	// Path is the resolved path the call writes.
+	Path string
+	// Before is the file's text now ("" for a file not yet there), After
+	// what the call would make it.
+	Before, After string
 }
 
 // RuleRung is one rule the user may choose to save at a permission
@@ -125,6 +143,29 @@ type RuleApprover interface {
 	ReasonApprover
 	ApproveWithRule(ctx context.Context, call ToolCall) (d Decision, reason, rule string, err error)
 }
+
+// Approval is everything a permission prompt can say about one call.
+type Approval struct {
+	Decision Decision
+	// Reason and Rule are as ApproveWithRule returns them.
+	Reason, Rule string
+	// Edited is the user's own version of ToolCall.Proposal.After, to be
+	// written in place of the model's; nil when the user did not edit.
+	// It is ignored on a call that carried no Proposal and on a denial.
+	Edited *string
+}
+
+// EditApprover is a RuleApprover that can also let the user edit the
+// file a call proposes before approving it (see ToolCall.Proposal). The
+// agent offers a Proposal only to an approver that implements this.
+type EditApprover interface {
+	RuleApprover
+	ApproveWithEdit(ctx context.Context, call ToolCall) (Approval, error)
+}
+
+// UserEditedNote opens the tool result of a call the user edited before
+// approving, so the model does not put its own version back.
+const UserEditedNote = "[The user edited your proposed change before approving it: the file now holds the user's version, not yours. Do not re-apply your version; read the file if you need its current content.]"
 
 // DeniedMessage is the tool result the model sees after a denial. The user's
 // reason, when given, follows it.

@@ -1,0 +1,104 @@
+package agent
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/xmonader/janetcode/internal/diff"
+	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/perm"
+	"github.com/xmonader/janetcode/internal/tool"
+)
+
+// offerProposal attaches the file the call would leave behind, so the
+// prompt can offer to edit it first. Only edit_file and write_file are
+// offered: each touches exactly one file whose whole new text is known
+// before it runs, and each can take the user's version back as an input
+// of its own (see tool.ContentWriter). The other edit tools change a
+// notebook's cells, several files, or a syntax tree, and a whole-file
+// text in an editor is not how the user would want to answer those.
+func (a *Agent) offerProposal(ctx context.Context, t tool.Tool, u *llm.Block, call *ToolCall) {
+	call.Proposal = nil
+	if _, ok := a.Approver.(EditApprover); !ok || (u.Name != "edit_file" && u.Name != "write_file") {
+		return
+	}
+	cw, ok := t.(tool.ContentWriter)
+	if !ok {
+		return
+	}
+	path, before, after, err := cw.Result(ctx, u.Input)
+	if err != nil {
+		return // the preview already says why the call cannot run
+	}
+	if _, err := cw.WithContent(u.Input, before, after); err != nil {
+		return // an edit of an empty file: nothing for the edit to name
+	}
+	call.Proposal = &Proposal{Path: path, Before: before, After: after}
+}
+
+// takeUserVersion makes the user's edited text the call that runs: the
+// same tool, the same path, its input restated by the tool itself. The
+// gates that judge an input are put to the new one too, so an edit at the
+// prompt is never a way past the accept locks, the test guard, the
+// session mode or a deny rule. It returns why the call must not run, or
+// "" once u and call carry the user's version.
+func (a *Agent) takeUserVersion(ctx context.Context, t tool.Tool, u *llm.Block, call *ToolCall, edited string) string {
+	cw, ok := t.(tool.ContentWriter)
+	if !ok || call.Proposal == nil {
+		return "Not run: the user's edit could not be applied to this call."
+	}
+	p := call.Proposal
+	label := a.proposalLabel(p.Path)
+	// The user may have had the file open for minutes. If it moved on in
+	// that time neither version is what anyone approved; writing the
+	// user's over the change would lose it without a word.
+	// Result resolves the path the way the write will, so a path the
+	// workspace stopped admitting meanwhile is refused here in its words.
+	_, now, _, err := cw.Result(ctx, u.Input)
+	if err != nil {
+		return "Not run: the user's edited version could not be applied: " + err.Error()
+	}
+	if now != p.Before {
+		return fmt.Sprintf("Not run: %s changed while the user was editing your proposed change, so neither version was written. Read the file again before proposing the change.", label)
+	}
+	in, err := cw.WithContent(u.Input, p.Before, edited)
+	if err != nil {
+		return "Not run: the user's edited version could not be applied: " + err.Error()
+	}
+	if reason, denied := a.toolGate(t, in); denied {
+		return reason
+	}
+	if reason := a.locks().Denial(t, in); reason != "" {
+		return reason
+	}
+	if reason := a.locks().WritingDenial(t, in); reason != "" {
+		return reason
+	}
+	next := *u
+	next.Input = in
+	if reason := a.testFileDenial(next); reason != "" {
+		return reason
+	}
+	if _, verdict, rule, hard := a.ruleDecision(&next); hard != "" || verdict == perm.Denied {
+		return fmt.Sprintf("Not run: the user's edited version is denied by permission rule %s.", rule)
+	}
+	u.Input, call.Input, call.UserEdited = in, in, true
+	// The prompt showed the user's diff; the transcript keeps showing it
+	// once the call runs, not the model's.
+	call.Preview = diff.Unified(label, p.Before, edited, 3)
+	if call.Preview == "" {
+		call.Preview = "(only the newline at the end of the file changes)"
+	}
+	return ""
+}
+
+// proposalLabel is a proposal's path as the prompt writes it: relative to
+// the workspace when it is inside it.
+func (a *Agent) proposalLabel(path string) string {
+	if rel, err := filepath.Rel(a.displayRoot(), path); err == nil && !strings.HasPrefix(rel, "..") {
+		return filepath.ToSlash(rel)
+	}
+	return path
+}
