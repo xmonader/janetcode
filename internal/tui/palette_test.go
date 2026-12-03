@@ -46,7 +46,7 @@ func TestPaletteOpensListsKeysAndCommandsWithBindings(t *testing.T) {
 		t.Errorf("history_search row shows %q", r.cells[1])
 	}
 	for _, d := range keymap.Defs {
-		if d.Action == keymap.Palette {
+		if d.Action == keymap.Palette || paletteSkips[d.Action] {
 			continue
 		}
 		if _, ok := byName[string(d.Action)]; !ok {
@@ -209,5 +209,22 @@ func TestPaletteDrawsInNarrowWindows(t *testing.T) {
 				t.Errorf("width %d: line %d is %d wide: %q", w, i, lw, l)
 			}
 		}
+	}
+}
+
+// The keys that act on the composer's draft are not offered: run from the
+// palette, "submit" sent the draft the palette says it leaves alone.
+func TestPaletteLeavesOutTheDraftKeys(t *testing.T) {
+	h := newHarness(t)
+	h.keys("half a thought")
+	h.update(altP)
+	rows, _ := h.m.pickerRows()
+	for _, r := range rows {
+		if a := keymap.Action(r.cells[0]); paletteSkips[a] {
+			t.Fatalf("the palette offers %q", a)
+		}
+	}
+	if h.m.turn.running || h.m.input.Value() != "half a thought" {
+		t.Fatal("opening the palette touched the draft")
 	}
 }

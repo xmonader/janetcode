@@ -25,6 +25,15 @@ func (m *model) keyPalette(tea.KeyMsg) (tea.Cmd, bool) {
 	return m.openPalette(), true
 }
 
+// paletteSkips are the actions the palette does not offer: itself, and
+// the keys that act on the composer's draft (sending it, cancelling it,
+// completing or replacing it from history). Run from the palette they
+// sent or discarded a draft the palette promises to leave alone.
+var paletteSkips = map[keymap.Action]bool{
+	keymap.Submit: true, keymap.Newline: true, keymap.Cancel: true, keymap.Interrupt: true,
+	keymap.Complete: true, keymap.HistoryPrev: true, keymap.HistoryNext: true,
+}
+
 // openPalette puts the palette up over the transcript. The composer's
 // draft is left alone: choosing a row runs it without touching what was
 // being typed, except for a command that needs an argument, which is
@@ -32,8 +41,8 @@ func (m *model) keyPalette(tea.KeyMsg) (tea.Cmd, bool) {
 func (m *model) openPalette() tea.Cmd {
 	var rows []row
 	for _, d := range keymap.Defs {
-		if d.Action == keymap.Palette {
-			continue // already open
+		if d.Action == keymap.Palette || paletteSkips[d.Action] {
+			continue
 		}
 		binding := m.keys.Label(d.Action)
 		rows = append(rows, row{
