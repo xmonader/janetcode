@@ -801,6 +801,30 @@ func MutatingCall(t Tool, input json.RawMessage) bool {
 	return ok && m.MutatesCall(input)
 }
 
+// noChangeError marks an error from a tool that failed before touching
+// anything, such as a validation refusal. Its text is the wrapped error's
+// own, so what the model reads does not change.
+type noChangeError struct{ err error }
+
+func (e *noChangeError) Error() string { return e.err.Error() }
+func (e *noChangeError) Unwrap() error { return e.err }
+
+// NoChange declares that err was returned with nothing modified, so the
+// agent loop does not tell the model to inspect for partial changes.
+func NoChange(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &noChangeError{err}
+}
+
+// ChangedNothing reports whether err, or anything it wraps, was marked
+// with NoChange.
+func ChangedNothing(err error) bool {
+	var n *noChangeError
+	return errors.As(err, &n)
+}
+
 // Warner is implemented by tools that can flag risky inputs so the
 // permission prompt can call them out. Empty means nothing to flag.
 type Warner interface {

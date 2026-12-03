@@ -3,6 +3,7 @@ package tool
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,9 +200,5 @@ func TestEditKeepsMixedLineEndings(t *testing.T) {
 }
 
 func asPriorRead(err error, out **ErrPriorRead) bool {
-	pr, ok := err.(*ErrPriorRead)
-	if ok {
-		*out = pr
-	}
-	return ok
+	return errors.As(err, out)
 }

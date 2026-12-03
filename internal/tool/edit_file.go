@@ -657,6 +657,8 @@ func changed(before, after string) (first, last int, ok bool) {
 	return i, max(i, k), true
 }
 
+// Every error returned before the write below is a refusal: the file is
+// exactly as it was, and NoChange says so to the agent loop.
 func (t EditFile) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	// The state of the file is checked before the plan is built: a file
 	// that vanished since it was read must say so, not fail as an open
@@ -665,7 +667,7 @@ func (t EditFile) Run(ctx context.Context, input json.RawMessage) (string, error
 	if err := t.checkSeen(ctx, input); err != nil {
 		var pr *ErrPriorRead
 		if !errors.As(err, &pr) || pr.Cause != CauseChanged || !textOnly(input) {
-			return "", err
+			return "", NoChange(err)
 		}
 		// The file changed since it was read (usually a bash command the
 		// model ran itself). An edit that names its text and finds it
@@ -673,17 +675,17 @@ func (t EditFile) Run(ctx context.Context, input json.RawMessage) (string, error
 		// goes ahead; anything looser is refused as before.
 		pl, perr := t.plan(ctx, input)
 		if perr != nil || len(pl.notes) > 0 {
-			return "", err
+			return "", NoChange(err)
 		}
 		stale = "[" + pr.Path + " had changed on disk since you last read it; old_string still matched the current text exactly, so the edit was applied]"
 	}
 	pl, err := t.plan(ctx, input)
 	if err != nil {
-		return "", t.escalate(err)
+		return "", NoChange(t.escalate(err))
 	}
 	data, err := encodeChecked(pl.after, pl.shape, "the edited "+pl.display, "a file this large has to be edited with a bash command instead")
 	if err != nil {
-		return "", err
+		return "", NoChange(err)
 	}
 	if err := writeFileOf(ctx, t.WS, pl.path, data); err != nil {
 		return "", err
