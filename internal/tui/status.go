@@ -407,21 +407,23 @@ func (m *model) statusView() string {
 	// the gauge's figures: a status cut to "/undo…" beside "cache 32%"
 	// kept the least useful of them.
 	chosen := build("", "", gauges[len(gauges)-1])
-	fit := false
-	for _, u := range []string{usage, cost, ""} {
-		for _, c := range []string{cache, ""} {
-			for _, g := range gauges {
-				cand := build(c, u, g)
-				if m.width-lipgloss.Width(strings.Join(cand, "  "))-lead-2 >= lipgloss.Width(left) {
-					chosen, fit = cand, true
-					break
-				}
-			}
-			if fit {
-				break
-			}
-		}
-		if fit {
+	// What yields, in order: the cache rate, the token counts, the bar,
+	// the spend, and last the gauge's figures. The gauge's medium wording
+	// ("ctx 8.7k (10%) · compacts at 80k") says how much room is left, so
+	// it outranks the raw token counts, which drop before it gives way to
+	// the bare percentage; the spend outranks the token counts and the
+	// bar. Indices into gauges: 0 the bar, 1 the figures, 2 the percentage.
+	for _, t := range []struct {
+		c, u string
+		g    int
+	}{
+		{cache, usage, 0}, {cache, usage, 1}, {"", usage, 0}, {"", usage, 1},
+		{"", cost, 0}, {"", cost, 1}, {"", cost, 2},
+		{"", "", 0}, {"", "", 1}, {"", "", 2},
+	} {
+		cand := build(t.c, t.u, gauges[min(t.g, len(gauges)-1)])
+		if m.width-lipgloss.Width(strings.Join(cand, "  "))-lead-2 >= lipgloss.Width(left) {
+			chosen = cand
 			break
 		}
 	}
