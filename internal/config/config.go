@@ -108,6 +108,10 @@ type Config struct {
 	// messages. Zero is all of them. Breaks the cache from the oldest
 	// still-replayed message onward, one message per call.
 	ReasoningReplayLast int `json:"reasoning_replay_last,omitempty"`
+	// ReasoningCeilingChars is the most reasoning one reply may stream
+	// before it is cut as a runaway and retried once. Zero is the default
+	// (100000); negative turns the ceiling off.
+	ReasoningCeilingChars int `json:"reasoning_ceiling_chars,omitempty"`
 	// ShowThinking renders the model's reasoning. Turning it off asks the
 	// provider to omit the text while still returning the signature that
 	// keeps multi-turn reasoning valid, which lowers time to first visible

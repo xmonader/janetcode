@@ -569,6 +569,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.ReplayModels = d.cfg.ReplayModels
 	ag.ReasoningChars = d.cfg.ReasoningReplayChars
 	ag.ReasoningLast = d.cfg.ReasoningReplayLast
+	ag.ReasoningCeiling = d.cfg.ReasoningCeilingChars
 	ag.Workspace = b.ws
 	// The post-green checks (spec review, edge rules, the stale-check
 	// correction, plan carry) run only on risky turns: on realrepo bug

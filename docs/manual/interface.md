@@ -1935,6 +1935,19 @@ entirely and wins over both):
 
 Anthropic thinking blocks are signed and are never cut.
 
+A reply whose reasoning goes round in circles is stopped while it streams.
+Once a reply has reasoned past 12,000 characters, the last 16 KiB of its
+reasoning is compressed every 2 KiB; when it shrinks to 12% of its size or
+less, the model is writing what it already wrote (genuine long reasoning
+stays above 35%). The reply is dropped from the history and off the screen,
+and the step is retried once with a note asking for a concise answer, at
+the lowest effort tier where the provider takes one without re-billing its
+cache. A second runaway in the same turn ends it: "the model's reasoning
+kept repeating itself". `reasoning_ceiling_chars` (default 100000,
+negative for none) is a backstop that cuts any reply reasoning past that
+many characters the same way. `JANETCODE_OFF=thinkloop` turns the
+repetition check off; the ceiling stays.
+
 ### apply_patch, for models trained on patches
 
 Some model families (`gpt-*`, `o3*`, `o4*`, `codex*`) are trained on the
