@@ -228,3 +228,22 @@ func TestPaletteLeavesOutTheDraftKeys(t *testing.T) {
 		t.Fatal("opening the palette touched the draft")
 	}
 }
+
+// A command named by the query comes before rows that only mention it:
+// "copy" listed /resume and /fork, whose descriptions say copy, first.
+func TestPaletteRanksTheNamedCommandFirst(t *testing.T) {
+	h := newHarness(t)
+	h.update(altP)
+	h.keys("copy")
+	rows, _ := h.m.pickerRows()
+	for _, r := range rows {
+		if r.section != "Commands" {
+			continue
+		}
+		if r.cells[0] != "/copy" {
+			t.Fatalf("first command for \"copy\" is %q", r.cells[0])
+		}
+		return
+	}
+	t.Fatal("no command matched \"copy\"")
+}

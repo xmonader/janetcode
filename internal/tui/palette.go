@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -94,7 +95,35 @@ func paletteFilter(rows []row, query string) []row {
 			out = append(out, r)
 		}
 	}
+	// Within each section the closest names come first: typing "copy"
+	// listed /resume and /fork, whose descriptions mention copying,
+	// above /copy itself, because the rows kept the table's order.
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].section != out[j].section {
+			return false
+		}
+		return paletteRank(out[i], words) < paletteRank(out[j], words)
+	})
 	return out
+}
+
+// paletteRank orders a row matched by the query: the name equal to the
+// query, then starting with it, then containing it, then the rest.
+func paletteRank(r row, words []string) int {
+	if len(words) == 0 || len(r.cells) == 0 {
+		return 0
+	}
+	name := strings.TrimPrefix(strings.ToLower(r.cells[0]), "/")
+	q := strings.Join(words, " ")
+	switch {
+	case name == q:
+		return 0
+	case strings.HasPrefix(name, q):
+		return 1
+	case strings.Contains(name, q):
+		return 2
+	}
+	return 3
 }
 
 // runPaletteRow does what pressing the key or typing the command would
