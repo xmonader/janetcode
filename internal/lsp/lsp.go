@@ -265,6 +265,9 @@ func (m *Manager) root() string {
 	return m.Root
 }
 
+// ProjectRoot is the current project directory.
+func (m *Manager) ProjectRoot() string { return m.root() }
+
 // Reroot points the manager at another project and reports the servers it
 // had to stop to do it. A language server cannot be told to change its
 // root — the protocol has no message for it, and its index was built for

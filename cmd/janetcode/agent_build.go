@@ -35,6 +35,7 @@ import (
 	"github.com/xmonader/janetcode/internal/tool"
 	"github.com/xmonader/janetcode/internal/trust"
 	"github.com/xmonader/janetcode/internal/weburl"
+	"github.com/xmonader/janetcode/internal/xdg"
 )
 
 // chainPrep runs turn-preparation hooks in order, joining their notes.
@@ -100,6 +101,9 @@ func diagnoseNote(m *lsp.Manager) func(context.Context, string) string {
 		lines, ok, err := m.Diagnose(ctx, path)
 		switch {
 		case err != nil:
+			if lsp.IsNotInstalled(err) && !lspMissingNoticeDue(m, path) {
+				return ""
+			}
 			return "[diagnostics unavailable: " + err.Error() + "]"
 		case !ok && len(lines) == 0:
 			return ""
@@ -111,6 +115,19 @@ func diagnoseNote(m *lsp.Manager) func(context.Context, string) string {
 		}
 		return "[diagnostics]\n" + strings.Join(lines, "\n")
 	}
+}
+
+// lspMissingNoticeDue reports whether the "language server is not
+// installed" note should be shown now: once per project and server, across
+// sessions, because a missing binary is true in every one of them until
+// the user installs it. /lsp and the doctor keep reporting it on demand.
+// Without a state directory the note is shown, as it always was.
+func lspMissingNoticeDue(m *lsp.Manager, path string) bool {
+	dir, err := xdg.StateDir(os.Getenv)
+	if err != nil {
+		return true
+	}
+	return lsp.NoticeOnce(dir, m.ProjectRoot(), m.ServerFor(path))
 }
 
 // impactHook builds the agent's preview of what a mutating edit reaches

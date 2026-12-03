@@ -100,7 +100,7 @@ func start(ctx context.Context, root string, command []string, log func(string))
 		return nil, errors.New("no command")
 	}
 	if _, err := exec.LookPath(command[0]); err != nil {
-		return nil, fmt.Errorf("%s is not installed", command[0])
+		return nil, &notInstalledError{command[0]}
 	}
 	cmd := exec.Command(command[0], command[1:]...)
 	cmd.Dir = root
