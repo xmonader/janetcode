@@ -71,6 +71,7 @@ ctrl+c           cancel the turn; when idle, press twice to quit
 shift+tab        cycle ask → plan → auto → yolo (approvals, plan-first, safe-auto, auto-approve)
 alt+e            cycle the reasoning tier up the ladder and round again (/effort)
 ctrl+t           open the overlay of continuable subagents (/agents)
+alt+y            copy the last code block of the last reply (/copy code)
 ctrl+r           search the prompt history backwards as you type
 ctrl+x ctrl+e    write the prompt in $VISUAL / $EDITOR
 ```
@@ -138,7 +139,7 @@ with the keys they have in your session (your changes included):
 
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
-`effort`, `paste_image`, `complete`, `history_prev`, `history_next`,
+`effort`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
 `history_search`, `external_editor`, `page_up`, `page_down` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is
@@ -673,7 +674,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /admit [path...|mode explicit|workspace|remove path|clear]  (file admission: which files the model may edit)
 /attach <path...>  (attach files or directories as read-only context)
 /btw <question>  (side question; not stored as a user turn)
-/copy            (copy the last assistant reply)
+/copy [code [n] | all]  (copy the last reply; code its last code block, code n the nth; all the conversation as markdown)
 /config [key=value]  (set a catalogued config key)
 /doctor          (checkup; reports facts, changes nothing)
 /cd [path]       (move this session's working directory; no argument says where it is)
