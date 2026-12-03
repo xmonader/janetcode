@@ -110,10 +110,23 @@ func (m *model) configCommand(arg string) {
 		return
 	}
 	key, val = strings.TrimSpace(key), strings.TrimSpace(val)
-	applied, err := settingsapply.Apply(m.opts.Config, m.opts.Agent, m.opts.ConfigPath, key, val)
+	applied, err := m.applyConfigKV(key, val)
 	if err != nil {
 		m.transcript.errorf("config: %v", err)
 		return
+	}
+	m.note("config " + key + "=" + fmt.Sprint(applied))
+}
+
+// applyConfigKV is the one way a config key is changed from the terminal:
+// validated, saved to the config file, put on the live agent, and mirrored
+// into the pieces of the interface that cache it. /config and the
+// /settings form both come through here, so a value one accepts or
+// refuses the other does too.
+func (m *model) applyConfigKV(key, val string) (any, error) {
+	applied, err := settingsapply.Apply(m.opts.Config, m.opts.Agent, m.opts.ConfigPath, key, val)
+	if err != nil {
+		return nil, err
 	}
 	if key == "followup" {
 		if b, ok := applied.(bool); ok {
@@ -129,7 +142,7 @@ func (m *model) configCommand(arg string) {
 			m.setVim(b)
 		}
 	}
-	m.note("config " + key + "=" + fmt.Sprint(applied))
+	return applied, nil
 }
 
 // doctorCommand runs the checkup off the UI goroutine. It calls a model,
