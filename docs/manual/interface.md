@@ -70,6 +70,7 @@ drag             select transcript text and copy it on release (the system
 ctrl+c           cancel the turn; when idle, press twice to quit
 shift+tab        cycle ask → plan → auto → yolo (approvals, plan-first, safe-auto, auto-approve)
 alt+e            cycle the reasoning tier up the ladder and round again (/effort)
+alt+p            command palette: every key action and slash command, filtered as you type
 ctrl+t           open the overlay of continuable subagents (/agents)
 alt+y            copy the last code block of the last reply (/copy code)
 ctrl+r           search the prompt history backwards as you type
@@ -91,6 +92,18 @@ match and then does what it does.
 
 The reasoning-tier cycle that used to be on `ctrl+r` is on `alt+e`: the
 shell convention wins, and `/effort` is still there.
+
+### Finding any key or command: alt+p
+
+`alt+p` opens the command palette: the key actions, each with the key it
+has now, and every slash command, in one list. Type to narrow it (the
+letters of a name in order, so `rsm` finds `/resume`; a word from a
+description also matches), move with the arrows, and `enter` runs the row
+exactly as pressing the key or sending the command would. A command that
+needs an argument is started in the composer instead, for you to finish.
+What you had typed in the composer is left alone, and `esc` closes the
+palette. The key is `alt+p` rather than `ctrl+k` because `ctrl+k` is the
+composer's kill-to-end-of-line; the `palette` action in `keybindings` moves it.
 
 ### Writing the prompt in your editor: ctrl+x ctrl+e
 
@@ -139,7 +152,7 @@ with the keys they have in your session (your changes included):
 
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
-`effort`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
+`effort`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
 `history_search`, `external_editor`, `page_up`, `page_down` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is

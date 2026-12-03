@@ -47,6 +47,7 @@ const (
 	PageDown       Action = "page_down"
 	Voice          Action = "voice"
 	CopyCode       Action = "copy_code"
+	Palette        Action = "palette"
 )
 
 // Def is one action's entry in the table.
@@ -80,6 +81,12 @@ var Defs = []Def{
 	{ExternalEditor, []string{"ctrl+x ctrl+e"}, "write the prompt in $VISUAL or $EDITOR"},
 	{PageUp, []string{"pgup", "ctrl+b", "ctrl+u"}, "scroll the transcript up (ctrl+b/u only on an empty prompt)"},
 	{PageDown, []string{"pgdown", "ctrl+f"}, "scroll the transcript down (ctrl+f only on an empty prompt)"},
+	// alt+p, not ctrl+k: the composer is a readline-style editor and
+	// ctrl+k is its kill-to-end-of-line, which people press without
+	// thinking; ctrl+p and ctrl+n are its line up and down. alt+p is
+	// free in the composer and sits beside alt+e, the other alt+letter
+	// action.
+	{Palette, []string{"alt+p"}, "open the command palette: every key action and slash command, filtered as you type"},
 	// Unbound by default: every free key is one someone's terminal or
 	// multiplexer already takes, and the mic is not something to start by
 	// accident. {"keybindings": {"voice": "f5"}} gives it one.
