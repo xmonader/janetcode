@@ -329,6 +329,7 @@ var actionKeys = map[keymap.Action]keyAction{
 	keymap.ExternalEditor: (*model).keyExternalEditor,
 	keymap.PageUp:         (*model).keyPageUp,
 	keymap.PageDown:       (*model).keyPageDown,
+	keymap.Find:           (*model).keyFind,
 	keymap.Voice:          (*model).keyVoice,
 	keymap.CopyCode:       (*model).keyCopyCode,
 }
@@ -588,9 +589,9 @@ func (m *model) recalling() bool {
 }
 
 // keyPageUp and keyPageDown page the transcript. With text in the input
-// a ctrl key (ctrl+u/b/f by default) is the textarea's own readline key
-// (kill line, back/forward a character); it pages only when there is
-// nothing to edit. pgup and pgdown always page.
+// a ctrl key (ctrl+u/b by default) is the textarea's own readline key
+// (kill line, back a character); it pages only when there is nothing to
+// edit. pgup and pgdown always page.
 func (m *model) keyPageUp(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if !m.pageKeyPages(msg) {
 		return nil, false
@@ -605,6 +606,15 @@ func (m *model) keyPageDown(msg tea.KeyMsg) (tea.Cmd, bool) {
 	}
 	m.viewport.scrollDown(m.viewport.Height)
 	return m.syncPinned(), true
+}
+
+// keyFind opens the find bar. A ctrl key (ctrl+f by default) does so
+// only on an empty prompt, for the reason the page keys do.
+func (m *model) keyFind(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if !m.pageKeyPages(msg) {
+		return nil, false
+	}
+	return m.openFind(""), true
 }
 
 func (m *model) pageKeyPages(msg tea.KeyMsg) bool {

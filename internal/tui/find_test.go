@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/keymap"
 )
 
 // needles is a transcript taller than the window with two matches for
@@ -245,5 +246,75 @@ func TestFindBarFitsNarrowWindow(t *testing.T) {
 		if w := ansi.StringWidth(l); w > 40 {
 			t.Fatalf("line %d is %d wide: %q", i, w, plain(l))
 		}
+	}
+}
+
+// ctrl+f opens the bar on an empty prompt. With text in the prompt it is
+// the composer's forward-a-character, as it is in readline, and it no
+// longer pages the transcript: pgdown does. In the bar it goes back to
+// editing the query after a step.
+func TestCtrlFOpensFindOnAnEmptyPrompt(t *testing.T) {
+	h := needles(t)
+	h.m.viewport.GotoTop()
+	h.m.syncPinned()
+	h.key(tea.KeyCtrlF)
+	if h.m.fbar == nil || !h.m.fbar.typing {
+		t.Fatal("ctrl+f on an empty prompt should open the bar, typing")
+	}
+	if h.m.viewport.YOffset != 0 {
+		t.Fatalf("ctrl+f paged the transcript to %d", h.m.viewport.YOffset)
+	}
+	h.keys("needle")
+	h.enter()
+	if h.m.fbar.typing {
+		t.Fatal("enter should leave typing")
+	}
+	h.key(tea.KeyCtrlF)
+	if !h.m.fbar.typing {
+		t.Fatal("ctrl+f in the bar should go back to typing")
+	}
+	h.keys("s")
+	if h.m.fbar.q != "needles" {
+		t.Fatalf("query = %q", h.m.fbar.q)
+	}
+	h.key(tea.KeyEsc)
+
+	h.keys("ab")
+	h.key(tea.KeyLeft)
+	h.key(tea.KeyLeft)
+	h.key(tea.KeyCtrlF)
+	if h.m.fbar != nil {
+		t.Fatal("ctrl+f with text in the prompt should not open the bar")
+	}
+	h.keys("X")
+	if got := h.m.input.Value(); got != "aXb" {
+		t.Fatalf("ctrl+f should move the cursor forward; input = %q", got)
+	}
+}
+
+// The find action can move to another key, which then works whatever is
+// in the prompt.
+func TestFindKeyRebinds(t *testing.T) {
+	h := needles(t)
+	km, err := keymap.Resolve(keymap.Overrides{"find": {"f3"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.m.keys = km
+	h.keys("draft")
+	h.key(tea.KeyCtrlF)
+	if h.m.fbar != nil {
+		t.Fatal("ctrl+f should no longer open the bar")
+	}
+	h.key(tea.KeyF3)
+	if h.m.fbar == nil {
+		t.Fatal("f3 should open the bar even with text in the prompt")
+	}
+	h.key(tea.KeyEsc)
+	if h.m.input.Value() != "draft" {
+		t.Fatalf("the bar should leave the prompt alone; input = %q", h.m.input.Value())
+	}
+	if !strings.Contains(h.m.helpText(), "f3 or /find finds text") {
+		t.Fatalf("/help all does not name the bound key:\n%s", h.m.helpText())
 	}
 }

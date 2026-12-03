@@ -45,6 +45,7 @@ const (
 	ExternalEditor Action = "external_editor"
 	PageUp         Action = "page_up"
 	PageDown       Action = "page_down"
+	Find           Action = "find"
 	Voice          Action = "voice"
 	CopyCode       Action = "copy_code"
 	Palette        Action = "palette"
@@ -80,7 +81,11 @@ var Defs = []Def{
 	{HistorySearch, []string{"ctrl+r"}, "search the prompt history backwards as you type"},
 	{ExternalEditor, []string{"ctrl+x ctrl+e"}, "write the prompt in $VISUAL or $EDITOR"},
 	{PageUp, []string{"pgup", "ctrl+b", "ctrl+u"}, "scroll the transcript up (ctrl+b/u only on an empty prompt)"},
-	{PageDown, []string{"pgdown", "ctrl+f"}, "scroll the transcript down (ctrl+f only on an empty prompt)"},
+	{PageDown, []string{"pgdown"}, "scroll the transcript down"},
+	// ctrl+f is find everywhere else, so it is find here too rather than
+	// less's page down. With text in the prompt it stays the composer's
+	// readline key (forward a character), as ctrl+b and ctrl+u do.
+	{Find, []string{"ctrl+f"}, "find text in the transcript (/find; ctrl+f only on an empty prompt)"},
 	// alt+p, not ctrl+k: the composer is a readline-style editor and
 	// ctrl+k is its kill-to-end-of-line, which people press without
 	// thinking; ctrl+p and ctrl+n are its line up and down. alt+p is

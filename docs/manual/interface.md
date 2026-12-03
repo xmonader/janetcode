@@ -105,6 +105,25 @@ What you had typed in the composer is left alone, and `esc` closes the
 palette. The key is `alt+p` rather than `ctrl+k` because `ctrl+k` is the
 composer's kill-to-end-of-line; the `palette` action in `keybindings` moves it.
 
+### Finding text in the transcript: ctrl+f
+
+`ctrl+f` on an empty prompt, or `/find [text]`, opens a find bar in the
+status line. Every character you type searches again; the matches on
+screen are drawn in reverse video, the current one also bold and
+underlined, and the view moves to keep it in sight. The case rule is
+smart-case: a query with an upper-case letter matches case exactly, one
+without ignores it. `enter`, `down` or `tab` steps to the next match and
+`up` or `shift+tab` to the previous one, wrapping round at either end;
+the bar counts `3 of 17`. After a step `n` and `N` move too, and `/` or
+`ctrl+f` goes back to editing the query. `pgup` and `pgdown` scroll
+without leaving the bar.
+
+Folded tool output and thoughts are searched as well. An entry whose
+hidden text matches counts once, its first line is marked, and stepping
+onto it unfolds it and moves to the match inside. `esc` (or `ctrl+c`)
+closes the bar, folds back what the search unfolded and returns the view
+to where it was. A bare `/find` opens the bar on the last query.
+
 ### Writing the prompt in your editor: ctrl+x ctrl+e
 
 `ctrl+x ctrl+e`, as in bash, hands the prompt to `$VISUAL`, or `$EDITOR`,
@@ -153,7 +172,7 @@ with the keys they have in your session (your changes included):
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
 `effort`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
-`history_search`, `external_editor`, `page_up`, `page_down` and `voice`
+`history_search`, `external_editor`, `page_up`, `page_down`, `find` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is
 a key, a list of keys, or `""` to unbind the action; an action you name
@@ -164,9 +183,9 @@ an unknown action, a name that is not a key, a plain character (it could
 no longer be typed), a key left on two actions, or a key that is both
 bound and the start of a chord. Taking a key another action has by
 default means moving that action too, in the same object:
-`{"effort": "ctrl+t", "agents": "alt+a"}`. `ctrl+u`, `ctrl+b` and
-`ctrl+f` page only while the prompt is empty: with text in it they are
-the composer's own readline keys.
+`{"effort": "ctrl+t", "agents": "alt+a"}`. `ctrl+u` and `ctrl+b` page,
+and `ctrl+f` opens find, only while the prompt is empty: with text in it
+they are the composer's own readline keys.
 
 ## Colour and themes
 
@@ -708,7 +727,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /usage     /stats (turns, model calls, tool calls per tool, tokens, cost, what the harness had to recover)
 /perf      (where the wall clock went: the model, the tools, waiting on you, the harness itself)
 /resume (searchable list of earlier sessions; /resume <n or id> reopens one directly)   /verbose   /settle (list it last)
-/undo [preview | turn <n> | about <description> | apply]  /redo  /find X  /cost  /mcp [trust | auth <server> | logout <server>]
+/undo [preview | turn <n> | about <description> | apply]  /redo  /find [X]  /cost  /mcp [trust | auth <server> | logout <server>]
 /budget [usd | off] (stop the session once it has spent that much; alone reports it)
 /fork [stay] [title]  /title <text>  /history <words> (search every saved session)
 /open path[:line] (view a file inline)   /diff [path | revert path:n] (hunk review)

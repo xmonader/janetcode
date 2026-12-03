@@ -8,6 +8,8 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/xmonader/janetcode/internal/keymap"
 )
 
 // Finding text in the transcript (ctrl+f on an empty prompt, or /find).
@@ -599,6 +601,12 @@ func (m *model) handleFindKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	f := m.fbar
 	f.note = ""
 	name := keyName(msg)
+	if a, ok := m.keys.Lookup(name); ok && a == keymap.Find {
+		// The key that opened the bar goes back to editing the query.
+		f.typing = true
+		m.refresh(false)
+		return nil, true
+	}
 	switch {
 	case name == "esc", name == "ctrl+c":
 		return m.closeFind(true), true

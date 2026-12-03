@@ -96,6 +96,7 @@ func (m *model) helpText() string {
 		scroll = p + " or " + scroll
 	}
 	helpLine(&sb, scroll,
+		keyed(k(keymap.Find), "%s or /find finds text in the transcript"),
 		keyed(k(keymap.Expand), "%s expand the last turn (again folds it)"),
 		"click a tool line or a thought to fold or unfold it",
 		"control+click opens a URL in the browser, or a file:line in $EDITOR",
