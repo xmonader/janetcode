@@ -59,6 +59,10 @@ type Bash struct {
 	// a fact: told only "if a narrower test has passed, finish", the
 	// model polled hugo's whole check.sh with sleep until the timeout.
 	Verified func() string
+	// Seen, when set, is told when a command has run so a file the agent
+	// read and the command rewrote is reported in the result instead of
+	// surfacing later as a refused write. nil is off.
+	Seen *Seen
 }
 
 func (Bash) Name() string { return "bash" }
@@ -393,7 +397,10 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	if in.Stdin == nil && (t.WS == nil || t.WS.Local()) && (t.Sandbox == nil || !t.Sandbox.Enabled()) {
 		t.Cache.put(cacheKey, result)
 	}
-	return result + probe + t.Nudge.Hint(in.Command), nil
+	// Not part of what is cached: a replay of this command on an unchanged
+	// tree has nothing new to report.
+	changed := t.Seen.AfterCommand(ctx, t.WS, root, in.Command)
+	return result + changed + probe + t.Nudge.Hint(in.Command), nil
 }
 
 func isClosed(c <-chan struct{}) bool {
