@@ -735,6 +735,25 @@ func (t EditFile) Preview(ctx context.Context, input json.RawMessage) (string, e
 	return diff.Unified(pl.display, pl.before, pl.after, 3), nil
 }
 
+// WithContent implements ContentWriter: one edit whose old_string is the
+// whole file as it was when the user was shown it. That keeps edit_file's
+// own guard, which lets an edit through on a file never read because it
+// names exactly what it replaces, and a file that changed while the user
+// had it open fails to match rather than losing that change. An empty
+// file has no text to name, so it cannot be restated this way.
+func (t EditFile) WithContent(input json.RawMessage, before, content string) (json.RawMessage, error) {
+	if before == "" {
+		return nil, errors.New("the file is empty, so an edit cannot name the text it replaces")
+	}
+	var in struct {
+		Path string `json:"path"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return nil, err
+	}
+	return json.Marshal(map[string]string{"path": in.Path, "old_string": before, "new_string": content})
+}
+
 // Result computes what applying the edit would produce, without writing:
 // the resolved path, and the file's content before and after. It shares
 // plan's exact-match and line-range logic, so this is never out of step

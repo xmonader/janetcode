@@ -768,6 +768,22 @@ type Previewer interface {
 	Preview(ctx context.Context, input json.RawMessage) (string, error)
 }
 
+// ContentWriter is implemented by the file tools whose call can be
+// restated as "leave this one file holding exactly this text". It is what
+// lets a front-end offer the user the file as the call would leave it, to
+// edit before approving: Result says what that is, and WithContent turns
+// the user's version back into an input for the same tool, so the edited
+// write runs through the tool the model chose and every check that tool
+// makes (the workspace boundary, the read-before-write guard, the shape
+// the file already has) rather than through a side door. before is the
+// content Result reported; a tool that names the text it replaces names
+// that, so a file that changed while the user was editing fails to match
+// instead of being overwritten.
+type ContentWriter interface {
+	Result(ctx context.Context, input json.RawMessage) (path, before, after string, err error)
+	WithContent(input json.RawMessage, before, content string) (json.RawMessage, error)
+}
+
 // Toucher is implemented by tools that modify files at known paths, so the
 // agent can snapshot them before the call and offer an undo.
 type Toucher interface {

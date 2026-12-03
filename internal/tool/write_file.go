@@ -133,6 +133,17 @@ func (t WriteFile) Result(ctx context.Context, input json.RawMessage) (path, bef
 	return p, before, in.Content, nil
 }
 
+// WithContent implements ContentWriter: the same write, of content.
+func (t WriteFile) WithContent(input json.RawMessage, _, content string) (json.RawMessage, error) {
+	var in struct {
+		Path string `json:"path"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return nil, err
+	}
+	return json.Marshal(map[string]string{"path": in.Path, "content": content})
+}
+
 // Preview implements Previewer: a diff against the existing file, or the
 // head of a new file.
 func (t WriteFile) Preview(ctx context.Context, input json.RawMessage) (string, error) {
