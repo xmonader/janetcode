@@ -63,6 +63,13 @@ type Bash struct {
 	// read and the command rewrote is reported in the result instead of
 	// surfacing later as a refused write. nil is off.
 	Seen *Seen
+	// UserAnswers is set for a command the user ran at the keyboard (a
+	// !command), with no jobs registry to hand a prompt to. Its prompt
+	// used to get EOF within a second, before anyone could answer it;
+	// now a read that follows a question waits for the user to type the
+	// answer (see Running.WriteInput). The timeout and esc still end it,
+	// and a read that asked nothing still gets its EOF.
+	UserAnswers bool
 }
 
 func (Bash) Name() string { return "bash" }
@@ -235,7 +242,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	stopWatch := make(chan struct{})
 	defer close(stopWatch)
 	if pipe != nil {
-		go watchStdin(cmd, pipe, pipeIno, out, t.Jobs != nil, waiting, stopWatch)
+		go watchStdin(cmd, pipe, pipeIno, out, t.Jobs != nil, t.UserAnswers && t.Jobs == nil, waiting, stopWatch)
 	}
 	// The wait runs in its own goroutine so the command can be handed to
 	// the jobs registry while it is still running: the same channel is

@@ -153,8 +153,10 @@ type inputState struct {
 // decides what to do with a command that wants an answer. When it reads
 // without having asked anything (cat, a filter, a test reading an empty
 // stdin), it is given EOF, as it always was, and the watch ends. canWait
-// false means nobody can answer, so every read gets EOF.
-func watchStdin(cmd *exec.Cmd, pipe *inputPipe, ino uint64, out *swapBuffer, canWait bool, waiting chan<- string, stop <-chan struct{}) {
+// false means nobody can answer, so every read gets EOF — unless
+// userAnswers says the user at the keyboard will: a read after a
+// question is then left blocked for them, and the watch goes on.
+func watchStdin(cmd *exec.Cmd, pipe *inputPipe, ino uint64, out *swapBuffer, canWait, userAnswers bool, waiting chan<- string, stop <-chan struct{}) {
 	t := time.NewTicker(stdinTick)
 	defer t.Stop()
 	lastN, lastChange := int64(-1), time.Now()
@@ -185,6 +187,8 @@ func watchStdin(cmd *exec.Cmd, pipe *inputPipe, ino uint64, out *swapBuffer, can
 		case st.reading && canWait && looksLikePrompt(tail, true):
 			waiting <- tail
 			return
+		case st.reading && userAnswers && looksLikePrompt(tail, true):
+			continue
 		case st.reading:
 			if pipe.eof() {
 				pipe.mu.Lock()

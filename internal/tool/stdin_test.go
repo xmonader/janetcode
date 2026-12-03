@@ -364,3 +364,41 @@ func TestForegroundInputAfterPromptIsHanded(t *testing.T) {
 		t.Fatalf("job output %q", out)
 	}
 }
+
+// A command the user ran at the keyboard keeps its prompt open for them:
+// it used to get EOF before anyone could press a key.
+func TestUserAnswersPromptWaitsForTypedLine(t *testing.T) {
+	needsProc(t)
+	run := &Running{}
+	ch := startForeground(t, Bash{Root: t.TempDir(), UserAnswers: true}, run, map[string]any{"command": `printf 'Password: '; read -r x; echo "got:$x"`, "timeout_ms": 20000})
+	id := run.List()[0].ID
+	// Well past the watcher's quiet spell, when EOF used to come.
+	time.Sleep(1500 * time.Millisecond)
+	if l := run.List(); len(l) != 1 || !l[0].Input {
+		t.Fatalf("the prompt did not wait for the user: %+v", l)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := run.WriteInput(ctx, id, "hunter2"); err != nil {
+		t.Fatal(err)
+	}
+	if out := <-ch; !strings.Contains(out, "got:hunter2") {
+		t.Fatalf("got %q", out)
+	}
+}
+
+// Waiting for the user is only for a question: a filter still gets its
+// EOF at once, and an unanswered prompt still ends at the timeout.
+func TestUserAnswersKeepsEOFAndTimeout(t *testing.T) {
+	needsProc(t)
+	start := time.Now()
+	out := bashRun(t, Bash{Root: t.TempDir(), UserAnswers: true}, map[string]any{"command": `cat; echo done`})
+	if !strings.Contains(out, "done") || time.Since(start) > 5*time.Second {
+		t.Fatalf("a filter waited: %q after %s", out, time.Since(start))
+	}
+	start = time.Now()
+	out = bashRun(t, Bash{Root: t.TempDir(), UserAnswers: true}, map[string]any{"command": `printf 'Continue? '; read -r x; echo "got:$x"`, "timeout_ms": 1500})
+	if strings.Contains(out, "got:") || time.Since(start) > 10*time.Second {
+		t.Fatalf("an unanswered prompt did not end at the timeout: %q after %s", out, time.Since(start))
+	}
+}
