@@ -30,7 +30,8 @@ const MaxFiles = 3000
 
 // maxLine is the longest session line the reader accepts, the ceiling
 // session.Open uses: one tool result can be enormous.
-const maxLine = 64 * 1024 * 1024
+// A variable so a test can shrink it.
+var maxLine = 64 * 1024 * 1024
 
 const cacheVersion = 1
 
@@ -74,6 +75,11 @@ type FileAgg struct {
 	ID    string
 	Cwd   string
 	Days  map[string]*DayAgg
+	// Partial says the scan stopped before the end of the file (a line
+	// past maxLine, or a read error), so the totals are a lower bound.
+	// Such a result is reported but never cached: the next run reads the
+	// file again instead of trusting a truncated total for ever.
+	Partial bool `json:"-"`
 }
 
 // line is the part of a session line the totals need. Everything else,
@@ -111,7 +117,9 @@ func worthDecoding(b []byte) bool {
 }
 
 // ScanFile totals one session file. A torn final line (a crash mid-write)
-// is ignored, as session.Open ignores it.
+// is ignored, as session.Open ignores it. A scan that ends on an error,
+// such as a line longer than maxLine, returns what it counted with
+// Partial set.
 func ScanFile(path string) (FileAgg, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -165,8 +173,8 @@ func ScanFile(path string) (FileAgg, error) {
 			md.add(*l.Usage)
 		}
 	}
-	if err := sc.Err(); err != nil && !errors.Is(err, bufio.ErrTooLong) {
-		return FileAgg{}, err
+	if sc.Err() != nil {
+		agg.Partial = true
 	}
 	return agg, nil
 }
@@ -338,7 +346,13 @@ func Load(ctx context.Context, dir, cwd, cachePath string, now time.Time) (Repor
 			rep.Scanned++
 			dirty = true
 		}
-		fresh[path] = agg
+		if agg.Partial {
+			// Counted, but not remembered, and the report says it is a
+			// lower bound.
+			rep.Partial = true
+		} else {
+			fresh[path] = agg
+		}
 		if cwd == "" || agg.Cwd == cwd {
 			aggs = append(aggs, agg)
 		}
