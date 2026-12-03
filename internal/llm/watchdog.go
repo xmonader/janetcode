@@ -47,6 +47,21 @@ func (l StreamLimits) Resolve() StreamLimits {
 	return l
 }
 
+type idleCapKey struct{}
+
+// WithStreamIdle tightens the idle bound of every streamed call made under
+// ctx to d, whatever the provider was configured with. It only ever
+// shortens: a longer d, or a zero or negative one, changes nothing, and a
+// provider whose idle bound the user disabled stays disabled. A subagent
+// that only reads is cheap to resend, so it is not worth waiting out a
+// stall the main agent might.
+func WithStreamIdle(ctx context.Context, d time.Duration) context.Context {
+	if d <= 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, idleCapKey{}, d)
+}
+
 // ErrStreamWatchdog matches any error a stream watchdog produced, so a
 // caller can recognise one without knowing which bound fired.
 var ErrStreamWatchdog = errors.New("llm: stream watchdog")
@@ -96,6 +111,9 @@ func Watch(ctx context.Context, lim StreamLimits) (context.Context, *Watchdog) {
 // multiplied it by the retry count.
 func WatchSince(ctx context.Context, lim StreamLimits, start time.Time) (context.Context, *Watchdog) {
 	lim = lim.Resolve()
+	if d, ok := ctx.Value(idleCapKey{}).(time.Duration); ok && lim.Idle > 0 && d < lim.Idle {
+		lim.Idle = d
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	w := &Watchdog{cancel: cancel, done: make(chan struct{}), last: time.Now()}
 	if lim.Idle <= 0 && lim.Max <= 0 {

@@ -92,3 +92,26 @@ func TestNilWatchdogIsUsable(t *testing.T) {
 		t.Fatal("a nil watchdog has no error")
 	}
 }
+
+func TestWithStreamIdleOnlyTightens(t *testing.T) {
+	fires := func(ctx context.Context, lim StreamLimits, within time.Duration) bool {
+		c, wd := Watch(ctx, lim)
+		defer wd.Stop()
+		select {
+		case <-c.Done():
+			return true
+		case <-time.After(within):
+			return false
+		}
+	}
+	base := context.Background()
+	if !fires(WithStreamIdle(base, 30*time.Millisecond), StreamLimits{Idle: time.Hour, Max: -1}, 2*time.Second) {
+		t.Fatal("a shorter idle cap did not shorten the configured bound")
+	}
+	if !fires(WithStreamIdle(base, time.Hour), StreamLimits{Idle: 40 * time.Millisecond, Max: -1}, 2*time.Second) {
+		t.Fatal("a longer cap must leave the configured bound alone")
+	}
+	if fires(WithStreamIdle(base, 20*time.Millisecond), StreamLimits{Idle: -1, Max: -1}, 150*time.Millisecond) {
+		t.Fatal("a disabled idle bound must stay disabled")
+	}
+}
