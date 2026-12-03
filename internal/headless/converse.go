@@ -179,7 +179,7 @@ func converseCommand(ctx context.Context, co ConverseOptions, sa *stdinApprover,
 		fmt.Fprintln(out, i18n.T("permission prompt: y allow once · a allow this tool for the session · r save a rule so matching calls never ask again · n deny (then type why, or enter to skip) · esc deny · c cancel the whole turn"))
 		return "", nil
 	case "/cost", "/usage":
-		if spent, ok := rec.spentUSD(); ok {
+		if spent, ok := rec.spentUSD(co.Options.Agent); ok {
 			fmt.Fprintln(out, i18n.Tf("Cost so far: %s.", llm.FormatUSDPrecise(spent)))
 		} else {
 			fmt.Fprintln(out, i18n.Tf("Cost so far: %s.", "unpriced"))

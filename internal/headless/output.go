@@ -433,9 +433,16 @@ func usageOf(u llm.Usage) CLIUsage {
 }
 
 // spentUSD is what the run has cost so far, and whether that is known.
-func (r *recorder) spentUSD() (float64, bool) {
+// A tiered price is applied call by call, which only the agent can do
+// (the recorder sees a turn's calls as one total), so it answers then.
+func (r *recorder) spentUSD(ag *agent.Agent) (float64, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if ag != nil && r.price != nil && len(r.price.Tiers) > 0 {
+		if usd, _, _, known := ag.SessionCost(); known {
+			return usd, true
+		}
+	}
 	return r.usage.Cost(r.price)
 }
 
@@ -489,6 +496,13 @@ func (r *recorder) result(ag *agent.Agent, err error) CLIResult {
 				res.CostUSD = usd
 			}
 			res.CostSource = u.CostSource(r.price)
+			if r.price != nil && len(r.price.Tiers) > 0 && u.CostUSD <= 0 {
+				// A total cannot be priced by prompt size: a 300k call and
+				// three 100k calls are the same tokens and different bills.
+				if usd, source, _, known := ag.SessionCost(); known {
+					res.CostUSD, res.CostSource = usd, source
+				}
+			}
 		}
 		res.CacheMisses = ag.CacheMissSummary()
 		st := ag.Stats()

@@ -228,7 +228,7 @@ func run(ctx context.Context, opts Options, rec *recorder) error {
 			return fmt.Errorf("%w: %s", ErrConflict, c.Test)
 		}
 		if opts.MaxCostUSD > 0 {
-			if spent, ok := rec.spentUSD(); ok && spent >= opts.MaxCostUSD {
+			if spent, ok := rec.spentUSD(opts.Agent); ok && spent >= opts.MaxCostUSD {
 				return fmt.Errorf("%w: spent %s of %s", ErrBudget, llm.FormatUSDPrecise(spent), llm.FormatUSDPrecise(opts.MaxCostUSD))
 			}
 		}
@@ -319,7 +319,7 @@ func watch(ctx context.Context, opts Options, rec *recorder) error {
 			fmt.Fprintf(opts.Stderr, "[watch] model turn failed: %v\n", err)
 		}
 		if opts.MaxCostUSD > 0 {
-			if spent, ok := rec.spentUSD(); ok && spent >= opts.MaxCostUSD {
+			if spent, ok := rec.spentUSD(opts.Agent); ok && spent >= opts.MaxCostUSD {
 				return fmt.Errorf("%w: spent %s of %s", ErrBudget, llm.FormatUSDPrecise(spent), llm.FormatUSDPrecise(opts.MaxCostUSD))
 			}
 		}

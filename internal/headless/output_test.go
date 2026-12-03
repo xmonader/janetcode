@@ -370,3 +370,32 @@ func TestResultCarriesRoutingEvidence(t *testing.T) {
 		t.Fatalf("a run on one model must omit routes, got %+v", res.Routes)
 	}
 }
+
+// A model priced by prompt size is billed per call: a 100k call and a
+// 300k call are not two 200k ones. The envelope's cost, and the figure
+// --max-cost compares, have to come from the calls, not their total.
+func TestEnvelopePricesTieredModelPerCall(t *testing.T) {
+	price := &llm.Price{Input: 0.4, Output: 1.6, Tiers: []llm.PriceTier{
+		{MaxPrompt: 256_000, Input: 0.4, Output: 1.6},
+		{MaxPrompt: 1_000_000, Input: 1.2, Output: 4.8},
+	}}
+	f := &fake{responses: []*llm.Response{
+		{Message: llm.TextMessage(llm.RoleAssistant, "a"), StopReason: llm.StopEndTurn, Usage: llm.Usage{InputTokens: 100_000, OutputTokens: 1000}},
+		{Message: llm.TextMessage(llm.RoleAssistant, "b"), StopReason: llm.StopEndTurn, Usage: llm.Usage{InputTokens: 300_000, OutputTokens: 1000}},
+	}}
+	ag := &agent.Agent{Provider: f, Model: "m", Price: price}
+	for _, p := range []string{"one", "two"} {
+		if err := ag.Run(context.Background(), p, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := (0.1*0.4 + 0.001*1.6) + (0.3*1.2 + 0.001*4.8)
+	r := newRecorder(Options{Stdout: io.Discard, Agent: ag}, FormatJSON)
+	res := r.result(ag, nil)
+	if d := res.CostUSD - want; d < -1e-9 || d > 1e-9 || res.CostSource != "list price" {
+		t.Fatalf("result cost = %v (%s), want %v", res.CostUSD, res.CostSource, want)
+	}
+	if spent, ok := r.spentUSD(ag); !ok || spent-want > 1e-9 || want-spent > 1e-9 {
+		t.Fatalf("spentUSD = %v %v, want %v", spent, ok, want)
+	}
+}
