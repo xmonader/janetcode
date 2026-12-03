@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/xmonader/janetcode/internal/diff"
@@ -37,6 +38,33 @@ type Seen struct {
 	// byCommand names the shell command that changed a tracked file the
 	// agent was not shown the change to, so the refusal can say so.
 	byCommand map[string]string
+	// stats is each tracked file's size and modification time when its
+	// content was last seen. AfterCommand compares these first, so a
+	// command that touched nothing costs one stat per file instead of
+	// reading and hashing every one.
+	stats map[string]fileStat
+	// hashed counts the files AfterCommand had to read; tests use it to
+	// show an unchanged set costs only stats.
+	hashed int
+}
+
+// fileStat is what a stat says about a file at the moment its content was
+// read. at is that moment: a file modified within racyWindow of it may
+// have been modified again in the same timestamp tick without its mtime
+// moving, so such an entry never proves a file unchanged.
+type fileStat struct {
+	size  int64
+	mtime int64
+	at    time.Time
+}
+
+func (f fileStat) matches(fi os.FileInfo) bool {
+	return fi.Size() == f.size && fi.ModTime().UnixNano() == f.mtime
+}
+
+// trusted reports whether a matching stat proves the content unchanged.
+func (f fileStat) trusted(fi os.FileInfo) bool {
+	return f.matches(fi) && f.at.Sub(fi.ModTime()) >= racyWindow
 }
 
 const (
@@ -46,6 +74,15 @@ const (
 	maxNoteBytes   = 4000 // diffs one command's result may carry
 	maxFileDiff    = 2500 // largest diff shown for a single file
 	maxFilesListed = 8
+	// maxHashBytes is the largest tracked file AfterCommand will read to
+	// compare. A bigger one whose stat changed is reported as changed
+	// without a diff, so a generated multi-megabyte file does not cost a
+	// read and a hash after every command.
+	maxHashBytes = 4 << 20
+	racyWindow   = 2 * time.Second
+	// afterCommandBudget bounds the check on the paths where the command
+	// was cut short and the turn's own deadline may already be spent.
+	afterCommandBudget = 10 * time.Second
 )
 
 // SeenBinder is a tool that keeps a Seen and can be rebuilt on another.
@@ -76,6 +113,10 @@ func (s *Seen) Fork() *Seen {
 	for k, v := range s.byCommand {
 		f.byCommand[k] = v
 	}
+	f.stats = make(map[string]fileStat, len(s.stats))
+	for k, v := range s.stats {
+		f.stats[k] = v
+	}
 	return f
 }
 
@@ -102,6 +143,7 @@ func (s *Seen) Record(path string, data []byte) {
 // claim that a command changed it: the agent now has the current content.
 func (s *Seen) keepLocked(path string, data []byte) {
 	delete(s.byCommand, path)
+	s.noteStatLocked(path)
 	s.kept -= len(s.texts[path])
 	delete(s.texts, path)
 	if len(data) > maxKeptText || s.kept+len(data) > maxKeptTotal || !utf8.Valid(data) || isBinary(data) {
@@ -112,6 +154,22 @@ func (s *Seen) keepLocked(path string, data []byte) {
 	}
 	s.texts[path] = string(data)
 	s.kept += len(data)
+}
+
+// noteStatLocked remembers the file's stat for AfterCommand. A file that
+// cannot be stat'ed here (a remote path) simply has no entry and is
+// compared by content, as before.
+func (s *Seen) noteStatLocked(path string) {
+	at := time.Now()
+	fi, err := os.Stat(path)
+	if err != nil {
+		delete(s.stats, path)
+		return
+	}
+	if s.stats == nil {
+		s.stats = map[string]fileStat{}
+	}
+	s.stats[path] = fileStat{size: fi.Size(), mtime: fi.ModTime().UnixNano(), at: at}
 }
 
 // RecordRead is Record for a read tool: it also enters the file in the
@@ -165,6 +223,7 @@ func (s *Seen) Forget(path string) {
 	s.kept -= len(s.texts[path])
 	delete(s.texts, path)
 	delete(s.byCommand, path)
+	delete(s.stats, path)
 	s.mu.Unlock()
 }
 
@@ -336,7 +395,27 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 		s.mu.Lock()
 		want := s.hashes[p]
 		before, shown := s.texts[p]
+		st, haveStat := s.stats[p]
 		s.mu.Unlock()
+		fi, err := statOf(ctx, ws, p)
+		if err != nil {
+			if os.IsNotExist(err) {
+				changes = append(changes, change{path: p, gone: true})
+			}
+			continue
+		}
+		if haveStat && st.trusted(fi) {
+			continue
+		}
+		if fi.Size() > maxHashBytes {
+			// Too big to compare by content. A stat that moved is a
+			// change; one with no earlier stat to compare is left to
+			// CheckAt, which hashes at the moment of the write.
+			if haveStat && !st.matches(fi) {
+				changes = append(changes, change{path: p})
+			}
+			continue
+		}
 		data, err := readFileOf(ctx, ws, p)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -344,9 +423,21 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 			}
 			continue
 		}
+		s.mu.Lock()
+		s.hashed++
+		s.mu.Unlock()
 		if hashBytes(data) != want {
 			changes = append(changes, change{path: p, before: before, shown: shown, after: data})
+			continue
 		}
+		// Same content under a new stamp (a touch, a rebuild that wrote
+		// the same bytes): note it, so the next command is a stat only.
+		s.mu.Lock()
+		if s.stats == nil {
+			s.stats = map[string]fileStat{}
+		}
+		s.stats[p] = fileStat{size: fi.Size(), mtime: fi.ModTime().UnixNano(), at: time.Now()}
+		s.mu.Unlock()
 	}
 	if len(changes) == 0 {
 		return ""

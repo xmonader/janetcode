@@ -180,6 +180,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	// An inline check the call gave no timeout for is bounded by silence.
 	inline := !t.NoIdleBound && in.TimeoutMS == 0 && in.Stdin == nil && isInlineCheck(in.Command)
 	timeout := clampTimeout(in.TimeoutMS, def, max)
+	turnCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -367,14 +368,14 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		var ee *exec.ExitError
 		switch {
 		case isClosed(idleFired):
-			return textfmt.Truncate(result + "\n" + idleMessage(in.Command)), nil
+			return textfmt.Truncate(result+"\n"+idleMessage(in.Command)) + t.changedAfterCut(turnCtx, root, in.Command), nil
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
 			msg := textfmt.Truncate(result + fmt.Sprintf("\n[command timed out after %s and was killed]", timeout))
 			// Added after truncation so a noisy server cannot cut it off.
 			if hint := serverTimeoutHint(in.Command, result, t.Jobs != nil); hint != "" {
 				msg += "\n" + hint
 			}
-			return msg, nil
+			return msg + t.changedAfterCut(turnCtx, root, in.Command), nil
 		case errors.Is(ctx.Err(), context.Canceled):
 			return "", ctx.Err()
 		case errors.As(err, &ee):
@@ -417,6 +418,21 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	// tree has nothing new to report.
 	changed := t.Seen.AfterCommand(ctx, t.WS, root, in.Command)
 	return result + changed + probe + t.Nudge.Hint(in.Command), nil
+}
+
+// changedAfterCut is the Seen check for a command that was killed on its
+// timeout or for going silent. What it had already rewritten stays
+// rewritten, and without this the next write_file was refused with the
+// generic "changed on disk" message instead of the diff. The command's
+// own deadline is spent, so the check runs under the turn's context with
+// a bound of its own.
+func (t Bash) changedAfterCut(turn context.Context, root, command string) string {
+	if turn.Err() != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(turn, afterCommandBudget)
+	defer cancel()
+	return t.Seen.AfterCommand(ctx, t.WS, root, command)
 }
 
 func isClosed(c <-chan struct{}) bool {

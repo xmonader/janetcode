@@ -159,8 +159,8 @@ func TestSubagentOtherErrorsStillFail(t *testing.T) {
 	}
 }
 
-// A silent stream is cut at the read-only bound, not the provider's hour,
-// and the retry then succeeds.
+// A stream that goes silent after its first byte is cut at the read-only
+// bound, not the provider's hour, and the retry then succeeds.
 func TestReadOnlySubagentUsesShorterIdle(t *testing.T) {
 	prov := &childScript{reply: func(ctx context.Context, n int, req llm.Request) (*llm.Response, error) {
 		if n > 1 {
@@ -168,6 +168,7 @@ func TestReadOnlySubagentUsesShorterIdle(t *testing.T) {
 		}
 		ctx, wd := llm.Watch(ctx, llm.StreamLimits{Idle: time.Hour, Max: -1})
 		defer wd.Stop()
+		wd.Tick() // the first byte arrived, then nothing more
 		select {
 		case <-ctx.Done():
 			return nil, wd.Wrap(ctx.Err())
