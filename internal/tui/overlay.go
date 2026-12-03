@@ -339,7 +339,10 @@ func (m *model) listBox(height, w int, head []string, items [][]string, foot []s
 		if i == m.ov.idx {
 			selStart, selEnd = len(body), len(body)+len(it)
 		}
-		body = append(body, it...)
+		// Every line of an item is a place to click it (see zones.go).
+		for _, l := range it {
+			body = append(body, zoneMark("row:"+strconv.Itoa(i))+l)
+		}
 	}
 	room := height - m.styles.dialog.GetVerticalFrameSize() - len(head) - len(foot)
 	if len(body) > room {

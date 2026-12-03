@@ -141,6 +141,9 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		if cmd, handled := m.ctrlMouse(msg); handled {
 			return cmd, true
 		}
+		if cmd, handled := m.mouseZone(msg); handled {
+			return cmd, true
+		}
 		if cmd, handled := m.mouseSelect(msg); handled {
 			return cmd, true
 		}

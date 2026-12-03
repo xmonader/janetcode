@@ -5,6 +5,7 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -355,7 +356,8 @@ draw:
 		} else {
 			line = "  " + line
 		}
-		out = append(out, truncateLine(line, inner))
+		// The mark makes the row clickable (see zones.go).
+		out = append(out, zoneMark("row:"+strconv.Itoa(i))+truncateLine(line, inner))
 	}
 	if shown < len(rows) {
 		out = append(out, sty.faint.Render(fmt.Sprintf("  %d of %d", idx+1, len(rows))))

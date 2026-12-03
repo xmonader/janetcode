@@ -96,6 +96,9 @@ type permissionMsg struct {
 	ctx   context.Context
 	call  agent.ToolCall
 	reply chan verdict
+	// shownAt is when the prompt went up, so a click that lands as it
+	// appears is not taken for an answer (see clickGuard).
+	shownAt time.Time
 	// draft is what was in the composer when the prompt came up. The
 	// prompt's key line is drawn only in an empty composer, and n turns
 	// the composer into the denial reason, so a message being typed when
@@ -119,6 +122,7 @@ func (m *model) showPermission(msg permissionMsg) {
 			m.setInput("")
 		}
 	}
+	msg.shownAt = time.Now()
 	m.pending = &msg
 	m.rung = msg.call.RuleIndex
 	m.turn.setPhase("waiting for your approval")

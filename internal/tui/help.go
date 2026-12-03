@@ -99,6 +99,7 @@ func (m *model) helpText() string {
 		keyed(k(keymap.Expand), "%s expand the last turn (again folds it)"),
 		"click a tool line or a thought to fold or unfold it",
 		"control+click opens a URL in the browser, or a file:line in $EDITOR",
+		"click a menu or dialog row to highlight it, again to choose it; click a key of an approval prompt to answer",
 		"/verbose does the whole transcript",
 		keyed(k(keymap.Redraw), "%s redraw"))
 	helpLine(&sb, keyed(k(keymap.Background), "%s moves a command running in the foreground to the background: it becomes a job and keeps running, and the turn goes on"))

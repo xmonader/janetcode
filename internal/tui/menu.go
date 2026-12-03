@@ -184,7 +184,12 @@ func (m *model) moveMenu(delta int) bool {
 // complete applies the highlighted completion to the input. For paths with
 // several matches and no explicit choice it extends to the common prefix so
 // repeated tabs narrow the list.
-func (m *model) complete() bool {
+func (m *model) complete() bool { return m.completeAt(false) }
+
+// completeAt is complete; explicit takes the highlighted row as it is,
+// for a row the user pointed at rather than tabbed to, where extending to
+// what the rows share would put something else in the box.
+func (m *model) completeAt(explicit bool) bool {
 	c, idx := m.menu()
 	if len(c) == 0 {
 		return false
@@ -207,7 +212,7 @@ func (m *model) complete() bool {
 		head, word = "", v
 	}
 	name := c[idx].name
-	if idx == 0 && len(c) > 1 {
+	if !explicit && idx == 0 && len(c) > 1 {
 		// Only the rows that carry on from what is typed: the fuzzy rows
 		// after them do not, and counting them shortened "/co" to "/".
 		for _, o := range c[1:] {

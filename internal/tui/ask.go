@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -311,7 +312,7 @@ func (m *model) askView(height int) string {
 		if o.Description != "" {
 			desc = "  " + m.styles.faint.Render(sanitize(o.Description))
 		}
-		add(mark + fmt.Sprintf("%d. ", i+1) + sanitize(o.Label) + picked + desc)
+		add(zoneMark("ask:"+strconv.Itoa(i)) + mark + fmt.Sprintf("%d. ", i+1) + sanitize(o.Label) + picked + desc)
 	}
 	if s.othering {
 		add("")

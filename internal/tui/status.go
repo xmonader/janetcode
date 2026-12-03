@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -636,7 +637,7 @@ func (m *model) footerView() string {
 					head += " " + m.styles.dim.Render(cmd.args)
 				}
 				pad := strings.Repeat(" ", max(0, col-lipgloss.Width(menuHead(cmd))))
-				parts = append(parts, fitLine(mark+head+pad+"  "+help, m.width-1-m.gutter()))
+				parts = append(parts, zoneMark("menu:"+strconv.Itoa(i))+fitLine(mark+head+pad+"  "+help, m.width-1-m.gutter()))
 			}
 			for i := end - start; i < rows; i++ {
 				parts = append(parts, "")
@@ -703,10 +704,30 @@ func keyLine(sty *styles, s string) string {
 		if !start || !end {
 			continue
 		}
-		sb.WriteString(sty.faint.Render(s[rest:i]))
+		// Each key and what it does is a zone a click answers with (see
+		// zones.go); the separator before the next one belongs to none.
+		gap := s[rest:i]
+		j := len(strings.TrimRight(gap, " ·"))
+		sb.WriteString(sty.faint.Render(gap[:j]))
+		if rest > 0 {
+			sb.WriteString(zoneMark(""))
+		}
+		sb.WriteString(sty.faint.Render(gap[j:]))
+		sb.WriteString(zoneMark("perm:" + s[i:i+1]))
 		sb.WriteString(key.Render(s[i : i+1]))
 		rest = i + 1
 	}
-	sb.WriteString(sty.faint.Render(s[rest:]))
+	// The last key's words end at the next separator: what follows, the
+	// "(ctrl+o expands)" note, answers nothing.
+	tail := s[rest:]
+	k := len(tail)
+	for _, sep := range []string{"  ", " · "} {
+		if j := strings.Index(tail, sep); j >= 0 && j < k {
+			k = j
+		}
+	}
+	sb.WriteString(sty.faint.Render(tail[:k]))
+	sb.WriteString(zoneMark(""))
+	sb.WriteString(sty.faint.Render(tail[k:]))
 	return sb.String()
 }
