@@ -4,8 +4,10 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"github.com/xmonader/janetcode/internal/statusline"
 	"io"
+	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/xmonader/janetcode/internal/agent"
@@ -146,6 +148,9 @@ func Run(opts Options) error {
 	opts.Agent.Approver = m.approver
 	opts.Agent.Asker = m.asker
 	_, err := p.Run()
+	if err == nil {
+		fmt.Fprint(os.Stdout, m.exitSummary())
+	}
 	return err
 }
 
