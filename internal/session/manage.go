@@ -17,6 +17,17 @@ type ErrHeld struct{ ID string }
 
 func (e ErrHeld) Error() string { return "session " + e.ID + " is open in a running janetcode" }
 
+// ErrBgLive is a refusal to delete a session a background run is still
+// working in: the child would go on appending to a file that is gone.
+type ErrBgLive struct {
+	ID  string
+	PID int
+}
+
+func (e ErrBgLive) Error() string {
+	return fmt.Sprintf("session %s has a background run still going (pid %d); stop it first", e.ID, e.PID)
+}
+
 func pathOf(dir, id string) (string, error) {
 	if id == "" || strings.ContainsAny(id, "/\\") || strings.Contains(id, "..") {
 		return "", fmt.Errorf("invalid session id %q", id)
@@ -50,7 +61,10 @@ func ModifyMeta(dir, id string, fn func(*Meta)) error {
 }
 
 // Delete removes the stored session id and its sidecar files (undo
-// checkpoints, lock, pid, background status). A held session is refused.
+// checkpoints, lock, pid, background status, pages, audit). A held
+// session is refused, and so is one whose pid sidecar names a process
+// that is still alive: a background child does not always hold the lease
+// while it runs, and deleting under it would lose what it writes next.
 func Delete(dir, id string) error {
 	path, err := pathOf(dir, id)
 	if err != nil {
@@ -63,6 +77,9 @@ func Delete(dir, id string) error {
 		return ErrHeld{id}
 	}
 	base := strings.TrimSuffix(path, ".jsonl")
+	if pid := readPID(base + ".pid"); pid > 0 && processAlive(pid) {
+		return ErrBgLive{ID: id, PID: pid}
+	}
 	if err := os.Remove(path); err != nil {
 		return err
 	}

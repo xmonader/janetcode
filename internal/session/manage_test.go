@@ -3,6 +3,7 @@ package session
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -90,6 +91,40 @@ func TestDeleteRemovesSidecars(t *testing.T) {
 	}
 	if err := Delete(dir, s.Meta.ID); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("second delete = %v", err)
+	}
+}
+
+// A background child writes its pid beside the session; while that
+// process lives the session is refused, and once it is gone the stale
+// pid file goes with the session.
+func TestDeleteRefusesLiveBackgroundRun(t *testing.T) {
+	dir := t.TempDir()
+	s, err := New(dir, "/p", "fake", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.WritePID(os.Getpid()); err != nil {
+		t.Fatal(err)
+	}
+	var live ErrBgLive
+	if err := Delete(dir, s.Meta.ID); !errors.As(err, &live) || live.PID != os.Getpid() {
+		t.Fatalf("delete with a live background run = %v", err)
+	}
+	if _, err := os.Stat(s.Path()); err != nil {
+		t.Fatalf("refused delete removed the session: %v", err)
+	}
+	dead := exec.Command("true")
+	if err := dead.Run(); err != nil {
+		t.Skip("no true binary:", err)
+	}
+	if err := s.WritePID(dead.Process.Pid); err != nil {
+		t.Fatal(err)
+	}
+	if err := Delete(dir, s.Meta.ID); err != nil {
+		t.Fatalf("delete with a dead pid = %v", err)
+	}
+	if _, err := os.Stat(s.PIDPath()); !os.IsNotExist(err) {
+		t.Fatalf("pid sidecar survived: %v", err)
 	}
 }
 
