@@ -844,7 +844,7 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		// text, and a model that skims it would otherwise put its own
 		// version back on the next call.
 		if isErr {
-			out = "[This was the user's edited version of your change; it was not written." + keepUserVersion(call.Proposal.Path, call.userText) + "]\n" + out
+			out = "[This was the user's edited version of your change; it was not written." + a.keepUserVersion(call.Proposal.Path, call.userText) + "]\n" + out
 		} else {
 			out = UserEditedNote + "\n" + out
 		}

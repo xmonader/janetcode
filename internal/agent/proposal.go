@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/xmonader/janetcode/internal/diff"
 	"github.com/xmonader/janetcode/internal/llm"
@@ -49,18 +51,32 @@ func (a *Agent) offerProposal(ctx context.Context, t tool.Tool, u *llm.Block, ca
 func (a *Agent) takeUserVersion(ctx context.Context, t tool.Tool, u *llm.Block, call *ToolCall, edited string) string {
 	r := a.useUserVersion(ctx, t, u, call, edited)
 	if r != "" && call.Proposal != nil {
-		r += keepUserVersion(call.Proposal.Path, edited)
+		r += a.keepUserVersion(call.Proposal.Path, edited)
 	}
 	return r
 }
+
+// maxKeptVersions bounds how many saved user versions stay on disk.
+const maxKeptVersions = 20
 
 // keepUserVersion saves the user's text when it could not be written,
 // and returns the sentence naming where ("" if it could not be saved
 // either). The user may have spent minutes on it, and the file their
 // editor saved to is gone by now; a refusal that also threw their work
 // away would make e a gamble.
-func keepUserVersion(path, text string) string {
-	f, err := os.CreateTemp("", "janetcode-yours-*"+filepath.Ext(path))
+//
+// The copy goes in the session's archive directory when there is one, so
+// it lives with the rest of the session's state instead of piling up in
+// the system temp directory, and only the newest maxKeptVersions stay.
+func (a *Agent) keepUserVersion(path, text string) string {
+	dir := ""
+	if a.Archive != nil && a.Archive.Dir != "" {
+		dir = filepath.Join(a.Archive.Dir, "yours")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			dir = ""
+		}
+	}
+	f, err := os.CreateTemp(dir, "janetcode-yours-*"+filepath.Ext(path))
 	if err != nil {
 		return ""
 	}
@@ -69,7 +85,38 @@ func keepUserVersion(path, text string) string {
 		os.Remove(f.Name())
 		return ""
 	}
+	if dir != "" {
+		pruneKept(dir, maxKeptVersions)
+	}
 	return " The user's version was kept at " + f.Name() + "."
+}
+
+// pruneKept removes the oldest saved versions in dir beyond keep.
+func pruneKept(dir string, keep int) {
+	ents, err := os.ReadDir(dir)
+	if err != nil || len(ents) <= keep {
+		return
+	}
+	type file struct {
+		name string
+		mod  time.Time
+	}
+	var files []file
+	for _, e := range ents {
+		if !strings.HasPrefix(e.Name(), "janetcode-yours-") {
+			continue
+		}
+		if info, err := e.Info(); err == nil {
+			files = append(files, file{e.Name(), info.ModTime()})
+		}
+	}
+	if len(files) <= keep {
+		return
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].mod.After(files[j].mod) })
+	for _, f := range files[keep:] {
+		os.Remove(filepath.Join(dir, f.name))
+	}
 }
 
 // useUserVersion is takeUserVersion without keeping a refused text.
