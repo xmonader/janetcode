@@ -147,6 +147,8 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 
 	case openedMsg:
 		m.opened(msg)
+	case proposalEditedMsg:
+		m.proposalEdited(msg)
 		return nil, true
 
 	case tea.MouseMsg:

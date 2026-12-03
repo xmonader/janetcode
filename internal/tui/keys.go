@@ -260,6 +260,12 @@ func (m *model) handlePendingKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		}
 		m.noteUse("r")
 		m.answer(agent.AllowAlways, "")
+	case "e", "E":
+		// The proposed file in $VISUAL/$EDITOR; answers nothing by
+		// itself. Only an edit_file or write_file call carries one.
+		if m.canEditProposal() {
+			return m.keyEditProposal(), true
+		}
 	case "left", "shift+tab":
 		// Along the ladder of rules r could save (see perm.SuggestLadder):
 		// left narrows, right widens. Both are free here — the prompt has

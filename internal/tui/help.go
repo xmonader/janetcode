@@ -124,6 +124,7 @@ func (m *model) helpText() string {
 		"/vim edits the prompt the vim way",
 		"/help keys lists every key and its action (the keybindings config key moves them)")
 	sb.WriteString(i18n.T("permission prompt: y allow once · a allow this tool for the session · r save a rule so matching calls never ask again · n deny (then type why, or enter to skip) · esc deny · c cancel the whole turn") + "\n")
+	sb.WriteString(i18n.T("e at an edit_file or write_file prompt opens the file as the call would leave it in $VISUAL/$EDITOR; approving then writes what you saved") + "\n")
 	all := m.allCommands()
 	byName := map[string]command{}
 	for _, c := range all {
@@ -205,7 +206,7 @@ func (m *model) keysHelpText() string {
 		}
 		sb.WriteString("  yours: " + strings.Join(names, ", ") + " (moved from the defaults by your config)\n")
 	}
-	sb.WriteString("permission prompt: y allow once · a this session · r save a rule · n deny · esc deny · c cancel the turn\n")
+	sb.WriteString("permission prompt: y allow once · a this session · r save a rule · e edit the change first · n deny · esc deny · c cancel the turn\n")
 	sb.WriteString("reverse search (" + m.keys.Label(keymap.HistorySearch) + "): type to narrow (fuzzy) · again for an older match · enter keeps it · esc puts back what you had\n")
 	sb.WriteString("vim mode (/vim, vim_mode): esc normal · h j k l w b e 0 ^ $ gg G move · x dd dw cw ciw diw D C p u edit · i a I A o O insert")
 	return sb.String()

@@ -105,6 +105,9 @@ type permissionMsg struct {
 	// the prompt arrived hid the keys and was then wiped by n. It is put
 	// aside for the prompt and put back when the prompt closes.
 	draft string
+	// edited is the user's version of the proposed file (e at the
+	// prompt; see editproposal.go), nil until there is one.
+	edited *string
 }
 
 // waitedOn reports whether the caller is known to be waiting for this
@@ -151,6 +154,9 @@ type verdict struct {
 	// rule is which rung of the call's ladder an "always" answer chose,
 	// "" for the one the prompt started on (see agent.ToolCall.Rungs).
 	rule string
+	// edited is the user's version of the proposed file, written in
+	// place of the model's; nil when the user did not edit it.
+	edited *string
 }
 
 // tuiApprover bridges agent permission requests into the UI loop.
@@ -167,19 +173,24 @@ func (a *tuiApprover) ApproveWithReason(ctx context.Context, call agent.ToolCall
 }
 
 func (a *tuiApprover) ApproveWithRule(ctx context.Context, call agent.ToolCall) (agent.Decision, string, string, error) {
+	ans, err := a.ApproveWithEdit(ctx, call)
+	return ans.Decision, ans.Reason, ans.Rule, err
+}
+
+func (a *tuiApprover) ApproveWithEdit(ctx context.Context, call agent.ToolCall) (agent.Approval, error) {
 	if a == nil || a.send == nil {
 		// Nothing can be asked, so nothing is allowed. The asker says the
 		// same thing the same way; an approver with no window used to be
 		// a nil dereference inside the turn goroutine.
-		return agent.Deny, "", "", errors.New("approve: no UI")
+		return agent.Approval{Decision: agent.Deny}, errors.New("approve: no UI")
 	}
 	reply := make(chan verdict, 1)
 	a.send(permissionMsg{ctx: ctx, call: call, reply: reply})
 	select {
 	case v := <-reply:
-		return v.d, v.reason, v.rule, nil
+		return agent.Approval{Decision: v.d, Reason: v.reason, Rule: v.rule, Edited: v.edited}, nil
 	case <-ctx.Done():
-		return agent.Deny, "", "", ctx.Err()
+		return agent.Approval{Decision: agent.Deny}, ctx.Err()
 	}
 }
 
@@ -216,7 +227,11 @@ func (m *model) answer(d agent.Decision, reason string) {
 	if m.pending == nil {
 		return
 	}
-	m.pending.reply <- verdict{d: d, reason: reason, rule: m.rungRule()}
+	v := verdict{d: d, reason: reason, rule: m.rungRule()}
+	if d != agent.Deny {
+		v.edited = m.pending.edited
+	}
+	m.pending.reply <- v
 	m.transcript.permissionAnswered(m.pending.call, d)
 	call := m.pending.call
 	if d != agent.Deny && m.diffSeenWhole(call) {
@@ -333,11 +348,15 @@ func (m *model) permissionKeysAt(tool, rule, learned string, expandable bool, ru
 	// Box width minus its border and padding, with two columns to spare
 	// so a line measured at the limit never wraps inside the box.
 	room := m.width - 8
+	editable := m.canEditProposal()
 	render := func(segs []seg, sep string) (string, int) {
 		var sb strings.Builder
 		for _, s := range segs {
 			if s.key == "r" && rule == "" {
 				continue // nothing for r to save: see perm.Suggest
+			}
+			if s.key == "e" && !editable {
+				continue // only an edit_file or write_file call: see editproposal.go
 			}
 			if sb.Len() > 0 {
 				sb.WriteString(sep)
@@ -362,7 +381,7 @@ func (m *model) permissionKeysAt(tool, rule, learned string, expandable bool, ru
 	if rungs > 1 {
 		ladder = fmt.Sprintf(" ←→ %d/%d", rung+1, rungs)
 	}
-	long := []seg{{"y", " " + i18n.T("allow once")}, {"a", " " + i18n.Tf("always for %s this session", tool)}, {"r", " " + i18n.Tf("save rule %s", rule+ladder+note)}, {"n", " " + i18n.T("deny (and say why)")}, {"c", " " + i18n.T("cancel the turn")}}
+	long := []seg{{"y", " " + i18n.T("allow once")}, {"a", " " + i18n.Tf("always for %s this session", tool)}, {"r", " " + i18n.Tf("save rule %s", rule+ladder+note)}, {"e", " " + i18n.T("edit it first")}, {"n", " " + i18n.T("deny (and say why)")}, {"c", " " + i18n.T("cancel the turn")}}
 	if k := m.keys.First(keymap.Expand); expandable && k != "" {
 		long = append(long, seg{"", "(" + k + " expands)"})
 	}
@@ -381,31 +400,34 @@ func (m *model) permissionKeysAt(tool, rule, learned string, expandable bool, ru
 	rule = shortenPaths(m.opts.Cwd, rule)
 	// "a always for bash" read as a permanent grant; a is this session
 	// only, and r is the one that lasts, so the short forms say so.
-	medium := []seg{{"y", " " + i18n.T("once")}, {"a", " " + i18n.Tf("all %s this session", tool)}, {"r", " " + i18n.Tf("save %s", rule+ladder+note)}, {"n", " " + i18n.T("deny")}, {"c", " " + i18n.T("cancel")}}
+	medium := []seg{{"y", " " + i18n.T("once")}, {"a", " " + i18n.Tf("all %s this session", tool)}, {"r", " " + i18n.Tf("save %s", rule+ladder+note)}, {"e", " " + i18n.T("edit")}, {"n", " " + i18n.T("deny")}, {"c", " " + i18n.T("cancel")}}
 	if s, w := render(medium, " · "); w <= room {
 		return s
 	}
 	// The hint outlives the learned note here: the note explains why r is
 	// worth pressing, but without the hint a widened rule reads as the
 	// only rule there ever was.
-	session, save, deny, cancel := " "+i18n.T("session"), " "+i18n.T("save %s"), " "+i18n.T("deny"), " "+i18n.T("cancel")
-	narrow := []seg{{"y", ""}, {"a", session}, {"r", fmt.Sprintf(save, rule+ladder)}, {"n", deny}, {"c", cancel}}
+	session, save, edit, deny, cancel := " "+i18n.T("session"), " "+i18n.T("save %s"), " "+i18n.T("edit"), " "+i18n.T("deny"), " "+i18n.T("cancel")
+	narrow := []seg{{"y", ""}, {"a", session}, {"r", fmt.Sprintf(save, rule+ladder)}, {"e", edit}, {"n", deny}, {"c", cancel}}
 	if s, w := render(narrow, "  "); w <= room {
 		return s
 	}
 	// Only now is the rule itself cut, to whatever the fixed part leaves.
 	fixed := lipgloss.Width("y  a" + session + "  r" + fmt.Sprintf(save, "") + "  n" + deny + "  c" + cancel)
+	if editable {
+		fixed += lipgloss.Width("  e" + edit)
+	}
 	if left := room - fixed; left >= 6 && lipgloss.Width(rule) > left {
 		narrow[2].text = fmt.Sprintf(save, truncateLine(rule, left))
 		if s, w := render(narrow, "  "); w <= room {
 			return s
 		}
 	}
-	s, w := render([]seg{{"y", ""}, {"a", session}, {"r", " " + i18n.T("save rule")}, {"n", deny}, {"c", cancel}}, " · ")
+	s, w := render([]seg{{"y", ""}, {"a", session}, {"r", " " + i18n.T("save rule")}, {"e", ""}, {"n", deny}, {"c", cancel}}, " · ")
 	if w > room {
 		// Only a language whose words run longer than English's gets
 		// here: the keys alone, which /help spells out.
-		s, _ = render([]seg{{"y", ""}, {"a", ""}, {"r", ""}, {"n", ""}, {"c", ""}}, " · ")
+		s, _ = render([]seg{{"y", ""}, {"a", ""}, {"r", ""}, {"e", ""}, {"n", ""}, {"c", ""}}, " · ")
 	}
 	return s
 }

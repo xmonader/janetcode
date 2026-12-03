@@ -23,10 +23,15 @@ func TestPermissionPromptAllow(t *testing.T) {
 		&llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockToolUse, ID: "w1", Name: "write_file", Input: json.RawMessage(`{"path":"n.txt","content":"x\n"}`)}}}, StopReason: llm.StopToolUse},
 		&llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "written"), StopReason: llm.StopEndTurn},
 	)
+	// Wide enough for the medium key line now that a write offers e too.
+	h.update(tea.WindowSizeMsg{Width: 130, Height: 30})
 	h.keys("make n.txt")
 	h.enter()
 	h.pump(func() bool { return h.m.pending != nil })
 	v := plain(h.m.View())
+	if !strings.Contains(v, "e edit") {
+		t.Fatalf("a write_file prompt does not offer e:\n%s", v)
+	}
 	if !strings.Contains(v, "allow write_file") || !strings.Contains(v, "+x") || !strings.Contains(v, "approval needed") || !strings.Contains(v, "all write_file this session") {
 		t.Fatalf("prompt not shown:\n%s", v)
 	}

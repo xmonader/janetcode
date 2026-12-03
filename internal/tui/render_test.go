@@ -241,6 +241,8 @@ func TestInputBoxStates(t *testing.T) {
 		}
 	}
 	check("idle", h.m.styles.boxIdle, defaultPlaceholder)
+	// Wide enough for the medium key line now that a write offers e too.
+	h.update(tea.WindowSizeMsg{Width: 130, Height: 30})
 	h.keys("make n.txt")
 	h.enter()
 	h.pump(func() bool { return h.m.pending != nil })
