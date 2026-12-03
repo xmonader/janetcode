@@ -58,12 +58,18 @@ type picker struct {
 	// stores the new title or says why it could not.
 	rename  func(r row, title string) error
 	titleOf func(r row) string
-	// mode is what the keyboard is doing: browsing the list, or typing a
-	// new name for target into edit.
+	// remove, when set, lets ctrl+d delete the highlighted row after a y/n
+	// confirm. refuse, required with it, says why a row cannot go ("" when
+	// it can), and is asked first, so a refusal never comes after the
+	// person said yes.
+	remove func(r row) error
+	refuse func(r row) string
+	// mode is what the keyboard is doing: browsing the list, typing a new
+	// name for target into edit, or confirming target's deletion.
 	mode   pickerMode
 	edit   textinput.Model
 	target row
-	// note is the outcome of the last rename, shown on the status line
+	// note is the outcome of the last rename or delete, shown on the status line
 	// until the next key.
 	note string
 }
@@ -73,11 +79,13 @@ type pickerMode int
 const (
 	pickerBrowse pickerMode = iota
 	pickerRenaming
+	pickerConfirming
 )
 
 // hasStatus is whether the picker draws a status line under its rows:
-// for a detail, or for the rename field and its outcome.
-func (p *picker) hasStatus() bool { return p.detail != nil || p.rename != nil }
+// for a detail, or for the rename field, the delete question and their
+// outcomes.
+func (p *picker) hasStatus() bool { return p.detail != nil || p.rename != nil || p.remove != nil }
 
 // pickerMinWidth is the narrowest the picker box is drawn; a narrower
 // terminal clips it rather than crashing.
@@ -120,11 +128,30 @@ func (m *model) pickerRows() ([]row, int) {
 // handlePickerKey drives the modal; every key is consumed.
 func (m *model) handlePickerKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	p := m.picker
-	if p.mode == pickerRenaming {
+	switch p.mode {
+	case pickerRenaming:
 		return m.pickerRenameKey(msg), true
+	case pickerConfirming:
+		m.pickerConfirmKey(msg)
+		return nil, true
 	}
 	p.note = ""
 	switch keyName(msg) {
+	case "ctrl+d":
+		// Without a remove hook ctrl+d stays the field's delete-forward.
+		if p.remove == nil {
+			break
+		}
+		if rows, idx := m.pickerRows(); len(rows) > 0 {
+			r := rows[idx]
+			if why := p.refuse(r); why != "" {
+				p.note = why
+			} else {
+				p.target, p.mode = r, pickerConfirming
+			}
+		}
+		m.refresh(false)
+		return nil, true
 	case "ctrl+r":
 		if p.rename == nil {
 			break
@@ -215,6 +242,32 @@ func (m *model) pickerRenameKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// pickerConfirmKey answers the delete question: y deletes, any other key
+// (esc included) keeps the row.
+func (m *model) pickerConfirmKey(msg tea.KeyMsg) {
+	p := m.picker
+	p.mode = pickerBrowse
+	name := rowName(p.target)
+	if k := keyName(msg); k != "y" && k != "Y" {
+		p.note = "kept " + name
+	} else if err := p.remove(p.target); err != nil {
+		p.note = "delete failed: " + err.Error()
+	} else {
+		p.note = "deleted " + name
+	}
+	m.refresh(false)
+}
+
+// rowName is how a row is named in a note: its last cell (the label),
+// clipped, without the indent a lineage gives it.
+func rowName(r row) string {
+	if len(r.cells) == 0 {
+		return r.name
+	}
+	name := strings.TrimLeft(r.cells[len(r.cells)-1], " └…")
+	return textfmt.Clip(name, 40)
+}
+
 // pickerPreview tells the picker about the highlighted row, if it asked.
 func (m *model) pickerPreview() {
 	p := m.picker
@@ -281,8 +334,17 @@ func (m *model) pickerView(height int) string {
 	switch {
 	case p.mode == pickerRenaming:
 		help = "enter saves the title · esc keeps the old one"
-	case p.rename != nil:
-		help = "↑↓ move · enter select · ctrl+r rename · esc close"
+	case p.mode == pickerConfirming:
+		help = "y deletes it · any other key keeps it"
+	case p.rename != nil || p.remove != nil:
+		help = "↑↓ move · enter select"
+		if p.rename != nil {
+			help += " · ctrl+r rename"
+		}
+		if p.remove != nil {
+			help += " · ctrl+d delete"
+		}
+		help += " · esc close"
 	}
 	if p.preview != nil {
 		help = "↑↓ preview · enter keep · esc restore"
@@ -296,7 +358,7 @@ func (m *model) pickerView(height int) string {
 }
 
 // pickerStatus is the line under the rows: the rename field while one is
-// typed, the outcome of the last rename, or else the detail of the
+// typed, the delete question, the outcome of the last rename, or else the detail of the
 // highlighted row (the zero row when nothing matches, so a picker can
 // still say a search is not finished).
 func (m *model) pickerStatus(rows []row, idx, width int) string {
@@ -304,8 +366,10 @@ func (m *model) pickerStatus(rows []row, idx, width int) string {
 	switch {
 	case p.mode == pickerRenaming:
 		label := "new title › "
-		p.edit.Width = max(width-len(label)-1, 1)
+		p.edit.Width = max(width-lipgloss.Width(label)-1, 1)
 		return m.styles.accent.Render(label) + p.edit.View()
+	case p.mode == pickerConfirming:
+		return m.styles.accent.Render("delete " + rowName(p.target) + "? y/n")
 	case p.note != "":
 		return m.styles.key.Render(p.note)
 	case p.detail != nil:

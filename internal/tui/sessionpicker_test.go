@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
@@ -258,5 +260,133 @@ func TestResumePickerRenameRefusesAHeldSession(t *testing.T) {
 	h.enter()
 	if v := plain(h.m.View()); !strings.Contains(v, "rename failed") || rowLine(h, "busy one!") != "" {
 		t.Fatalf("held session renamed:\n%s", v)
+	}
+}
+
+// ctrl+d deletes the highlighted session after a y/n, with the files it
+// owns beside it; anything but y keeps it.
+func TestResumePickerDeletesAfterConfirm(t *testing.T) {
+	h := newHarness(t)
+	doomed := pastSession(t, h, "throwaway", llm.TextMessage(llm.RoleUser, "scratch"))
+	pastSession(t, h, "keeper", llm.TextMessage(llm.RoleUser, "important"))
+	undo := doomed.UndoPath()
+	if err := os.WriteFile(undo, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.keys("/resume")
+	h.enter()
+	if v := plain(h.m.View()); !strings.Contains(v, "ctrl+d delete") {
+		t.Fatalf("the footer does not name the delete key:\n%s", v)
+	}
+	highlight(t, h, "throwaway")
+
+	// n and esc both keep it.
+	for _, no := range []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("n")}, {Type: tea.KeyEsc}} {
+		h.update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		if v := plain(h.m.View()); !strings.Contains(v, "delete throwaway? y/n") || !strings.Contains(v, "y deletes it") {
+			t.Fatalf("no confirmation asked:\n%s", v)
+		}
+		h.update(no)
+		if h.m.picker == nil {
+			t.Fatalf("%s at the question closed the picker", no)
+		}
+		if v := plain(h.m.View()); !strings.Contains(v, "kept throwaway") || rowLine(h, "throwaway") == "" {
+			t.Fatalf("after %s:\n%s", no, v)
+		}
+		if _, err := os.Stat(doomed.Path()); err != nil {
+			t.Fatalf("%s deleted the session: %v", no, err)
+		}
+	}
+
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlD})
+	h.keys("y")
+	v := plain(h.m.View())
+	if !strings.Contains(v, "deleted throwaway") || rowLine(h, "scratch") != "" || !strings.Contains(v, "keeper") {
+		t.Fatalf("after y:\n%s", v)
+	}
+	for _, p := range []string{doomed.Path(), undo} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s survived the delete: %v", p, err)
+		}
+	}
+	// The highlight moved to a row that is still there, and enter
+	// resumes it.
+	h.enter()
+	if h.m.picker != nil || h.m.opts.Session.Meta.ID == doomed.Meta.ID {
+		t.Fatalf("enter after a delete: picker %v, session %s", h.m.picker != nil, h.m.opts.Session.Meta.ID)
+	}
+}
+
+// The session being run, one another janetcode holds, and one a
+// background run is still writing to are refused before any question.
+func TestResumePickerRefusesToDeleteSessionsInUse(t *testing.T) {
+	h := newHarness(t)
+	said := llm.TextMessage(llm.RoleUser, "what we are doing now")
+	if _, err := h.m.opts.Session.Append(session.Event{Type: session.TypeUserMessage, Surface: true, Message: &said}); err != nil {
+		t.Fatal(err)
+	}
+	bg := pastSession(t, h, "running in background", llm.TextMessage(llm.RoleUser, "go"))
+	if err := bg.WritePID(os.Getpid()); err != nil {
+		t.Fatal(err)
+	}
+	held := pastSession(t, h, "open elsewhere", llm.TextMessage(llm.RoleUser, "hi"))
+	if err := held.Acquire(); err != nil {
+		t.Fatal(err)
+	}
+	defer held.Release()
+	h.keys("/resume")
+	h.enter()
+	for _, c := range []struct{ row, why, path string }{
+		{"current", "the session you are in", h.m.opts.Session.Path()},
+		{"running in background", "background run still going", bg.Path()},
+		{"open elsewhere", "open in a running janetcode", held.Path()},
+	} {
+		highlight(t, h, c.row)
+		h.update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		v := plain(h.m.View())
+		if strings.Contains(v, "y/n") || !strings.Contains(strings.Join(strings.Fields(v), " "), c.why) {
+			t.Fatalf("%s: not refused up front:\n%s", c.row, v)
+		}
+		h.keys("y") // a y after a refusal is just a search letter
+		if _, err := os.Stat(c.path); err != nil {
+			t.Fatalf("%s was deleted: %v", c.row, err)
+		}
+		h.update(tea.KeyMsg{Type: tea.KeyBackspace})
+	}
+}
+
+// The rename field, the delete question and the snippet line live inside
+// the picker box: on a narrow terminal, and in plain mode, they must not
+// widen it past the screen or break the drawing.
+func TestResumePickerStatusLineFitsNarrowAndPlain(t *testing.T) {
+	for _, plainMode := range []bool{false, true} {
+		h := newHarness(t)
+		h.m.opts.Plain = plainMode
+		pastSession(t, h, "a rather long session title that goes on and on", llm.TextMessage(llm.RoleUser, "the snippet word zebra sits in a long line of conversation text"))
+		h.keys("/resume")
+		h.enter()
+		searchPicker(h, "zebra")
+		check := func(state string) {
+			for _, w := range []int{20, 40, 60} {
+				h.update(tea.WindowSizeMsg{Width: w, Height: 20})
+				v := h.m.View()
+				for _, l := range strings.Split(v, "\n") {
+					if lw := lipgloss.Width(l); lw > w {
+						t.Fatalf("plain=%v %s at width %d: a line is %d wide:\n%s", plainMode, state, w, lw, plain(v))
+					}
+				}
+				if plainMode && strings.ContainsAny(plain(v), "›▸─╭") {
+					t.Fatalf("plain mode %s draws non-ASCII glyphs:\n%s", state, plain(v))
+				}
+			}
+			h.update(tea.WindowSizeMsg{Width: 100, Height: 30})
+		}
+		check("snippet")
+		h.update(tea.KeyMsg{Type: tea.KeyCtrlR})
+		check("renaming")
+		h.update(tea.KeyMsg{Type: tea.KeyEsc})
+		h.update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		check("confirming")
+		h.update(tea.KeyMsg{Type: tea.KeyEsc})
 	}
 }

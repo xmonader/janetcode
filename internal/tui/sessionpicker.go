@@ -77,6 +77,8 @@ func (m *model) openSessionPicker() tea.Cmd {
 		choose:   sp.choose,
 		rename:   sp.rename,
 		titleOf:  sp.titleOf,
+		remove:   sp.remove,
+		refuse:   sp.refuse,
 	}
 	sp.build()
 	if rows := sp.p.rows; len(rows) == 0 || (len(rows) == 1 && rows[0].name == cur) {
@@ -258,6 +260,39 @@ func (sp *sessionPicker) rename(r row, title string) error {
 		return err
 	}
 	in.Meta.Title = title
+	sp.build()
+	return nil
+}
+
+// refuse says why the highlighted session cannot be deleted: it is the
+// one being run, another janetcode has it open, or a background run is
+// still writing to it. "" when it can go.
+func (sp *sessionPicker) refuse(r row) string {
+	if r.name == sp.cur {
+		return "this is the session you are in; /clear or /resume another before deleting it"
+	}
+	if err := session.InUse(sp.dir, r.name); err != nil {
+		return "cannot delete: " + err.Error()
+	}
+	return ""
+}
+
+// remove deletes the highlighted session with its sidecar files (see
+// session.Delete, which checks again that nothing took it since the
+// question was asked) and drops it from the list. Its forks stay, now
+// noted as forks of something not listed.
+func (sp *sessionPicker) remove(r row) error {
+	if err := session.Delete(sp.dir, r.name); err != nil {
+		return err
+	}
+	for i := range sp.infos {
+		if sp.infos[i].Meta.ID == r.name {
+			sp.infos = append(sp.infos[:i], sp.infos[i+1:]...)
+			break
+		}
+	}
+	delete(sp.text, r.name)
+	delete(sp.lower, r.name)
 	sp.build()
 	return nil
 }
