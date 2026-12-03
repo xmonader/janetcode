@@ -95,6 +95,12 @@ type entry struct {
 	// lineFrom and lineTo are the entry's line range in the last rendered
 	// transcript, so a mouse click can be traced back to it.
 	lineFrom, lineTo int
+	// links are the URLs in the entry's own text, and linksFor the size
+	// of the text they were read from: a renderer that breaks a long URL
+	// across lines leaves only pieces of it on screen, and the hyperlink
+	// on each piece has to point at the whole (see links.go).
+	links    []string
+	linksFor int
 
 	// render cache
 	rendered   string
@@ -536,6 +542,17 @@ func (t *transcript) toggleLastTurn() (expanded, any bool) {
 func (t *transcript) entryAtLine(line int) *entry {
 	for _, e := range t.entries {
 		if line >= e.lineFrom && line <= e.lineTo && e.expandable() {
+			return e
+		}
+	}
+	return nil
+}
+
+// entryAt finds the entry drawn on a line of the rendered transcript,
+// expandable or not, nil on a separator line between two.
+func (t *transcript) entryAt(line int) *entry {
+	for _, e := range t.entries {
+		if line >= e.lineFrom && line <= e.lineTo {
 			return e
 		}
 	}

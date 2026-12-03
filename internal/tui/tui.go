@@ -381,13 +381,14 @@ func tick() tea.Cmd {
 // wrote the user's clipboard, a CSI 2J cleared the screen. Headless mode
 // has always stripped them on the way out; here the whole frame goes
 // through the same filter, which keeps the colours the interface draws
-// with and drops every sequence that changes the terminal's state.
+// with and drops every sequence that changes the terminal's state. The
+// one exception is the hyperlinks the interface put on URLs itself,
+// which keepLink tells apart from any the text brought (see links.go).
 func (m *model) View() string {
-	v := textfmt.StripUnsafeANSI(m.view())
 	if m.opts.Plain {
-		return toPlain(v)
+		return toPlain(textfmt.StripUnsafeANSI(m.view()))
 	}
-	return v
+	return textfmt.StripUnsafeANSIKeeping(m.view(), keepLink)
 }
 
 func (m *model) view() string {

@@ -25,6 +25,10 @@ type scroller struct {
 	lines []string
 	// sel is the mouse selection, drawn highlighted (see selection.go).
 	sel selection
+	// decorate, when set, rewrites line i of the content as it is drawn:
+	// the hyperlinks go on here (see links.go), after the text has been
+	// measured and wrapped, so nothing that counts columns ever sees them.
+	decorate func(i int, line string) string
 }
 
 func newScroller(width, height int) scroller {
@@ -121,10 +125,15 @@ func (s scroller) View() string {
 	top := min(max(s.YOffset, 0), len(s.lines))
 	bottom := min(max(top+s.Height, top), len(s.lines))
 	shown := s.lines[top:bottom]
-	if s.sel.on {
+	if s.sel.on || s.decorate != nil {
 		shown = append([]string(nil), shown...)
 		for i := range shown {
-			shown[i] = s.highlight(top+i, shown[i])
+			if s.sel.on {
+				shown[i] = s.highlight(top+i, shown[i])
+			}
+			if s.decorate != nil {
+				shown[i] = s.decorate(top+i, shown[i])
+			}
 		}
 	}
 	return lipgloss.NewStyle().

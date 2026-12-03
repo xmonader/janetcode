@@ -203,6 +203,11 @@ func (m *model) layout() {
 	if !m.ready {
 		m.viewport = newScroller(m.width, vh)
 		m.viewport.MouseWheelEnabled = true
+		if !m.opts.Plain {
+			// Plain mode is for terminals and readers that want the text
+			// and nothing else: no hyperlinks either.
+			m.viewport.decorate = m.linkLine
+		}
 		m.ready = true
 	} else {
 		m.viewport.Width = m.width
