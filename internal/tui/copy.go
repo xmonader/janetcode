@@ -18,6 +18,9 @@ const copyUsage = "usage: /copy [code [n] | all]"
 // copyCommand is /copy: the last reply alone, "code [n]" for one of its
 // code blocks (the last when n is left out), "all" for the conversation.
 func (m *model) copyCommand(arg string) {
+	// A refused copy must not leave the last one's "copied" standing
+	// beside its error, reading as if this one worked.
+	m.note("")
 	f := strings.Fields(arg)
 	switch {
 	case len(f) == 0:
@@ -117,6 +120,7 @@ func (m *model) completeCopy(partial string) []command {
 // one most often wanted, and typing the command for it every time costs
 // more than the copy saves.
 func (m *model) keyCopyCode(tea.KeyMsg) (tea.Cmd, bool) {
+	m.note("")
 	m.copyCodeBlock(0)
 	m.refresh(false)
 	return nil, true

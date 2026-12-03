@@ -185,6 +185,28 @@ func TestCopyAll(t *testing.T) {
 	}
 }
 
+// A refused copy right after a good one left "copied code block 2 of 2"
+// in the status beside the refusal.
+func TestRefusedCopyClearsTheLastCopiedNote(t *testing.T) {
+	h, _ := copyHarness(t, threeBlocks)
+	runCopy(h, "/copy code 2")
+	if !strings.HasPrefix(h.m.status, "copied") {
+		t.Fatalf("status = %q", h.m.status)
+	}
+	h.keys("/copy code 9")
+	h.enter()
+	if h.m.status != "" {
+		t.Fatalf("status after a refused copy = %q", h.m.status)
+	}
+
+	empty := newHarness(t)
+	empty.m.status = "copied code block 2 of 2 (1 line)"
+	empty.update(altY)
+	if empty.m.status != "" {
+		t.Fatalf("status after a refused alt+y = %q", empty.m.status)
+	}
+}
+
 var altY = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}, Alt: true}
 
 func TestAltYCopiesTheLastCodeBlock(t *testing.T) {
