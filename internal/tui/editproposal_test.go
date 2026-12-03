@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -232,4 +233,20 @@ func writeEditor(t *testing.T, body string) string {
 		t.Fatal(err)
 	}
 	return script
+}
+
+// A click on "e edit" edits the proposal. The key line gave e no zone of
+// its own, so its words fell inside the "r save" zone before it, and the
+// click saved a permanent allow rule instead of opening the editor.
+func TestClickOnEditOpensTheEditorNotARule(t *testing.T) {
+	h, reply, seen := proposalHarness(t, `printf 'alpha\nmine\n' > "$1"`)
+	h.m.pending.shownAt = time.Now().Add(-time.Second)
+	x, y := onScreen(t, h, "e edit")
+	h.runCmd(click(h, x+2, y)) // on "edit"
+	if len(reply) != 0 {
+		t.Fatalf("the click answered the prompt: %+v", <-reply)
+	}
+	if len(*seen) != 1 {
+		t.Fatalf("the click did not open the editor (editor runs: %d, status %q)", len(*seen), h.m.status)
+	}
 }

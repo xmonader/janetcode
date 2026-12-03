@@ -696,7 +696,7 @@ func (m *model) footerView() string {
 	return out
 }
 
-// keyLine colours a permission prompt's key line: each key (y, a, r, n,
+// keyLine colours a permission prompt's key line: each key (y, a, r, e, n,
 // c at the start of a segment) bold in the warning colour, the words
 // after it faint. The segments are the ones permissionKeysAt joins, with
 // three spaces, two spaces or " · " between them.
@@ -705,7 +705,7 @@ func keyLine(sty *styles, s string) string {
 	var sb strings.Builder
 	rest := 0
 	for i := 0; i < len(s); i++ {
-		if !strings.ContainsRune("yarnc", rune(s[i])) {
+		if !strings.ContainsRune("yarenc", rune(s[i])) {
 			continue
 		}
 		start := i == 0 || strings.HasSuffix(s[:i], "  ") || strings.HasSuffix(s[:i], "· ")
