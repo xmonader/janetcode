@@ -42,7 +42,7 @@ func StreamingSummary(name, partial string, rel func(string) string) string {
 		if name == "edit_file" {
 			verb = "editing"
 		}
-		return fmt.Sprintf("%s · %s %d lines (%s) so far", path, verb, lines, textfmt.Bytes(int64(len(body))))
+		return fmt.Sprintf("%s · %s %s (%s) so far", path, verb, textfmt.Plural(lines, "line"), textfmt.Bytes(int64(len(body))))
 	case "bash":
 		if m := partialCommandRe.FindStringSubmatch(partial); m != nil {
 			return textfmt.Clip(strings.ReplaceAll(m[1], `\n`, " ⏎ "), 79) + "…"
