@@ -116,6 +116,7 @@ func (m *model) helpText() string {
 	helpLine(&sb,
 		keyed(every(keymap.ModeCycle), "%s cycles ask → plan → auto → yolo"),
 		keyed(every(keymap.Effort), "%s cycles how hard the model thinks (/effort)"),
+		keyed(every(keymap.NextFavorite), "%s switches to the next favorite model (/model fav marks one)"),
 		keyed(every(keymap.Agents), "%s opens the subagents overlay (/agents)"))
 	helpLine(&sb,
 		keyed(every(keymap.HistorySearch), "%s searches the prompt history as you type"),

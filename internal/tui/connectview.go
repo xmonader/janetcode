@@ -327,8 +327,8 @@ draw:
 		for _, w := range widths[:len(widths)-1] {
 			last -= w + 2
 		}
-		if r.tag != "" {
-			last -= lipgloss.Width(r.tag) + 2
+		if tag := r.shownTag(); tag != "" {
+			last -= lipgloss.Width(tag) + 2
 		}
 		var cells []string
 		for j, cell := range r.cells {
@@ -348,8 +348,8 @@ draw:
 			cells = append(cells, cell)
 		}
 		line := strings.Join(cells, "  ")
-		if r.tag != "" {
-			line += "  " + sty.tag.Render(r.tag)
+		if tag := r.shownTag(); tag != "" {
+			line += "  " + sty.tag.Render(tag)
 		}
 		if i == idx {
 			line = sty.accent.Render("▸ ") + line
@@ -416,6 +416,9 @@ func (m *model) dialogHelp() string {
 			return fmt.Sprintf("enter uses %q as the model id · %s", strings.TrimSpace(c.field.Value()), back)
 		}
 		if len(rows) > 0 {
+			if c.slot == "" {
+				back = "* favorite · " + back
+			}
 			return "↑↓ move · enter uses " + rows[idx].name + " · " + back
 		}
 		return "↑↓ move · enter select · " + back

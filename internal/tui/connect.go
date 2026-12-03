@@ -51,6 +51,15 @@ type row struct {
 	custom   bool
 	provider string
 	info     llm.ModelInfo
+	fav      bool // a favorite model (see favorites.go)
+}
+
+// shownTag is the row's tag with the favorite star in front.
+func (r row) shownTag() string {
+	if r.fav {
+		return strings.TrimSpace("★ " + r.tag)
+	}
+	return r.tag
 }
 
 type connect struct {
@@ -373,6 +382,7 @@ func (m *model) handleModels(msg modelsMsg) {
 			case suggested:
 				r.tag = "suggested"
 			}
+			r.fav = m.opts.Config.IsFavorite(c.name, mi.ID)
 			c.models = append(c.models, r)
 		}
 	}
@@ -431,6 +441,12 @@ func (m *model) handleConnectKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case "enter":
 		return m.connectEnter(), true
+	case "*":
+		// Not typed into the search: no model id has one.
+		if c.step == stepModel && c.slot == "" {
+			m.toggleFavoriteRow()
+			return nil, true
+		}
 	}
 	if rows, idx := m.visible(); len(rows) > 0 {
 		if next, ok := listMove(keyName(msg), idx, len(rows), m.dialogStep(c.rows)); ok {

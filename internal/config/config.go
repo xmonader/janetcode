@@ -126,6 +126,10 @@ type Config struct {
 	// dark, light, or the name of a builtin or user theme. See the themes
 	// package for the builtins.
 	Theme string `json:"theme,omitempty"`
+	// FavoriteModels are the models the favorite key cycles through, each
+	// written "provider model" (see FavoriteRef). /model fav and the
+	// model picker's * edit it.
+	FavoriteModels []string `json:"favorite_models,omitempty"`
 	// CAFile is a PEM file of extra certificate authorities every
 	// outbound HTTPS connection trusts beside the system's (a
 	// TLS-intercepting proxy, a private gateway). JANETCODE_CA_FILE adds

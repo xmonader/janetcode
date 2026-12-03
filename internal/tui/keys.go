@@ -323,6 +323,7 @@ var actionKeys = map[keymap.Action]keyAction{
 	keymap.ModeCycle:      (*model).keyCycleMode,
 	keymap.Agents:         (*model).keyAgents,
 	keymap.Effort:         (*model).keyCycleEffort,
+	keymap.NextFavorite:   (*model).keyNextFavorite,
 	keymap.PasteImage:     (*model).keyPasteImage,
 	keymap.Complete:       (*model).keyComplete,
 	keymap.HistoryPrev:    (*model).keyUp,

@@ -1426,6 +1426,22 @@ progress shows as the status line while it works.
 (`--json` events) or `text` (all of stdout is the answer, the default for
 any other name). An entry replaces only the fields it sets.
 
+## Favorite models
+
+`/model fav` marks the current model as a favorite (again unmarks it), and
+`*` does the same for the highlighted row of the `/model` picker, which
+shows a star beside favorites. The list is saved as `"favorite_models"`,
+each entry written `"provider model"`:
+
+```json
+{ "favorite_models": ["openrouter deepseek/deepseek-v4-flash", "zai-coding-plan glm-5"] }
+```
+
+`alt+j` (action `next_favorite`) or `/model next` and `/model prev` step
+through the list. It switches the running session only; the default model
+in the file changes only when you pick one with `/model <name>`. A favorite
+whose provider is no longer configured is skipped.
+
 ## Themes
 
 The `"theme"` key selects the palette: `auto` (detect the terminal

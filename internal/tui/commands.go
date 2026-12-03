@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/xmonader/janetcode/internal/inspect"
 	"github.com/xmonader/janetcode/internal/worktree"
@@ -696,6 +697,22 @@ func (m *model) cmdVim(text string, fields []string) (tea.Cmd, bool) {
 }
 
 func (m *model) cmdModel(text string, fields []string) (tea.Cmd, bool) {
+	// /model fav, next and prev work on the favorite list; they are
+	// checked first, as a slot name is, and a model really named "fav"
+	// can still be reached as "/model <provider> fav".
+	if len(fields) == 2 {
+		switch strings.ToLower(fields[1]) {
+		case "fav", "favorite", "favourite":
+			m.toggleFavoriteCurrent()
+			return nil, false
+		case "next":
+			m.cycleFavorite(1)
+			return nil, false
+		case "prev", "previous":
+			m.cycleFavorite(-1)
+			return nil, false
+		}
+	}
 	// /model cheap|strong|advisor|vision picks one of the other slots
 	// through the same dialog; anything else is a model id, as before.
 	if cmd, open, handled := m.cmdModelSlot(fields); handled {
@@ -708,31 +725,39 @@ func (m *model) cmdModel(text string, fields []string) (tea.Cmd, bool) {
 		}
 		return m.openConnect(stepModel), true
 	}
-	name, modelID, explicit, err := m.opts.Config.ModelChoice(strings.Join(fields[1:], " "))
-	if err != nil {
+	if err := m.switchModel(strings.Join(fields[1:], " "), true); err != nil {
 		m.transcript.errorf("%v", err)
 		return nil, false
+	}
+	m.note("model set to " + m.opts.Agent.Settings().Model + " on " + m.opts.Provider)
+	return nil, false
+}
+
+// switchModel moves the session to the model arg names ("[provider]
+// <model>", as /model takes it). save also writes it as the config's
+// default for the next start; cycling favorites does not, or every press
+// would rewrite the file. Nothing changes when it returns an error.
+func (m *model) switchModel(arg string, save bool) error {
+	name, modelID, explicit, err := m.opts.Config.ModelChoice(arg)
+	if err != nil {
+		return err
 	}
 	var prov llm.Provider
 	if err := settingsapply.Allowed(m.opts.Config, "", "", modelID); err != nil {
-		m.transcript.errorf("%v", err)
-		return nil, false
+		return err
 	}
 	if cfg := m.opts.Config; cfg != nil && explicit && name != cfg.Provider {
 		if err := settingsapply.Allowed(cfg, name, cfg.Providers[name].Type, modelID); err != nil {
-			m.transcript.errorf("%v", err)
-			return nil, false
+			return err
 		}
 		if m.opts.Build == nil {
-			m.transcript.errorf("provider switching is not available in this build")
-			return nil, false
+			return errors.New("provider switching is not available in this build")
 		}
 		sub := *cfg
 		sub.Provider, sub.Model = name, modelID
 		prov, err = m.opts.Build(&sub)
 		if err != nil {
-			m.transcript.errorf("%v", err)
-			return nil, false
+			return err
 		}
 		cfg.Provider, m.opts.Provider = name, name
 	} else if cfg := m.opts.Config; cfg != nil && !explicit && m.opts.Models != nil {
@@ -740,13 +765,11 @@ func (m *model) cmdModel(text string, fields []string) (tea.Cmd, bool) {
 		// use; follow it rather than sending it to the wrong endpoint.
 		if name, ok := cfg.RouteFor(modelID); ok && name != cfg.Provider {
 			if err := settingsapply.Allowed(cfg, name, cfg.Providers[name].Type, ""); err != nil {
-				m.transcript.errorf("%v", err)
-				return nil, false
+				return err
 			}
 			p, _, err := m.opts.Models(modelID)
 			if err != nil {
-				m.transcript.errorf("%v", err)
-				return nil, false
+				return err
 			}
 			prov = p
 			cfg.Provider = name
@@ -757,14 +780,13 @@ func (m *model) cmdModel(text string, fields []string) (tea.Cmd, bool) {
 	settingsapply.SwitchModel(m.opts.Config, m.opts.Agent, modelID, prov)
 	if cfg := m.opts.Config; cfg != nil {
 		cfg.Model = modelID
-		if m.opts.ConfigPath != "" {
+		if save && m.opts.ConfigPath != "" {
 			if err := config.Update(m.opts.ConfigPath, cfg.Provider, cfg.Active(), modelID); err != nil {
 				m.transcript.errorf("saving config: %v", err)
 			}
 		}
 	}
-	m.note("model set to " + modelID + " on " + m.opts.Provider)
-	return nil, false
+	return nil
 }
 
 func (m *model) cmdPermissions(text string, fields []string) (tea.Cmd, bool) {

@@ -17,7 +17,7 @@ func TestHelpNamesTheBoundKeys(t *testing.T) {
 		"steer":           {},
 		"expand":          {"f7"},
 		"mode_cycle":      {"f8"},
-		"newline":         {"alt+j"},
+		"newline":         {"alt+n"},
 		"interrupt":       {"ctrl+q"},
 		"quit":            {"f9"},
 		"redraw":          {"f10"},
@@ -40,7 +40,7 @@ func TestHelpNamesTheBoundKeys(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"f6 moves a command", "f7 expand", "f8 cycles ask", "alt+j", "ctrl+q cancel", "f9 quit", "f10 redraw", "f11 writes the prompt", "f2/f3"} {
+	for _, want := range []string{"f6 moves a command", "f7 expand", "f8 cycles ask", "alt+n", "ctrl+q cancel", "f9 quit", "f10 redraw", "f11 writes the prompt", "f2/f3"} {
 		if !strings.Contains(full, want) {
 			t.Errorf("/help all lacks %q:\n%s", want, full)
 		}
@@ -48,7 +48,7 @@ func TestHelpNamesTheBoundKeys(t *testing.T) {
 	if folded := strings.Join(strings.Fields(full), " "); !strings.Contains(folded, "(f7 expands one turn)") {
 		t.Errorf("/verbose's description does not name the bound key:\n%s", full)
 	}
-	for _, want := range []string{"alt+j newline", "f9 quit", "f8 changes what asks first"} {
+	for _, want := range []string{"alt+n newline", "f9 quit", "f8 changes what asks first"} {
 		if !strings.Contains(brief, want) {
 			t.Errorf("/help lacks %q:\n%s", want, brief)
 		}

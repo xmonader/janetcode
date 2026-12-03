@@ -71,6 +71,7 @@ ctrl+c           cancel the turn; when idle, press twice to quit
 shift+tab        cycle ask → plan → auto → yolo (approvals, plan-first, safe-auto, auto-approve)
 alt+e            cycle the reasoning tier up the ladder and round again (/effort)
 alt+p            command palette: every key action and slash command, filtered as you type
+alt+j            switch to the next favorite model, this session only (/model fav marks one)
 ctrl+t           open the overlay of continuable subagents (/agents)
 alt+y            copy the last code block of the last reply (/copy code)
 ctrl+r           search the prompt history backwards as you type
@@ -171,7 +172,7 @@ with the keys they have in your session (your changes included):
 
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
-`effort`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
+`effort`, `next_favorite`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
 `history_search`, `external_editor`, `page_up`, `page_down`, `find`, `shell_input` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is

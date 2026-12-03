@@ -37,6 +37,7 @@ const (
 	ModeCycle      Action = "mode_cycle"
 	Agents         Action = "agents"
 	Effort         Action = "effort"
+	NextFavorite   Action = "next_favorite"
 	PasteImage     Action = "paste_image"
 	Complete       Action = "complete"
 	HistoryPrev    Action = "history_prev"
@@ -75,6 +76,7 @@ var Defs = []Def{
 	{ModeCycle, []string{"shift+tab"}, "cycle ask → plan → auto → yolo"},
 	{Agents, []string{"ctrl+t"}, "open the subagents overlay (/agents)"},
 	{Effort, []string{"alt+e"}, "cycle how hard the model thinks (/effort)"},
+	{NextFavorite, []string{"alt+j"}, "switch to the next favorite model (/model fav marks one)"},
 	{PasteImage, []string{"ctrl+v"}, "paste a clipboard image into the prompt"},
 	{CopyCode, []string{"alt+y"}, "copy the last code block of the last reply (/copy code)"},
 	{Complete, []string{"tab"}, "complete a command, argument or @path; accept the suggested follow-up"},

@@ -132,7 +132,8 @@ func (m *model) catalogRows(provider string, p config.Provider, infos []llm.Mode
 			tag = "suggested"
 		}
 		c.models = append(c.models, row{section: p.Label(provider), key: provider + " " + p.Label(provider) + " " + mi.ID + " " + mi.Name,
-			cells: []string{mi.ID, provider, desc}, name: mi.ID, provider: provider, prov: p, info: mi, tag: tag})
+			cells: []string{mi.ID, provider, desc}, name: mi.ID, provider: provider, prov: p, info: mi, tag: tag,
+			fav: m.opts.Config.IsFavorite(provider, mi.ID)})
 	}
 	rank := func(r row) int {
 		if r.tag == "current" {
