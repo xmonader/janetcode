@@ -214,6 +214,22 @@ func TestLoopDetectorStopsWhenProgressDries(t *testing.T) {
 	}
 }
 
+// bash is mutating by declaration, so a turn polling with ls, grep and
+// sleep must not read as productive: it stops at the first window.
+func TestLoopDetectorBashPollingIsNotProgress(t *testing.T) {
+	var d loopDetector
+	d.reset()
+	for i := 1; i <= maxTurnCalls; i++ {
+		_, stop := d.record("bash", []byte(fmt.Sprintf(`{"command":"ls dir%d"}`, i)), false, true)
+		if i < maxTurnCalls && stop {
+			t.Fatalf("stopped early at %d: %s", i, d.reason)
+		}
+		if i == maxTurnCalls && (!stop || !strings.Contains(d.reason, "no progress")) {
+			t.Fatalf("stop=%v reason=%q", stop, d.reason)
+		}
+	}
+}
+
 // Mostly failing edits are not progress even though some succeed.
 func TestLoopDetectorFailingWindowIsNotProgress(t *testing.T) {
 	var d loopDetector

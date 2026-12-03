@@ -86,6 +86,17 @@ type signature struct {
 	// changed marks a mutating call that succeeded: it moved the world
 	// on, so repeating around it is work rather than a loop.
 	changed bool
+	// wrote marks a successful call of a tool whose job is changing
+	// files. Only these count as progress at a window boundary: bash is
+	// mutating by declaration, so a poll or a grep would otherwise look
+	// like work.
+	wrote bool
+}
+
+// fileWriters are the tools that change files by themselves.
+var fileWriters = map[string]bool{
+	"edit_file": true, "write_file": true, "apply_patch": true,
+	"ast_edit": true, "notebook_edit": true,
 }
 
 func (d *loopDetector) reset() {
@@ -130,7 +141,7 @@ func (d *loopDetector) turnCapReason() string {
 		if s.failed {
 			errs++
 		}
-		if s.changed {
+		if s.wrote {
 			score++
 		}
 		if s.name == "bash" {
@@ -283,7 +294,9 @@ func (d *loopDetector) record(name string, input []byte, isErr, mutating bool) (
 	default:
 		d.fails[key] = 0
 	}
-	d.seq = append(d.seq, newSignature(name, input, isErr, mutating && !isErr))
+	sig := newSignature(name, input, isErr, mutating && !isErr)
+	sig.wrote = sig.changed && fileWriters[name]
+	d.seq = append(d.seq, sig)
 	d.total++
 	if d.total >= d.checkAt {
 		if reason := d.turnCapReason(); reason != "" {
