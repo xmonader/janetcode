@@ -401,7 +401,10 @@ type Agent struct {
 	// ContextMeter appends a line with the context size, cost and turn
 	// time to every tool step's results (meter.go).
 	ContextMeter bool
-	conflict     *proof.Conflict
+	// edits holds the context_edit tool's queued edits until the step's
+	// tools have all finished (contextedit.go).
+	edits    ctxEdits
+	conflict *proof.Conflict
 	// taint is the session's untrusted-content label (taint.go), shared
 	// with the subagents it starts; taintHosts are the hosts the user
 	// let a tainted turn reach. canaryHit is the host a planted
@@ -786,6 +789,12 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 			return err
 		}
 		a.escalateNearCap(iter, maxIter, emit)
+		// Before the estimate below, so compaction sees what the model
+		// removed. A context_edit call re-run on resume queued its edits
+		// outside any step; they apply here too.
+		if n := a.applyContextEdits(); n > 0 {
+			emit(Event{Kind: EvNotice, Text: fmt.Sprintf("the model shortened %d earlier tool result(s) in its context", n)})
+		}
 		// Recomputed every step: it also publishes the estimate the status
 		// bar reads while the turn runs.
 		if err := a.maybeCompact(ctx, compactAt, emit); err != nil {

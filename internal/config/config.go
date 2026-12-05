@@ -305,6 +305,11 @@ type Config struct {
 	// elapsed time, so the model can pace itself. Off by default: it adds
 	// a line the model reads on every step.
 	ContextMeter bool `json:"context_meter,omitempty"`
+	// ContextEdit offers the model the context_edit tool, with which it
+	// shortens or removes earlier tool results it no longer needs. Off by
+	// default: an experiment, and each edit costs the cache from the
+	// edited point on.
+	ContextEdit bool `json:"context_edit,omitempty"`
 	// Preresolve sends, with a fresh session's first message in a
 	// repository too big to inline whole, the definitions of the files
 	// and identifiers the request names and the tests that exercise them

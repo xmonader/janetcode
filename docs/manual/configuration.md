@@ -828,6 +828,15 @@ last tool result, never into the system prompt, so the cached prefix of
 each request is unchanged. It is an experiment taken from FreeHand
 (docs/benchmarks/freehand), off until it is measured.
 
+`context_edit` (default off) offers the model a `context_edit` tool. It
+names earlier tool calls by id and says what to keep of each result; the
+result is replaced by that note (or removed), and any argument over 300
+characters, such as a written file's content, is elided. The call and
+its result stay paired, edits apply before the next request, and they
+are logged so a resumed session sees the edited history. Each edit makes
+the provider re-read the history after the edited point without its
+cache. Also from FreeHand, and off until measured.
+
 `preresolve` (default off) looks up what a fresh session's first message
 names before the model sees it, in a repository too big to be sent whole
 (over 40 files or 32 KB). A path that is an indexed file, or the tail of

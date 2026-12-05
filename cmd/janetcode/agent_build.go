@@ -641,6 +641,9 @@ func (b *agentBuilder) stepCore() error {
 	ag.DiffFuzz = d.cfg.DiffFuzz
 	ag.ScopeJustify = d.cfg.ScopeJustify
 	ag.ContextMeter = d.cfg.ContextMeter
+	if d.cfg.ContextEdit {
+		ag.Tools.Add(&agent.ContextEdit{Parent: ag})
+	}
 	b.expand.Log = ag.LogEvent // the archive's lookups go on the same trail
 	b.task.Parent = ag
 	return nil

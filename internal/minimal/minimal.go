@@ -181,6 +181,9 @@ func New(root string, cfg *config.Config, prov llm.Provider, off map[string]bool
 	} else {
 		ag.Tools.Add(&agent.RunCode{Parent: ag})
 	}
+	if cfg.ContextEdit {
+		ag.Tools.Add(&agent.ContextEdit{Parent: ag})
+	}
 	// Intent follows the product default, so a measurement is of what
 	// users actually run; off["intent"] forces it off.
 	ag.Tools.Intent = cfg.IntentEnabled() && !off["intent"]
