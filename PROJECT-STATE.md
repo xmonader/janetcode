@@ -42,6 +42,12 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   saved), subagent partials, scrollbar/double-click.
 
 ## Next
+- FreeHand round (2026-12-05, docs/benchmarks/freehand/REPORT.md):
+  `context_meter` and `context_edit` landed, both off by default. On
+  deepseek-v4-flash, context_edit was never called (0/33 runs); the meter
+  read 42-59% less context on `large`, mixed on `hard`, inside the noise
+  at 3 runs. Next: 6+ runs on `large` plus glm-5.3 before a default
+  change; context_edit unchecked against Anthropic.
 - Programmatic tools: `call_result` returns structured read/glob/grep/MCP
   data; `list_tools`/`describe_tool` discover APIs without schema activation.
   Python output capture is bounded; retry stops on refusal/limit/unknown;
