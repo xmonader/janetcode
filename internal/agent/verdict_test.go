@@ -881,6 +881,32 @@ func TestSupersededBySeesThroughPipes(t *testing.T) {
 	}
 }
 
+// A green whole-suite run re-ran every test of an earlier red run over
+// some of its paths (py4e session 20261202-231740: three test files red,
+// then `uv run pytest -q` green, and the turn still said "a check came
+// back red").
+func TestWholeRunCovers(t *testing.T) {
+	cases := []struct {
+		red, green string
+		want       bool
+	}{
+		{"uv run pytest tests/test_orders_example.py tests/test_outbox.py -q 2>&1 | tail -n 30", "uv run pytest -q 2>&1 | tail -n 4", true},
+		{"pytest tests/test_a.py::test_x", "pytest tests/", true},
+		{"pytest tests/test_a.py", "python -m pytest", true},
+		{"go test ./pkg/", "go test ./...", true},
+		{"go test ./pkg/sub -run TestA", "go test ./pkg/...", true},
+		{"pytest tests/test_a.py", "pytest tests/test_b.py", false},
+		{"pytest tests/test_a.py", "pytest -k test_b", false},
+		{"pytest tests/test_a.py", "jest", false},
+		{"go test ./pkg/", "go test ./other/...", false},
+	}
+	for _, c := range cases {
+		if got := wholeRunCovers(c.red, c.green); got != c.want {
+			t.Errorf("wholeRunCovers(%q, %q) = %v, want %v", c.red, c.green, got, c.want)
+		}
+	}
+}
+
 // VerifiedBy names the check that passed after the last edit, and nothing
 // once a later edit or a red check leaves the tree unchecked.
 func TestVerifiedBy(t *testing.T) {

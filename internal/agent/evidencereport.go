@@ -18,11 +18,14 @@ func (a *Agent) EvidenceReport() evidence.Report {
 	// A red scratch script the model replaced with the real command is
 	// not a failure of the code (see retiredChecks).
 	status := map[string]evidence.Status{}
+	summary := map[string]string{}
 	order := make([]string, 0, len(rep.Checks))
 	for _, c := range rep.Checks {
 		order = append(order, c.Command)
 		status[c.Command] = c.Status
+		summary[c.Command] = c.Summary
 	}
-	retired := retiredChecks(order, func(c string) bool { return status[c] == evidence.Failed }, scratchScript)
+	retired := retiredChecks(order, func(c string) bool { return status[c] == evidence.Failed },
+		func(c string) bool { ran, _ := evidence.Exercised(summary[c]); return ran }, scratchScript)
 	return rep.Without(retired)
 }

@@ -439,6 +439,109 @@ func supersededBy(cmd, later string, scratch func(string) bool) bool {
 	return lsel == "" || lsel == sel
 }
 
+// wholeRunCovers reports whether a green run of later re-ran every test
+// of an earlier red run of cmd: the same runner over the whole suite, or
+// over paths that contain cmd's (`uv run pytest -q` after `uv run pytest
+// tests/a.py`). The caller asks it only of a red run that ran tests, so a
+// typo'd path that matched nothing is not retired by the suite passing.
+func wholeRunCovers(cmd, later string) bool {
+	if cmd == later {
+		return false
+	}
+	_, sel := checkAim(cmd)
+	_, lsel := checkAim(later)
+	if lsel != "" && lsel != sel {
+		return false
+	}
+	runner, paths, ok := testInvocation(cmd)
+	if !ok {
+		return false
+	}
+	lrunner, lpaths, lok := testInvocation(later)
+	return lok && lrunner == runner && pathsCover(lpaths, paths)
+}
+
+// testRunners are the commands that run a suite when named alone; `test`
+// is a runner too, keyed by the tool before it (`go test`, `cargo test`).
+var testRunners = map[string]bool{
+	"pytest": true, "py.test": true, "jest": true, "vitest": true,
+	"mocha": true, "rspec": true, "ctest": true, "tox": true, "nox": true,
+}
+
+// testInvocation reads the test run in cmd's last check segment: which
+// runner it calls and the paths it hands that runner (none for the whole
+// suite). `uv run pytest a.py -q` is runner "pytest", paths ["a.py"].
+func testInvocation(cmd string) (runner string, paths []string, ok bool) {
+	seg := ""
+	for _, s := range shell.Segments(cmd) {
+		if shell.IsCheck(s) {
+			seg = s
+		}
+	}
+	if seg == "" {
+		return "", nil, false
+	}
+	var words []string
+	skip := ""
+	for _, w := range shell.Words(seg) {
+		if skip != "" {
+			// `python -m pytest` names the runner with a flag that, for
+			// pytest itself, takes a marker expression.
+			if skip == "-m" && testRunners[w] {
+				words = append(words, w)
+			}
+			skip = ""
+			continue
+		}
+		switch {
+		case flagTakesValue[w]:
+			skip = w
+		case w == "", strings.HasPrefix(w, "-"), strings.ContainsAny(w, "<>"):
+		default:
+			words = append(words, w)
+		}
+	}
+	for i, w := range words {
+		switch {
+		case testRunners[filepath.Base(w)]:
+			return filepath.Base(w), words[i+1:], true
+		case w == "test" && i > 0:
+			return filepath.Base(words[i-1]) + " test", words[i+1:], true
+		}
+	}
+	return "", nil, false
+}
+
+// pathsCover reports whether a run over wide exercised every path of a
+// run over narrow: wide is the whole suite, or each narrow path sits at or
+// under one of wide's (`./pkg/...` covers `./pkg/sub`, `tests/` covers
+// `tests/a.py::test_x`).
+func pathsCover(wide, narrow []string) bool {
+	if len(wide) == 0 {
+		return true
+	}
+	clean := func(p string) string {
+		p = strings.TrimPrefix(p, "./")
+		p = strings.TrimSuffix(p, "...")
+		return strings.TrimSuffix(p, "/")
+	}
+	for _, n := range narrow {
+		n = clean(n)
+		covered := false
+		for _, w := range wide {
+			w = clean(w)
+			if w == "" || w == "." || n == w || strings.HasPrefix(n, w+"/") || strings.HasPrefix(n, w+"::") {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			return false
+		}
+	}
+	return len(narrow) > 0
+}
+
 // scratchRe is an interpreter fed a script inline: `python3 - <<'EOF'`,
 // `node -e '...'`, `python -c "..."`.
 var scratchRe = regexp.MustCompile(`\b(python3?|node|ruby|perl|bash|sh|deno|bun)\b(\s+-\s*)?\s*(<<-?\s*['"]?\w+|-[ce]\s)`)
@@ -497,14 +600,17 @@ type checkRun struct {
 // each last ran) that a later green check re-ran another way: the model
 // fixed the command, not the code, so the red run never reached it and
 // does not count. failed says whether a command's latest run was red.
-func retiredChecks(order []string, failed func(string) bool, scratch func(string) bool) map[string]bool {
+// ranTests (nil for none) says whether a red run got as far as running
+// tests, which lets a later whole-suite run retire it (wholeRunCovers).
+func retiredChecks(order []string, failed, ranTests, scratch func(string) bool) map[string]bool {
 	retired := map[string]bool{}
 	for i, cmd := range order {
 		if !failed(cmd) {
 			continue
 		}
 		for _, later := range order[i+1:] {
-			if !failed(later) && supersededBy(cmd, later, scratch) {
+			if !failed(later) && (supersededBy(cmd, later, scratch) ||
+				ranTests != nil && ranTests(cmd) && wholeRunCovers(cmd, later)) {
 				retired[cmd] = true
 				break
 			}
@@ -671,7 +777,8 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 	}
 	// A red check that a later green check re-ran another way never
 	// reached the code: the model fixed the command, not the code.
-	retired := retiredChecks(order, func(c string) bool { return latest[c].isErr }, scratch)
+	retired := retiredChecks(order, func(c string) bool { return latest[c].isErr },
+		func(c string) bool { ran, _ := exercised(latest[c].output); return ran }, scratch)
 	order = slices.DeleteFunc(order, func(cmd string) bool { return retired[cmd] })
 	rep := evidence.FromEvents(events, evidenceOptions(turn, root)).Without(retired)
 	o.Evidence = &rep
