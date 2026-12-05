@@ -300,6 +300,11 @@ type Config struct {
 	// recorded as the edit's justification. Off by default: it adds a
 	// line to a tool result. The scope report itself is always kept.
 	ScopeJustify bool `json:"scope_justify,omitempty"`
+	// ContextMeter appends one line to every tool step's results with the
+	// context size against the window, the session's cost and the turn's
+	// elapsed time, so the model can pace itself. Off by default: it adds
+	// a line the model reads on every step.
+	ContextMeter bool `json:"context_meter,omitempty"`
 	// Preresolve sends, with a fresh session's first message in a
 	// repository too big to inline whole, the definitions of the files
 	// and identifiers the request names and the tests that exercise them

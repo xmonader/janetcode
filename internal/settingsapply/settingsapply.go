@@ -129,6 +129,8 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetSubagentMerge(cfg.SubagentMerge)
 	case "scope_justify":
 		a.SetScopeJustify(cfg.ScopeJustify)
+	case "context_meter":
+		a.SetContextMeter(cfg.ContextMeter)
 	case "probe_ledger":
 		a.SetProbeLedger(cfg.ProbeLedger)
 	case "plan_file":

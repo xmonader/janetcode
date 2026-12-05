@@ -820,6 +820,14 @@ line asking the model why the change is needed, and its answer is
 recorded as that edit's justification. It is off by default because it
 adds a line to what the model sees.
 
+`context_meter` (default off) appends one line to the results of every
+tool step: `[harness] step 7 | context 41k of 128k tokens (32%) | $0.84
+so far | 6.2 min into this turn`. The window and the cost are left out
+when the session does not know them. The line goes at the end of the
+last tool result, never into the system prompt, so the cached prefix of
+each request is unchanged. It is an experiment taken from FreeHand
+(docs/benchmarks/freehand), off until it is measured.
+
 `preresolve` (default off) looks up what a fresh session's first message
 names before the model sees it, in a repository too big to be sent whole
 (over 40 files or 32 KB). A path that is an indexed file, or the tail of

@@ -102,6 +102,7 @@ var setters = map[string]setter{
 	"numeric_claims_nudge":   boolKey(func(c *Config) *bool { return &c.NumericClaimsNudge }),
 	"diff_fuzz":              countKey("diff_fuzz", func(c *Config) *int { return &c.DiffFuzz }),
 	"scope_justify":          boolKey(func(c *Config) *bool { return &c.ScopeJustify }),
+	"context_meter":          boolKey(func(c *Config) *bool { return &c.ContextMeter }),
 	"preresolve":             boolKey(func(c *Config) *bool { return &c.Preresolve }),
 	// Zero is off for both of these: a cascade that has not been asked
 	// for is not a cascade with a budget of nothing.

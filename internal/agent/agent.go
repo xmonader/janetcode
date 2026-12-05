@@ -398,6 +398,9 @@ type Agent struct {
 	// scope contract, kept whatever ScopeJustify says.
 	ScopeJustify bool
 	scopes       scopeLedger
+	// ContextMeter appends a line with the context size, cost and turn
+	// time to every tool step's results (meter.go).
+	ContextMeter bool
 	conflict     *proof.Conflict
 	// taint is the session's untrusted-content label (taint.go), shared
 	// with the subagents it starts; taintHosts are the hosts the user
@@ -1396,6 +1399,7 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 		a.dropCalls(folded)
 		emit(Event{Kind: EvNotice, Text: fmt.Sprintf("%d repeated call(s) of this step were left out of the history", len(folded))})
 	}
+	a.appendMeter(results)
 	tr := llm.ToolResultMessage(results...)
 	tr.Blocks = append(tr.Blocks, images...)
 	a.appendMessage(tr)
