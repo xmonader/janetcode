@@ -376,6 +376,10 @@ type Config struct {
 	// is off by default until an eval run says that bet pays off; see
 	// docs/manual/evals.md, "Measuring step routing".
 	RouteCheap string `json:"route_cheap,omitempty"`
+	// ShowPlan draws the model's todo plan as a sticky strip under the
+	// terminal's header. Nil means on; false hides the strip and leaves
+	// the plan to /todos.
+	ShowPlan *bool `json:"show_plan,omitempty"`
 	// Followup enables a cheap next-prompt suggestion as ghost text
 	// after a turn; tab accepts it. Nil means off.
 	Followup *bool `json:"followup,omitempty"`
@@ -1340,6 +1344,12 @@ func (c *Config) IntentEnabled() bool {
 // FollowupEnabled reports whether ghost-text next-prompt suggestions run.
 func (c *Config) FollowupEnabled() bool {
 	return c != nil && c.Followup != nil && *c.Followup
+}
+
+// PlanShown reports whether the terminal draws the sticky plan strip:
+// on unless the config says false.
+func (c *Config) PlanShown() bool {
+	return c == nil || c.ShowPlan == nil || *c.ShowPlan
 }
 
 // EnvrcEnabled reports whether a trusted project's .envrc is loaded:

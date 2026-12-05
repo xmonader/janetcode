@@ -165,6 +165,7 @@ var configWhen = map[string][2]string{
 	"plan_check":                   {"note names in a plan that the repo neither defines nor uses", "a model that plans around symbols that do not exist; it mostly flags names the plan is about to create"},
 	"reasoning_replay_chars":       {"cap each replayed reasoning block at this many characters, keeping the tail (0 = unlimited)", "replaying full reasoning costs too much input on a model, but dropping it entirely loses the plan"},
 	"reasoning_replay_last":        {"replay reasoning only on the last N assistant messages (0 = all)", "older reasoning is dead weight; moves the cache cut by one message per call"},
+	"show_plan":                    {"draw the model's todo plan as a strip under the header (/todos shows it either way)", "the strip takes rows you would rather give the transcript"},
 	"show_thinking":                {"render the model's reasoning in the terminal", "you want the first visible token sooner and do not read the reasoning"},
 	"auto_approve":                 {"approve every tool call without asking", "a sandbox or a container"},
 	"max_iterations":               {"cap on model calls in one turn", "a turn that loops is a turn that spends"},

@@ -238,6 +238,10 @@ terminal. Turning it off asks for reasoning without showing it, so the
 first visible token arrives sooner; turn it off when you do not read
 the reasoning.
 
+`show_plan` (default on) draws the model's todo plan as a strip under
+the terminal's header. `/config show_plan=false` hides it and gives its
+rows to the transcript; `/todos` still opens the whole plan.
+
 `intent` (default off) asks the model for a one-line reason on every
 tool call — a readable narrative at roughly a fifth more context per
 call. Unlike `thinking` there is no per-request budget to weigh it

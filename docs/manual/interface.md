@@ -3826,7 +3826,7 @@ A long task the model is working through keeps a plan of its own, in the
 the header as a sticky strip: a tally, the step in progress, and what
 is next, rewritten on the frame that marks a step off. A short window
 collapses it to one line; a very short one hides it so the transcript
-keeps the rows. `/todos` opens a live overlay of every step and its
+keeps the rows, and `show_plan: false` hides it at any size. `/todos` opens a live overlay of every step and its
 status (pending, in_progress, completed); it re-reads when the model
 rewrites the plan, and esc closes it. With none yet the overlay says
 so rather than a one-line dump.
