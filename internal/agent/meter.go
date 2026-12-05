@@ -13,9 +13,10 @@ import (
 // every tool step the model reads one line saying how big its context
 // is, what the session has cost and how long the turn has run, so it
 // can pace itself instead of learning the size of its context only when
-// compaction fires. The line is appended to the step's last tool result
-// rather than written into the system prompt, which keeps the cached
-// prefix of every request intact.
+// compaction fires. The line follows the step's tool results as a text
+// block of its own: not in the system prompt, which keeps the cached
+// prefix of every request intact, and not inside a result, whose text
+// read dedup compares word for word.
 
 // SetContextMeter turns the meter on or off for the steps that follow
 // (/config context_meter).
@@ -32,16 +33,17 @@ func (a *Agent) ContextMeterOn() bool {
 	return a.ContextMeter
 }
 
-// appendMeter adds the meter line to the last of a step's results. The
-// context figure counts those results too: they are in the next request.
-func (a *Agent) appendMeter(results []llm.Block) {
-	if len(results) == 0 || !a.ContextMeterOn() {
+// appendMeter adds the meter line to the message carrying a step's
+// results. The context figure counts those results too: they are in the
+// next request.
+func (a *Agent) appendMeter(tr *llm.Message) {
+	if len(tr.Blocks) == 0 || !a.ContextMeterOn() {
 		return
 	}
-	ctxTokens := a.EstimateTokens() + messageTokens(llm.ToolResultMessage(results...))
+	ctxTokens := a.EstimateTokens() + messageTokens(*tr)
 	usd, _, _, known := a.SessionCost()
 	line := meterLine(a.stepN, ctxTokens, a.Settings().EffectiveWindow(), usd, known, time.Since(a.turnStart))
-	results[len(results)-1].Text += "\n\n" + line
+	tr.Blocks = append(tr.Blocks, llm.Block{Type: llm.BlockText, Text: line, Synthetic: true})
 }
 
 // meterLine renders the meter. A window of zero (unknown) and a cost the

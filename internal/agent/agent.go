@@ -1399,9 +1399,9 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 		a.dropCalls(folded)
 		emit(Event{Kind: EvNotice, Text: fmt.Sprintf("%d repeated call(s) of this step were left out of the history", len(folded))})
 	}
-	a.appendMeter(results)
 	tr := llm.ToolResultMessage(results...)
 	tr.Blocks = append(tr.Blocks, images...)
+	a.appendMeter(&tr)
 	a.appendMessage(tr)
 	a.logEvent(session.Event{Type: session.TypeToolResult, Turn: a.turnN, Step: a.stepN, Surface: true, Message: &tr})
 	a.logEvent(session.Event{Type: session.TypeStepEnd, Turn: a.turnN, Step: a.stepN})

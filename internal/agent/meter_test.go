@@ -23,8 +23,8 @@ func TestMeterLineFormats(t *testing.T) {
 	}
 }
 
-// The model reads the meter in the next request, at the end of the last
-// tool result, and only when the meter is on.
+// The model reads the meter in the next request, after the tool results
+// and outside them, and only when the meter is on.
 func TestMeterReachesTheNextRequest(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		f := &fake{responses: []*llm.Response{
@@ -38,18 +38,43 @@ func TestMeterReachesTheNextRequest(t *testing.T) {
 		}
 		msgs := f.requests[1].Messages
 		last := msgs[len(msgs)-1]
-		var res string
+		var res, meter string
 		for _, b := range last.Blocks {
-			if b.Type == llm.BlockToolResult {
+			switch b.Type {
+			case llm.BlockToolResult:
 				res = b.Text
+			case llm.BlockText:
+				meter = b.Text
 			}
 		}
-		if !strings.Contains(res, "alpha") {
-			t.Fatalf("on=%v: tool result lost its output: %q", on, res)
+		if res != "1\talpha\n" {
+			t.Fatalf("on=%v: tool result changed: %q", on, res)
 		}
-		has := strings.Contains(res, "[harness] step ") && strings.Contains(res, " min into this turn")
+		has := strings.HasPrefix(meter, "[harness] step ") && strings.HasSuffix(meter, " min into this turn")
 		if has != on {
-			t.Fatalf("on=%v: meter present=%v in %q", on, has, res)
+			t.Fatalf("on=%v: meter present=%v: %q", on, has, meter)
+		}
+	}
+}
+
+// A repeated read still folds to a stand-in with the meter on: the meter
+// must not change the result text dedup compares.
+func TestMeterKeepsReadDedup(t *testing.T) {
+	f := &fake{responses: []*llm.Response{
+		toolCall("t1", "read_file", `{"path":"a.txt"}`),
+		toolCall("t2", "read_file", `{"path":"a.txt"}`),
+		text("done"),
+	}}
+	a, _ := newAgent(t, f, nil)
+	a.ContextMeter = true
+	if err := a.Run(context.Background(), "read a.txt twice", func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range f.requests[2].Messages {
+		for _, b := range m.Blocks {
+			if b.Type == llm.BlockToolResult && b.ToolUseID == "t2" && !strings.Contains(b.Text, "repeat of call t1") {
+				t.Fatalf("second read not deduplicated: %q", b.Text)
+			}
 		}
 	}
 }
