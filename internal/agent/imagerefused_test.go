@@ -72,3 +72,16 @@ func TestOverflowWithImageIsLeftAlone(t *testing.T) {
 		t.Fatal("image dropped on an overflow")
 	}
 }
+
+func TestUnrelatedRefusalWithImageKeepsIt(t *testing.T) {
+	f := &fake{errs: []error{statusErr{status: 400, msg: "unknown model: foo-1"}}}
+	a, _ := newAgent(t, f, nil)
+	seedImage(a)
+	_, emit := collect()
+	if err := a.Run(context.Background(), "look", emit); err == nil {
+		t.Fatal("want error")
+	}
+	if !keepsImage(a) || len(f.requests) != 1 {
+		t.Fatalf("image dropped or retried on an unrelated 400: requests=%d", len(f.requests))
+	}
+}
