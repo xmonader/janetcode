@@ -7,12 +7,31 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
 	"github.com/xmonader/janetcode/internal/tool"
 )
+
+func TestBoundPendingCutsOversizedMessageKeepingEnds(t *testing.T) {
+	big := "HEAD-MARK" + strings.Repeat("log line é\n", 20000) + "TAIL-MARK"
+	m := llm.TextMessage(llm.RoleUser, big)
+	got := boundPending(m, 8000)
+	txt := got.Text()
+	if len(txt) >= len(big)/4 || !strings.HasPrefix(txt, "HEAD-MARK") || !strings.HasSuffix(txt, "TAIL-MARK") ||
+		!strings.Contains(txt, "characters of the user's message cut to fit the context window") || !utf8.ValidString(txt) {
+		t.Fatalf("not bounded as expected (len %d): %.80q", len(txt), txt)
+	}
+	if m.Text() != big {
+		t.Fatal("the original message was modified")
+	}
+	small := llm.TextMessage(llm.RoleUser, "fix the test")
+	if boundPending(small, 8000).Text() != "fix the test" || boundPending(m, 0).Text() != big {
+		t.Fatal("a small message or an unknown limit must pass untouched")
+	}
+}
 
 func TestCompactWritesShadowedLogEvents(t *testing.T) {
 	f := &fake{responses: []*llm.Response{text(`{"facts":["done"]}`)}}

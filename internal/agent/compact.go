@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/xmonader/janetcode/internal/hook"
 	"github.com/xmonader/janetcode/internal/llm"
@@ -272,6 +273,36 @@ func (a *Agent) stripOldThinking() int {
 	return n
 }
 
+// boundPending cuts the pending user message, which compaction keeps
+// whole, to a quarter of the compaction threshold when it alone is bigger:
+// a pasted log would otherwise leave the compacted history over the window.
+// It returns a copy; the message in the history is not touched.
+func boundPending(m llm.Message, limit int) llm.Message {
+	budget := limit / 4
+	n := messageTokens(m)
+	if limit <= 0 || n <= budget {
+		return m
+	}
+	out := m
+	out.Blocks = make([]llm.Block, len(m.Blocks))
+	for i, b := range m.Blocks {
+		// Each text block keeps the share the budget is of the message.
+		if keep := len(b.Text) * budget / n; b.Type == llm.BlockText && keep >= 2 && keep < len(b.Text) {
+			head := keep * 2 / 3
+			for head > 0 && !utf8.RuneStart(b.Text[head]) {
+				head--
+			}
+			cut := len(b.Text) - (keep - keep*2/3)
+			for cut < len(b.Text) && !utf8.RuneStart(b.Text[cut]) {
+				cut++
+			}
+			b.Text = fmt.Sprintf("%s\n[... %d characters of the user's message cut to fit the context window ...]\n%s", b.Text[:head], cut-head, b.Text[cut:])
+		}
+		out.Blocks[i] = b
+	}
+	return out
+}
+
 func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigger string) error {
 	if emit == nil {
 		emit = func(Event) {}
@@ -322,6 +353,7 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 	var pending *llm.Message
 	history := a.Messages
 	if last := history[len(history)-1]; last.Role == llm.RoleUser && !hasToolResult(last) {
+		last = boundPending(last, limit)
 		pending = &last
 		history = history[:len(history)-1]
 	}
