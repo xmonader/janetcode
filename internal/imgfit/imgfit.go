@@ -5,6 +5,7 @@ package imgfit
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"image"
 	"image/color"
@@ -12,6 +13,8 @@ import (
 	_ "image/gif" // decoders
 	"image/jpeg"
 	"image/png"
+
+	"github.com/xmonader/janetcode/internal/llm"
 )
 
 const (
@@ -19,6 +22,9 @@ const (
 	MaxSide = 1540
 	// MaxBytes is the encoded size cap.
 	MaxBytes = 5 << 20
+	// maxPixels refuses to decode anything larger: a small file can
+	// declare huge dimensions and decoding it would take gigabytes.
+	maxPixels = 64 << 20
 	// Note replaces an image that cannot be shrunk under the limit.
 	Note = "[image omitted: it could not be shrunk under the limit; crop or convert it]"
 )
@@ -43,6 +49,9 @@ func Fit(data []byte, mime string) ([]byte, string, error) {
 	if max(cfg.Width, cfg.Height) <= MaxSide && len(data) <= MaxBytes {
 		return data, mime, nil
 	}
+	if cfg.Width*cfg.Height > maxPixels {
+		return passOrFail()
+	}
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return passOrFail()
@@ -62,6 +71,24 @@ func Fit(data []byte, mime string) ([]byte, string, error) {
 		}
 	}
 	return nil, mime, ErrTooLarge
+}
+
+// FitBlock fits a base64 image block. ok is false when the image cannot be
+// brought under the limit and should be replaced by Note. A block whose data
+// is not valid base64 is returned unchanged.
+func FitBlock(b llm.Block) (llm.Block, bool) {
+	raw, err := base64.StdEncoding.DecodeString(b.Data)
+	if err != nil {
+		return b, true
+	}
+	fit, mime, err := Fit(raw, b.MediaType)
+	if err != nil {
+		return b, false
+	}
+	if len(fit) != len(raw) || mime != b.MediaType {
+		b.Data, b.MediaType = base64.StdEncoding.EncodeToString(fit), mime
+	}
+	return b, true
 }
 
 // flatten composites onto white, since JPEG has no alpha.

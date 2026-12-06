@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/imgfit"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/mcp"
 	"github.com/xmonader/janetcode/internal/session"
@@ -732,7 +733,11 @@ func toBlocks(cbs []contentBlock) []llm.Block {
 			}
 		case "image":
 			if cb.Data != "" {
-				out = append(out, llm.Block{Type: llm.BlockImage, MediaType: cb.MimeType, Data: cb.Data})
+				if b, ok := imgfit.FitBlock(llm.Block{Type: llm.BlockImage, MediaType: cb.MimeType, Data: cb.Data}); ok {
+					out = append(out, b)
+				} else {
+					out = append(out, llm.Block{Type: llm.BlockText, Text: imgfit.Note})
+				}
 			}
 		case "resource":
 			// An embedded resource is context the editor already read for

@@ -2,6 +2,7 @@ package imgfit
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
@@ -61,5 +62,21 @@ func TestUndecodableOverCap(t *testing.T) {
 	}
 	if out, _, err := Fit([]byte("webp"), "image/webp"); err != nil || string(out) != "webp" {
 		t.Fatal("small undecodable should pass")
+	}
+}
+
+// A tiny file declaring huge dimensions is not decoded.
+func TestFitRefusesADecompressionBomb(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	data := buf.Bytes()
+	// Rewrite the IHDR width and height (bytes 16..24) to 100000x100000.
+	binary.BigEndian.PutUint32(data[16:], 100000)
+	binary.BigEndian.PutUint32(data[20:], 100000)
+	out, _, err := Fit(data, "image/png")
+	if err != nil || !bytes.Equal(out, data) {
+		t.Fatalf("a small bomb should pass through undecoded, got err=%v", err)
 	}
 }

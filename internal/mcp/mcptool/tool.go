@@ -7,7 +7,6 @@ package mcptool
 import (
 	"context"
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -273,16 +272,12 @@ func (t *Tool) RunRich(ctx context.Context, input json.RawMessage) (tool.Result,
 		if mime == "" {
 			mime = "image/png"
 		}
-		data := img.Data
-		if raw, derr := base64.StdEncoding.DecodeString(data); derr == nil {
-			if fit, fm, ferr := imgfit.Fit(raw, mime); ferr != nil {
-				out.Text += "\n" + imgfit.Note
-				continue
-			} else {
-				data, mime = base64.StdEncoding.EncodeToString(fit), fm
-			}
+		b, ok := imgfit.FitBlock(llm.Block{Type: llm.BlockImage, MediaType: mime, Data: img.Data})
+		if !ok {
+			out.Text += "\n" + imgfit.Note
+			continue
 		}
-		out.Images = append(out.Images, llm.Block{Type: llm.BlockImage, MediaType: mime, Data: data})
+		out.Images = append(out.Images, b)
 	}
 	return out, nil
 }
