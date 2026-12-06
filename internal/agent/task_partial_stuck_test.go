@@ -30,6 +30,35 @@ func TestSubagentStuckReturnsPartialFindings(t *testing.T) {
 	}
 }
 
+// A provider error after the child did real work still hands the parent
+// what it found; one before any work stays an error.
+func TestSubagentProviderErrorKeepsWork(t *testing.T) {
+	prov := &childScript{reply: func(ctx context.Context, n int, req llm.Request) (*llm.Response, error) {
+		if n == 1 {
+			return readWithNote("c1", "NOTE-FOUND the bug is in a.txt", "a.txt"), nil
+		}
+		return nil, errors.New("401 bad key")
+	}}
+	out, err := runChild(t, prov, &Task{})
+	if err != nil {
+		t.Fatalf("a failed subagent that did work must hand back findings, got: %v", err)
+	}
+	for _, want := range []string{"NOTE-FOUND", "401 bad key", "task continue="} {
+		if !strings.Contains(out, want) {
+			t.Errorf("result lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestSubagentProviderErrorBeforeWorkIsError(t *testing.T) {
+	prov := &childScript{reply: func(ctx context.Context, n int, req llm.Request) (*llm.Response, error) {
+		return nil, errors.New("401 bad key")
+	}}
+	if _, err := runChild(t, prov, &Task{}); err == nil || !strings.Contains(err.Error(), "subagent failed") {
+		t.Fatalf("want the error as before, got %v", err)
+	}
+}
+
 func TestPartialLabelCoversReasoningLoop(t *testing.T) {
 	if _, ok := partialLabel(ErrReasoningLoop); !ok {
 		t.Fatal("ErrReasoningLoop gets no partial findings")

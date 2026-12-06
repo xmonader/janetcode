@@ -735,7 +735,13 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	if err != nil {
 		label, ok := partialLabel(err)
 		if !ok {
-			return "", fmt.Errorf("subagent failed after %s: %w", time.Since(start).Round(time.Millisecond), err)
+			// Any other failure (a provider error, say) still cost the
+			// parent the child's tokens: keep what it found, if anything.
+			if !childDidWork(child) {
+				return "", fmt.Errorf("subagent failed after %s: %w", time.Since(start).Round(time.Millisecond), err)
+			}
+			report := partialFindings(child, fmt.Sprintf("failed (%v)", err), err)
+			return fmt.Sprintf("%s\n\n[subagent %q id=%s failed after %s; continue it with task continue=%s]", report, in.Description, childID, time.Since(start).Round(time.Millisecond), childID), nil
 		}
 		// The parent paid for the whole run; hand back what it found
 		// instead of an error with nothing in it.
@@ -861,6 +867,12 @@ func partialFindings(child *Agent, label string, cause error) string {
 		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// childDidWork reports whether a failed child left anything worth handing
+// back: an assistant text or a file it read.
+func childDidWork(child *Agent) bool {
+	return len(recentAssistantTexts(child.Messages, 1)) > 0 || len(filesTouched(child.Messages)) > 0
 }
 
 // recentAssistantTexts is the last n non-empty assistant texts, oldest
