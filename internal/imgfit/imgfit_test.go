@@ -3,6 +3,7 @@ package imgfit
 import (
 	"bytes"
 	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/png"
@@ -75,6 +76,10 @@ func TestFitRefusesADecompressionBomb(t *testing.T) {
 	// Rewrite the IHDR width and height (bytes 16..24) to 100000x100000.
 	binary.BigEndian.PutUint32(data[16:], 100000)
 	binary.BigEndian.PutUint32(data[20:], 100000)
+	binary.BigEndian.PutUint32(data[29:], crc32.ChecksumIEEE(data[12:29]))
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(data)); err != nil || cfg.Width != 100000 {
+		t.Fatalf("the forged header should parse: %v", err)
+	}
 	out, _, err := Fit(data, "image/png")
 	if err != nil || !bytes.Equal(out, data) {
 		t.Fatalf("a small bomb should pass through undecoded, got err=%v", err)
