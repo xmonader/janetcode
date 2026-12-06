@@ -1,6 +1,10 @@
 package prompt
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,5 +91,24 @@ func TestExpandMentionsImages(t *testing.T) {
 	blocks := ImageBlocks(atts)
 	if len(blocks) != 1 || blocks[0].Type != "image" || blocks[0].Data == "" {
 		t.Fatalf("blocks = %+v", blocks)
+	}
+}
+
+func TestExpandMentionsShrinksBigImage(t *testing.T) {
+	root := t.TempDir()
+	img := image.NewRGBA(image.Rect(0, 0, 3000, 2000))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(root, "big.png"), buf.Bytes(), 0o644)
+	_, atts := ExpandMentions(root, "@big.png")
+	if len(atts) != 1 || !atts[0].Image() {
+		t.Fatalf("atts = %+v", atts)
+	}
+	raw, _ := base64.StdEncoding.DecodeString(atts[0].Data)
+	c, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || c.Width != 1540 {
+		t.Fatalf("cfg=%+v err=%v", c, err)
 	}
 }

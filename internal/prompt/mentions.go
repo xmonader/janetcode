@@ -3,6 +3,7 @@ package prompt
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/xmonader/janetcode/internal/imgfit"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -20,7 +22,10 @@ import (
 const MaxMentionBytes = 100 << 10
 
 // MaxImageBytes caps an attached image (providers reject larger ones).
-const MaxImageBytes = 5 << 20
+const MaxImageBytes = imgfit.MaxBytes
+
+// maxImageRead caps the raw file read for an image.
+const maxImageRead = 50 << 20
 
 // Attachment is one @path that was found and attached to a prompt.
 type Attachment struct {
@@ -79,9 +84,18 @@ func ExpandMentions(cwd, text string) (string, []Attachment) {
 			continue
 		}
 		if mt, ok := imageTypes[strings.ToLower(filepath.Ext(m))]; ok && !fi.IsDir() {
-			data, err := os.ReadFile(full)
-			if err != nil || len(data) > MaxImageBytes {
-				fmt.Fprintf(&out, "\n\n<attached path=%q>\n(image not attached: %s)\n</attached>", m, imageProblem(err, len(data)))
+			var data []byte
+			var err error
+			if fi.Size() > maxImageRead {
+				err = fmt.Errorf("%d bytes exceeds the %d MB read limit", fi.Size(), maxImageRead>>20)
+			} else if data, err = os.ReadFile(full); err == nil {
+				var om string
+				if data, om, err = imgfit.Fit(data, mt); err == nil {
+					mt = om
+				}
+			}
+			if err != nil {
+				fmt.Fprintf(&out, "\n\n<attached path=%q>\n(image not attached: %s)\n</attached>", m, imageProblem(err))
 				atts = append(atts, Attachment{Path: m, Size: fi.Size()})
 				continue
 			}
@@ -97,11 +111,11 @@ func ExpandMentions(cwd, text string) (string, []Attachment) {
 	return text + out.String(), atts
 }
 
-func imageProblem(err error, n int) string {
-	if err != nil {
-		return err.Error()
+func imageProblem(err error) string {
+	if errors.Is(err, imgfit.ErrTooLarge) {
+		return fmt.Sprintf("exceeds the %d MB limit and could not be shrunk; crop or convert it", MaxImageBytes>>20)
 	}
-	return fmt.Sprintf("%d bytes exceeds the %d MB limit", n, MaxImageBytes>>20)
+	return err.Error()
 }
 
 func attachmentBody(full string, fi os.FileInfo) string {

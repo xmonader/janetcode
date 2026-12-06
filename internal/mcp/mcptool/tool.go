@@ -7,6 +7,7 @@ package mcptool
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/xmonader/janetcode/internal/imgfit"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/mcp"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -271,7 +273,16 @@ func (t *Tool) RunRich(ctx context.Context, input json.RawMessage) (tool.Result,
 		if mime == "" {
 			mime = "image/png"
 		}
-		out.Images = append(out.Images, llm.Block{Type: llm.BlockImage, MediaType: mime, Data: img.Data})
+		data := img.Data
+		if raw, derr := base64.StdEncoding.DecodeString(data); derr == nil {
+			if fit, fm, ferr := imgfit.Fit(raw, mime); ferr != nil {
+				out.Text += "\n" + imgfit.Note
+				continue
+			} else {
+				data, mime = base64.StdEncoding.EncodeToString(fit), fm
+			}
+		}
+		out.Images = append(out.Images, llm.Block{Type: llm.BlockImage, MediaType: mime, Data: data})
 	}
 	return out, nil
 }
