@@ -824,6 +824,13 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 			}
 			return stop
 		}
+		if err != nil && imageRefusal(err) && ctx.Err() == nil && gates.imageRefusals < maxImageRefusals && a.dropRefusedImages(err) {
+			// The refusal may be over an image in the user's message, which
+			// would fail every later turn the same way.
+			gates.imageRefusals++
+			emit(Event{Kind: EvNotice, Text: "the provider rejected the request; the attached image was replaced with a note and the step is retried"})
+			continue
+		}
 		if err != nil {
 			err = llm.AsToolCallRejected(err)
 			// Nothing appended: the trailing user message stays and the next
@@ -892,6 +899,7 @@ type turnGates struct {
 	acceptNudged, todoNudged  bool
 	diagRounds, cutReplies    int
 	rejectedCalls             int
+	imageRefusals             int
 	truncatedReplies          int
 	reasoningLoops            int
 	specReviewed              bool
