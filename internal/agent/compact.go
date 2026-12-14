@@ -247,8 +247,13 @@ func (a *Agent) CompactFast(ctx context.Context, emit func(Event)) error {
 	return nil
 }
 
+// reasoningOmitted stands in for a reply that was only reasoning once the
+// reasoning is dropped: a message with no blocks fails every request.
+const reasoningOmitted = "(reasoning omitted to save context)"
+
 // stripOldThinking removes thinking blocks from every message before the
-// last assistant turn, which some providers still need as a signature.
+// last assistant turn, which some providers still need as a signature. A
+// reply that was nothing but reasoning keeps a line saying so.
 func (a *Agent) stripOldThinking() int {
 	keepFrom := lastAssistantStart(a.Messages)
 	if keepFrom < 0 {
@@ -271,9 +276,31 @@ func (a *Agent) stripOldThinking() int {
 			continue
 		}
 		n += dropped
+		if len(kept) == 0 {
+			kept = []llm.Block{{Type: llm.BlockText, Text: reasoningOmitted}}
+		}
 		a.Messages[i].Blocks = kept
 	}
 	return n
+}
+
+// healEmptyReplies gives every assistant message with no blocks the
+// reasoningOmitted line. A history logged before stripOldThinking kept
+// that line holds such a message, and a resumed session failed every
+// request on it ("llm: empty message at index N"). It reports whether
+// anything changed; the caller re-syncs the log so a later resume reads
+// the healed history.
+func (a *Agent) healEmptyReplies() bool {
+	a.msgMu.Lock()
+	defer a.msgMu.Unlock()
+	healed := false
+	for i, m := range a.Messages {
+		if m.Role == llm.RoleAssistant && len(m.Blocks) == 0 {
+			a.Messages[i].Blocks = []llm.Block{{Type: llm.BlockText, Text: reasoningOmitted}}
+			healed = true
+		}
+	}
+	return healed
 }
 
 // boundPending cuts the pending user message, which compaction keeps

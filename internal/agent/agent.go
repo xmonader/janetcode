@@ -824,6 +824,9 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 		if err := a.maybeCompact(ctx, compactAt, emit); err != nil {
 			return err
 		}
+		if a.healEmptyReplies() {
+			a.syncSurface()
+		}
 		a.checkIntegrity(emit)
 		a.reportJobs(emit)
 		a.reportForks(emit)
