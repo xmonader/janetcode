@@ -41,8 +41,9 @@ const (
 	maxTurnCalls        = 100
 	maxTurnCallsCeiling = 400
 	// A window shows progress when at least progressMinScore of its
-	// calls changed something (a successful edit or write, or a bash
-	// call that passed right after one failed) and no more than a third
+	// calls changed something (a successful edit or write, a shell
+	// command that changed files, or a bash call that passed right after
+	// one failed) and no more than a third
 	// of them failed.
 	progressMinScore = 10
 	// sameTextNudgeAt identical assistant messages in a turn say so,
@@ -86,10 +87,10 @@ type signature struct {
 	// changed marks a mutating call that succeeded: it moved the world
 	// on, so repeating around it is work rather than a loop.
 	changed bool
-	// wrote marks a successful call of a tool whose job is changing
-	// files. Only these count as progress at a window boundary: bash is
-	// mutating by declaration, so a poll or a grep would otherwise look
-	// like work.
+	// wrote marks a successful call that changed files: a tool whose job
+	// is that, or a shell command seen to have done it. Only these count
+	// as progress at a window boundary: bash is mutating by declaration,
+	// so a poll or a grep would otherwise look like work.
 	wrote bool
 }
 
@@ -280,6 +281,14 @@ func (d *loopDetector) describeCycle(period int) string {
 // after an edit is progress, not repetition (the cycle check covers
 // loops that never converge).
 func (d *loopDetector) record(name string, input []byte, isErr, mutating bool) (note string, stop bool) {
+	return d.recordWrites(name, input, isErr, mutating, false)
+}
+
+// recordWrites is record for a call that may have written files without
+// being a file-writing tool: wroteFiles is true for a shell command that
+// changed files, which is progress the same as an edit. Without it a turn
+// patching files with python or sed read as making none.
+func (d *loopDetector) recordWrites(name string, input []byte, isErr, mutating, wroteFiles bool) (note string, stop bool) {
 	if d.calls == nil {
 		d.reset()
 	}
@@ -295,7 +304,7 @@ func (d *loopDetector) record(name string, input []byte, isErr, mutating bool) (
 		d.fails[key] = 0
 	}
 	sig := newSignature(name, input, isErr, mutating && !isErr)
-	sig.wrote = sig.changed && fileWriters[name]
+	sig.wrote = sig.changed && (fileWriters[name] || wroteFiles)
 	d.seq = append(d.seq, sig)
 	d.total++
 	if d.total >= d.checkAt {

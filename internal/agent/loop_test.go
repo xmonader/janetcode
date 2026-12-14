@@ -418,3 +418,40 @@ func TestStuckFlagDoesNotOutliveItsTurn(t *testing.T) {
 		t.Fatalf("second turn: err = %v, want none", err)
 	}
 }
+
+// A turn that patches files through the shell (python heredocs, sed -i)
+// between reads and screenshots is working. A qgit UI pass was stopped
+// at 100 calls as "no progress" with 6 write_file calls counted and the
+// shell edits that changed the other files not counted at all.
+func TestLoopDetectorShellEditsAreProgress(t *testing.T) {
+	// Per 100 calls: 5 write_file, 5 shell edits, the rest reads and greps.
+	run := func(wrote bool) (stoppedAt int, reason string) {
+		var d loopDetector
+		d.reset()
+		for i := 1; i <= 2*maxTurnCalls; i++ {
+			var stop bool
+			switch {
+			case i%20 == 0:
+				_, stop = d.record("write_file", []byte(fmt.Sprintf(`{"path":"w%d.cpp"}`, i)), false, true)
+			case i%20 == 10:
+				_, stop = d.recordWrites("bash", []byte(fmt.Sprintf(`{"command":"python3 patch%d.py"}`, i)), false, true, wrote)
+			case i%2 == 0:
+				_, stop = d.record("bash", []byte(fmt.Sprintf(`{"command":"grep -n x f%d.cpp"}`, i)), false, true)
+			default:
+				_, stop = d.record("read_file", []byte(fmt.Sprintf(`{"path":"f%d.cpp"}`, i)), false, false)
+			}
+			if stop {
+				return i, d.reason
+			}
+		}
+		return 0, ""
+	}
+	if at, reason := run(true); at != 0 {
+		t.Fatalf("a turn editing through the shell stopped at call %d: %s", at, reason)
+	}
+	// The same calls with the shell edits not seen to write: 5 changes in
+	// 100 calls is a turn that is running, not working.
+	if at, reason := run(false); at != maxTurnCalls || !strings.Contains(reason, "no progress") {
+		t.Fatalf("stopped at %d (%q), want %d for no progress", at, reason, maxTurnCalls)
+	}
+}

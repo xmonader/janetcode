@@ -61,10 +61,10 @@ func (a *Agent) bashAuditBefore(ctx context.Context, u llm.Block) bashAuditState
 }
 
 // bashAuditAfter records a file/change event for every file whose
-// content differs from before the call.
-func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAuditState) {
+// content differs from before the call, and returns how many there were.
+func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAuditState) int {
 	if before == nil {
-		return
+		return 0
 	}
 	owner := a
 	if a.UndoOwner != nil {
@@ -72,13 +72,13 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 	}
 	repo := owner.userRepo()
 	if repo == nil {
-		return
+		return 0
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bashAuditTimeout)
 	defer cancel()
 	now, err := repo.Dirty(ctx)
 	if err != nil || len(now) > bashAuditMax {
-		return
+		return 0
 	}
 	seen := map[string]bool{}
 	var paths []string
@@ -95,6 +95,7 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 		}
 	}
 	sort.Strings(paths)
+	changed := 0
 	for _, p := range paths {
 		after := fileDigest(p)
 		prev, ok := before[p]
@@ -116,8 +117,10 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 				a.noteBashOrigin(p, *orig)
 			}
 			a.logEvent(session.Event{Type: session.TypeFileChange, CallID: u.ID, Name: p, Arguments: prev + "->" + after})
+			changed++
 		}
 	}
+	return changed
 }
 
 // fileDigest is contentDigest of the file on disk, streamed.

@@ -856,7 +856,10 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 			out = UserEditedNote + "\n" + out
 		}
 	}
-	a.bashAuditAfter(ctx, u, shellBefore)
+	// A shell command that rewrote files did what an edit does; the loop
+	// detector counts it as progress. Read before stash may archive the
+	// output and its note with it.
+	shellWrote := a.bashAuditAfter(ctx, u, shellBefore) > 0 || strings.Contains(out, tool.ChangedFilesNote)
 	out += a.admitAfter(ctx, admitSnapBefore)
 	// A failure, panic or cancellation does not imply that nothing changed.
 	// Finalize all attempted mutations before any error or canary return.
@@ -966,7 +969,7 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	}
 	if !nested && !a.Off["loops"] {
 		a.loopMu.Lock()
-		note, stop := a.loops.record(u.Name, u.Input, isErr, tool.MutatingCall(t, u.Input))
+		note, stop := a.loops.recordWrites(u.Name, u.Input, isErr, tool.MutatingCall(t, u.Input), shellWrote)
 		if stop {
 			a.stuck = true
 		}

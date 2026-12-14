@@ -360,6 +360,11 @@ func (s *Seen) CheckAt(ctx context.Context, ws *Workspace, path, display, verb s
 	return nil
 }
 
+// ChangedFilesNote opens the note AfterCommand adds to a command's
+// output when it changed files the agent had read; the agent reads it as
+// the command having written files.
+const ChangedFilesNote = "\n[this command changed files you had read:\n"
+
 // firstReport notes that path is in state now and reports whether that
 // is news: false when an earlier command was already blamed for it.
 func (s *Seen) firstReport(path, now string) bool {
@@ -514,5 +519,5 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 		b.WriteString("- " + name + ": changed, too large to show; read it again before writing it\n")
 		blame(c.path)
 	}
-	return "\n[this command changed files you had read:\n" + strings.TrimRight(b.String(), "\n") + "]"
+	return ChangedFilesNote + strings.TrimRight(b.String(), "\n") + "]"
 }
