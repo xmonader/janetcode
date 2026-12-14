@@ -43,6 +43,12 @@ type Seen struct {
 	// command that touched nothing costs one stat per file instead of
 	// reading and hashing every one.
 	stats map[string]fileStat
+	// reported is, for each tracked file a command changed without the
+	// agent being shown the result, the state AfterCommand last reported
+	// ("gone", a content hash, or a stat for a file too big to hash).
+	// The file stays unseen, so the write guard still refuses it, but a
+	// later command that leaves it in that state is not blamed for it.
+	reported map[string]string
 	// hashed counts the files AfterCommand had to read; tests use it to
 	// show an unchanged set costs only stats.
 	hashed int
@@ -117,6 +123,10 @@ func (s *Seen) Fork() *Seen {
 	for k, v := range s.stats {
 		f.stats[k] = v
 	}
+	f.reported = make(map[string]string, len(s.reported))
+	for k, v := range s.reported {
+		f.reported[k] = v
+	}
 	return f
 }
 
@@ -143,6 +153,7 @@ func (s *Seen) Record(path string, data []byte) {
 // claim that a command changed it: the agent now has the current content.
 func (s *Seen) keepLocked(path string, data []byte) {
 	delete(s.byCommand, path)
+	delete(s.reported, path)
 	s.noteStatLocked(path)
 	s.kept -= len(s.texts[path])
 	delete(s.texts, path)
@@ -224,6 +235,7 @@ func (s *Seen) Forget(path string) {
 	delete(s.texts, path)
 	delete(s.byCommand, path)
 	delete(s.stats, path)
+	delete(s.reported, path)
 	s.mu.Unlock()
 }
 
@@ -348,6 +360,21 @@ func (s *Seen) CheckAt(ctx context.Context, ws *Workspace, path, display, verb s
 	return nil
 }
 
+// firstReport notes that path is in state now and reports whether that
+// is news: false when an earlier command was already blamed for it.
+func (s *Seen) firstReport(path, now string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.reported[path] == now {
+		return false
+	}
+	if s.reported == nil {
+		s.reported = map[string]string{}
+	}
+	s.reported[path] = now
+	return true
+}
+
 // AfterCommand is called once a shell command has finished. The commands a
 // session runs itself (a formatter, a code generator, sed, a script that
 // rewrites a file) change files the agent has read, and nothing told the
@@ -399,7 +426,7 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 		s.mu.Unlock()
 		fi, err := statOf(ctx, ws, p)
 		if err != nil {
-			if os.IsNotExist(err) {
+			if os.IsNotExist(err) && s.firstReport(p, "gone") {
 				changes = append(changes, change{path: p, gone: true})
 			}
 			continue
@@ -411,7 +438,7 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 			// Too big to compare by content. A stat that moved is a
 			// change; one with no earlier stat to compare is left to
 			// CheckAt, which hashes at the moment of the write.
-			if haveStat && !st.matches(fi) {
+			if haveStat && !st.matches(fi) && s.firstReport(p, fmt.Sprintf("stat %d %d", fi.Size(), fi.ModTime().UnixNano())) {
 				changes = append(changes, change{path: p})
 			}
 			continue
@@ -426,13 +453,17 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 		s.mu.Lock()
 		s.hashed++
 		s.mu.Unlock()
-		if hashBytes(data) != want {
-			changes = append(changes, change{path: p, before: before, shown: shown, after: data})
+		if h := hashBytes(data); h != want {
+			if s.firstReport(p, h) {
+				changes = append(changes, change{path: p, before: before, shown: shown, after: data})
+			}
 			continue
 		}
 		// Same content under a new stamp (a touch, a rebuild that wrote
 		// the same bytes): note it, so the next command is a stat only.
+		// Back to what the agent saw, so a change after this is news.
 		s.mu.Lock()
+		delete(s.reported, p)
 		if s.stats == nil {
 			s.stats = map[string]fileStat{}
 		}

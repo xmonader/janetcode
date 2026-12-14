@@ -147,3 +147,54 @@ func TestBashTimeoutStillReportsChangedFiles(t *testing.T) {
 		t.Fatalf("timeout result lacks the diff:\n%s", out)
 	}
 }
+
+// A change the note could not show stays unseen, so the write guard still
+// refuses the file, but it is news only once: the commands after it did
+// not change it again and must not be blamed for it. Seen in a session
+// where one large file was reported "changed" after all 46 bash calls of
+// a turn, cat and grep included.
+func TestAfterCommandReportsAnUnshownChangeOnce(t *testing.T) {
+	root := t.TempDir()
+	s := &Seen{}
+	big := filepath.Join(root, "big.cpp")
+	aged(t, big, strings.Repeat("line\n", maxKeptText/4))
+	data, _ := os.ReadFile(big)
+	s.RecordRead(big, data)
+	gone := filepath.Join(root, "gone.txt")
+	aged(t, gone, "x\n")
+	s.RecordRead(gone, []byte("x\n"))
+
+	aged(t, big, strings.Repeat("LINE\n", maxKeptText/4))
+	os.Remove(gone)
+	note := s.AfterCommand(context.Background(), nil, root, "python3 patch.py")
+	if !strings.Contains(note, "big.cpp: changed, too large to show") || !strings.Contains(note, "gone.txt: deleted") {
+		t.Fatalf("first note = %q", note)
+	}
+	if note := s.AfterCommand(context.Background(), nil, root, "cat other.h"); note != "" {
+		t.Fatalf("a command that changed nothing was blamed: %q", note)
+	}
+	if err := s.CheckAt(context.Background(), nil, big, "big.cpp", "write"); err == nil {
+		t.Fatal("write guard let an unseen change through")
+	}
+
+	aged(t, big, strings.Repeat("Line\n", maxKeptText/4))
+	if note := s.AfterCommand(context.Background(), nil, root, "sed -i y"); !strings.Contains(note, "big.cpp") {
+		t.Fatalf("a second change was missed: %q", note)
+	}
+	// Put back as the agent saw it, then changed the same way again.
+	seen := strings.Repeat("line\n", maxKeptText/4)
+	aged(t, big, seen)
+	if note := s.AfterCommand(context.Background(), nil, root, "git checkout big.cpp"); strings.Contains(note, "big.cpp") {
+		t.Fatalf("a restore was reported as a change: %q", note)
+	}
+	aged(t, big, strings.Repeat("Line\n", maxKeptText/4))
+	if note := s.AfterCommand(context.Background(), nil, root, "sed -i y"); !strings.Contains(note, "big.cpp") {
+		t.Fatalf("the same change after a restore was missed: %q", note)
+	}
+	data, _ = os.ReadFile(big)
+	s.RecordRead(big, data)
+	aged(t, big, string(data)+"more\n")
+	if note := s.AfterCommand(context.Background(), nil, root, "echo >> big.cpp"); !strings.Contains(note, "big.cpp") {
+		t.Fatalf("a change after a re-read was missed: %q", note)
+	}
+}
