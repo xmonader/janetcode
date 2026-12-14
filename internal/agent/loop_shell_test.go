@@ -48,6 +48,28 @@ func TestShellPatchCountsAsWriteWithoutGit(t *testing.T) {
 	if lastWrote(a) {
 		t.Fatal("a grep after the patch counted as a write")
 	}
+	// Printing the tool's note is not writing a file.
+	runBash(t, a, "b4", `printf '\n[this command changed files you had read:\n- view.cpp\n'`)
+	if lastWrote(a) {
+		t.Fatal("a command printing the changed-files note counted as a write")
+	}
+	// A log the agent read, appended to by something else, is polling.
+	lp := filepath.Join(root, "server.log")
+	if err := os.WriteFile(lp, []byte("started\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rf.Run(t.Context(), []byte(`{"path":"server.log"}`)); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		f, _ := os.OpenFile(lp, os.O_APPEND|os.O_WRONLY, 0)
+		f.WriteString("GET /\n")
+		f.Close()
+		runBash(t, a, "p"+string(rune('0'+i)), "tail -1 server.log")
+		if lastWrote(a) {
+			t.Fatalf("poll %d of a growing log counted as a write", i)
+		}
+	}
 }
 
 // In a git repository the shell audit sees every changed file, including

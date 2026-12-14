@@ -198,3 +198,62 @@ func TestAfterCommandReportsAnUnshownChangeOnce(t *testing.T) {
 		t.Fatalf("a change after a re-read was missed: %q", note)
 	}
 }
+
+// Restored with its old stamp (cp -p, tar x), a file is as the agent saw
+// it, so the same change made again is news, not a repeat.
+func TestAfterCommandRestoreKeepingTheStampClearsTheReport(t *testing.T) {
+	root := t.TempDir()
+	s := &Seen{}
+	p := filepath.Join(root, "big.cpp")
+	seen := strings.Repeat("line\n", maxKeptText/4)
+	aged(t, p, seen)
+	s.RecordRead(p, []byte(seen))
+	orig, _ := os.Stat(p)
+	aged(t, p, strings.Repeat("LINE\n", maxKeptText/4))
+	if note := s.AfterCommand(context.Background(), nil, root, "patch"); !strings.Contains(note, "big.cpp") {
+		t.Fatalf("change missed: %q", note)
+	}
+	// Put back byte for byte with the stamp the read saw, as cp -p does.
+	if err := os.WriteFile(p, []byte(seen), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(p, orig.ModTime(), orig.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if note := s.AfterCommand(context.Background(), nil, root, "cp -p backup big.cpp"); note != "" {
+		t.Fatalf("restore reported: %q", note)
+	}
+	aged(t, p, strings.Repeat("LINE\n", maxKeptText/4))
+	if note := s.AfterCommand(context.Background(), nil, root, "patch"); !strings.Contains(note, "big.cpp") {
+		t.Fatalf("the change made again after a restore was missed: %q", note)
+	}
+}
+
+// Rewrites counts a file's known text being rewritten, as an edit does,
+// and not an append (a log a background job writes) or a file whose text
+// was not kept.
+func TestAfterCommandRewritesCountsEditsNotAppends(t *testing.T) {
+	root := t.TempDir()
+	s := &Seen{}
+	src := filepath.Join(root, "view.cpp")
+	log := filepath.Join(root, "server.log")
+	aged(t, src, "int a = 1;\n")
+	aged(t, log, "started\n")
+	s.RecordRead(src, []byte("int a = 1;\n"))
+	s.RecordRead(log, []byte("started\n"))
+
+	aged(t, log, "started\nGET /\n")
+	s.AfterCommand(context.Background(), nil, root, "tail -1 server.log")
+	if n := s.Rewrites(); n != 0 {
+		t.Fatalf("a log append counted as %d rewrites", n)
+	}
+	aged(t, src, "int a = 2;\n")
+	s.AfterCommand(context.Background(), nil, root, "sed -i s/1/2/ view.cpp")
+	if n := s.Rewrites(); n != 1 {
+		t.Fatalf("rewrites = %d after one edit, want 1", n)
+	}
+	s.AfterCommand(context.Background(), nil, root, "cat view.cpp")
+	if n := s.Rewrites(); n != 1 {
+		t.Fatalf("rewrites = %d after a cat, want 1", n)
+	}
+}

@@ -836,6 +836,13 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	if err := a.persistenceErr(); err != nil {
 		return tool.Result{}, true, false, err
 	}
+	// The tool's own count of files it saw rewritten, read around the
+	// call: unlike its note, nothing the command prints can fake it.
+	var shellSeen *tool.Seen
+	if sb, ok := t.(tool.SeenBinder); ok && u.Name == "bash" {
+		shellSeen = sb.BoundSeen()
+	}
+	rewritesBefore := shellSeen.Rewrites()
 	res, err := a.runSafelyResult(progress.With(ctx, func(line string) { emit(Event{Kind: EvPhase, Text: line}) }), t, u.Input)
 	dur := time.Since(start)
 	out := res.Text
@@ -857,9 +864,8 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		}
 	}
 	// A shell command that rewrote files did what an edit does; the loop
-	// detector counts it as progress. Read before stash may archive the
-	// output and its note with it.
-	shellWrote := a.bashAuditAfter(ctx, u, shellBefore) > 0 || strings.Contains(out, tool.ChangedFilesNote)
+	// detector counts it as progress.
+	shellWrote := a.bashAuditAfter(ctx, u, shellBefore) > 0 || shellSeen.Rewrites() > rewritesBefore
 	out += a.admitAfter(ctx, admitSnapBefore)
 	// A failure, panic or cancellation does not imply that nothing changed.
 	// Finalize all attempted mutations before any error or canary return.

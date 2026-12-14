@@ -49,6 +49,11 @@ type Seen struct {
 	// The file stays unseen, so the write guard still refuses it, but a
 	// later command that leaves it in that state is not blamed for it.
 	reported map[string]string
+	// rewrites counts the changes AfterCommand found that rewrote a
+	// file's known text, as an edit does: not an append, which is what a
+	// log written by a background job looks like, and not a file whose
+	// earlier text was not kept, which cannot be told apart from one.
+	rewrites int
 	// hashed counts the files AfterCommand had to read; tests use it to
 	// show an unchanged set costs only stats.
 	hashed int
@@ -360,10 +365,17 @@ func (s *Seen) CheckAt(ctx context.Context, ws *Workspace, path, display, verb s
 	return nil
 }
 
-// ChangedFilesNote opens the note AfterCommand adds to a command's
-// output when it changed files the agent had read; the agent reads it as
-// the command having written files.
-const ChangedFilesNote = "\n[this command changed files you had read:\n"
+// Rewrites is how many rewrites of files the agent had read commands
+// have made so far (see the rewrites field). A caller compares it before
+// and after one command; the count is not a note the command can print.
+func (s *Seen) Rewrites() int {
+	if s == nil {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rewrites
+}
 
 // firstReport notes that path is in state now and reports whether that
 // is news: false when an earlier command was already blamed for it.
@@ -437,6 +449,12 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 			continue
 		}
 		if haveStat && st.trusted(fi) {
+			// As the agent saw it, even if a change was reported since
+			// (put back by cp -p or tar, keeping the old stamp): a change
+			// after this is news.
+			s.mu.Lock()
+			delete(s.reported, p)
+			s.mu.Unlock()
 			continue
 		}
 		if fi.Size() > maxHashBytes {
@@ -450,7 +468,7 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 		}
 		data, err := readFileOf(ctx, ws, p)
 		if err != nil {
-			if os.IsNotExist(err) {
+			if os.IsNotExist(err) && s.firstReport(p, "gone") {
 				changes = append(changes, change{path: p, gone: true})
 			}
 			continue
@@ -461,6 +479,11 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 		if h := hashBytes(data); h != want {
 			if s.firstReport(p, h) {
 				changes = append(changes, change{path: p, before: before, shown: shown, after: data})
+				if shown && !strings.HasPrefix(string(data), before) {
+					s.mu.Lock()
+					s.rewrites++
+					s.mu.Unlock()
+				}
 			}
 			continue
 		}
@@ -519,5 +542,5 @@ func (s *Seen) AfterCommand(ctx context.Context, ws *Workspace, root, command st
 		b.WriteString("- " + name + ": changed, too large to show; read it again before writing it\n")
 		blame(c.path)
 	}
-	return ChangedFilesNote + strings.TrimRight(b.String(), "\n") + "]"
+	return "\n[this command changed files you had read:\n" + strings.TrimRight(b.String(), "\n") + "]"
 }
