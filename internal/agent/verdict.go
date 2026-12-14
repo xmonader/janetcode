@@ -249,7 +249,11 @@ func refused(e session.Event) bool {
 // home-made runner prints it ("PASS test_undo", "PASSED: test_undo",
 // "--- PASS: TestUndo"). It counts only for a green test run of the
 // project's own suite, never a scratch check: a script can print anything.
-var namedPassRe = regexp.MustCompile(`(?m)^\s*(?:--- )?PASS(?:ED)?:?\s+\w*[Tt]est\w*`)
+var namedPassRe = regexp.MustCompile(`(?m)^\s*(?:--- )?PASS(?:ED)?:?\s+(?:test_\w+|Test[A-Z_0-9]\w*|\w+_test)\b`)
+
+// namedFailRe matches any sign a test failed. A home-made runner may exit
+// 0 with tests failing, so a single one of these outweighs every PASS.
+var namedFailRe = regexp.MustCompile(`(?m)(^\s*(?:--- )?FAIL(?:ED|URE)?\b|\bFAILED\b|\b[1-9]\d* (?:tests? )?failed\b|\bfailures?: [1-9])`)
 
 // inlineAssertRe matches a command that carries its own assertions — a
 // `python -c "... assert ..."` or a `node -e` written for the occasion.
@@ -435,13 +439,6 @@ func supersededBy(cmd, later string, scratch func(string) bool) bool {
 	if scratch != nil && scratch(cmd) && scratch(later) {
 		return true
 	}
-	// A C or C++ compiler run by hand over the project's sources, then
-	// given up for the project's own build: the build compiled the same
-	// code the project's way, so a green one answers the red line. (A
-	// source the build leaves out is the gap this accepts.)
-	if handCompile(cmd) && projectBuild(later) {
-		return true
-	}
 	t, sel := checkAim(cmd)
 	lt, lsel := checkAim(later)
 	if t == "" && sel == "" || t != lt || shell.IsTestRun(cmd) != shell.IsTestRun(later) {
@@ -459,19 +456,39 @@ var cCompilers = map[string]bool{"cc": true, "gcc": true, "g++": true, "c++": tr
 // cSources are the file extensions of C and C++ translation units.
 var cSources = map[string]bool{".c": true, ".cc": true, ".cpp": true, ".cxx": true, ".c++": true}
 
+// compileHelpers may share a line with a hand-run compile without making
+// it more than a compile: they feed it flags or filter what it prints.
+var compileHelpers = map[string]bool{
+	"set": true, "cd": true, "mkdir": true, "pkg-config": true, "echo": true,
+	"head": true, "tail": true, "grep": true, "tee": true, "sort": true, "uniq": true, "wc": true,
+}
+
 // handCompile reports whether cmd runs a C or C++ compiler over sources
-// inside the project: each a relative path that does not climb out.
+// inside the project: each a relative path that does not climb out, with
+// nothing else on the line but helpers and the program it built.
 func handCompile(cmd string) bool {
+	if strings.Contains(cmd, "||") {
+		return false
+	}
 	found := false
 	for _, argv := range shell.Argvs(cmd) {
-		if !cCompilers[filepath.Base(argv[0])] {
+		name := filepath.Base(argv[0])
+		if compileHelpers[name] {
 			continue
+		}
+		if !cCompilers[name] {
+			// Running what it built, `&& ./t`, is the rest of the line;
+			// whether the red came from the compile is buildBroke's to say.
+			if ranOutput(argv[0], cmd) {
+				continue
+			}
+			return false
 		}
 		for _, w := range argv[1:] {
 			if !cSources[strings.ToLower(filepath.Ext(w))] || strings.HasPrefix(w, "-") {
 				continue
 			}
-			if filepath.IsAbs(w) || w == ".." || strings.HasPrefix(filepath.Clean(w), ".."+string(filepath.Separator)) {
+			if outsideProject(w) {
 				return false
 			}
 			found = true
@@ -480,29 +497,101 @@ func handCompile(cmd string) bool {
 	return found
 }
 
-// projectBuild reports whether cmd builds the project through its build
-// system: make or ninja asked to build, or `cmake --build`. A make that
-// only cleans, or prints what it would do, built nothing.
-func projectBuild(cmd string) bool {
-	for _, argv := range shell.Argvs(cmd) {
-		switch filepath.Base(argv[0]) {
-		case "make", "gmake", "ninja":
-			if !slices.ContainsFunc(argv[1:], func(w string) bool {
-				switch w {
-				case "clean", "distclean", "-n", "--dry-run", "--just-print", "-q", "--question", "-t", "--touch":
-					return true
-				}
-				return false
-			}) {
-				return true
-			}
-		case "cmake":
-			if slices.Contains(argv[1:], "--build") {
+// ranOutput reports whether prog is (by name) the file a compiler on line
+// was told to write with -o.
+func ranOutput(prog, line string) bool {
+	for _, argv := range shell.Argvs(line) {
+		if !cCompilers[filepath.Base(argv[0])] {
+			continue
+		}
+		for i, w := range argv[:len(argv)-1] {
+			// Argvs has already cut a program's path to its name.
+			if w == "-o" && filepath.Base(argv[i+1]) == filepath.Base(prog) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// outsideProject reports whether a path a command names leaves the
+// project it runs in: absolute, or climbing out with "..".
+func outsideProject(p string) bool {
+	c := filepath.Clean(p)
+	return filepath.IsAbs(c) || c == ".." || strings.HasPrefix(c, ".."+string(filepath.Separator))
+}
+
+// projectBuild reports whether cmd builds this project through its build
+// system: make or ninja asked to build, or `cmake --build`, with an exit
+// that is the build's own (no `|| true`). A make that cleans, prints what
+// it would do or its version, or builds another directory, built nothing
+// here.
+func projectBuild(cmd string) bool {
+	if strings.Contains(cmd, "||") {
+		return false
+	}
+	built := false
+	for _, argv := range shell.Argvs(cmd) {
+		switch filepath.Base(argv[0]) {
+		case "make", "gmake", "ninja":
+			if !makeBuilds(argv[1:]) {
+				return false
+			}
+			built = true
+		case "cmake":
+			if !slices.Contains(argv[1:], "--build") {
+				continue
+			}
+			for i, w := range argv[1:] {
+				switch {
+				case w == "--version", w == "--help":
+					return false
+				case (w == "--target" || w == "-t") && i+2 < len(argv) && argv[i+2] == "clean",
+					w == "--target=clean":
+					return false
+				}
+			}
+			built = true
+		}
+	}
+	return built
+}
+
+// makeBuilds reports whether make's or ninja's arguments ask for a build
+// in this directory or one inside it.
+func makeBuilds(args []string) bool {
+	for i, w := range args {
+		switch {
+		case w == "clean" || w == "distclean" || strings.HasPrefix(w, "--version") || strings.HasPrefix(w, "--help") ||
+			w == "--dry-run" || w == "--just-print" || w == "--recon" || w == "--question" || w == "--touch":
+			return false
+		case w == "-C" && i+1 < len(args):
+			if outsideProject(args[i+1]) {
+				return false
+			}
+		case strings.HasPrefix(w, "-C") && len(w) > 2:
+			if outsideProject(w[2:]) {
+				return false
+			}
+		case strings.HasPrefix(w, "--directory="):
+			if outsideProject(strings.TrimPrefix(w, "--directory=")) {
+				return false
+			}
+		case strings.HasPrefix(w, "-") && !strings.HasPrefix(w, "--"):
+			// A cluster of short flags. Those that take a value end it.
+			for _, c := range w[1:] {
+				if strings.ContainsRune("jlfIoWdkK", c) {
+					break
+				}
+				// -n dry run, -q question, -t touch or tool, -v
+				// version (make), -h help: none of them builds.
+				if strings.ContainsRune("nqtvh", c) {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // wholeRunCovers reports whether a green run of later re-ran every test
@@ -668,14 +757,24 @@ type checkRun struct {
 // does not count. failed says whether a command's latest run was red.
 // ranTests (nil for none) says whether a red run got as far as running
 // tests, which lets a later whole-suite run retire it (wholeRunCovers).
-func retiredChecks(order []string, failed, ranTests, scratch func(string) bool) map[string]bool {
+//
+// buildBroke (nil for none) says whether a red run failed in its build.
+// A C or C++ compile run by hand over the project's sources that broke
+// there, given up for the project's own build, is answered by that
+// build coming back green: it compiled the same code the project's way.
+// A line that got past its compile and failed running what it built is
+// not, since a build says nothing of that. (A source the project's
+// build leaves out is the gap this accepts.)
+func retiredChecks(order []string, failed, ranTests, buildBroke, scratch func(string) bool) map[string]bool {
 	retired := map[string]bool{}
 	for i, cmd := range order {
 		if !failed(cmd) {
 			continue
 		}
+		handBroke := buildBroke != nil && buildBroke(cmd) && handCompile(cmd)
 		for _, later := range order[i+1:] {
 			if !failed(later) && (supersededBy(cmd, later, scratch) ||
+				handBroke && projectBuild(later) ||
 				ranTests != nil && ranTests(cmd) && wholeRunCovers(cmd, later)) {
 				retired[cmd] = true
 				break
@@ -844,7 +943,8 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 	// A red check that a later green check re-ran another way never
 	// reached the code: the model fixed the command, not the code.
 	retired := retiredChecks(order, func(c string) bool { return latest[c].isErr },
-		func(c string) bool { ran, _ := exercised(latest[c].output); return ran }, scratch)
+		func(c string) bool { ran, _ := exercised(latest[c].output); return ran },
+		func(c string) bool { return evidence.BuildBroke(latest[c].output) }, scratch)
 	order = slices.DeleteFunc(order, func(cmd string) bool { return retired[cmd] })
 	rep := evidence.FromEvents(events, evidenceOptions(turn, root)).Without(retired)
 	o.Evidence = &rep
@@ -878,7 +978,7 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 			// A passing verify gate keeps no output; a test command in it
 			// ran tests all the same.
 			ranTests = true
-		case shell.IsTestRun(cmd) && !scratch(cmd) && namedPassRe.MatchString(run.output):
+		case shell.IsTestRun(cmd) && !scratch(cmd) && namedPassRe.MatchString(run.output) && !namedFailRe.MatchString(run.output):
 			// The project's own suite with a home-made runner (a PTY
 			// harness printing "PASS test_open_edit_save") ran tests;
 			// no runner's count is there for ranRe to find.

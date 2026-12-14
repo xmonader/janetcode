@@ -708,14 +708,49 @@ func TestAProjectBuildDoesNotRetireWhatItDidNotBuild(t *testing.T) {
 		{"gcc -o t tests/test_gram.c", "make clean"},
 		{"gcc -o t tests/test_gram.c", "make -n"},
 		{"gcc -o t tests/test_gram.c", "cmake -S . -B build"},
+		{"gcc -o t tests/test_gram.c", "cmake --build build --target clean"},
+		{"gcc -o t tests/test_gram.c", "make --version"},
+		{"gcc -o t tests/test_gram.c", "make -nk"},
+		{"gcc -o t tests/test_gram.c", "make || true"},
+		{"gcc -o t tests/test_gram.c", "make -C /some/other/project"},
+		{"gcc -o t tests/test_gram.c", "make -C ../other"},
+		// Something besides the compile and its program on the line.
+		{"gcc -o t tests/test_gram.c && python3 tests/run.py", "make"},
 	} {
+		// Every red here broke in its compile, so only the green side
+		// (or the red line's shape) can be what keeps it red.
 		ev := []session.Event{
 			result(1, "write_file", `{"path":"gram.c"}`, "Created gram.c", false),
-			result(1, "bash", cmdJSON(c.red), "error: x\n[exit code 1]", false),
+			result(1, "bash", cmdJSON(c.red), "gram.c:3:1: error: x\n[exit code 1]", false),
 			result(1, "bash", cmdJSON(c.green), "done\n[exit code 0]", false),
 		}
 		if got := FoldOutcomeIn(ev, 1, "/ws"); got.Failed != 1 || got.Verdict != VerdictCheckFailed {
 			t.Errorf("%q then %q: verdict = %q, failed %d", c.red, c.green, got.Verdict, got.Failed)
+		}
+	}
+}
+
+// A hand-run compile that got past its build and failed running what it
+// built failed in the tests, which a green build says nothing about. The
+// same line breaking in its compile or link is answered by the build.
+func TestAHandCompileThatRanItsProgramIsRetiredOnlyForABuildFailure(t *testing.T) {
+	for _, c := range []struct {
+		red, out string
+		retired  bool
+	}{
+		{"g++ -Isrc -o /tmp/t tests/test_core.cpp src/core.cpp && /tmp/t", "t: tests/test_core.cpp:9: main: Assertion `x' failed.\n[exit code 134]", false},
+		{"g++ -o t tests/test_core.cpp src/core.cpp; ./t", "FAIL test_parse\n[exit code 1]", false},
+		{"set -e\ng++ -o /tmp/t tests/test_core.cpp src/core.cpp 2>&1 | head -60\n/tmp/t", "src/core.cpp:12:5: error: 'x' was not declared\n[exit code 1]", true},
+		{"g++ -o t tests/test_core.cpp src/core.cpp && ./t", "core.cpp:(.text+0x40): undefined reference to `vtable for W'\ncollect2: error: ld returned 1 exit status\n[exit code 1]", true},
+	} {
+		ev := []session.Event{
+			result(1, "write_file", `{"path":"src/core.cpp"}`, "Created core.cpp", false),
+			result(1, "bash", cmdJSON(c.red), c.out, false),
+			result(1, "bash", cmdJSON("cmake --build build && ctest --test-dir build"), "100% tests passed, 0 tests failed out of 3\n[exit code 0]", false),
+		}
+		got := FoldOutcomeIn(ev, 1, "/ws")
+		if retired := got.Failed == 0; retired != c.retired {
+			t.Errorf("%q (%q): retired=%v, want %v; verdict %q", c.red, c.out, retired, c.retired, got.Verdict)
 		}
 	}
 }
@@ -738,6 +773,27 @@ func TestAProjectSuiteNamingEachPassIsTested(t *testing.T) {
 		}
 		if got := FoldOutcomeIn(ev, 1, "/ws"); !got.Tested || !got.OK() {
 			t.Errorf("%q: verdict = %q (%s), tested=%v", cmd, got.Verdict, got.Why, got.Tested)
+		}
+	}
+}
+
+// A home-made runner may exit 0 with tests failing, and a summary line
+// may start with PASS without naming a test: neither is tests passing.
+func TestNamedPassLinesWithFailuresOrNoNameAreNotTested(t *testing.T) {
+	for _, out := range []string{
+		"PASS test_open\nFAIL test_save: expected 2\nFAIL test_undo\n2 of 3 FAILED\n[exit code 0]",
+		"PASS test_open\n--- FAIL: TestSave (0.00s)\n[exit code 0]",
+		"PASS test_open\ntest_save ... FAILED\n[exit code 0]",
+		"PASSED tests: 0 of 12\n[exit code 0]",
+		"PASS testsuite skipped (no tests built)\n[exit code 0]",
+		"PASS: Testing disabled\n[exit code 0]",
+	} {
+		ev := []session.Event{
+			result(1, "edit_file", `{"path":"gram.c"}`, "Edited gram.c", false),
+			result(1, "bash", cmdJSON("make test"), out, false),
+		}
+		if got := FoldOutcomeIn(ev, 1, "/ws"); got.Tested || got.OK() {
+			t.Errorf("%q: verdict = %q, tested=%v", out, got.Verdict, got.Tested)
 		}
 	}
 }

@@ -310,6 +310,7 @@ func bashCheck(e session.Event, idx int, o Options) (Check, bool) {
 	}
 	c.Status = Classify(c.Exit, e.Output, false)
 	c.Summary = Summarize(e.Output)
+	c.BuildBroke = c.Status == Failed && BuildBroke(e.Output)
 	return c, true
 }
 

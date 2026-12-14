@@ -57,6 +57,9 @@ type Check struct {
 	// Withheld marks a held-out check whose command is a label, not the
 	// script that ran.
 	Withheld bool `json:"withheld,omitempty"`
+	// BuildBroke marks a failed run whose output shows the compiler or
+	// linker failing: it never got as far as running what it built.
+	BuildBroke bool `json:"build_broke,omitempty"`
 	// Advisory is the decision service's opinion on a failure, if asked.
 	Advisory *Advisory `json:"advisory,omitempty"`
 

@@ -114,6 +114,15 @@ func Exercised(out string) (ran, nothing bool) {
 	return ran, nothing
 }
 
+// buildBrokeRe matches a C or C++ compiler or linker reporting that the
+// build failed: a located "error:" diagnostic, an unresolved symbol, or
+// the driver giving up on the link.
+var buildBrokeRe = regexp.MustCompile(`(?m)(^[^\s:]+:\d+(?::\d+)?: (?:fatal )?error:|undefined reference to |collect2: error:|^clang(?:\+\+)?: error: linker command failed|ld(?:\.\w+)?: cannot find )`)
+
+// BuildBroke reports whether a failed command's output shows its build
+// failing before anything built could run.
+func BuildBroke(out string) bool { return buildBrokeRe.MatchString(out) }
+
 // environmentRe matches output that blames the machine: the tool, the
 // network or the disk, not the code under test.
 var environmentRe = regexp.MustCompile(`(?im)(command not found|executable file not found|is not recognized as an internal or external command|no such host|connection refused|temporary failure in name resolution|no space left on device|cannot allocate memory|read-only file system)`)

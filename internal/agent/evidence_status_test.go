@@ -245,3 +245,31 @@ func TestJevAdvisoryNeverChangesCommandTruth(t *testing.T) {
 		t.Fatalf("a jev error is recorded as no answer: %+v", c.Advisory)
 	}
 }
+
+// /status reads the same answer as the turn's verdict: a hand-run compile
+// that broke in its build and was given up for the project's build, which
+// came back green, is not a failure there either; one that built and
+// failed running its program still is.
+func TestEvidenceReportRetiresAHandCompileOnlyForABuildFailure(t *testing.T) {
+	for _, c := range []struct {
+		out   string
+		red   bool
+		label string
+	}{
+		{"src/core.cpp:12:5: error: 'x' was not declared\n[exit code 1]", false, "compile error"},
+		{"t: tests/test_core.cpp:9: main: Assertion `x' failed.\n[exit code 134]", true, "assertion"},
+	} {
+		mem := &session.Memory{}
+		a := &Agent{Log: mem}
+		mem.Append(result(1, "write_file", `{"path":"src/core.cpp"}`, "Created core.cpp", false))
+		mem.Append(result(1, "bash", cmdJSON("g++ -o t tests/test_core.cpp src/core.cpp && ./t"), c.out, false))
+		mem.Append(result(1, "bash", cmdJSON("cmake --build build && ctest --test-dir build"), "100% tests passed, 0 tests failed out of 3\n[exit code 0]", false))
+		red := false
+		for _, ch := range a.EvidenceReport().Checks {
+			red = red || ch.Status == evidence.Failed
+		}
+		if red != c.red {
+			t.Errorf("%s: a failed check left = %v, want %v", c.label, red, c.red)
+		}
+	}
+}
