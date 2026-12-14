@@ -725,6 +725,42 @@ func cmdJSON(cmd string) string {
 	return string(b)
 }
 
+// A project's own suite that reports each test by name ran tests, however
+// home-made its runner. gram's `make test` drove the editor through a
+// pseudo-terminal and printed "PASS test_open_edit_save" for each of five
+// tests, and every turn was folded "not demonstrated".
+func TestAProjectSuiteNamingEachPassIsTested(t *testing.T) {
+	out := "cc -O2 -o gram gram.c\npython3 tests/test_gram.py\nPASS test_find_jumps_to_match\nPASS test_open_edit_save\nALL TESTS PASSED\n[exit code 0]"
+	for _, cmd := range []string{"make test", "python3 tests/test_gram.py", "make && make test 2>&1 | tail -20"} {
+		ev := []session.Event{
+			result(1, "edit_file", `{"path":"gram.c"}`, "Edited gram.c", false),
+			result(1, "bash", cmdJSON(cmd), out, false),
+		}
+		if got := FoldOutcomeIn(ev, 1, "/ws"); !got.Tested || !got.OK() {
+			t.Errorf("%q: verdict = %q (%s), tested=%v", cmd, got.Verdict, got.Why, got.Tested)
+		}
+	}
+}
+
+// The same lines from a check the model wrote inline, or from a command
+// that is not a test run, are not a suite: a script can print anything.
+func TestNamedPassLinesOutsideAProjectSuiteAreNotTested(t *testing.T) {
+	out := "PASS test_open_edit_save\nPASS test_undo\n[exit code 0]"
+	for _, cmd := range []string{
+		"python3 - <<'EOF'\nprint('PASS test_open_edit_save')\nprint('PASS test_undo')\nEOF",
+		"./gram --selfcheck",
+		"python3 /tmp/test_probe.py",
+	} {
+		ev := []session.Event{
+			result(1, "edit_file", `{"path":"gram.c"}`, "Edited gram.c", false),
+			result(1, "bash", cmdJSON(cmd), out, false),
+		}
+		if got := FoldOutcomeIn(ev, 1, "/ws"); got.Tested {
+			t.Errorf("%q counted as tests: verdict = %q", cmd, got.Verdict)
+		}
+	}
+}
+
 // A test runner that comes back red has still run tests. The recorded
 // mutest session — a testing library whose example suite deliberately
 // contains one failing test to demonstrate failure reporting — was

@@ -245,6 +245,12 @@ func refused(e session.Event) bool {
 	return false
 }
 
+// namedPassRe matches a line reporting one named test passed, as a
+// home-made runner prints it ("PASS test_undo", "PASSED: test_undo",
+// "--- PASS: TestUndo"). It counts only for a green test run of the
+// project's own suite, never a scratch check: a script can print anything.
+var namedPassRe = regexp.MustCompile(`(?m)^\s*(?:--- )?PASS(?:ED)?:?\s+\w*[Tt]est\w*`)
+
 // inlineAssertRe matches a command that carries its own assertions — a
 // `python -c "... assert ..."` or a `node -e` written for the occasion.
 // Passing, it is evidence of the same kind as a test file written in the
@@ -871,6 +877,11 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 		case run.gate == session.GateVerify && run.output == "" && shell.IsTestRun(cmd):
 			// A passing verify gate keeps no output; a test command in it
 			// ran tests all the same.
+			ranTests = true
+		case shell.IsTestRun(cmd) && !scratch(cmd) && namedPassRe.MatchString(run.output):
+			// The project's own suite with a home-made runner (a PTY
+			// harness printing "PASS test_open_edit_save") ran tests;
+			// no runner's count is there for ranRe to find.
 			ranTests = true
 		case inlineAssertRe.MatchString(cmd):
 			selfAsserted = true
