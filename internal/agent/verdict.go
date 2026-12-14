@@ -429,6 +429,13 @@ func supersededBy(cmd, later string, scratch func(string) bool) bool {
 	if scratch != nil && scratch(cmd) && scratch(later) {
 		return true
 	}
+	// A C or C++ compiler run by hand over the project's sources, then
+	// given up for the project's own build: the build compiled the same
+	// code the project's way, so a green one answers the red line. (A
+	// source the build leaves out is the gap this accepts.)
+	if handCompile(cmd) && projectBuild(later) {
+		return true
+	}
 	t, sel := checkAim(cmd)
 	lt, lsel := checkAim(later)
 	if t == "" && sel == "" || t != lt || shell.IsTestRun(cmd) != shell.IsTestRun(later) {
@@ -437,6 +444,59 @@ func supersededBy(cmd, later string, scratch func(string) bool) bool {
 	// The later run covers the earlier one when it ran the whole target
 	// or the same selection: a green `-run TestB` says nothing of TestA.
 	return lsel == "" || lsel == sel
+}
+
+// cCompilers are the compiler drivers a model calls by hand to compile C
+// or C++ that a project normally builds with make, ninja or CMake.
+var cCompilers = map[string]bool{"cc": true, "gcc": true, "g++": true, "c++": true, "clang": true, "clang++": true}
+
+// cSources are the file extensions of C and C++ translation units.
+var cSources = map[string]bool{".c": true, ".cc": true, ".cpp": true, ".cxx": true, ".c++": true}
+
+// handCompile reports whether cmd runs a C or C++ compiler over sources
+// inside the project: each a relative path that does not climb out.
+func handCompile(cmd string) bool {
+	found := false
+	for _, argv := range shell.Argvs(cmd) {
+		if !cCompilers[filepath.Base(argv[0])] {
+			continue
+		}
+		for _, w := range argv[1:] {
+			if !cSources[strings.ToLower(filepath.Ext(w))] || strings.HasPrefix(w, "-") {
+				continue
+			}
+			if filepath.IsAbs(w) || w == ".." || strings.HasPrefix(filepath.Clean(w), ".."+string(filepath.Separator)) {
+				return false
+			}
+			found = true
+		}
+	}
+	return found
+}
+
+// projectBuild reports whether cmd builds the project through its build
+// system: make or ninja asked to build, or `cmake --build`. A make that
+// only cleans, or prints what it would do, built nothing.
+func projectBuild(cmd string) bool {
+	for _, argv := range shell.Argvs(cmd) {
+		switch filepath.Base(argv[0]) {
+		case "make", "gmake", "ninja":
+			if !slices.ContainsFunc(argv[1:], func(w string) bool {
+				switch w {
+				case "clean", "distclean", "-n", "--dry-run", "--just-print", "-q", "--question", "-t", "--touch":
+					return true
+				}
+				return false
+			}) {
+				return true
+			}
+		case "cmake":
+			if slices.Contains(argv[1:], "--build") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // wholeRunCovers reports whether a green run of later re-ran every test

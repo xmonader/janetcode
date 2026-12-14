@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/xmonader/janetcode/internal/shell"
 	"strings"
 	"testing"
@@ -670,6 +671,58 @@ func TestADifferentKindOfCheckDoesNotRetireARedOne(t *testing.T) {
 	if got.Failed != 1 || got.Verdict != VerdictCheckFailed {
 		t.Fatalf("verdict = %q, failed %d, checks %v", got.Verdict, got.Failed, got.Checks)
 	}
+}
+
+// A compiler run by hand over the project's sources, then given up for
+// the project's own build, which came back green, is one check ending
+// green. A qgit turn compiled its tests with g++ early on, switched to
+// the CMake build, built and ran everything green, and was folded as
+// "check failed" for the abandoned g++ line.
+func TestAHandCompileIsRetiredByTheProjectBuild(t *testing.T) {
+	gxx := "set -e\ng++ -std=c++17 -Isrc $(pkg-config --cflags Qt6Core) tests/test_core.cpp src/core/GitRunner.cpp $(pkg-config --libs Qt6Core) -o /tmp/qgit_tests 2>&1 | head -60"
+	for _, later := range []string{
+		"rm -rf build && cmake -S . -B build -G Ninja > /tmp/cfg.log && cmake --build build 2>&1 | tail -5",
+		"cd /ws && make 2>&1 | tail -3",
+		"ninja -C build",
+	} {
+		ev := []session.Event{
+			result(1, "write_file", `{"path":"src/core/GitRunner.cpp"}`, "Created GitRunner.cpp", false),
+			result(1, "bash", cmdJSON(gxx), "GitRunner.cpp:3: error: x\n[exit code 1]", false),
+			result(1, "write_file", `{"path":"CMakeLists.txt"}`, "Created CMakeLists.txt", false),
+			result(1, "bash", cmdJSON(later), "[100%] Built target qgit\n[exit code 0]", false),
+		}
+		if got := FoldOutcomeIn(ev, 1, "/ws"); got.Failed != 0 || got.Verdict == VerdictCheckFailed {
+			t.Errorf("after %q: verdict = %q, failed %d, checks %v", later, got.Verdict, got.Failed, got.Checks)
+		}
+	}
+}
+
+// What a project build says nothing about stays red: a source outside the
+// project, a red build of the project itself, and a make that built
+// nothing.
+func TestAProjectBuildDoesNotRetireWhatItDidNotBuild(t *testing.T) {
+	for _, c := range []struct{ red, green string }{
+		{"gcc -o /tmp/probe /tmp/probe_test.c", "make"},
+		{"gcc -c ../other/lib_test.c", "make"},
+		{"make", "cmake --build build"},
+		{"gcc -o t tests/test_gram.c", "make clean"},
+		{"gcc -o t tests/test_gram.c", "make -n"},
+		{"gcc -o t tests/test_gram.c", "cmake -S . -B build"},
+	} {
+		ev := []session.Event{
+			result(1, "write_file", `{"path":"gram.c"}`, "Created gram.c", false),
+			result(1, "bash", cmdJSON(c.red), "error: x\n[exit code 1]", false),
+			result(1, "bash", cmdJSON(c.green), "done\n[exit code 0]", false),
+		}
+		if got := FoldOutcomeIn(ev, 1, "/ws"); got.Failed != 1 || got.Verdict != VerdictCheckFailed {
+			t.Errorf("%q then %q: verdict = %q, failed %d", c.red, c.green, got.Verdict, got.Failed)
+		}
+	}
+}
+
+func cmdJSON(cmd string) string {
+	b, _ := json.Marshal(map[string]string{"command": cmd})
+	return string(b)
 }
 
 // A test runner that comes back red has still run tests. The recorded
