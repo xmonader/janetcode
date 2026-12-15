@@ -252,7 +252,7 @@ func outputArg(toks []string, flags []string, i *int) (string, bool) {
 // Classify grades a command line run with root as the working directory.
 // The reason describes the first problem found.
 func Classify(command, root string) (Risk, string) {
-	return classify(WindowsPaths(command), root, 0)
+	return classify(commandText(WindowsPaths(command)), root, 0)
 }
 
 // ClassifyFrom is Classify for a shell already standing in cwd, which is
@@ -260,7 +260,7 @@ func Classify(command, root string) (Risk, string) {
 // means the directory could not be followed, and relative paths are then
 // judged as they are after an unresolvable cd.
 func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
-	return classifyAt(WindowsPaths(command), root, cwd, known, 0)
+	return classifyAt(commandText(WindowsPaths(command)), root, cwd, known, 0)
 }
 
 // EndCwd is where a shell that stood in cwd is standing after running
@@ -268,7 +268,7 @@ func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
 // cannot be resolved statically (a variable, a substitution, `cd -`,
 // popd) leaves the directory unknown.
 func EndCwd(command, cwd string, known bool) (string, bool) {
-	command = commandText(ifsRe.ReplaceAllString(WindowsPaths(command), " "))
+	command = ifsRe.ReplaceAllString(commandText(WindowsPaths(command)), " ")
 	for _, seg := range Segments(command) {
 		if dir, ok, isCd := cdTokens(Words(seg), cwd, known); isCd {
 			cwd, known = dir, ok
@@ -297,7 +297,7 @@ func classifyAt(command, root, cwd string, cwdKnown bool, depth int) (Risk, stri
 	if depth > MaxWrapperDepth {
 		return RiskUnknown, tooDeep
 	}
-	command = commandText(ifsRe.ReplaceAllString(command, " "))
+	command = ifsRe.ReplaceAllString(command, " ")
 	unquoted := stripQuoted(command)
 	for _, c := range wholeLine {
 		if c.re.MatchString(unquoted) {
@@ -1347,7 +1347,7 @@ func ExpandTilde(tk string) (string, bool) {
 // by the accept-tests lock to catch a bash command that would touch a
 // locked test file the same way edit_file/write_file are caught.
 func WriteTargets(command, root string) []string {
-	command = WindowsPaths(command)
+	command = commandText(WindowsPaths(command))
 	var out []string
 	seen := map[string]bool{}
 	add := func(p string) {
@@ -1367,7 +1367,7 @@ func writeTargetsAt(command, root, cwd string, cwdKnown bool, depth int, add fun
 	if depth > MaxWrapperDepth {
 		return
 	}
-	command = commandText(ifsRe.ReplaceAllString(command, " "))
+	command = ifsRe.ReplaceAllString(command, " ")
 	entryCwd, entryKnown := cwd, cwdKnown
 	inCase := false
 	for _, seg := range Segments(command) {
