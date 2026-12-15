@@ -98,6 +98,12 @@ func (a *Agent) appendUserBlocks(blocks ...llm.Block) bool {
 	if len(blocks) == 0 {
 		return false
 	}
+	// The first thing to join a cancelled prompt, typed or not, brings
+	// the note that closes it off.
+	if d := a.dropped; d > 0 && d == a.unansweredPrompt() {
+		blocks = append([]llm.Block{{Type: llm.BlockText, Text: droppedPromptNote, Synthetic: true}}, blocks...)
+	}
+	a.dropped = 0
 	n := len(a.Messages)
 	// Merge only into a trailing plain-text user turn (typed input before
 	// the first model call). Tool-result messages have already gone over

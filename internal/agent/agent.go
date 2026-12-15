@@ -690,10 +690,6 @@ func (a *Agent) beginTurn(ctx context.Context, blocks ...llm.Block) {
 	}
 	merged := false
 	if resume == nil {
-		if a.dropped > 0 && a.dropped == a.unansweredPrompt() {
-			blocks = append([]llm.Block{{Type: llm.BlockText, Text: droppedPromptNote, Synthetic: true}}, blocks...)
-		}
-		a.dropped = 0
 		merged = a.appendUserBlocks(blocks...)
 	}
 	a.turnN++

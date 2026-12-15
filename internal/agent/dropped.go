@@ -17,5 +17,10 @@ func (a *Agent) unansweredPrompt() int {
 	if n == 0 || a.Messages[n-1].Role != llm.RoleUser || hasToolResult(a.Messages[n-1]) {
 		return 0
 	}
-	return n
+	for _, b := range a.Messages[n-1].Blocks {
+		if !b.Synthetic {
+			return n
+		}
+	}
+	return 0 // the harness's own words, not a prompt
 }

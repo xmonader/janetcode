@@ -33,6 +33,7 @@ func (a *Agent) OpenSession(sess *session.Session, history []llm.Message) error 
 	a.retireSubagents()
 	a.switchSessionHooks(history)
 	a.setMessages(history)
+	a.dropped = 0
 	a.retaint(history)
 	a.SetPins(sess.Meta.Pins)
 	a.SetLog(sess)
