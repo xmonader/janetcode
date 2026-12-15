@@ -62,3 +62,31 @@ func TestPermissionAndFileChangeAreRecorded(t *testing.T) {
 		t.Fatalf("audit = %+v, %v", rep, err)
 	}
 }
+
+// The record of an approval names the layer that asked, when it was not
+// the mode: an Allow-all run waited 14 hours on a prompt nothing in its
+// log explained.
+func TestApprovalRecordSaysWhyItAsked(t *testing.T) {
+	f := &fake{responses: []*llm.Response{toolCall("c1", "write_file", `{"path":"a.txt","content":"x"}`), text("done")}}
+	a, root := newAgent(t, f, ApproverFunc(func(context.Context, ToolCall) (Decision, error) { return Allow, nil }))
+	a.AddRule(perm.Ask, perm.Rule{Tool: "write_file", Pattern: "a.txt"})
+	sess, err := session.New(t.TempDir(), root, "p", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.OpenSession(sess, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Run(context.Background(), "write", func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range sess.Events() {
+		if e.Type == session.TypePermission {
+			if !strings.HasPrefix(e.Reason, "the user: allow; asked because your ask rule write_file") {
+				t.Fatalf("reason = %q", e.Reason)
+			}
+			return
+		}
+	}
+	t.Fatal("no permission record")
+}

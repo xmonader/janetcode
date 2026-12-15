@@ -477,6 +477,11 @@ func (a *Agent) authorize(ctx context.Context, t tool.Tool, u *llm.Block, call *
 		return nil, "", askErr
 	}
 	basis = a.answerBasis(d)
+	if call.Source != "" {
+		// A layer other than the mode asked; under Allow all the log is
+		// where the user finds out which one held the run up.
+		basis += "; asked because " + call.Why
+	}
 	if edited != nil {
 		if r := a.takeUserVersion(ctx, t, u, call, *edited); r != "" {
 			basis = "the user's edit"
