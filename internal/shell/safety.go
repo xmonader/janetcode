@@ -268,7 +268,7 @@ func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
 // cannot be resolved statically (a variable, a substitution, `cd -`,
 // popd) leaves the directory unknown.
 func EndCwd(command, cwd string, known bool) (string, bool) {
-	command = ifsRe.ReplaceAllString(WindowsPaths(command), " ")
+	command = commandText(ifsRe.ReplaceAllString(WindowsPaths(command), " "))
 	for _, seg := range Segments(command) {
 		if dir, ok, isCd := cdTokens(Words(seg), cwd, known); isCd {
 			cwd, known = dir, ok
@@ -297,7 +297,7 @@ func classifyAt(command, root, cwd string, cwdKnown bool, depth int) (Risk, stri
 	if depth > MaxWrapperDepth {
 		return RiskUnknown, tooDeep
 	}
-	command = ifsRe.ReplaceAllString(command, " ")
+	command = commandText(ifsRe.ReplaceAllString(command, " "))
 	unquoted := stripQuoted(command)
 	for _, c := range wholeLine {
 		if c.re.MatchString(unquoted) {
@@ -1367,7 +1367,7 @@ func writeTargetsAt(command, root, cwd string, cwdKnown bool, depth int, add fun
 	if depth > MaxWrapperDepth {
 		return
 	}
-	command = ifsRe.ReplaceAllString(command, " ")
+	command = commandText(ifsRe.ReplaceAllString(command, " "))
 	entryCwd, entryKnown := cwd, cwdKnown
 	inCase := false
 	for _, seg := range Segments(command) {
