@@ -64,3 +64,27 @@ func TestFailExcerptBounds(t *testing.T) {
 		}
 	}
 }
+
+// Printing source is not a failing run, whatever words the source holds.
+func TestFailExcerptLeavesPrintedSourceAlone(t *testing.T) {
+	src := strings.Repeat("static void save(void) { die(\"I/O error: %s\"); assert(x); }\n", 100)
+	for cmd, excerpt := range map[string]bool{
+		"sed -n '700,810p' gram.c; echo ===; sed -n '840,910p' gram.c": false,
+		"cd src && cat a.c | head -200":                                false,
+		"git show ce6ba34:gram.c | sed -n '330,360p'":                  false,
+		"git -C repo diff HEAD~1":                                      false,
+		"cat build.log":                                                true,
+		"make 2>&1 | tail -100":                                        true,
+		"cat a.c; go test ./...":                                       true,
+		"git commit -m x":                                              true,
+	} {
+		a := &Agent{Archive: NewArchive(t.TempDir())}
+		if got := strings.HasPrefix(a.stash("t", "bash", cmd, src), "[failure excerpt"); got != excerpt {
+			t.Errorf("%q: excerpt = %v, want %v", cmd, got, excerpt)
+		}
+	}
+	a := &Agent{Archive: NewArchive(t.TempDir())}
+	if out := a.stash("t", "bash", "cat a.c missing.c", src+"cat: missing.c: No such file\n[exit code 1]"); !strings.HasPrefix(out, "[failure excerpt") {
+		t.Error("a printer that failed lost its excerpt")
+	}
+}

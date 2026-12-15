@@ -2,6 +2,9 @@ package agent
 
 import (
 	"fmt"
+	"github.com/xmonader/janetcode/internal/shell"
+	"path"
+	"slices"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -101,6 +104,9 @@ func (a *Agent) failExcerpt(toolUse, name, subject, out string) string {
 		len(out) < failExcerptMin || len(out) > failExcerptMax || !hasFailureSignal(out) {
 		return ""
 	}
+	if _, failed := tool.CommandFailed(subject, out); !failed && onlyPrintsFiles(subject) {
+		return ""
+	}
 	id, err := a.Archive.PutSubject(toolUse, name, subject, out)
 	if err != nil {
 		return ""
@@ -113,4 +119,45 @@ func (a *Agent) failExcerpt(toolUse, name, subject, out string) string {
 	lines := strings.Count(out, "\n") + 1
 	return fmt.Sprintf("[failure excerpt of a %s, %d-line log (%s; sha256 %s), chosen by rule, not summarized: lines with error/fail/assert/panic signals plus the line after, then the last %d lines, each prefixed with its line number. The full output is saved as %s: expand_output {\"id\":%q,\"grep\":\"<regexp>\"} finds lines in it, {\"id\":%q,\"offset\":<line>,\"limit\":<lines>} reads a slice.]\n%s",
 		textfmt.Bytes(int64(len(out))), lines, exit, outputDigest(out), failTailLines, id, id, id, tool.EscapeDelimiters(ex))
+}
+
+// printers are the commands that show what is already in a file or the
+// history. Their output is source as often as not, and source is full of
+// the words that mark a failing log: `sed -n 700,810p gram.c` came back as
+// two lines around an "I/O error" string instead of the code asked for.
+var printers = map[string]bool{
+	"cat": true, "head": true, "tail": true, "sed": true, "awk": true, "nl": true, "bat": true, "tac": true,
+	"grep": true, "rg": true, "ugrep": true, "cut": true, "sort": true, "uniq": true, "tr": true, "wc": true,
+	"ls": true, "find": true, "echo": true, "printf": true, "cd": true, "pwd": true, "true": true, "diff": true,
+}
+
+// gitPrinters are the git subcommands that print content.
+var gitPrinters = map[string]bool{"show": true, "diff": true, "log": true, "blame": true, "grep": true, "cat-file": true}
+
+// onlyPrintsFiles reports whether every command on the line is a printer
+// and none of them names a log file, whose failures are the point.
+func onlyPrintsFiles(command string) bool {
+	argvs := shell.Argvs(command)
+	if len(argvs) == 0 {
+		return false
+	}
+	for _, argv := range argvs {
+		if len(argv) == 0 {
+			continue
+		}
+		if argv[0] == "git" {
+			if !slices.ContainsFunc(argv[1:], func(w string) bool { return gitPrinters[w] }) {
+				return false
+			}
+		} else if !printers[argv[0]] {
+			return false
+		}
+		for _, w := range argv[1:] {
+			switch strings.ToLower(path.Ext(w)) {
+			case ".log", ".out", ".err", ".txt":
+				return false
+			}
+		}
+	}
+	return true
 }
