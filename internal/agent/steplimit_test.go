@@ -72,7 +72,7 @@ func TestToolLimitClosingReply(t *testing.T) {
 	f := &fake{responses: append(calls(), text("**Done** read it. **Left** nothing."))}
 	a := run(f, false)
 	last := a.Messages[len(a.Messages)-1]
-	if last.Role != llm.RoleAssistant || !strings.HasPrefix(last.Text(), "**Done** read it.") || !strings.HasSuffix(last.Text(), continueHint) {
+	if last.Role != llm.RoleAssistant || !strings.HasPrefix(last.Text(), "I stopped because this turn reached its tool-call limit") || !strings.Contains(last.Text(), "\n\n**Done** read it.") || !strings.HasSuffix(last.Text(), continueHint) {
 		t.Fatalf("closing = %q", last.Text())
 	}
 	req := f.requests[len(f.requests)-1]

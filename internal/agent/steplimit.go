@@ -93,10 +93,16 @@ func editedFiles(msgs []llm.Message) []string {
 	return out
 }
 
+// stoppedLine opens every closing reply, whoever wrote the rest: a reply
+// that began with "**Done**" read as a finished task.
+func stoppedLine(why string) string {
+	return fmt.Sprintf("I stopped because this turn reached %s before the task was finished.", why)
+}
+
 // deterministicClosing is the closing reply with no model call.
 func deterministicClosing(f limitFacts) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "I stopped because this turn reached %s before the task was finished.\n\n**Done**\n", f.why)
+	b.WriteString(stoppedLine(f.why) + "\n\n**Done**\n")
 	for _, t := range f.todos {
 		if t.Done() {
 			fmt.Fprintf(&b, "- %s\n", t.Text)
@@ -180,7 +186,7 @@ func (a *Agent) closeOnLimit(ctx context.Context, err error, emit func(Event)) {
 	if reply == "" {
 		reply = deterministicClosing(facts)
 	} else {
-		reply += "\n\n" + continueHint
+		reply = stoppedLine(why) + "\n\n" + reply + "\n\n" + continueHint
 	}
 	a.appendClosing(reply, emit)
 }
