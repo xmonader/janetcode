@@ -606,6 +606,9 @@ type Agent struct {
 	// resume, when set, is the turn this one continues: the next turn
 	// opens with no new user message (see ContinueInterrupted).
 	resume *resumeState
+	// dropped is the history's length when the last turn was cancelled
+	// with its prompt unanswered, else 0 (see dropped.go).
+	dropped int
 	// resumeCalls and resumeOf are the continued turn's unanswered calls
 	// and its number, between beginTurn and openTurn's recoverCalls.
 	resumeCalls []session.PendingCall
@@ -687,6 +690,10 @@ func (a *Agent) beginTurn(ctx context.Context, blocks ...llm.Block) {
 	}
 	merged := false
 	if resume == nil {
+		if a.dropped > 0 && a.dropped == a.unansweredPrompt() {
+			blocks = append([]llm.Block{{Type: llm.BlockText, Text: droppedPromptNote, Synthetic: true}}, blocks...)
+		}
+		a.dropped = 0
 		merged = a.appendUserBlocks(blocks...)
 	}
 	a.turnN++
@@ -775,6 +782,7 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 		switch {
 		case errors.Is(err, context.Canceled):
 			reason = "cancelled"
+			a.dropped = a.unansweredPrompt()
 		case errors.Is(err, ErrMaxIterations):
 			reason = "max-iterations"
 		case err != nil:
