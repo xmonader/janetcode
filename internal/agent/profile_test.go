@@ -19,7 +19,7 @@ func TestProfileDisallowedToolsWinOverTheAllowlist(t *testing.T) {
 	parent := &Agent{Tools: tool.NewRegistry(tool.ReadFile{Root: root}, tool.Grep{Root: root}, tool.ListDir{Root: root})}
 	task := &Task{Parent: parent}
 	parent.Tools.Add(task)
-	profile := &agentprofile.Profile{Name: "reader", Disallowed: []string{"grep"}}
+	profile := &agentprofile.Profile{Name: "reader", Disallowed: []string{"grep", "list_dir"}}
 	child, err := task.child([]string{"grep", "read_file"}, profile)
 	if err != nil {
 		t.Fatal(err)

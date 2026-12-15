@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -860,5 +861,38 @@ func TestTaskUnknownPersonaFailsBeforeStarting(t *testing.T) {
 	}
 	if len(f.requests) != 0 || len(task.ChildIDs()) != 0 {
 		t.Fatalf("a subagent started without its persona: %d requests", len(f.requests))
+	}
+}
+
+// A subagent told to read files whose names it was not given has to be
+// able to look them up.
+func TestTaskReadFileComesWithFinders(t *testing.T) {
+	root := t.TempDir()
+	parent := &Agent{Tools: tool.NewRegistry(tool.ReadFile{Root: root}, tool.Grep{Root: root}, tool.ListDir{Root: root}, tool.Glob{Root: root})}
+	task := &Task{Parent: parent}
+	for _, c := range []struct{ only, want string }{
+		{"read_file", "glob,list_dir,read_file"},
+		{"read_file,glob", "glob,read_file"},
+		{"grep", "grep"},
+	} {
+		child, err := task.child(strings.Split(c.only, ","), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, d := range child.Tools.Defs() {
+			names = append(names, d.Name)
+		}
+		slices.Sort(names)
+		if got := strings.Join(names, ","); got != c.want {
+			t.Errorf("tools %s gave the child %s, want %s", c.only, got, c.want)
+		}
+	}
+	child, err := task.child([]string{"read_file"}, &agentprofile.Profile{Name: "narrow", Tools: []string{"read_file"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if defs := child.Tools.Defs(); len(defs) != 1 {
+		t.Errorf("a profile that lists only read_file was widened: %+v", defs)
 	}
 }

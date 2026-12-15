@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -133,6 +134,26 @@ func parentOnlyTool(tl tool.Tool) bool {
 // answer, and which a child's call would deliver in the parent's place.
 type ParentOnly interface{ ParentOnly() bool }
 
+// finders are the tools that find a file by name, for a subagent given
+// read_file without any: told to read "01 to 05", two of them guessed at
+// file names 149 times because a directory was the one thing they could
+// not list.
+func (t *Task) finders(only []string, profile *agentprofile.Profile) []tool.Tool {
+	if profile != nil && len(profile.Tools) > 0 {
+		return nil // the profile's author chose the list
+	}
+	if !slices.Contains(only, "read_file") || slices.Contains(only, "list_dir") || slices.Contains(only, "glob") {
+		return nil
+	}
+	var out []tool.Tool
+	for _, name := range []string{"list_dir", "glob"} {
+		if tl, ok := t.Parent.Tools.Get(name); ok && !tl.Mutating() {
+			out = append(out, tl)
+		}
+	}
+	return out
+}
+
 // child builds the subagent: same provider and model, read-only tools only
 // (or the named subset of them), no approver (a mutating tool would be
 // denied outright).
@@ -156,6 +177,7 @@ func (t *Task) child(only []string, profile *agentprofile.Profile) (*Agent, erro
 			}
 			ro = append(ro, tl)
 		}
+		ro = append(ro, t.finders(only, profile)...)
 	} else {
 		for _, d := range p.Tools.Defs() {
 			tl, ok := p.Tools.Get(d.Name)
