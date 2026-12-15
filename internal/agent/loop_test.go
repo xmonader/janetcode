@@ -455,3 +455,28 @@ func TestLoopDetectorShellEditsAreProgress(t *testing.T) {
 		t.Fatalf("stopped at %d (%q), want %d for no progress", at, reason, maxTurnCalls)
 	}
 }
+
+// A long look around followed by writing is a turn that has started, not
+// one that is stuck: a book turn was stopped at call 100 while writing its
+// seventh file.
+func TestLoopDetectorWritingBurstAtTheBoundaryIsProgress(t *testing.T) {
+	run := func(writes int) (bool, string) {
+		var d loopDetector
+		d.reset()
+		var stop bool
+		for i := 1; i <= maxTurnCalls; i++ {
+			if i > maxTurnCalls-writes {
+				_, stop = d.record("write_file", []byte(fmt.Sprintf(`{"path":"w%d.rs"}`, i)), false, true)
+			} else {
+				_, stop = d.record("bash", []byte(fmt.Sprintf(`{"command":"ls dir%d"}`, i)), false, true)
+			}
+		}
+		return stop, d.reason
+	}
+	if stop, why := run(7); stop {
+		t.Errorf("stopped while writing: %s", why)
+	}
+	if stop, _ := run(burstMinWrites - 1); !stop {
+		t.Error("two writes after a hundred calls of looking around counted as progress")
+	}
+}

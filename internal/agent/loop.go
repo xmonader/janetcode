@@ -46,6 +46,12 @@ const (
 	// one failed) and no more than a third
 	// of them failed.
 	progressMinScore = 10
+	// A window also shows progress when its last burstWindow calls hold
+	// burstMinWrites successful writes: the turn is writing right now. A
+	// book turn spent 93 calls checking its toolchain, wrote 7 files and
+	// was stopped at call 100 in the middle of them.
+	burstWindow    = 10
+	burstMinWrites = 3
 	// sameTextNudgeAt identical assistant messages in a turn say so,
 	// sameTextStopAt end it. Shorter texts are acknowledgements, not an
 	// answer being repeated.
@@ -152,7 +158,13 @@ func (d *loopDetector) turnCapReason() string {
 			failedCheck = s.failed
 		}
 	}
-	if score >= progressMinScore && errs*3 <= len(win) {
+	burst := 0
+	for _, s := range win[max(0, len(win)-burstWindow):] {
+		if s.wrote {
+			burst++
+		}
+	}
+	if (score >= progressMinScore || burst >= burstMinWrites) && errs*3 <= len(win) {
 		return ""
 	}
 	return fmt.Sprintf("the turn made %d tool calls and the last %d showed no progress (%d changes, %d failures)", d.total, len(win), score, errs)
