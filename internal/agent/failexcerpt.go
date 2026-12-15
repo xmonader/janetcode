@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/xmonader/janetcode/internal/shell"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -134,6 +135,9 @@ var printers = map[string]bool{
 // gitPrinters are the git subcommands that print content.
 var gitPrinters = map[string]bool{"show": true, "diff": true, "log": true, "blame": true, "grep": true, "cat-file": true}
 
+// logName matches a file that holds a command's output.
+var logName = regexp.MustCompile(`(?i)\.(log|out|err|txt)(\.\w+)?$|^([\w-]+[-_])?(logs?|outputs?|results?)$`)
+
 // onlyPrintsFiles reports whether every command on the line is a printer
 // and none of them names a log file, whose failures are the point.
 func onlyPrintsFiles(command string) bool {
@@ -152,9 +156,18 @@ func onlyPrintsFiles(command string) bool {
 		} else if !printers[argv[0]] {
 			return false
 		}
-		for _, w := range argv[1:] {
-			switch strings.ToLower(path.Ext(w)) {
-			case ".log", ".out", ".err", ".txt":
+		names := argv[1:]
+		switch argv[0] {
+		case "git":
+			names = names[slices.IndexFunc(names, func(w string) bool { return gitPrinters[w] })+1:]
+		case "grep", "rg", "ugrep":
+			// The first word that is not a flag is the pattern.
+			if i := slices.IndexFunc(names, func(w string) bool { return !strings.HasPrefix(w, "-") }); i >= 0 {
+				names = names[i+1:]
+			}
+		}
+		for _, w := range names {
+			if logName.MatchString(path.Base(w)) || strings.HasPrefix(w, "-exec") || strings.HasPrefix(w, "-ok") {
 				return false
 			}
 		}
