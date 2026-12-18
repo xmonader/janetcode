@@ -37,6 +37,9 @@ const EvCompacted EventKind = "compacted"
 // arrived is thrown away. It must be called from the goroutine running
 // the turn (it reads the system prompt and the tool registry).
 func (a *Agent) MinCompactAt() int {
+	if f := a.CompactPolicyFor(a.Settings().Model).MinFloor; f > 0 {
+		return f
+	}
 	return estimateTokens(a.systemPrompt()) + a.toolTokens() + InlineOutput/4
 }
 

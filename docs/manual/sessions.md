@@ -462,6 +462,21 @@ was an error keeps its first 200 characters in the placeholder, so the model
 still knows what failed and does not repeat the attempt.
 `JANETCODE_OFF=pruneerrors` turns that off.
 
+Compaction can be tuned per model with `compaction_policies`, keyed by
+model-id glob (provider prefix ignored, most specific glob wins). There
+are no built-in entries:
+
+```json
+{"compaction_policies": {"deepseek*flash*": {"threshold": 48000, "min_floor": 6000, "lean_context": true}}}
+```
+
+`threshold` is the token count at which compaction runs for a matching
+model (an explicit `compact_at` still wins), `min_floor` replaces the
+estimate of the smallest threshold the agent honours, and `lean_context`
+(default false) adds one line to the system prompt saying the window is
+small, so the model prefers searching and reading with offset/limit over
+whole-file reads, without doing less work.
+
 The facts in that record are then held to the calls the harness watched,
 the way a turn's verdict holds the final answer. A fact that says the
 tests pass is judged by the last check that ran; one that says

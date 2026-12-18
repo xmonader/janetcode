@@ -100,6 +100,10 @@ type Config struct {
 	// that replay reasoning by default besides the built-in families
 	// (see agent.ReplayModel).
 	ReplayModels []string `json:"replay_models,omitempty"`
+	// CompactionPolicies override compaction for models by id glob
+	// (path.Match, case-insensitive; the most specific glob wins). There
+	// are no built-in entries: a model not matched compacts as before.
+	CompactionPolicies map[string]CompactionPolicy `json:"compaction_policies,omitempty"`
 	// ReasoningReplayChars caps each reasoning block replayed to an
 	// OpenAI-compatible provider at this many characters, keeping the tail.
 	// Zero is unlimited. Cache-safe: the cut is fixed per message.
@@ -1417,4 +1421,19 @@ func (c *Config) EgressPolicy() (*egress.Policy, error) {
 		return nil, err
 	}
 	return p, nil
+}
+
+// CompactionPolicy is one model's compaction settings. Zero fields leave
+// the default alone.
+type CompactionPolicy struct {
+	// Threshold is the token count at which compaction runs for the
+	// model, instead of three quarters of its window.
+	Threshold int `json:"threshold,omitempty"`
+	// MinFloor replaces the smallest threshold the agent honours (system
+	// prompt, tools and one tool result). Lower it only for a model
+	// whose prompt really is smaller than the estimate.
+	MinFloor int `json:"min_floor,omitempty"`
+	// LeanContext adds one line to the system prompt telling the model
+	// its context window is small, so it prefers targeted reads.
+	LeanContext bool `json:"lean_context,omitempty"`
 }

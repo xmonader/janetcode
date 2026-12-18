@@ -160,6 +160,7 @@ var configWhen = map[string][2]string{
 	"lean_tools":                   {"defer the search tools behind tool_search", "on by default; 23% less context on fan-out work"},
 	"patch_models":                 {"extra model-id globs that are offered the apply_patch tool", "for a model trained on the codex patch format that the built-in gpt-*, o3*, o4*, codex* list does not name"},
 	"replay_models":                {"model-id globs that replay reasoning by default, besides Inkling", "for models that re-derive their plan on every call without their reasoning"},
+	"compaction_policies":          {"per-model compaction threshold, floor and a lean-context prompt line, keyed by model-id glob", "a model whose window is small or that degrades well before three quarters of it; no entries by default"},
 	"reasoning_replay":             {"send the model's earlier reasoning back on OpenAI-compatible providers", "the model loses its plan without it; costs 29-63% more input, and providers that require it turn it on themselves"},
 	"spec_review":                  {"send a headless turn that changed files back once to re-read the task", "a model that stops before meeting every requirement; it cost 13-17% of model steps for no passes in A/B runs"},
 	"plan_check":                   {"note names in a plan that the repo neither defines nor uses", "a model that plans around symbols that do not exist; it mostly flags names the plan is about to create"},

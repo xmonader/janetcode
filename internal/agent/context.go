@@ -27,6 +27,9 @@ func (a *Agent) systemPrompt() string {
 		}
 		system += sb.String()
 	}
+	if a.CompactPolicyFor(a.Settings().Model).LeanContext {
+		system += "\n\n" + leanContextLine
+	}
 	return system + a.languageSystem() + a.modeSystem()
 }
 

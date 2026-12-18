@@ -673,3 +673,21 @@ func TestStatusLineIsReadUnderEitherName(t *testing.T) {
 		t.Fatalf("preset status line: err = %v", err)
 	}
 }
+
+func TestCompactionPoliciesLoad(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "config.json")
+	os.WriteFile(p, []byte(`{"compaction_policies":{"deepseek*flash*":{"threshold":48000,"min_floor":6000,"lean_context":true}}}`), 0o644)
+	cfg, err := load(p, env(map[string]string{"ANTHROPIC_API_KEY": "sk"}), Overrides{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cfg.CompactionPolicies["deepseek*flash*"]
+	if got.Threshold != 48000 || got.MinFloor != 6000 || !got.LeanContext {
+		t.Fatalf("policy = %+v", got)
+	}
+	none, err := load(filepath.Join(dir, "missing.json"), env(map[string]string{"ANTHROPIC_API_KEY": "sk"}), Overrides{})
+	if err != nil || len(none.CompactionPolicies) != 0 {
+		t.Fatalf("default must have no policies: %+v %v", none.CompactionPolicies, err)
+	}
+}

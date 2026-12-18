@@ -23,6 +23,10 @@ and measurements behind each round are in `docs/notes/history.md`.
 - A pruned tool result that was an error keeps its first 200 characters in
   the placeholder, so a failed attempt is not repeated.
   `JANETCODE_OFF=pruneerrors` turns it off.
+- `compaction_policies` (config, keyed by model-id glob) overrides the
+  compaction threshold and minimum floor for matching models, and
+  `lean_context` adds one system-prompt line saying the window is small.
+  No policies ship by default.
 
 ### Programmatic tool calling
 - Scripts can discover tool APIs without loading deferred schemas, and use

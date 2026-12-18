@@ -587,6 +587,12 @@ func (b *agentBuilder) stepCore() error {
 	ag.Off = b.off
 	ag.ReasoningReplay = d.cfg.ReasoningReplay
 	ag.ReplayModels = d.cfg.ReplayModels
+	if len(d.cfg.CompactionPolicies) > 0 {
+		ag.CompactPolicies = map[string]agent.CompactPolicy{}
+		for glob, p := range d.cfg.CompactionPolicies {
+			ag.CompactPolicies[glob] = agent.CompactPolicy{Threshold: p.Threshold, MinFloor: p.MinFloor, LeanContext: p.LeanContext}
+		}
+	}
 	ag.ReasoningChars = d.cfg.ReasoningReplayChars
 	ag.ReasoningLast = d.cfg.ReasoningReplayLast
 	ag.ReasoningCeiling = d.cfg.ReasoningCeilingChars

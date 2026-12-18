@@ -355,9 +355,12 @@ type Agent struct {
 	ReasoningReplay bool
 	// ReplayModels are extra model-id globs that replay reasoning by
 	// default (see ReplayModel), from the replay_models setting.
-	ReplayModels   []string
-	ReasoningChars int
-	ReasoningLast  int
+	ReplayModels []string
+	// CompactPolicies are per-model compaction overrides keyed by model-id
+	// glob, from the compaction_policies setting (see CompactPolicyFor).
+	CompactPolicies map[string]CompactPolicy
+	ReasoningChars  int
+	ReasoningLast   int
 	// PlanBudget, when positive, is how many characters of reasoning a
 	// reply may stream before it writes text or calls a tool; past it the
 	// call ends and the model is told to act, up to maxPlanCuts times a
@@ -1456,6 +1459,8 @@ func (a *Agent) CompactThreshold() int {
 		return 0
 	case s.CompactAt > 0:
 		return s.CompactAt
+	case a.CompactPolicyFor(s.Model).Threshold > 0:
+		return a.CompactPolicyFor(s.Model).Threshold
 	case s.EffectiveWindow() > 0:
 		t := s.EffectiveWindow() * 3 / 4
 		if s.WindowOverride == 0 && t > MaxAutoCompactAt {
