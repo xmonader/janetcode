@@ -82,3 +82,25 @@ func TestScrubOffLeavesPlaceholdersAlone(t *testing.T) {
 		t.Fatalf("out=%s err=%v", out, err)
 	}
 }
+
+// A file that already holds the literal "[redacted]" (this repo's own
+// source) stays editable.
+func TestEditFileContainingRedactionLiteral(t *testing.T) {
+	f := &fake{responses: []*llm.Response{
+		toolCall("t1", "edit_file", `{"path":"r.go","old_string":"x = \"[redacted]\"","new_string":"x = \"[redacted]\" // kept"}`),
+		toolCall("t2", "write_file", `{"path":"r.go","content":"y = \"[redacted]\"\n"}`),
+		text("done"),
+	}}
+	a, root := newAgent(t, f, &seesApprover{})
+	a.Root = root
+	a.Tools = tool.NewRegistry(tool.ReadFile{Root: root}, tool.WriteFile{Root: root}, tool.EditFile{Root: root})
+	p := filepath.Join(root, "r.go")
+	os.WriteFile(p, []byte("x = \"[redacted]\"\n"), 0o644)
+	if err := a.Run(context.Background(), "go", nil); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(p)
+	if string(got) != "y = \"[redacted]\"\n" {
+		t.Fatalf("file = %q; last result %q", got, lastSecretToolResult(a))
+	}
+}

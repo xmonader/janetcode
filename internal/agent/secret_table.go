@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -44,6 +46,7 @@ func (a *Agent) restoreSecrets(name string, input json.RawMessage) (json.RawMess
 	if dec.Decode(&value) != nil {
 		return input, nil
 	}
+	paths, olds := collectTargets(value)
 	var unknown []string
 	var walk func(any) any
 	walk = func(v any) any {
@@ -64,6 +67,7 @@ func (a *Agent) restoreSecrets(name string, input json.RawMessage) (json.RawMess
 		return v
 	}
 	value = walk(value)
+	unknown = a.unexcused(name, unknown, paths, olds)
 	if len(unknown) > 0 {
 		return nil, fmt.Errorf("%s refused: the input contains %s, a placeholder for a value that was hidden from you and that this session cannot restore; writing it would put the literal placeholder in the file. Read the file again and leave those lines out of old_string/new_string, or ask the user to make the change", name, strings.Join(unknown, ", "))
 	}
@@ -74,4 +78,74 @@ func (a *Agent) restoreSecrets(name string, input json.RawMessage) (json.RawMess
 		return input, nil
 	}
 	return bytes.TrimSpace(buf.Bytes()), nil
+}
+
+// collectTargets gathers, before restoring, the files an input names and
+// the old_string text it matches against.
+func collectTargets(v any) (paths, olds []string) {
+	var walk func(k string, v any)
+	walk = func(k string, v any) {
+		switch x := v.(type) {
+		case string:
+			switch k {
+			case "path", "file_path", "notebook_path":
+				paths = append(paths, x)
+			case "old_string":
+				olds = append(olds, x)
+			case "input", "patch":
+				for _, l := range strings.Split(x, "\n") {
+					for _, h := range []string{"*** Update File:", "*** Delete File:", "*** Move to:"} {
+						if strings.HasPrefix(strings.TrimSpace(l), h) {
+							paths = append(paths, strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), h)))
+						}
+					}
+				}
+			}
+		case []any:
+			for _, e := range x {
+				walk(k, e)
+			}
+		case map[string]any:
+			for kk, e := range x {
+				walk(kk, e)
+			}
+		}
+	}
+	walk("", v)
+	return
+}
+
+// unexcused drops the placeholders that are legitimate text: ones the
+// target file already contains verbatim (janetcode's own source is full
+// of "[redacted]"), or, for edit_file, ones inside old_string itself.
+func (a *Agent) unexcused(name string, unknown, paths, olds []string) []string {
+	if len(unknown) == 0 {
+		return nil
+	}
+	var disk []string
+	for _, p := range paths {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(a.RootDir(), p)
+		}
+		if b, err := os.ReadFile(p); err == nil {
+			disk = append(disk, string(b))
+		}
+	}
+	if name == "edit_file" {
+		disk = append(disk, olds...)
+	}
+	var left []string
+	for _, m := range unknown {
+		found := false
+		for _, d := range disk {
+			if strings.Contains(d, m) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			left = append(left, m)
+		}
+	}
+	return left
 }

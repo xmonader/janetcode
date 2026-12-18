@@ -11,7 +11,8 @@ and measurements behind each round are in `docs/notes/history.md`.
   When `edit_file`, `write_file`, `apply_patch`, `notebook_edit` or
   `ast_edit` is given a placeholder it wrote, the real value goes back
   into the file instead of the literal text. A placeholder that matches
-  nothing, or the bare `[redacted]`, is refused with a clear error.
+  nothing, or the bare `[redacted]`, is refused with a clear error unless
+  the target file already contains that exact text.
   `JANETCODE_OFF=scrub` changes nothing. Bash heredocs are not covered.
 
 ### Programmatic tool calling
