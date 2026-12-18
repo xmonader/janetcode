@@ -40,6 +40,9 @@ type EditFile struct {
 	NoRepair bool
 	// HaveAst says ast_edit is on offer, so the escalation may name it.
 	HaveAst bool
+	// NoReindent drops the last match rung, which ignores indentation
+	// and re-indents new_string (JANETCODE_OFF=reindent).
+	NoReindent bool
 }
 
 func (EditFile) Name() string { return "edit_file" }
@@ -139,6 +142,10 @@ type oneEdit struct {
 	To         int    `json:"to_line"`
 	FromAnchor string `json:"from_anchor"`
 	ToAnchor   string `json:"to_anchor"`
+
+	// noReindent withdraws the indentation-insensitive rung
+	// (JANETCODE_OFF=reindent).
+	noReindent bool
 }
 
 // byLine reports whether the edit locates itself by position rather than
@@ -265,6 +272,11 @@ func (e oneEdit) apply(content, display string, index, total int) (string, int, 
 			return strings.Replace(content, co, cn, 1), 1, where + noteUnicodeEscape, nil
 		}
 		return strings.ReplaceAll(content, co, cn), strings.Count(content, co), where + noteUnicodeEscape, nil
+	}
+	if !e.noReindent && !e.byLine() {
+		if out, n, note, ok, err := e.applyReindent(content, display, where); ok {
+			return out, n, note, err
+		}
 	}
 	msg := fmt.Sprintf("%sold_string not found in %s", where, display)
 	nm := nearMiss(content, e.Old, display)
@@ -428,6 +440,7 @@ func (t EditFile) plan(ctx context.Context, input json.RawMessage) (*editPlan, e
 	content, total := before, 0
 	var notes []string
 	for i, e := range edits {
+		e.noReindent = t.NoReindent
 		updated, n, note, err := e.apply(content, in.Path, i, len(edits))
 		if err != nil {
 			var miss *editMiss

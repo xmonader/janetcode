@@ -5,6 +5,14 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Re-indenting edit fallback
+- `edit_file`: when no earlier rung matches, whole lines are compared
+  ignoring leading whitespace; a unique match is applied and `new_string`
+  is re-indented by the same delta (the file's tab/space style kept), with
+  a note to check the result. An ambiguous match is refused with the
+  candidate line numbers. `JANETCODE_OFF=reindent` removes it. An A/B on
+  gpt-oss-20b (edit misses) is owed.
+
 ### Secret redaction round trip
 - Redacted tool output now carries a numbered placeholder
   (`[redacted:3]`); the session keeps the real values in memory only.
