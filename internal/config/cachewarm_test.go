@@ -39,3 +39,27 @@ func TestBadCacheWarmingIntervalRefusedAtLoad(t *testing.T) {
 		t.Fatalf("load: %v", err)
 	}
 }
+
+func TestCacheTTL(t *testing.T) {
+	if got, _ := (&Config{CacheWarming: true, CacheTTL: "1h"}).CacheWarmEvery(); got != 0 {
+		t.Errorf("warmer must be skipped under 1h, got %v", got)
+	}
+	c := &Config{CacheTTL: "1h", Provider: "a", Providers: map[string]Provider{"a": {CacheTTL: "5m"}}}
+	if c.EffectiveCacheTTL() != "5m" {
+		t.Errorf("provider must win: %s", c.EffectiveCacheTTL())
+	}
+	if got, _ := (&Config{CacheWarming: true, Provider: "a", Providers: map[string]Provider{"a": {CacheTTL: "5m"}}, CacheTTL: "1h"}).CacheWarmEvery(); got != 4*time.Minute {
+		t.Errorf("provider 5m re-enables warming, got %v", got)
+	}
+	if (&Config{}).EffectiveCacheTTL() != "5m" {
+		t.Error("default")
+	}
+	for _, bad := range []*Config{{CacheTTL: "2h"}, {Providers: map[string]Provider{"a": {CacheTTL: "1d"}}}} {
+		if bad.ValidateCacheTTL() == nil {
+			t.Errorf("%+v accepted", bad)
+		}
+	}
+	if (&Config{CacheTTL: "1h"}).ValidateCacheTTL() != nil {
+		t.Error("1h refused")
+	}
+}

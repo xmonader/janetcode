@@ -203,6 +203,10 @@ type Config struct {
 	CacheWarming         bool   `json:"cache_warming,omitempty"`
 	CacheWarmingInterval string `json:"cache_warming_interval,omitempty"`
 	AskTimeoutUnattended string `json:"ask_timeout_unattended,omitempty"`
+	// CacheTTL is the Anthropic prompt-cache lifetime: "5m" (default) or
+	// "1h" (writes cost 2x base input, reads the same). A provider entry's
+	// own cache_ttl wins. With 1h, cache_warming does not run.
+	CacheTTL string `json:"cache_ttl,omitempty"`
 	// StatusLine is a command whose output the terminal interface shows
 	// under the input; it gets the session as JSON on stdin.
 	StatusLine *statusline.Config `json:"status_line,omitempty"`
@@ -1260,6 +1264,9 @@ func load(path string, getenv func(string) string, ov Overrides) (*Config, error
 	}
 	if _, _, err := cfg.AskWaits(); err != nil {
 		return nil, badf("%s: %v", path, err)
+	}
+	if err := cfg.ValidateCacheTTL(); err != nil {
+		return nil, badf("config %s: %v", path, err)
 	}
 	if _, err := cfg.CacheWarmEvery(); err != nil {
 		return nil, badf("%s: %v", path, err)

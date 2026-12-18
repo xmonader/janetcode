@@ -83,6 +83,7 @@ func buildProvider(cfg *config.Config) (llm.Provider, error) {
 			Limits:       cfg.StreamLimits(),
 
 			SessionAffinityHeader: p.SessionAffinityHeader,
+			CacheTTL:              cfg.EffectiveCacheTTL(),
 		})
 	case config.TypeOpenAI:
 		return openai.New(openai.Config{

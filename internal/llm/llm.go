@@ -229,6 +229,10 @@ type Usage struct {
 	OutputTokens     int `json:"output_tokens"`
 	CacheReadTokens  int `json:"cache_read_tokens"`
 	CacheWriteTokens int `json:"cache_write_tokens"`
+	// CacheWrite1hTokens is the part of CacheWriteTokens written to the
+	// one-hour Anthropic cache, which costs 2x base input rather than the
+	// 1.25x of the five-minute one.
+	CacheWrite1hTokens int `json:"cache_write_1h_tokens,omitempty"`
 	// ReasoningTokens is the part of OutputTokens the model spent
 	// thinking, when the provider says. It is already in OutputTokens and
 	// priced with it.
@@ -250,6 +254,7 @@ func (u *Usage) Add(u2 Usage) {
 	u.OutputTokens += max(u2.OutputTokens, 0)
 	u.CacheReadTokens += max(u2.CacheReadTokens, 0)
 	u.CacheWriteTokens += max(u2.CacheWriteTokens, 0)
+	u.CacheWrite1hTokens += max(min(u2.CacheWrite1hTokens, u2.CacheWriteTokens), 0)
 	u.ReasoningTokens += max(u2.ReasoningTokens, 0)
 	if u2.CostUSD >= 0 && !math.IsNaN(u2.CostUSD) && !math.IsInf(u2.CostUSD, 0) {
 		u.CostUSD += u2.CostUSD
@@ -353,8 +358,14 @@ func (u Usage) Cost(p *Price) (usd float64, ok bool) {
 		return 0, false
 	}
 	m := 1e6
+	w1h := min(max(u.CacheWrite1hTokens, 0), u.CacheWriteTokens)
+	r1h := 0.0
+	if p.CacheWrite > 0 {
+		r1h = 2 * p.Input // one-hour writes: 2x base input
+	}
 	usd = float64(u.InputTokens)/m*p.Input + float64(u.OutputTokens)/m*p.Output +
-		float64(u.CacheReadTokens)/m*p.CacheRead + float64(u.CacheWriteTokens)/m*p.CacheWrite
+		float64(u.CacheReadTokens)/m*p.CacheRead + float64(u.CacheWriteTokens-w1h)/m*p.CacheWrite +
+		float64(w1h)/m*r1h
 	return usd, true
 }
 

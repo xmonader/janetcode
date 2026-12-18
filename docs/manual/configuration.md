@@ -123,6 +123,15 @@ cancelled, and their tokens are billed into the session's usage and cost
 adaptive, with no token budget, so a warm never needs a larger output cap.
 Each warm is a billed cache read, which is why it is opt-in.
 
+`cache_ttl` (`"5m"` default, or `"1h"`; global, or on a provider entry where
+it wins) sets the Anthropic prompt-cache lifetime. `"1h"` puts `ttl: "1h"` on
+every cache breakpoint; the default sends no `ttl` field. A one-hour write
+costs 2x base input (5m: 1.25x), a read is the same 0.1x, and janetcode prices
+the `ephemeral_1h_input_tokens` the API reports at the 2x rate. It is useful
+for interactive sessions with pauses over five minutes; headless runs should
+keep `5m`. With `1h`, `cache_warming` does not run (no warm interval under an
+hour is needed). Any other value fails config load. Not live-verified.
+
 A gateway that pins a session to one backend by a header of its own (so the
 backend's prompt cache can hit) is served by `session_affinity_header` on
 the provider entry, for example `"session_affinity_header": "x-session-affinity"`.

@@ -333,7 +333,7 @@ func TestKeyRotationAndListModels(t *testing.T) {
 func TestSystemPromptIsCachedAboveTheEnvironment(t *testing.T) {
 	const static = "You are janetcode.\n\n"
 	const env = "# Environment\n- Working directory: /tmp/one\n"
-	blocks := systemBlocks(static + env)
+	blocks := systemBlocks(static+env, "")
 	if len(blocks) != 2 {
 		t.Fatalf("got %d blocks, want the prompt split at the heading: %+v", len(blocks), blocks)
 	}
@@ -346,12 +346,12 @@ func TestSystemPromptIsCachedAboveTheEnvironment(t *testing.T) {
 		}
 	}
 	// The static half does not move when the working directory does.
-	other := systemBlocks(static + "# Environment\n- Working directory: /tmp/two\n")
+	other := systemBlocks(static+"# Environment\n- Working directory: /tmp/two\n", "")
 	if other[0].Text != blocks[0].Text {
 		t.Fatal("the cached prefix changed with the working directory")
 	}
 	// A prompt with no environment section is still one cached block.
-	if one := systemBlocks("no heading here"); len(one) != 1 || one[0].CacheControl.Type == "" {
+	if one := systemBlocks("no heading here", ""); len(one) != 1 || one[0].CacheControl.Type == "" {
 		t.Fatalf("unsectioned prompt = %+v", one)
 	}
 }
@@ -479,5 +479,30 @@ func TestWarmCacheKeepsPrefixAndCapsOutput(t *testing.T) {
 		if string(a) != string(b) {
 			t.Errorf("%s differs: %s vs %s", k, a, b)
 		}
+	}
+}
+
+func TestCacheTTLOnEveryBreakpoint(t *testing.T) {
+	req := llm.Request{Model: "m", MaxTokens: 10, System: "static\n# Environment\ncwd",
+		Messages: []llm.Message{{Role: llm.RoleUser, Blocks: []llm.Block{{Type: llm.BlockText, Text: "hi"}}}}}
+	body := func(ttl string) string {
+		p, err := buildParams(req, Config{APIKey: "k", CacheTTL: ttl})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(p)
+		return string(b)
+	}
+	one := body("1h")
+	if n, c := strings.Count(one, `"cache_control"`), strings.Count(one, `"ttl":"1h"`); n != 3 || c != n {
+		t.Fatalf("want 3 breakpoints all with ttl 1h, got %d/%d: %s", c, n, one)
+	}
+	for _, ttl := range []string{"", "5m"} {
+		if b := body(ttl); strings.Contains(b, `"ttl"`) || !strings.Contains(b, `"cache_control":{"type":"ephemeral"}`) {
+			t.Fatalf("ttl %q must send no ttl field: %s", ttl, b)
+		}
+	}
+	if body("") != body("5m") {
+		t.Fatal("default and 5m differ")
 	}
 }

@@ -52,6 +52,13 @@ and measurements behind each round are in `docs/notes/history.md`.
   first; the tool loop in progress is dropped only if that is refused too.
   `JANETCODE_OFF=sigrecover` disables it.
 
+### One-hour prompt cache
+- `cache_ttl` (`5m` default, or `1h`; global or per provider) opts into the
+  one-hour Anthropic prompt cache: `ttl: "1h"` on every breakpoint, 1h writes
+  priced at 2x base input, and `cache_warming` skipped. Useful for interactive
+  sessions with pauses over 5 minutes; headless runs should keep `5m`. Not
+  live-verified.
+
 ### Anthropic cache warming
 - `cache_warming` (off by default) and `cache_warming_interval` (default
   4m) keep the Anthropic prompt cache alive while a tool call outlasts it:

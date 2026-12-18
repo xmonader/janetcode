@@ -55,6 +55,10 @@ type Config struct {
 	// session id on every call, for a gateway that pins a session to one
 	// backend so its prompt cache can hit. Empty sends none.
 	SessionAffinityHeader string
+	// CacheTTL is the prompt-cache lifetime: "" or "5m" (the API default,
+	// nothing extra on the wire) or "1h" (ttl on every breakpoint; writes
+	// cost 2x base input instead of 1.25x).
+	CacheTTL string
 }
 
 // Provider is the Anthropic Messages API backend.
@@ -219,13 +223,13 @@ func buildParams(req llm.Request, cfg Config) (sdk.MessageNewParams, error) {
 		MaxTokens: int64(req.MaxTokens),
 		// Auto-place a cache breakpoint on the last cacheable block so the
 		// growing conversation prefix is reused turn to turn.
-		CacheControl: sdk.NewCacheControlEphemeralParam(),
+		CacheControl: cacheControl(cfg.CacheTTL),
 	}
 	if params.MaxTokens <= 0 {
 		params.MaxTokens = 32768
 	}
 	if req.System != "" {
-		params.System = systemBlocks(req.System)
+		params.System = systemBlocks(req.System, cfg.CacheTTL)
 	}
 	if cfg.Thinking {
 		// Omitted still returns the signature that keeps later turns
@@ -310,14 +314,27 @@ const envSection = "# Environment\n"
 // that rewrites the environment, a subagent that appends its brief, an
 // eval task in another working directory. Both blocks are marked, so a
 // session that never moves still reads the whole prompt from cache.
-func systemBlocks(system string) []sdk.TextBlockParam {
+func systemBlocks(system, ttl string) []sdk.TextBlockParam {
+	cc := cacheControl(ttl)
 	if i := strings.Index(system, envSection); i > 0 {
 		return []sdk.TextBlockParam{
-			{Text: system[:i], CacheControl: sdk.NewCacheControlEphemeralParam()},
-			{Text: system[i:], CacheControl: sdk.NewCacheControlEphemeralParam()},
+			{Text: system[:i], CacheControl: cc},
+			{Text: system[i:], CacheControl: cc},
 		}
 	}
-	return []sdk.TextBlockParam{{Text: system, CacheControl: sdk.NewCacheControlEphemeralParam()}}
+	return []sdk.TextBlockParam{{Text: system, CacheControl: cc}}
+}
+
+// cacheControl is the breakpoint marker for a TTL. The default sets no ttl
+// field, so the request is byte-identical to one that never knew the option.
+// Every breakpoint carries the same TTL, which also satisfies the API rule
+// that longer-lived breakpoints come before shorter ones.
+func cacheControl(ttl string) sdk.CacheControlEphemeralParam {
+	cc := sdk.NewCacheControlEphemeralParam()
+	if ttl == "1h" {
+		cc.TTL = sdk.CacheControlEphemeralTTLTTL1h
+	}
+	return cc
 }
 
 func toolParam(t llm.ToolDef) (sdk.ToolParam, error) {
@@ -718,10 +735,11 @@ func toResponse(msg sdk.Message) (*llm.Response, error) {
 		Message:    out,
 		StopReason: stop,
 		Usage: llm.Usage{
-			InputTokens:      int(msg.Usage.InputTokens),
-			OutputTokens:     int(msg.Usage.OutputTokens),
-			CacheReadTokens:  int(msg.Usage.CacheReadInputTokens),
-			CacheWriteTokens: int(msg.Usage.CacheCreationInputTokens),
+			InputTokens:        int(msg.Usage.InputTokens),
+			OutputTokens:       int(msg.Usage.OutputTokens),
+			CacheReadTokens:    int(msg.Usage.CacheReadInputTokens),
+			CacheWriteTokens:   int(msg.Usage.CacheCreationInputTokens),
+			CacheWrite1hTokens: int(msg.Usage.CacheCreation.Ephemeral1hInputTokens),
 		},
 	}, nil
 }

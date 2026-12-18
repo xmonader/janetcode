@@ -68,6 +68,9 @@ type Provider struct {
 	// for a fork and for a subagent), for a gateway that pins a session
 	// to one backend so the prompt cache can hit. Empty sends none.
 	SessionAffinityHeader string `json:"session_affinity_header,omitempty"`
+	// CacheTTL overrides the global cache_ttl for this provider: "5m" or
+	// "1h". Anthropic-type providers only.
+	CacheTTL string `json:"cache_ttl,omitempty"`
 
 	// envKeys is set when the keys came from the environment, so Update
 	// does not copy them into the config file.
