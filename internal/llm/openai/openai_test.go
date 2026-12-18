@@ -1458,3 +1458,22 @@ func TestThinkingOnlyReplyIsNotEmpty(t *testing.T) {
 		t.Fatalf("assistant content = %#v, want %q", got, emptyAssistant)
 	}
 }
+
+func TestSessionAffinityHeaderSentOnEveryRequest(t *testing.T) {
+	var seen []string
+	p := newTestProviderWith(t, Config{MaxRetries: 1, SessionAffinityHeader: "x-session-affinity"}, func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Header.Get("X-Session-Affinity"))
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, sse(`{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`))
+	})
+	req := llm.Request{Model: "m", Messages: []llm.Message{llm.TextMessage(llm.RoleUser, "hi")}}
+	ctx := llm.WithSessionID(context.Background(), "sess-1")
+	for range 2 {
+		if _, err := p.Stream(ctx, req, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(seen) != 2 || seen[0] != "sess-1" || seen[1] != "sess-1" {
+		t.Fatalf("header values = %q", seen)
+	}
+}

@@ -51,6 +51,10 @@ type Config struct {
 	MaxRetries int
 	// HTTPClient overrides the default client (tests).
 	HTTPClient *http.Client
+	// SessionAffinityHeader names a request header that carries the
+	// session id on every call, for a gateway that pins a session to one
+	// backend so its prompt cache can hit. Empty sends none.
+	SessionAffinityHeader string
 }
 
 // Provider is the Anthropic Messages API backend.
@@ -114,11 +118,7 @@ func New(cfg Config) (*Provider, error) {
 		if cfg.BaseURL != "" {
 			opts = append(opts, option.WithBaseURL(cfg.BaseURL))
 		}
-		if cfg.HTTPClient != nil {
-			opts = append(opts, option.WithHTTPClient(newRedirectSafeClient(cfg.HTTPClient)))
-		} else {
-			opts = append(opts, option.WithHTTPClient(newRedirectSafeClient(nil)))
-		}
+		opts = append(opts, option.WithHTTPClient(newRedirectSafeClient(llm.WithSessionAffinity(cfg.HTTPClient, cfg.SessionAffinityHeader))))
 		p.clients = append(p.clients, sdk.NewClient(opts...))
 	}
 	p.client = p.clients[0]

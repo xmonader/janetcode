@@ -46,8 +46,11 @@ type Config struct {
 	Thoughts bool
 	// HTTPClient overrides the default client (tests).
 	HTTPClient *http.Client
-	MaxRetries int
-	Limits     llm.StreamLimits
+	// SessionAffinityHeader names a request header carrying the session
+	// id (see llm.WithSessionAffinity). Empty sends none.
+	SessionAffinityHeader string
+	MaxRetries            int
+	Limits                llm.StreamLimits
 }
 
 // Provider is a Gemini backend.
@@ -70,7 +73,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Name == "" {
 		cfg.Name = "gemini"
 	}
-	w := &wire{base: cfg.BaseURL, http: httpstream.HTTPClient(cfg.HTTPClient), thoughts: cfg.Thoughts, sentinel: true}
+	w := &wire{base: cfg.BaseURL, http: llm.WithSessionAffinity(httpstream.HTTPClient(cfg.HTTPClient), cfg.SessionAffinityHeader), thoughts: cfg.Thoughts, sentinel: true}
 	return &Provider{cfg: cfg, wire: w, c: httpstream.New(w, ring, cfg.MaxRetries, cfg.Limits)}, nil
 }
 

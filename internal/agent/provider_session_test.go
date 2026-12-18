@@ -63,3 +63,28 @@ func TestGatewayConversationIDSurvivesResumeAndCoversSideCalls(t *testing.T) {
 		}
 	}
 }
+
+// A fork is a new conversation: it must not share the parent's affinity id,
+// or a gateway would pin two diverging histories to one backend.
+func TestGatewayConversationIDDiffersForFork(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	s, err := session.New(dir, root, "test", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fork, err := session.Fork(dir, s, "fork")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &sessionProvider{}
+	for _, l := range []*session.Session{s, fork} {
+		a := &Agent{Provider: p, Model: "m"}
+		a.SetLog(l)
+		if err := a.Run(context.Background(), "hi", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(p.ids) != 2 || p.ids[0] != s.Meta.ID || p.ids[1] != fork.Meta.ID || p.ids[0] == p.ids[1] {
+		t.Fatalf("IDs=%v", p.ids)
+	}
+}

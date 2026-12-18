@@ -51,6 +51,10 @@ type Config struct {
 	// different shard each turn and be billed as fresh. Empty means the
 	// field is not sent; a server that rejects it is not asked twice.
 	CacheKey string
+	// SessionAffinityHeader names a request header that carries the
+	// session id on every call (see llm.WithSessionAffinity). Empty sends
+	// none.
+	SessionAffinityHeader string
 }
 
 // Provider is an OpenAI-compatible chat backend.
@@ -127,7 +131,7 @@ func New(cfg Config) (*Provider, error) {
 	// and both send the key. Without a policy Go forwards Authorization
 	// to any subdomain of the endpoint's host, never checks the scheme,
 	// and copies extraHeaders anywhere at all.
-	hc = llm.SafeRedirectClient(hc)
+	hc = llm.SafeRedirectClient(llm.WithSessionAffinity(hc, cfg.SessionAffinityHeader))
 	return &Provider{cfg: cfg, ring: ring, http: hc, pace: &llm.Pacer{}, dialect: &dialect{}}, nil
 }
 

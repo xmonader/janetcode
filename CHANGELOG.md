@@ -36,6 +36,13 @@ and measurements behind each round are in `docs/notes/history.md`.
   for every known tool call in one response (meant for deepseek-v4*-flash).
   Same A/B owed.
 
+### Session affinity header
+- A provider entry can set `session_affinity_header` (for example
+  `x-session-affinity`) to send the session id in that header on every
+  request, so a gateway can route a session to one backend and its prompt
+  cache can hit. The id is stable across resume and differs for forks and
+  subagents. Off by default.
+
 ### Programmatic tool calling
 - Scripts can discover tool APIs without loading deferred schemas, and use
   `call_result` for structured file lines, search matches, and MCP data.

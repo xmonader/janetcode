@@ -110,6 +110,16 @@ export ANTHROPIC_BASE_URL=https://api.ai02.ourhero.ai   # no /v1: the SDK adds i
 janetcode --provider anthropic --model deepseek/deepseek-v4.1-flash
 ```
 
+A gateway that pins a session to one backend by a header of its own (so the
+backend's prompt cache can hit) is served by `session_affinity_header` on
+the provider entry, for example `"session_affinity_header": "x-session-affinity"`.
+Every request of the session then carries that header with the session id.
+The id is the saved session's id: it is the same after a resume, differs for
+a fork, and a subagent (which has a session of its own) gets its own id, so
+parent and subagents may land on different backends. Unset, which is the
+default, sends no header. The name must be a valid HTTP header name or the
+config fails to load. Works on every provider type.
+
 Environment: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `OPENAI_API_KEY`,
 `OPENAI_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_BASE_URL`,
 `ZAI_CODING_PLAN_API_KEY`, `ZAI_API_KEY`, `ZAI_CODING_PLAN` (a key may be a

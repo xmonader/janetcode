@@ -63,6 +63,11 @@ type Provider struct {
 	// KeyEnv names the environment variable the keys are read from at
 	// load, so the secret stays out of the config file.
 	KeyEnv string `json:"key_env,omitempty"`
+	// SessionAffinityHeader names one extra request header that carries a
+	// stable per-session id on every call (it survives a resume, differs
+	// for a fork and for a subagent), for a gateway that pins a session
+	// to one backend so the prompt cache can hit. Empty sends none.
+	SessionAffinityHeader string `json:"session_affinity_header,omitempty"`
 
 	// envKeys is set when the keys came from the environment, so Update
 	// does not copy them into the config file.

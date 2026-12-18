@@ -39,8 +39,11 @@ type Config struct {
 	// Thoughts asks for reasoning summaries, streamed as thinking.
 	Thoughts   bool
 	HTTPClient *http.Client
-	MaxRetries int
-	Limits     llm.StreamLimits
+	// SessionAffinityHeader names a request header carrying the session
+	// id (see llm.WithSessionAffinity). Empty sends none.
+	SessionAffinityHeader string
+	MaxRetries            int
+	Limits                llm.StreamLimits
 }
 
 // Provider is a Responses API backend.
@@ -65,7 +68,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Name == "" {
 		cfg.Name = "openai-responses"
 	}
-	w := &wire{url: cfg.BaseURL + "/responses", http: httpstream.HTTPClient(cfg.HTTPClient), thoughts: cfg.Thoughts}
+	w := &wire{url: cfg.BaseURL + "/responses", http: llm.WithSessionAffinity(httpstream.HTTPClient(cfg.HTTPClient), cfg.SessionAffinityHeader), thoughts: cfg.Thoughts}
 	models, err := openai.New(openai.Config{BaseURL: cfg.BaseURL, APIKeys: cfg.APIKeys, Name: cfg.Name, HTTPClient: cfg.HTTPClient})
 	if err != nil {
 		return nil, err

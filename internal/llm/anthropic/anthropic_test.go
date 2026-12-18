@@ -404,3 +404,28 @@ func TestToolCallsUnderEndTurnStopForTools(t *testing.T) {
 		t.Fatalf("stop = %v, want tool use", resp.StopReason)
 	}
 }
+
+func TestSessionAffinityHeaderSent(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("X-Session-Affinity"))
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, event("message_start", `{"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"x","content":[],"stop_reason":null,"usage":{"input_tokens":1,"output_tokens":1}}}`))
+		io.WriteString(w, event("message_delta", `{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`))
+		io.WriteString(w, event("message_stop", `{"type":"message_stop"}`))
+	}))
+	t.Cleanup(srv.Close)
+	p, err := New(Config{APIKey: "k", BaseURL: srv.URL, SessionAffinityHeader: "x-session-affinity"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := llm.Request{Model: "m", MaxTokens: 10, Messages: []llm.Message{llm.TextMessage(llm.RoleUser, "hi")}}
+	for _, id := range []string{"s1", "s1", "s2"} {
+		if _, err := p.Stream(llm.WithSessionID(context.Background(), id), req, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(got) != 3 || got[0] != "s1" || got[1] != "s1" || got[2] != "s2" {
+		t.Fatalf("header values = %q", got)
+	}
+}

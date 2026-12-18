@@ -969,6 +969,7 @@ func mergeProviders(cfg *Config, getenv func(string) string) {
 				e.BaseURL = pre.BaseURL
 			}
 		}
+		e.SessionAffinityHeader = strings.TrimSpace(e.SessionAffinityHeader)
 		e.Type = strings.ToLower(strings.TrimSpace(e.Type))
 		if e.KeyEnv != "" {
 			if k := strings.TrimSpace(getenv(e.KeyEnv)); k != "" {
@@ -1021,6 +1022,9 @@ func load(path string, getenv func(string) string, ov Overrides) (*Config, error
 	}
 	mergeProviders(cfg, getenv)
 	for _, n := range cfg.ProviderNames() {
+		if h := cfg.Providers[n].SessionAffinityHeader; h != "" && !llm.ValidHeaderName(h) {
+			return nil, badf("config %s: providers.%s.session_affinity_header: %q is not a valid HTTP header name", path, n, h)
+		}
 		switch strings.ToLower(strings.TrimSpace(cfg.Providers[n].Auth)) {
 		case "", "api_key", "bearer":
 		default:

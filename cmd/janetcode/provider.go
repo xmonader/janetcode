@@ -81,6 +81,8 @@ func buildProvider(cfg *config.Config) (llm.Provider, error) {
 			HideThinking: !cfg.ThinkingShown(),
 			Effort:       cfg.Effort,
 			Limits:       cfg.StreamLimits(),
+
+			SessionAffinityHeader: p.SessionAffinityHeader,
 		})
 	case config.TypeOpenAI:
 		return openai.New(openai.Config{
@@ -88,6 +90,8 @@ func buildProvider(cfg *config.Config) (llm.Provider, error) {
 			BaseURL: p.BaseURL,
 			Name:    cfg.Provider,
 			Limits:  cfg.StreamLimits(),
+
+			SessionAffinityHeader: p.SessionAffinityHeader,
 		})
 	case config.TypeGemini:
 		return gemini.New(gemini.Config{
@@ -96,6 +100,8 @@ func buildProvider(cfg *config.Config) (llm.Provider, error) {
 			Name:     cfg.Provider,
 			Thoughts: cfg.ThinkingShown(),
 			Limits:   cfg.StreamLimits(),
+
+			SessionAffinityHeader: p.SessionAffinityHeader,
 		})
 	case config.TypeResponses:
 		return responses.New(responses.Config{
@@ -104,6 +110,8 @@ func buildProvider(cfg *config.Config) (llm.Provider, error) {
 			Name:     cfg.Provider,
 			Thoughts: cfg.ThinkingShown(),
 			Limits:   cfg.StreamLimits(),
+
+			SessionAffinityHeader: p.SessionAffinityHeader,
 		})
 	}
 	return nil, fmt.Errorf("%w: provider %q has unknown type %q", config.ErrBadConfig, cfg.Provider, p.Type)
