@@ -22,6 +22,10 @@ and measurements behind each round are in `docs/notes/history.md`.
   nothing, or the bare `[redacted]`, is refused with a clear error unless
   the target file already contains that exact text.
   `JANETCODE_OFF=scrub` changes nothing. Bash heredocs are not covered.
+- Tool calls made from `script`/`run_code` use the same session table:
+  their output carries numbered placeholders (including `list_tools` and
+  `describe_tool`), and file-writing calls restore or refuse them the
+  same way as direct calls.
 
 ### Compaction
 - Compaction puts back the files the model had read in full and not

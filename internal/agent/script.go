@@ -547,7 +547,7 @@ func (r *rpc) handle(ctx context.Context, conn net.Conn) {
 		case "list", "describe":
 			reply = r.discover(req.Operation, req.Query)
 			if !r.parent.Off["scrub"] {
-				reply.Data, _ = redactToolData(reply.Data)
+				reply.Data, _ = redactToolDataWith(reply.Data, r.parent.vault.get().Redact)
 			}
 		default:
 			reply = scriptReply{Error: "unknown script RPC operation", Kind: "unknown"}
