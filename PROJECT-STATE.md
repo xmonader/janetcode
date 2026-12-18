@@ -42,6 +42,16 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   saved), subagent partials, scrollbar/double-click.
 
 ## Next
+- crush/freebuff round (2026-12-18, CHANGELOG Unreleased): numbered secret
+  placeholders written back by file tools (incl. script calls); switches
+  `workingset`, `pruneerrors`, `sigrecover`, `reindent` (edit_file +
+  apply_patch) on; config `compaction_policies`, `turn_note_models`,
+  `batch_note_models`, `session_affinity_header`, `cache_warming`,
+  `cache_ttl` off by default; admit section no longer moves the cached
+  prefix. Owed: effbench A/B of the four switches and two notes
+  (deepseek-flash + Kimi, 3 seeds), affinity header against ai02 cache
+  misses, reindent on gpt-oss-20b, Anthropic live check of warmer /
+  sigrecover / 1h TTL. Run outputs are not on this machine.
 - FreeHand round (2026-12-05, docs/benchmarks/freehand/REPORT.md):
   `context_meter` and `context_edit` landed, both off by default. On
   deepseek-v4-flash, context_edit was never called (0/33 runs); the meter
