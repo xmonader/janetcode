@@ -70,7 +70,7 @@ func RecoverToolCalls(text string) (calls []RecoveredCall, remaining string, ok 
 	}
 	fnCalls := functionCalls(text, fences)
 	for _, f := range fnCalls {
-		spans = append(spans, span{f.start, f.end, f.call})
+		spans = append(spans, span(f))
 	}
 	for _, m := range toolCallRe.FindAllStringSubmatchIndex(text, -1) {
 		if fences.covers(m[0]) {
