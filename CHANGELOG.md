@@ -32,6 +32,9 @@ and measurements behind each round are in `docs/notes/history.md`.
 - `turn_note_models` (globs): adds a note to each user message that a reply
   without a tool call ends the turn. Effbench A/B still owed on
   deepseek-flash and one other model before it can become a default.
+- `batch_note_models` (globs): adds one static system-prompt line asking
+  for every known tool call in one response (meant for deepseek-v4*-flash).
+  Same A/B owed.
 
 ### Programmatic tool calling
 - Scripts can discover tool APIs without loading deferred schemas, and use

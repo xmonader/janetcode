@@ -594,6 +594,7 @@ func (b *agentBuilder) stepCore() error {
 		}
 	}
 	ag.TurnNoteModels = d.cfg.TurnNoteModels
+	ag.BatchNoteModels = d.cfg.BatchNoteModels
 	ag.ReasoningChars = d.cfg.ReasoningReplayChars
 	ag.ReasoningLast = d.cfg.ReasoningReplayLast
 	ag.ReasoningCeiling = d.cfg.ReasoningCeilingChars

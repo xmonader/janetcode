@@ -18,7 +18,7 @@ const maxPinFile = 16 * 1024
 // systemPrompt is the full system text sent with a request: the base
 // prompt, the dynamic extra (memory and skill indexes), pins and modes.
 func (a *Agent) systemPrompt() string {
-	system := a.SystemPrompt() + a.extra()
+	system := a.SystemPrompt() + a.batchNote() + a.extra()
 	if pins := a.PinsSnapshot(); len(pins) > 0 {
 		var sb strings.Builder
 		sb.WriteString("\n\n# Pinned by the user\nThese notes stay in context for the whole session, including after compaction.\n")

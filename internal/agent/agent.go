@@ -359,11 +359,13 @@ type Agent struct {
 	// CompactPolicies are per-model compaction overrides keyed by model-id
 	// glob, from the compaction_policies setting (see CompactPolicyFor).
 	CompactPolicies map[string]CompactPolicy
-	// TurnNoteModels are model-id globs that get the turn-ending note in
-	// each user turn (turn_note_models). Empty: none.
-	TurnNoteModels []string
-	ReasoningChars int
-	ReasoningLast  int
+	// TurnNoteModels and BatchNoteModels are model-id globs that get the
+	// turn-ending note in each user turn / the batching line in the system
+	// prompt (turn_note_models, batch_note_models). Empty: neither.
+	TurnNoteModels  []string
+	BatchNoteModels []string
+	ReasoningChars  int
+	ReasoningLast   int
 	// PlanBudget, when positive, is how many characters of reasoning a
 	// reply may stream before it writes text or calls a tool; past it the
 	// call ends and the model is told to act, up to maxPlanCuts times a

@@ -1923,6 +1923,10 @@ Each takes model-id globs (case-insensitive, provider prefix ignored), like
   that a reply with no tool call ends the turn, so the model should not send
   a progress line as its reply while work remains. It goes in the user
   message, never the system prompt, and earlier messages are not touched.
+- `batch_note_models`: adds one static line to the system prompt asking the
+  model to send every tool call it already knows it needs in one response.
+  The line is the same on every call, so the prompt cache holds. Meant for
+  deepseek-v4*-flash.
 
 ### Bounding replayed reasoning
 

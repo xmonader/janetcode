@@ -108,6 +108,9 @@ type Config struct {
 	// message saying a reply without a tool call ends the turn. Off by
 	// default; the effect is model-dependent and needs an A/B.
 	TurnNoteModels []string `json:"turn_note_models,omitempty"`
+	// BatchNoteModels are model-id globs that get one system-prompt line
+	// asking for every known tool call in one response. Off by default.
+	BatchNoteModels []string `json:"batch_note_models,omitempty"`
 	// ReasoningReplayChars caps each reasoning block replayed to an
 	// OpenAI-compatible provider at this many characters, keeping the tail.
 	// Zero is unlimited. Cache-safe: the cut is fixed per message.
