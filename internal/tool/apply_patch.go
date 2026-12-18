@@ -36,6 +36,8 @@ type ApplyPatch struct {
 	WS    *Workspace
 	Seen  *Seen
 	Cache *IOCache
+	// NoReindent drops the indentation-ignoring rung (JANETCODE_OFF=reindent).
+	NoReindent bool
 }
 
 func (ApplyPatch) Name() string { return "apply_patch" }
@@ -348,7 +350,7 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 			if f.existed {
 				pl.seen = append(pl.seen, f.path)
 			}
-			after, notes, err := applyHunks(f.after, op.hunks, f.display)
+			after, notes, err := applyHunks(f.after, op.hunks, f.display, t.NoReindent)
 			if err != nil {
 				return nil, err
 			}
@@ -380,7 +382,7 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 
 // applyHunks applies the hunks to LF text in order, each searching forward
 // from where the previous one ended.
-func applyHunks(content string, hunks []patchHunk, display string) (string, []string, error) {
+func applyHunks(content string, hunks []patchHunk, display string, noReindent bool) (string, []string, error) {
 	noNL := content != "" && !strings.HasSuffix(content, "\n")
 	if noNL {
 		content += "\n"
@@ -420,6 +422,28 @@ func applyHunks(content string, hunks []patchHunk, display string) (string, []st
 			continue
 		}
 		spans, rung := locate(content[cursor:], oldText, h.eof)
+		var shifted []string // the hunk's added lines, re-indented, when only indentation differed
+		if len(spans) == 0 && !noReindent {
+			if ms := matchIndent(content[cursor:], oldText); len(ms) > 1 && !h.eof {
+				var ls []string
+				for _, m := range ms {
+					ls = append(ls, fmt.Sprint(m.first+1+strings.Count(content[:cursor], "\n")))
+				}
+				return "", nil, fmt.Errorf("hunk %d in %s is ambiguous: its old block matches %d places once indentation is ignored (starting at lines %s). Add more unique context lines (or an @@ line) around it", n, display, len(ms), strings.Join(ls, ", "))
+			} else if len(ms) > 0 {
+				m := ms[len(ms)-1]
+				spans, rung = [][2]int{m.span}, "ignoring leading whitespace; indentation adjusted, check the result"
+				var added []string
+				for _, l := range h.lines {
+					if l.op == '+' {
+						added = append(added, l.text)
+					}
+				}
+				if len(added) > 0 {
+					shifted = strings.Split(reindent(oldText, strings.Join(added, "\n"), m.lines), "\n")
+				}
+			}
+		}
 		if len(spans) == 0 {
 			return "", nil, hunkMiss(n, display, content, oldLines, "")
 		}
@@ -433,7 +457,7 @@ func applyHunks(content string, hunks []patchHunk, display string) (string, []st
 		// Context lines keep the file's own text; only - and + change it.
 		orig := strings.Split(strings.TrimSuffix(content[sp[0]:sp[1]], "\n"), "\n")
 		var b strings.Builder
-		k := 0
+		k, a := 0, 0
 		for _, l := range h.lines {
 			switch l.op {
 			case ' ':
@@ -442,7 +466,12 @@ func applyHunks(content string, hunks []patchHunk, display string) (string, []st
 			case '-':
 				k++
 			case '+':
-				b.WriteString(l.text + "\n")
+				if shifted != nil {
+					b.WriteString(shifted[a] + "\n")
+					a++
+				} else {
+					b.WriteString(l.text + "\n")
+				}
 			}
 		}
 		content = content[:sp[0]] + b.String() + content[sp[1]:]

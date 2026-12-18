@@ -137,10 +137,10 @@ func TestApplyPatchFuzzyRungKeepsFileContext(t *testing.T) {
 	}
 }
 
-func TestApplyPatchLeadingWhitespaceNeverRelaxed(t *testing.T) {
+func TestApplyPatchLeadingWhitespaceNotRelaxedWhenReindentOff(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "f.py", "if x:\n    y = 1\n")
-	_, err := runPatch(t, root, "*** Begin Patch\n*** Update File: f.py\n@@\n-  y = 1\n+  y = 2\n*** End Patch")
+	_, err := ApplyPatch{Root: root, Seen: &Seen{}, NoReindent: true}.Run(context.Background(), patchIn("*** Begin Patch\n*** Update File: f.py\n@@\n-  y = 1\n+  y = 2\n*** End Patch"))
 	if err == nil || !strings.Contains(err.Error(), "hunk 1 in f.py did not match") {
 		t.Fatalf("%v", err)
 	}

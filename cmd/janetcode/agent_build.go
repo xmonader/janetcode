@@ -814,7 +814,7 @@ func (b *agentBuilder) stepSearchTools() error {
 	if offerApplyPatch(b.off, d.cfg.Model, d.cfg.PatchModels) {
 		// Offered directly, and only to models trained on the patch
 		// envelope: any other model's request never carries its schema.
-		ag.Tools.Add(tool.ApplyPatch{Root: d.cwd, WS: b.ws, Seen: b.seen, Cache: b.files})
+		ag.Tools.Add(tool.ApplyPatch{Root: d.cwd, WS: b.ws, Seen: b.seen, Cache: b.files, NoReindent: b.off["reindent"]})
 	}
 	ag.Tools.AddDeferred(tool.Monitor{Jobs: d.jobs, Root: d.cwd, WS: b.ws, OnMatch: ag.Steer})
 	if d.cfg.AdvisorModel != "" {

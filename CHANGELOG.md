@@ -12,6 +12,9 @@ and measurements behind each round are in `docs/notes/history.md`.
   a note to check the result. An ambiguous match is refused with the
   candidate line numbers. `JANETCODE_OFF=reindent` removes it. An A/B on
   gpt-oss-20b (edit misses) is owed.
+- `apply_patch`: a hunk whose context and removed lines match only after
+  ignoring leading whitespace is applied with its added lines re-indented
+  the same way; ambiguous matches are refused with the candidate lines.
 
 ### Secret redaction round trip
 - Redacted tool output now carries a numbered placeholder
