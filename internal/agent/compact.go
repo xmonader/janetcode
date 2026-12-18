@@ -440,7 +440,8 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 			headID = id
 		}
 	}
-	note := "[Context was compacted. Handoff note from the earlier part of this conversation:]\n\n" + summary + touchedNote(head) + "\n\n" + faultDiscipline
+	set, setPaths := a.workingSetNote(head, tail)
+	note := "[Context was compacted. Handoff note from the earlier part of this conversation:]\n\n" + summary + touchedNoteSkipping(head, setPaths) + "\n\n" + faultDiscipline
 	if typed {
 		w := &a.working
 		w.Latest = a.integ.userText
@@ -462,6 +463,10 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 		}
 		note = w.Render()
 	}
+	// After the summary and before the per-compaction extras: the note is
+	// the single leading message, so the layout of what follows it (the
+	// verbatim tail) is unchanged.
+	note += set
 	if req := a.compactRequestNote(tail, pending); req != "" {
 		note += "\n\n" + req
 	}
@@ -532,7 +537,11 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 // story in which it had never seen it, until the loop detector stopped the
 // turn. Eleven of eighteen runs ended that way. A path extracted
 // mechanically cannot be forgotten, because nothing had to remember it.
-func touchedNote(head []llm.Message) string {
+func touchedNote(head []llm.Message) string { return touchedNoteSkipping(head, nil) }
+
+// touchedNoteSkipping is touchedNote without the files in skip, which
+// another section of the note already carries.
+func touchedNoteSkipping(head []llm.Message, skip map[string]bool) string {
 	read, changed := map[string]bool{}, map[string]bool{}
 	for _, m := range head {
 		for _, b := range m.Blocks {
@@ -554,6 +563,9 @@ func touchedNote(head []llm.Message) string {
 	// A file that was changed was necessarily seen; listing it twice
 	// wastes the space this note is trying to save.
 	for p := range changed {
+		delete(read, p)
+	}
+	for p := range skip {
 		delete(read, p)
 	}
 	var b strings.Builder

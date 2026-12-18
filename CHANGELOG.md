@@ -15,6 +15,12 @@ and measurements behind each round are in `docs/notes/history.md`.
   the target file already contains that exact text.
   `JANETCODE_OFF=scrub` changes nothing. Bash heredocs are not covered.
 
+### Compaction
+- Compaction puts back the files the model had read in full and not
+  changed since, as fresh numbered lines from disk within a budget (8
+  files, ~12k tokens, newest first); larger files get a size and outline
+  stub. `JANETCODE_OFF=workingset` turns it off.
+
 ### Programmatic tool calling
 - Scripts can discover tool APIs without loading deferred schemas, and use
   `call_result` for structured file lines, search matches, and MCP data.

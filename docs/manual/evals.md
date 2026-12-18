@@ -81,7 +81,7 @@ usage string of the flag): `accept`, `asyncdiag`, `burstcap`, `claimcheck`, `coa
 `faults`, `flush`, `headlesscore`, `honeytoken`, `impact`, `inline`, `intent`, `keeprevert`, `ladder`, `leanprompt`, `lineedit`, `loops`, `lspsupervise`,
 `memchunk`, `memoryrank`, `mermaid`, `mmr`, `numclaim`, `opentodos`, `oversized`, `plan`, `plancarry`, `planbudget`, `probes`, `proof`, `protected`, `prune`, `queryexpand`, `readdedup`, `recipe`,
 `repomap`, `richskip`, `routing`, `script`, `scrub`, `sleep`, `specreview`, `steplimit`, `syntax`, `taint`, `testguard`, `testledger`, `thenrun`, `thinkloop`, `todo`, `tour`, `undoabout`,
-`verdict`, `verify`, `working`. The variant name is recorded in the results file so
+`verdict`, `verify`, `working`, `workingset`, `pruneerrors`. The variant name is recorded in the results file so
 a comparison says what it compared. The same names work as
 `JANETCODE_OFF=script` for a real session.
 

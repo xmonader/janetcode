@@ -449,6 +449,14 @@ the record does not drift from compaction to compaction, and a model
 that answers in prose anyway has its text kept as notes. The eval
 switch `working` restores the old prose handoff note for comparison.
 
+Compaction also puts the working set back: each file the model had read in
+full and has not changed since (newest first, at most 8 files and about
+12k tokens), as numbered lines taken from disk at that moment, so the next
+step does not re-read them. A file too big for the budget gets a stub with
+its size and, where a grammar knows the language, an outline of its
+definitions with line numbers. Those paths are left out of the "Already
+read" list. `JANETCODE_OFF=workingset` turns it off.
+
 The facts in that record are then held to the calls the harness watched,
 the way a turn's verdict holds the final answer. A fact that says the
 tests pass is judged by the last check that ran; one that says
