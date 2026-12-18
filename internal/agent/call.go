@@ -152,7 +152,7 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	a.debugf("call effort: %q steered=%v", effort, steered)
 	callCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	sent := a.bridgeImages(ctx, a.Messages, model, emit)
+	sent := a.withoutThinking(a.bridgeImages(ctx, a.Messages, model, emit))
 	a.logRequest(prov, model, system, defs, a.Messages, sent, effort)
 	req := llm.Request{
 		Model:     model,

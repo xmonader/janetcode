@@ -104,6 +104,7 @@ func (a *Agent) SetLog(l session.Log) {
 	a.usageMu.Lock()
 	a.requestSessionID = ""
 	a.loggedSystem, a.loggedTools = "", ""
+	a.sigLevel = 0
 	a.usageMu.Unlock()
 	a.budgetMu.Lock()
 	if a.budget != nil && a.budget.owner == a {

@@ -1950,6 +1950,18 @@ entirely and wins over both):
   messages. The cut moves each call, so the cache is broken from the
   oldest still-replayed message onward (one message per call).
 
+The opposite refusal is handled on Anthropic. A signature is bound to the
+system prompt, the tool list and the blocks before it, so a changed tool
+set or a thinking block stored without its signature makes every replay of
+the history a 400 ("Invalid `signature` in `thinking` block", "thinking
+blocks ... cannot be modified"), and resending the same request fails the
+same way. janetcode then leaves the stored thinking out of the request and
+tries again: first the thinking of earlier turns (the tool loop in progress
+keeps its own), and, only if that is refused too, all of it, at most two
+retries. The session stays at that level, so later requests do not repeat
+the failed attempt; the history and the session log keep the reasoning.
+`JANETCODE_OFF=sigrecover` disables it.
+
 Anthropic thinking blocks are signed and are never cut.
 
 A reply whose reasoning goes round in circles is stopped while it streams.

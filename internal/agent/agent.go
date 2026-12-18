@@ -356,7 +356,10 @@ type Agent struct {
 	// CacheWarm, when positive, keeps the provider's prompt cache alive
 	// while a tool call outlasts it: see cachewarm.go. Zero is off.
 	CacheWarm time.Duration
-	warm      cacheWarmState
+	// sigLevel is how much stored thinking a provider refusing its
+	// signature has made the session leave out (see sigrecover.go).
+	sigLevel int
+	warm     cacheWarmState
 	// ReplayModels are extra model-id globs that replay reasoning by
 	// default (see ReplayModel), from the replay_models setting.
 	ReplayModels []string
@@ -1046,6 +1049,11 @@ func (a *Agent) callStep(ctx context.Context, compactAt *int, emit func(Event)) 
 	var se llm.StatusError
 	if err != nil && a.outBoost > 0 && errors.As(err, &se) && se.HTTPStatus() == 400 {
 		a.outBoost = 0
+		resp, err = a.call(ctx, emit)
+	}
+	// A provider that refuses the signature of stored thinking gets the
+	// history without it, at most once per level (see sigrecover.go).
+	for n := 0; n < 2 && err != nil && ctx.Err() == nil && a.recoverSignature(err, emit); n++ {
 		resp, err = a.call(ctx, emit)
 	}
 	if err == nil || !isContextOverflow(err) || *compactAt <= 0 {

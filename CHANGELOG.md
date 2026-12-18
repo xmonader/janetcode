@@ -36,6 +36,14 @@ and measurements behind each round are in `docs/notes/history.md`.
   for every known tool call in one response (meant for deepseek-v4*-flash).
   Same A/B owed.
 
+### Thinking-signature recovery
+- When Anthropic answers 400 for an invalid or missing thinking signature
+  (a changed tool set, a resumed session), the stored thinking is left out of
+  the request for the rest of the session and the call is retried, instead
+  of failing on the same history every turn. Prior turns' thinking goes
+  first; the tool loop in progress is dropped only if that is refused too.
+  `JANETCODE_OFF=sigrecover` disables it.
+
 ### Anthropic cache warming
 - `cache_warming` (off by default) and `cache_warming_interval` (default
   4m) keep the Anthropic prompt cache alive while a tool call outlasts it:
