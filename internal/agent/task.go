@@ -954,12 +954,13 @@ func briefInput(raw string) string {
 // usageSince is the usage added between two cumulative snapshots.
 func usageSince(before, now llm.Usage) llm.Usage {
 	return llm.Usage{
-		InputTokens:      now.InputTokens - before.InputTokens,
-		OutputTokens:     now.OutputTokens - before.OutputTokens,
-		CacheReadTokens:  now.CacheReadTokens - before.CacheReadTokens,
-		CacheWriteTokens: now.CacheWriteTokens - before.CacheWriteTokens,
-		ReasoningTokens:  now.ReasoningTokens - before.ReasoningTokens,
-		CostUSD:          now.CostUSD - before.CostUSD,
+		InputTokens:        now.InputTokens - before.InputTokens,
+		OutputTokens:       now.OutputTokens - before.OutputTokens,
+		CacheReadTokens:    now.CacheReadTokens - before.CacheReadTokens,
+		CacheWriteTokens:   now.CacheWriteTokens - before.CacheWriteTokens,
+		CacheWrite1hTokens: now.CacheWrite1hTokens - before.CacheWrite1hTokens,
+		ReasoningTokens:    now.ReasoningTokens - before.ReasoningTokens,
+		CostUSD:            now.CostUSD - before.CostUSD,
 	}
 }
 

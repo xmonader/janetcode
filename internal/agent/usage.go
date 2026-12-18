@@ -54,6 +54,7 @@ func (r ModelUsage) Since(base ModelUsage) ModelUsage {
 	r.Usage.OutputTokens -= base.Usage.OutputTokens
 	r.Usage.CacheReadTokens -= base.Usage.CacheReadTokens
 	r.Usage.CacheWriteTokens -= base.Usage.CacheWriteTokens
+	r.Usage.CacheWrite1hTokens -= base.Usage.CacheWrite1hTokens
 	r.Usage.CostUSD -= base.Usage.CostUSD
 	r.TierUSD -= base.TierUSD
 	r.TierCalls -= base.TierCalls
