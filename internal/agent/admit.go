@@ -103,7 +103,24 @@ func (a *Agent) admitSystem() string {
 	if a.Workspace == nil {
 		return ""
 	}
-	return a.admitPolicy().Prompt(a.Workspace.Root())
+	p := a.admitPolicy()
+	if !p.Explicit() {
+		return ""
+	}
+	// The text embeds a file count and sample for each admitted directory,
+	// which moves whenever the session creates a file there. Rendering it
+	// afresh each call would rewrite the system prompt mid-session and
+	// re-bill the cached prefix, so it is kept until the admitted entries
+	// themselves change (an /admit or /unadmit, which is the user's call).
+	edit, attach := p.Lines()
+	key := strings.Join(edit, "\x00") + "\x01" + strings.Join(attach, "\x00")
+	a.admitTextMu.Lock()
+	defer a.admitTextMu.Unlock()
+	if a.admitTextOK && a.admitTextKey == key {
+		return a.admitText
+	}
+	a.admitText, a.admitTextKey, a.admitTextOK = p.Prompt(a.Workspace.Root()), key, true
+	return a.admitText
 }
 
 // admitSnap is the dirty files' digests before a command whose writes

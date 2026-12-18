@@ -198,6 +198,13 @@ func (f ApproverFunc) Approve(ctx context.Context, call ToolCall) (Decision, err
 
 // Agent holds one conversation and the machinery to advance it.
 type Agent struct {
+	// admitText is the rendered file-admission section of the system
+	// prompt, kept while the admitted entries are unchanged.
+	admitTextMu  sync.Mutex
+	admitText    string
+	admitTextKey string
+	admitTextOK  bool
+
 	// modelRouter owns which model each call goes to: the fallback
 	// chain and the experimental step router (see router.go). Embedded
 	// so its exported fields and methods stay on Agent.
