@@ -586,6 +586,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.Windows = func(model string) int { return d.cfg.MetaFor(model).ContextWindow }
 	ag.Off = b.off
 	ag.ReasoningReplay = d.cfg.ReasoningReplay
+	ag.CacheWarm, _ = d.cfg.CacheWarmEvery() // validated at load
 	ag.ReplayModels = d.cfg.ReplayModels
 	if len(d.cfg.CompactionPolicies) > 0 {
 		ag.CompactPolicies = map[string]agent.CompactPolicy{}

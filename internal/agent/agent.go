@@ -353,6 +353,10 @@ type Agent struct {
 	// ReasoningReplay sends reasoning back; false drops it (see
 	// replayOpenAI).
 	ReasoningReplay bool
+	// CacheWarm, when positive, keeps the provider's prompt cache alive
+	// while a tool call outlasts it: see cachewarm.go. Zero is off.
+	CacheWarm time.Duration
+	warm      cacheWarmState
 	// ReplayModels are extra model-id globs that replay reasoning by
 	// default (see ReplayModel), from the replay_models setting.
 	ReplayModels []string
@@ -1372,7 +1376,9 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 			planNote = a.PlanCheck(ctx, text)
 		}
 	}
+	stopWarm := a.startCacheWarm(ctx)
 	results, images, runErr := a.executeAll(ctx, uses, emit)
+	stopWarm()
 	a.adoptReplayed()
 	wrapWasFired := a.wrap.fired
 	wrapNote := a.wrapUpNote(uses, results)

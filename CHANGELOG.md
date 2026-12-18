@@ -36,6 +36,13 @@ and measurements behind each round are in `docs/notes/history.md`.
   for every known tool call in one response (meant for deepseek-v4*-flash).
   Same A/B owed.
 
+### Anthropic cache warming
+- `cache_warming` (off by default) and `cache_warming_interval` (default
+  4m) keep the Anthropic prompt cache alive while a tool call outlasts it:
+  a minimal same-prefix request is sent every interval, at most three per
+  turn, stopped when the tool ends or the turn is cancelled, and billed
+  into the session cost.
+
 ### Session affinity header
 - A provider entry can set `session_affinity_header` (for example
   `x-session-affinity`) to send the session id in that header on every

@@ -560,6 +560,15 @@ type Provider interface {
 	Stream(ctx context.Context, req Request, emit func(Event)) (*Response, error)
 }
 
+// CacheWarmer is a provider whose prompt cache expires if left unused (the
+// Anthropic cache lives five minutes) and that can refresh it cheaply.
+// WarmCache sends req's prefix unchanged with a tiny output cap and returns
+// what the call used, which the caller bills like any other call. Only the
+// Anthropic provider implements it.
+type CacheWarmer interface {
+	WarmCache(ctx context.Context, req Request) (Usage, error)
+}
+
 // PerTask is a provider that can hand out a sibling for one unit of
 // concurrent work, sharing everything worth sharing (the endpoint, the key
 // ring, whatever the server has taught us) but not the rate-limit pacing,

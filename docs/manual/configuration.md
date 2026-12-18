@@ -110,6 +110,19 @@ export ANTHROPIC_BASE_URL=https://api.ai02.ourhero.ai   # no /v1: the SDK adds i
 janetcode --provider anthropic --model deepseek/deepseek-v4.1-flash
 ```
 
+`cache_warming` (default off) keeps the Anthropic prompt cache alive while a
+tool call runs long. The cache lives five minutes from its last use, so a
+build or test run longer than that makes the next model call rewrite the
+whole prefix. With the switch on, a tool call still running
+`cache_warming_interval` (default `4m`) after the last model call triggers a
+minimal request with the same system prompt, tools, messages and thinking
+settings and a one-token output cap, then another every interval, at most
+three per turn. The warms stop the moment the tool finishes or the turn is
+cancelled, and their tokens are billed into the session's usage and cost
+(and `--max-cost`). Only `anthropic`-type providers warm; thinking is
+adaptive, with no token budget, so a warm never needs a larger output cap.
+Each warm is a billed cache read, which is why it is opt-in.
+
 A gateway that pins a session to one backend by a header of its own (so the
 backend's prompt cache can hit) is served by `session_affinity_header` on
 the provider entry, for example `"session_affinity_header": "x-session-affinity"`.

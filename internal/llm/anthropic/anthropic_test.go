@@ -429,3 +429,55 @@ func TestSessionAffinityHeaderSent(t *testing.T) {
 		t.Fatalf("header values = %q", got)
 	}
 }
+
+// WarmCache sends the same prefix as a real request, with the output cap
+// cut down, and reports what the call used.
+func TestWarmCacheKeepsPrefixAndCapsOutput(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var b map[string]any
+		json.Unmarshal(raw, &b)
+		bodies = append(bodies, b)
+		if b["stream"] == true {
+			w.Header().Set("Content-Type", "text/event-stream")
+			io.WriteString(w, event("message_start", `{"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"x","content":[],"stop_reason":null,"usage":{"input_tokens":1,"output_tokens":1}}}`))
+			io.WriteString(w, event("message_delta", `{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`))
+			io.WriteString(w, event("message_stop", `{"type":"message_stop"}`))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"id":"m2","type":"message","role":"assistant","model":"x","content":[],"stop_reason":"max_tokens","usage":{"input_tokens":3,"output_tokens":1,"cache_read_input_tokens":900}}`)
+	}))
+	t.Cleanup(srv.Close)
+	p, err := New(Config{APIKey: "k", BaseURL: srv.URL, Thinking: true, Effort: "high", MaxRetries: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := llm.Request{Model: "m", System: "sys", MaxTokens: 4096, Messages: []llm.Message{llm.TextMessage(llm.RoleUser, "hi")},
+		Tools: []llm.ToolDef{{Name: "t", Description: "d", InputSchema: json.RawMessage(`{"type":"object"}`)}}}
+	if _, err := p.Stream(context.Background(), req, nil); err != nil {
+		t.Fatal(err)
+	}
+	u, err := p.WarmCache(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.CacheReadTokens != 900 || u.InputTokens != 3 {
+		t.Fatalf("usage = %+v", u)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("requests = %d", len(bodies))
+	}
+	real, warm := bodies[0], bodies[1]
+	if warm["max_tokens"].(float64) > 16 {
+		t.Fatalf("warm max_tokens = %v", warm["max_tokens"])
+	}
+	for _, k := range []string{"system", "tools", "messages", "thinking", "output_config", "cache_control", "model"} {
+		a, _ := json.Marshal(real[k])
+		b, _ := json.Marshal(warm[k])
+		if string(a) != string(b) {
+			t.Errorf("%s differs: %s vs %s", k, a, b)
+		}
+	}
+}

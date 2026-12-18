@@ -191,6 +191,9 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 			cancel(cause)
 		}
 	})
+	if err == nil {
+		a.noteWarmable(prov, model, req)
+	}
 	// Capture the original call's spend before a harness cut replaces its
 	// response. The synthetic reply will carry it into recordReply once.
 	u := streamedUsage(req, resp, err, !firstToken.IsZero(), streamedOut.String(), streamedThink.String())
