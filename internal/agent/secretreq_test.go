@@ -74,7 +74,7 @@ func TestRequestSecretValueNeverLeavesTheProcess(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(bashOut, "[redacted]|"+"27") {
+	if !strings.Contains(bashOut, "[redacted:1]|"+"27") {
 		t.Fatalf("bash output = %q, want redacted value and length 27", bashOut)
 	}
 	assertNoValue(t, value, a, evs, sess.Path())

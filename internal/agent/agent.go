@@ -213,6 +213,8 @@ type Agent struct {
 	// (see permissions.go). Embedded for the same reason.
 	permissions
 	logState logState
+	// vault numbers what tool output redacts so file edits can restore it.
+	vault secretVault
 	// turnMonitor watches the running turn: cost, counters, and the
 	// three things that notice a turn going wrong (see turnmon.go).
 	// Embedded for the same reason.

@@ -169,19 +169,29 @@ func Redact(text string) (string, int) {
 // makes "Scan finds nothing" and "Redact changes nothing"
 // the same statement rather than two lists that drift apart.
 func redactSecrets(text string) (string, int, string) {
+	return redactSecretsWith(text, nil)
+}
+
+// redactSecretsWith is redactSecrets with a say in what replaces each
+// value: repl gets the secret and returns its stand-in, nil meaning the
+// bare Placeholder.
+func redactSecretsWith(text string, repl func(value string) string) (string, int, string) {
+	if repl == nil {
+		repl = func(string) string { return Placeholder }
+	}
 	// Values the user supplied at a secret prompt (see Register) go
 	// first, so no pattern ever sees half of one.
 	n, what := 0, ""
-	if out, c := redactRegistered(text); c > 0 {
+	if out, c := redactRegistered(text, repl); c > 0 {
 		text, n, what = out, c, "a secret you provided"
 	}
 	for _, p := range secretPatterns {
-		text = p.re.ReplaceAllStringFunc(text, func(string) string {
+		text = p.re.ReplaceAllStringFunc(text, func(m string) string {
 			n++
 			if what == "" {
 				what = p.name
 			}
-			return Placeholder
+			return repl(m)
 		})
 	}
 	text = genericKey.ReplaceAllStringFunc(text, func(m string) string {
@@ -192,7 +202,7 @@ func redactSecrets(text string) (string, int, string) {
 		if what == "" {
 			what = "an API key"
 		}
-		return Placeholder
+		return repl(m)
 	})
 	for _, p := range spanPatterns {
 		var b strings.Builder
@@ -207,7 +217,7 @@ func redactSecrets(text string) (string, int, string) {
 				continue
 			}
 			b.WriteString(text[last:vs])
-			b.WriteString(Placeholder)
+			b.WriteString(repl(text[vs:ve]))
 			last = ve
 			n++
 			if what == "" {

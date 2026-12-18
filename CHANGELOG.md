@@ -5,6 +5,15 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Secret redaction round trip
+- Redacted tool output now carries a numbered placeholder
+  (`[redacted:3]`); the session keeps the real values in memory only.
+  When `edit_file`, `write_file`, `apply_patch`, `notebook_edit` or
+  `ast_edit` is given a placeholder it wrote, the real value goes back
+  into the file instead of the literal text. A placeholder that matches
+  nothing, or the bare `[redacted]`, is refused with a clear error.
+  `JANETCODE_OFF=scrub` changes nothing. Bash heredocs are not covered.
+
 ### Programmatic tool calling
 - Scripts can discover tool APIs without loading deferred schemas, and use
   `call_result` for structured file lines, search matches, and MCP data.

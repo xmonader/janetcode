@@ -18,16 +18,22 @@ import (
 // runSafelyResult preserves machine-readable data through the same panic and
 // credential boundary as text. Structured values never bypass scrubbing.
 func (a *Agent) runSafelyResult(ctx context.Context, t tool.Tool, input json.RawMessage) (res tool.Result, err error) {
+	if restored, rerr := a.restoreSecrets(t.Name(), input); rerr != nil {
+		return tool.Result{}, rerr
+	} else {
+		input = restored
+	}
 	res, err = runSafelyResult(ctx, t, input)
 	if a.Off["scrub"] {
 		return res, err
 	}
+	redact := a.vault.get().Redact
 	var n, m int
-	res.Text, n = secret.Redact(res.Text)
-	res.Data, m = redactToolData(res.Data)
+	res.Text, n = redact(res.Text)
+	res.Data, m = redactToolDataWith(res.Data, redact)
 	n += m
 	if err != nil {
-		if red, count := secret.Redact(err.Error()); count > 0 {
+		if red, count := redact(err.Error()); count > 0 {
 			err = errors.New(red)
 			n += count
 		}
@@ -53,6 +59,10 @@ func runSafelyResult(ctx context.Context, t tool.Tool, input json.RawMessage) (r
 }
 
 func redactToolData(data json.RawMessage) (json.RawMessage, int) {
+	return redactToolDataWith(data, secret.Redact)
+}
+
+func redactToolDataWith(data json.RawMessage, redact func(string) (string, int)) (json.RawMessage, int) {
 	if len(data) == 0 {
 		return nil, 0
 	}
@@ -69,7 +79,7 @@ func redactToolData(data json.RawMessage) (json.RawMessage, int) {
 	if err != nil {
 		return nil, 0
 	}
-	if red, n := secret.Redact(string(normalized)); n > 0 {
+	if red, n := redact(string(normalized)); n > 0 {
 		var redValue any
 		redDecoder := json.NewDecoder(strings.NewReader(red))
 		redDecoder.UseNumber()
@@ -82,7 +92,7 @@ func redactToolData(data json.RawMessage) (json.RawMessage, int) {
 	scrub = func(v any) any {
 		switch x := v.(type) {
 		case string:
-			red, n := secret.Redact(x)
+			red, n := redact(x)
 			count += n
 			return red
 		case []any:
@@ -102,7 +112,7 @@ func redactToolData(data json.RawMessage) (json.RawMessage, int) {
 			}
 			if allStrings {
 				joined := strings.Join(lines, "\n")
-				red, n := secret.Redact(joined)
+				red, n := redact(joined)
 				if n > 0 && strings.Count(red, "\n") < strings.Count(joined, "\n") {
 					for i := range x {
 						x[i] = secret.Placeholder
@@ -126,7 +136,7 @@ func redactToolData(data json.RawMessage) (json.RawMessage, int) {
 		return nil, count
 	}
 	// Also catch contextual credentials such as {"password":"opaque-value"}.
-	red, n := secret.Redact(string(encoded))
+	red, n := redact(string(encoded))
 	count += n
 	if !json.Valid([]byte(red)) {
 		return nil, count

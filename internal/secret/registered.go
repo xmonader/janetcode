@@ -48,7 +48,7 @@ func Forget() {
 // redactRegistered replaces every registered value in text, longest
 // first so a value that contains another is not left half showing, and
 // reports how many it replaced.
-func redactRegistered(text string) (string, int) {
+func redactRegistered(text string, repl func(string) string) (string, int) {
 	regMu.RLock()
 	if len(regVals) == 0 {
 		regMu.RUnlock()
@@ -63,7 +63,7 @@ func redactRegistered(text string) (string, int) {
 	n := 0
 	for _, v := range vals {
 		if c := strings.Count(text, v); c > 0 {
-			text = strings.ReplaceAll(text, v, Placeholder)
+			text = strings.ReplaceAll(text, v, repl(v))
 			n += c
 		}
 	}
