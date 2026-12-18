@@ -259,6 +259,9 @@ func (a *Agent) pruneTo(target int) int {
 			}
 		}
 		ph := placeholder(c.use.Name, c.use.Input, b.Text, id)
+		if b.IsError && !a.Off["pruneerrors"] {
+			ph = keepErrorHead(ph, b.Text)
+		}
 		if len(ph) >= len(b.Text) {
 			continue
 		}
@@ -274,6 +277,25 @@ func (a *Agent) pruneTo(target int) int {
 		a.EstimateTokens() // republish the figure the status bar reads
 	}
 	return replaced
+}
+
+// pruneErrorKeep is how much of a failed result survives its pruning.
+const pruneErrorKeep = 200
+
+// keepErrorHead adds the start of a failed result to its placeholder, so
+// a model that no longer has the output still knows what went wrong and
+// does not try the same thing again. JANETCODE_OFF=pruneerrors turns it off.
+func keepErrorHead(ph, text string) string {
+	body := strings.TrimSpace(afterArchiveNote(text))
+	if body == "" {
+		return ph
+	}
+	head := textfmt.Clip(strings.Join(strings.Fields(body), " "), pruneErrorKeep)
+	head = tool.EscapeDelimiters(head)
+	if !strings.HasSuffix(ph, "]") {
+		return ph
+	}
+	return strings.TrimSuffix(ph, "]") + "; error began: " + head + "]"
 }
 
 // lastReference is the index of the last message after at (the result's

@@ -20,6 +20,9 @@ and measurements behind each round are in `docs/notes/history.md`.
   changed since, as fresh numbered lines from disk within a budget (8
   files, ~12k tokens, newest first); larger files get a size and outline
   stub. `JANETCODE_OFF=workingset` turns it off.
+- A pruned tool result that was an error keeps its first 200 characters in
+  the placeholder, so a failed attempt is not repeated.
+  `JANETCODE_OFF=pruneerrors` turns it off.
 
 ### Programmatic tool calling
 - Scripts can discover tool APIs without loading deferred schemas, and use

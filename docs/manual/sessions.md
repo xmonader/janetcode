@@ -457,6 +457,11 @@ its size and, where a grammar knows the language, an outline of its
 definitions with line numbers. Those paths are left out of the "Already
 read" list. `JANETCODE_OFF=workingset` turns it off.
 
+When old tool results are condensed to one-line placeholders, a result that
+was an error keeps its first 200 characters in the placeholder, so the model
+still knows what failed and does not repeat the attempt.
+`JANETCODE_OFF=pruneerrors` turns that off.
+
 The facts in that record are then held to the calls the harness watched,
 the way a turn's verdict holds the final answer. A fact that says the
 tests pass is judged by the last check that ran; one that says
