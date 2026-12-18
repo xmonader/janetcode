@@ -359,8 +359,11 @@ type Agent struct {
 	// CompactPolicies are per-model compaction overrides keyed by model-id
 	// glob, from the compaction_policies setting (see CompactPolicyFor).
 	CompactPolicies map[string]CompactPolicy
-	ReasoningChars  int
-	ReasoningLast   int
+	// TurnNoteModels are model-id globs that get the turn-ending note in
+	// each user turn (turn_note_models). Empty: none.
+	TurnNoteModels []string
+	ReasoningChars int
+	ReasoningLast  int
 	// PlanBudget, when positive, is how many characters of reasoning a
 	// reply may stream before it writes text or calls a tool; past it the
 	// call ends and the model is told to act, up to maxPlanCuts times a
@@ -954,6 +957,7 @@ func (a *Agent) openTurn(ctx context.Context, blocks []llm.Block, emit func(Even
 	}
 	if a.resume == nil {
 		blocks = a.prepareBlocks(ctx, blocks, emit)
+		blocks = a.withTurnNote(blocks)
 	}
 	a.beginTurn(ctx, blocks...)
 	a.recoverCalls(ctx, emit)

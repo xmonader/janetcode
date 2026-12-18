@@ -28,6 +28,11 @@ and measurements behind each round are in `docs/notes/history.md`.
   `lean_context` adds one system-prompt line saying the window is small.
   No policies ship by default.
 
+### Model-specific prompt notes (opt-in, off by default)
+- `turn_note_models` (globs): adds a note to each user message that a reply
+  without a tool call ends the turn. Effbench A/B still owed on
+  deepseek-flash and one other model before it can become a default.
+
 ### Programmatic tool calling
 - Scripts can discover tool APIs without loading deferred schemas, and use
   `call_result` for structured file lines, search matches, and MCP data.

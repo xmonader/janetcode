@@ -593,6 +593,7 @@ func (b *agentBuilder) stepCore() error {
 			ag.CompactPolicies[glob] = agent.CompactPolicy{Threshold: p.Threshold, MinFloor: p.MinFloor, LeanContext: p.LeanContext}
 		}
 	}
+	ag.TurnNoteModels = d.cfg.TurnNoteModels
 	ag.ReasoningChars = d.cfg.ReasoningReplayChars
 	ag.ReasoningLast = d.cfg.ReasoningReplayLast
 	ag.ReasoningCeiling = d.cfg.ReasoningCeilingChars

@@ -1912,6 +1912,18 @@ When nothing matches at all, the failure shows the closest region of the
 file as a diff against what was asked for, so the next attempt is aimed
 at the text that is actually there instead of guessing again.
 
+### Model-specific notes (opt-in)
+
+Both settings are empty by default, so prompts are byte-identical to before.
+Each takes model-id globs (case-insensitive, provider prefix ignored), like
+`replay_models`. Their effect is model-dependent and an effbench A/B is owed
+(deepseek-flash and one other model) before either can become a default.
+
+- `turn_note_models`: appends a short note to each new user message saying
+  that a reply with no tool call ends the turn, so the model should not send
+  a progress line as its reply while work remains. It goes in the user
+  message, never the system prompt, and earlier messages are not touched.
+
 ### Bounding replayed reasoning
 
 On OpenAI-compatible providers the model's earlier reasoning is not sent
