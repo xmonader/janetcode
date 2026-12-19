@@ -142,6 +142,16 @@ func TestRedactSecretsCatchesCommonPlacements(t *testing.T) {
 		{"origin\thttps://deploy:S3cretPassw0rd@git.example.org/o/r.git (fetch)", "origin\thttps://deploy:[redacted]@git.example.org/o/r.git (fetch)"},
 		{"postgres://app:hunter2hunter2@db:5432/app", "postgres://app:[redacted]@db:5432/app"},
 		{"aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYzzzzzzzKEY", "aws_secret_access_key = [redacted]"},
+		{"//registry.npmjs.org/:_authToken=npm_" + strings.Repeat("aB3d", 9), "//registry.npmjs.org/:_authToken=[redacted]"},
+		{"password = pypi-AgEIcHlwaS5vcmc" + strings.Repeat("aB3d", 12), "password = [redacted]"},
+		{"key gsk_" + strings.Repeat("aB3d", 12), "key [redacted]"},
+		{"key hf_" + strings.Repeat("aB3d", 9), "key [redacted]"},
+		{"VAULT hvs." + strings.Repeat("aB3d", 8), "VAULT [redacted]"},
+		{"SG." + strings.Repeat("aB3d", 5) + "xy." + strings.Repeat("aB3d", 10) + "xyz", "[redacted]"},
+		{`"client_secret": "GOCSPX-` + strings.Repeat("aB3d", 7) + `"`, `"client_secret": "[redacted]"`},
+		{"ya29.a0" + strings.Repeat("aB3d", 10), "[redacted]"},
+		{"runner glrt-" + strings.Repeat("aB3d", 5), "runner [redacted]"},
+		{"xapp-1-A0123-4567-" + strings.Repeat("ab3d", 8), "[redacted]"},
 	}
 	for _, c := range cases {
 		got, n := Redact(c.in)
@@ -159,6 +169,8 @@ func TestRedactSecretsCatchesCommonPlacements(t *testing.T) {
 		"ssh://git@github.com/o/r.git",
 		"https://user:${TOKEN}@example.com",
 		"mysql://root:<password>@127.0.0.1/app",
+		"npm_config_cache=/home/me/.npm hf_hub_download ya29.short",
+		"see pypi-packaging and hvs.go for the SG.x helper",
 	} {
 		if got, n := Redact(c); n != 0 {
 			t.Errorf("Redact(%q) = %q; want it untouched", c, got)

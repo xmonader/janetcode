@@ -23,8 +23,19 @@ var secretPatterns = []struct {
 	{"an AWS access key id", regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`)},
 	{"a GitHub token", regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{30,}`)},
 	{"a GitHub token", regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{40,}`)},
-	{"a GitLab token", regexp.MustCompile(`\bglpat-[A-Za-z0-9_\-]{20,}`)},
+	{"a GitLab token", regexp.MustCompile(`\bgl(?:pat|rt|dt|soat|cbt)-[A-Za-z0-9_\-]{20,}`)},
 	{"a Slack token", regexp.MustCompile(`\bxox[abceprs]-[A-Za-z0-9\-]{10,}`)},
+	{"a Slack app token", regexp.MustCompile(`\bxapp-\d-[A-Za-z0-9\-]{20,}`)},
+	{"a Groq API key", regexp.MustCompile(`\bgsk_[A-Za-z0-9]{40,}`)},
+	{"a Hugging Face token", regexp.MustCompile(`\bhf_[A-Za-z0-9]{30,}`)},
+	// ~/.npmrc names it _authToken, which no assignment rule reads as a
+	// credential's name, so the prefix is all that catches it there.
+	{"an npm token", regexp.MustCompile(`\bnpm_[A-Za-z0-9]{30,}`)},
+	{"a PyPI token", regexp.MustCompile(`\bpypi-AgE[A-Za-z0-9_\-]{50,}`)},
+	{"a Vault token", regexp.MustCompile(`\bhv[sbr]\.[A-Za-z0-9_\-]{24,}`)},
+	{"a SendGrid API key", regexp.MustCompile(`\bSG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{30,}`)},
+	{"a Google OAuth client secret", regexp.MustCompile(`\bGOCSPX-[A-Za-z0-9_\-]{24,}`)},
+	{"a Google OAuth access token", regexp.MustCompile(`\bya29\.[A-Za-z0-9_\-]{30,}`)},
 	{"a Stripe secret key", regexp.MustCompile(`\bsk_(?:live|test)_[A-Za-z0-9]{16,}`)},
 	// The whole block, body and all: the BEGIN line is only a label, and
 	// redacting it alone sent the key material on. One cut off before
