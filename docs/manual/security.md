@@ -102,7 +102,7 @@ With nothing but a shell and the release directory:
 1. Check the files against the list: `sha256sum -c SHA256SUMS` (macOS: `shasum -a 256 -c SHA256SUMS`). Every line must say `OK`.
 2. If `SHA256SUMS.asc` is present, import the maintainer's public key from a source you trust and check the signature: `gpg --verify SHA256SUMS.asc SHA256SUMS`. Compare the key fingerprint it prints with the fingerprint published out of band. A valid signature by an unexpected key is not a verification.
 3. Check the binary reports what the provenance claims: `go version -m janetcode-<version>-<os>-<arch>` prints the source commit (`vcs.revision`), `vcs.modified=false`, `-trimpath=true`, `CGO_ENABLED=0` and every module linked in. The revision must equal `commit` in `provenance.json`. (`go version -m` needs only a Go toolchain; it does not run the binary.)
-4. Optionally rebuild and compare, which proves the published source produces the published bytes: with Go 1.25.4 installed, `git clone https://github.com/xmonader/janetcode && cd janetcode && git checkout <commit> && make dist VERSION=<version>`, then `sha256sum dist/janetcode-*` against `SHA256SUMS`. The build uses `-trimpath` and `CGO_ENABLED=0`, so the bytes do not depend on the directory or machine.
+4. Optionally rebuild and compare, which proves the published source produces the published bytes: with Go 1.26.12 installed, `git clone https://github.com/xmonader/janetcode && cd janetcode && git checkout <commit> && make dist VERSION=<version>`, then `sha256sum dist/janetcode-*` against `SHA256SUMS`. The build uses `-trimpath` and `CGO_ENABLED=0`, so the bytes do not depend on the directory or machine.
 
 Where a checkout and Go are available, one command does steps 1 to 3 and the cross-checks between the files: `make verify-dist`. It fails on a mismatched sum, a binary that is not in `provenance.json`, a file not covered by `SHA256SUMS`, a binary built from a modified tree, or a bad signature (`make verify-dist SIGNER=<fingerprint>` additionally requires a signature by that key).
 
@@ -110,7 +110,7 @@ Where a checkout and Go are available, one command does steps 1 to 3 and the cro
 
 Run from a clean checkout of the commit being released, in this order:
 
-- `make dist VERSION=vX.Y.Z` builds the five binaries (linux and darwin on amd64 and arm64, windows on amd64) with Go 1.25.4, `-trimpath` and `CGO_ENABLED=0`.
+- `make dist VERSION=vX.Y.Z` builds the five binaries (linux and darwin on amd64 and arm64, windows on amd64) with Go 1.26.12, `-trimpath` and `CGO_ENABLED=0`.
 - `make release-evidence VERSION=vX.Y.Z` writes `licenses.json` and `THIRD-PARTY-LICENSES.txt` (inventory from each linked module's own licence file, failing on a copyleft or unrecognised licence), `provenance.json` (commit, toolchain, flags, each artifact's digest; refuses a binary built from a different commit or a modified tree), `sbom.spdx.json` (SPDX 2.3, the modules actually linked into the binaries, with package URLs), `RELEASE-EVIDENCE.md`, and a fresh `SHA256SUMS` over everything.
 - `make release-gates` runs every gate below and records the command, the commit and the result of each in `gates.json`.
 - `make release-sign GPG_KEY=<key>` writes `SHA256SUMS.asc`. Signing is optional; without it the sums are integrity but not authenticity evidence.
@@ -127,6 +127,7 @@ Each gate is one command. `make release-gates` runs them in this order and write
 | unit | `go test ./...` | every package's tests, including the dependency-direction and release-metadata drift tests |
 | race | `go test -race ./...` | the same suite under the race detector |
 | lint | `go vet ./...` | go vet on every package (staticcheck, via `make lint`, is advisory and has findings that predate this gate) |
+| vulnerabilities | `make vuln` | govulncheck: no known vulnerability reachable from this code, in its dependencies or in the Go toolchain go.mod names |
 | cross | `make cross` | build for windows/amd64 and darwin/arm64, which the Linux run only compiles |
 | security | `go test ./internal/shell ./internal/perm ./internal/secret ./internal/extension ./internal/secreport ./internal/trust ./internal/egress ./internal/archtest` | the sandbox, permission, secret-scanning, extension-trust, security-report, trust-store, egress and architecture tests on their own |
 | security-doctor | `make build && ./bin/janetcode --doctor security` | the built binary's own security report; it exits non-zero when a check fails |

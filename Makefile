@@ -5,7 +5,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 # Where make install puts the binary; the same place install.sh uses.
 BINDIR ?= $(HOME)/.local/bin
 
-.PHONY: build install test race lint check clean dist run eval eval-baseline eval-train cross harness-bench harness-bench-large \
+.PHONY: build install test race lint vuln check clean dist run eval eval-baseline eval-train cross harness-bench harness-bench-large \
 	md-test ui-a11y build-treesitter test-treesitter ui-test ui-firstrun ui-turn ui-smoke ui-visual ui-shot vscode-test action-test \
 	release-evidence repro-check verify-dist release-sign release-gates release-meta
 
@@ -53,6 +53,13 @@ STATICCHECK := $(shell command -v staticcheck 2>/dev/null || ls $(HOME)/go/bin/s
 lint:
 	go vet $(PKG)
 	@if [ -n "$(STATICCHECK)" ]; then $(STATICCHECK) $(PKG); else echo "staticcheck not installed; skipping"; fi
+
+# Known vulnerabilities this module can reach, in its dependencies and in
+# the Go toolchain that go.mod names. Needs the network for the database.
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+vuln:
+	go run $(GOVULNCHECK) $(PKG)
 
 # The ordinary gate: formatting, vet, the tests, and the other two
 # platforms compile-checked. The cross-compile belongs here rather than
