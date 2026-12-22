@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -34,9 +35,9 @@ type Wire interface {
 	// every frame. A body that ends before the protocol's terminal frame
 	// is an llm.Truncate error, so the call is retried whole.
 	Read(body io.Reader, wd *llm.Watchdog, emit func(llm.Event)) (*llm.Response, error)
-	// Learn reads a refusal for a parameter the server does not take and
-	// reports whether Send will now leave it out, so the request should be
-	// resent at once without spending a retry.
+	// Learn reads a refusal (a 400) for a parameter the server does not
+	// take and reports whether Send will now leave it out, so the request
+	// should be resent at once without spending a retry.
 	Learn(err error) bool
 }
 
@@ -47,6 +48,22 @@ type Client struct {
 	MaxRetries int
 	Limits     llm.StreamLimits
 	pace       *llm.Pacer
+	learned    *learned // shared by every ForTask copy, like the wire
+}
+
+// learned counts what the wire has learned from refusals. A call
+// remembers the count its request was built under, so a refusal that
+// arrives after another call has taught the wire something is known to be
+// about an old request.
+type learned struct {
+	mu  sync.Mutex
+	rev int
+}
+
+func (l *learned) current() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.rev
 }
 
 // New builds a client. maxRetries follows the providers' convention:
@@ -58,7 +75,7 @@ func New(w Wire, ring *llm.KeyRing, maxRetries int, limits llm.StreamLimits) *Cl
 	case maxRetries < 0:
 		maxRetries = 0
 	}
-	return &Client{Wire: w, Ring: ring, MaxRetries: maxRetries, Limits: limits, pace: &llm.Pacer{}}
+	return &Client{Wire: w, Ring: ring, MaxRetries: maxRetries, Limits: limits, pace: &llm.Pacer{}, learned: &learned{}}
 }
 
 // ForTask shares the wire and the key ring but not the pacer: one task
@@ -67,6 +84,30 @@ func (c *Client) ForTask() *Client {
 	cp := *c
 	cp.pace = &llm.Pacer{}
 	return &cp
+}
+
+// resend reports whether a refused request should be built again and
+// sent at once. rev is what had been learned when it was built. Calls that
+// share the wire go out together and are refused together: once the first
+// refusal has been learned from, the others are about a request the wire
+// would not build now, so they are resent rather than read as news. The
+// same complaint about the resent request is then judged on its own, which
+// is what ends the loop.
+func (c *Client) resend(err error, rev int) bool {
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Status != http.StatusBadRequest {
+		return false
+	}
+	c.learned.mu.Lock()
+	defer c.learned.mu.Unlock()
+	if c.learned.rev != rev {
+		return true
+	}
+	if !c.Wire.Learn(err) {
+		return false
+	}
+	c.learned.rev++
+	return true
 }
 
 // Stream makes one model call.
@@ -91,6 +132,7 @@ func (c *Client) Stream(ctx context.Context, req llm.Request, emit func(llm.Even
 		retryWhole := false
 		for {
 			key, idx := c.Ring.Current()
+			rev := c.learned.current()
 			var err error
 			resp, err = c.Wire.Send(ctx, req, key)
 			if err == nil {
@@ -111,7 +153,7 @@ func (c *Client) Stream(ctx context.Context, req llm.Request, emit func(llm.Even
 				retryWhole = true
 				break
 			}
-			if c.Wire.Learn(err) {
+			if c.resend(err, rev) {
 				continue
 			}
 			if f, ok := KeyProblem(err); ok && c.Ring.Fail(idx, f) && rotations < c.Ring.Len()-1 {
