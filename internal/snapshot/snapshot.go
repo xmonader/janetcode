@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -259,6 +260,7 @@ func (r *Repo) apply(ctx context.Context, idx string, s Snap, items [][2]string)
 		done    []string
 		errs    []error
 		restore []string
+		failed  bool
 	)
 	for _, it := range items {
 		status, path := it[0], it[1]
@@ -272,16 +274,52 @@ func (r *Repo) apply(ctx context.Context, idx string, s Snap, items [][2]string)
 			done = append(done, "removed "+abs)
 		default: // modified or deleted since the snapshot
 			restore = append(restore, path)
-			done = append(done, "restored "+abs)
 		}
 	}
-	if len(restore) > 0 {
-		args := append([]string{"checkout", s.Commit, "--"}, restore...)
+	// In batches: a turn that touched tens of thousands of files would
+	// otherwise overrun the system's limit on a command line.
+	for batch := range slices.Chunk(restore, checkoutBatch) {
+		args := append([]string{"checkout", s.Commit, "--"}, batch...)
 		if _, err := r.run(ctx, idx, args...); err != nil {
 			errs = append(errs, err)
+			failed = true
+		}
+	}
+	// A checkout that fails has still written the paths it could, so what
+	// is reported as restored is asked of the tree, not assumed.
+	var missed map[string]bool
+	if failed {
+		var err error
+		if missed, err = r.differing(ctx, idx, s); err != nil {
+			return done, errors.Join(append(errs, err)...)
+		}
+	}
+	for _, path := range restore {
+		if !missed[path] {
+			done = append(done, "restored "+filepath.Join(r.Root, path))
 		}
 	}
 	return done, errors.Join(errs...)
+}
+
+// checkoutBatch is how many paths one git checkout is given.
+const checkoutBatch = 1000
+
+// differing is the set of paths, relative to the root, the work tree
+// holds differently from the snapshot.
+func (r *Repo) differing(ctx context.Context, idx string, s Snap) (map[string]bool, error) {
+	if _, err := r.run(ctx, idx, "add", "-A", "--", "."); err != nil {
+		return nil, err
+	}
+	out, err := r.run(ctx, idx, "diff-index", "--cached", "--no-renames", "--name-only", "-z", s.Commit)
+	if err != nil {
+		return nil, err
+	}
+	set := map[string]bool{}
+	for _, p := range strings.Split(out, "\x00") {
+		set[p] = true
+	}
+	return set, nil
 }
 
 // Uncovered returns the paths among paths (absolute) that restoring the

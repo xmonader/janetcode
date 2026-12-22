@@ -104,6 +104,7 @@ func (a *Agent) revertLastTurnFiles(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	popped := cp            // as it was, to put back if the restore stops part way
 	var own map[string]bool // the turn's own paths, when built here
 	if !cp.Manifested {
 		own = map[string]bool{}
@@ -122,6 +123,9 @@ func (a *Agent) revertLastTurnFiles(ctx context.Context) ([]string, error) {
 		cp.Files = files
 	}
 	done, err := a.restore(ctx, cp, true)
+	if errors.As(err, new(nothingReverted)) || errors.As(err, new(partlyRestored)) {
+		a.pushCheckpoint(popped)
+	}
 	// restore explains a path outside the manifest as one changed after
 	// the turn ended; here the turn has not ended, so say what it is.
 	for i, d := range done {

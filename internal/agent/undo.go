@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -361,6 +362,9 @@ func (a *Agent) Redo(ctx context.Context) ([]string, error) {
 	if captured {
 		a.manifestCaptured(ctx, before, &a.cp.all)
 	}
+	if errors.As(err, new(partlyRestored)) {
+		a.pushRedo(entry) // still there to redo once the cause is fixed
+	}
 	if serr := a.SaveUndo(); serr != nil {
 		a.debugf("save undo: %v", serr)
 	}
@@ -656,6 +660,12 @@ func (a *Agent) Undo(ctx context.Context) ([]string, error) {
 	if captured {
 		a.manifestCaptured(ctx, now, &a.cp.redo)
 	}
+	if errors.As(err, new(partlyRestored)) {
+		// Some file could not be put back. The checkpoint may hold the
+		// only copy of it, so the turn stays there to undo again.
+		a.pushCheckpoint(cp)
+		err = fmt.Errorf("%w (the checkpoint is kept: undo again once this is fixed)", err)
+	}
 	if serr := a.SaveUndo(); serr != nil {
 		a.debugf("save undo: %v", serr)
 	}
@@ -669,6 +679,15 @@ func (a *Agent) Undo(ctx context.Context) ([]string, error) {
 type nothingReverted struct{ error }
 
 func (e nothingReverted) Unwrap() error { return e.error }
+
+// partlyRestored is a restore that stopped on something a retry can get past:
+// a directory that is not writable, a full disk, a git call that timed
+// out. The checkpoint must outlive it. A file whose state was never
+// captured, or a HEAD that moved, is not one: trying again changes
+// nothing, and keeping the checkpoint would leave /undo stuck on it.
+type partlyRestored struct{ error }
+
+func (e partlyRestored) Unwrap() error { return e.error }
 
 // unpop reverses an Undo or Redo that reverted nothing: the entry goes
 // back on the stack it was popped from (to, all or redo), and the state
@@ -848,18 +867,44 @@ func (a *Agent) restore(ctx context.Context, cp Checkpoint, scoped bool) ([]stri
 			// Returning here without them left a turn's edit to .env in
 			// place and reported the undo done.
 			rest, uerr := uncoveredCopies(context.WithoutCancel(ctx), repo, *cp.Snap, cp.Files)
-			repo.Drop(context.WithoutCancel(ctx), *cp.Snap)
 			d, cerrs := restoreCopies(rest, cp, scoped)
-			return append(append(done, reverted...), d...), errors.Join(append([]error{err, uerr}, cerrs...)...)
+			if gerr := errors.Join(err, uerr); gerr != nil {
+				cerrs = append([]error{partlyRestored{gerr}}, cerrs...)
+			}
+			return append(append(done, reverted...), d...), a.finishRestore(ctx, cp, cerrs)
 		}
 		if len(cp.Files) == 0 {
 			return nil, fmt.Errorf("%w: undo only knows how to revert this turn's shell changes through git, and HEAD is no longer where the snapshot was taken", err)
 		}
 		errs = append(errs, fmt.Errorf("%w; only the changes made through file tools were reverted", err))
-		repo.Drop(context.WithoutCancel(ctx), *cp.Snap)
 	}
 	d, cerrs := restoreCopies(cp.Files, cp, scoped)
-	return append(done, d...), errors.Join(append(errs, cerrs...)...)
+	return append(done, d...), a.finishRestore(ctx, cp, append(errs, cerrs...))
+}
+
+// finishRestore joins a restore's errors and lets go of its git snapshot,
+// unless one of them says the restore is unfinished and will need it.
+func (a *Agent) finishRestore(ctx context.Context, cp Checkpoint, errs []error) error {
+	err := errors.Join(errs...)
+	if repo := a.snaps(); repo != nil && cp.Snap != nil && !errors.As(err, new(partlyRestored)) {
+		repo.Drop(context.WithoutCancel(ctx), *cp.Snap)
+	}
+	return err
+}
+
+// putBack reports whether f's path already holds the state its copy
+// records, as it does when an undo that stopped part way is run again.
+func putBack(f Snapshot) bool {
+	if _, err := os.Lstat(f.Path); err != nil {
+		return !f.Existed && errors.Is(err, os.ErrNotExist)
+	}
+	switch {
+	case !f.Existed || f.Failed || f.TooLarge:
+		return false
+	case f.Blob != "":
+		return hashPath(f.Path) == filepath.Base(f.Blob)
+	}
+	return hashPath(f.Path) == fmt.Sprintf("%x", sha256.Sum256(f.Data))
 }
 
 // uncoveredCopies are the file copies of the paths a git restore of snap
@@ -922,6 +967,9 @@ func restoreCopies(files []Snapshot, cp Checkpoint, scoped bool) ([]string, []er
 		var err error
 		if scoped && cp.Manifested {
 			if why, foreign := isForeign(manifest, f.Path); foreign {
+				if putBack(f) {
+					continue
+				}
 				done = append(done, "left "+f.Path+" alone: "+why)
 				continue
 			}
@@ -940,7 +988,7 @@ func restoreCopies(files []Snapshot, cp Checkpoint, scoped bool) ([]string, []er
 			err = nil
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", f.Path, err))
+			errs = append(errs, partlyRestored{fmt.Errorf("%s: %w", f.Path, err)})
 			continue
 		}
 		if f.Existed {
