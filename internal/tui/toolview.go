@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/present"
@@ -100,11 +102,11 @@ func applyToolChrome(body, icon, elapsed string) string {
 func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 	var sb strings.Builder
 	name := t.styles.tool.Bold(true).Render(e.call.Name)
-	summary := present.ToolSummary(e.call.Name, e.inputJSON(), width-len(e.call.Name)-14, o.cwd)
+	summary := present.ToolSummary(e.call.Name, e.inputJSON(), summaryRoom(e.call.Name, width), o.cwd)
 	if o.renderer != nil {
 		if r, ok := o.renderer(e.call.Name); ok {
 			if lines := r.RenderCall(json.RawMessage(e.inputJSON()), tool.RenderContext{Expanded: o.expand(e)}); len(lines) > 0 {
-				summary = truncateLine(textfmt.Reveal(strings.Join(lines, " · ")), width-len(e.call.Name)-14)
+				summary = truncateLine(textfmt.Reveal(strings.Join(lines, " · ")), summaryRoom(e.call.Name, width))
 			}
 		}
 	}
@@ -150,12 +152,20 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 	if o.pending != nil && o.pending.call.ID == e.call.ID {
 		previewMax, inputMax := pendingPreviewLines, pendingInputLines
 		if o.expand(e) {
-			previewMax, inputMax = 400, 400
+			previewMax, inputMax = showWhole, showWhole
 		}
 		if o.pending.call.Preview != "" {
 			sb.WriteString("\n" + renderPreview(t.styles, o.pending.call.Preview, width, previewMax, !o.expand(e)))
-		} else if full := prettyInputFor(e.call.Name, e.inputJSON(), o.expand(e)); full != "" && e.call.Name != "bash" {
-			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(textfmt.Reveal(full), inputMax, !o.expand(e)), "  ")))
+		}
+		full := ""
+		switch {
+		case e.call.Name == "bash":
+			full = strings.Join(commandRows(o.pending.call, width, o.cwd), "\n")
+		case o.pending.call.Preview == "":
+			full = textfmt.Reveal(prettyInputFor(e.call.Name, e.inputJSON(), o.expand(e)))
+		}
+		if full != "" {
+			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(full, inputMax, !o.expand(e)), "  ")))
 		}
 		return t.finishTool(e, sb.String(), width, o)
 	}
@@ -318,11 +328,56 @@ func flashing(sty *styles, e *entry, now time.Time) bool {
 const (
 	pendingPreviewLines = 60
 	pendingInputLines   = 30
+	// showWhole is the line limit of an expanded call that is waiting for
+	// its answer: none. What is approved can be read to its end.
+	showWhole = math.MaxInt - clipSlack
 )
+
+// commandRows is what a bash call's tool line leaves out, laid out for its
+// approval prompt one row per screen line: the whole command when the line
+// cut it at the width, and the text it is given on stdin, which for a
+// command like "bash" is the script that runs. nil when the line says it
+// all.
+func commandRows(c agent.ToolCall, width int, cwd string) []string {
+	if c.Name != "bash" {
+		return nil
+	}
+	var in struct {
+		Command string `json:"command"`
+		Stdin   string `json:"stdin"`
+	}
+	if json.Unmarshal(c.Input, &in) != nil {
+		return nil
+	}
+	var rows []string
+	add := func(s string) {
+		s = strings.ReplaceAll(textfmt.Reveal(strings.TrimRight(s, "\n")), "\t", tabStop)
+		rows = append(rows, strings.Split(ansi.Hardwrap(s, max(width-4, 1), true), "\n")...)
+	}
+	raw := string(c.Input)
+	if present.ToolSummary(c.Name, raw, summaryRoom(c.Name, width), cwd) != present.ToolSummary(c.Name, raw, showWhole, cwd) {
+		add(in.Command)
+	}
+	if in.Stdin != "" {
+		add("stdin:")
+		add(in.Stdin)
+	}
+	return rows
+}
+
+// summaryRoom is how many columns a tool line has for the call's summary.
+func summaryRoom(name string, width int) int { return width - len(name) - 14 }
+
+// pendingClipped reports whether the prompt on screen shows less of the
+// call than ctrl+o would.
+func (m *model) pendingClipped(c agent.ToolCall) bool {
+	return pendingExpandable(c) ||
+		len(commandRows(c, m.contentWidth(), m.opts.Cwd)) >= pendingInputLines+clipSlack
+}
 
 // pendingExpandable reports whether ctrl+o would actually show more of a
 // call awaiting approval, so the key line can offer it only when it would
-// do something.
+// do something. A bash command depends on the width: see pendingClipped.
 func pendingExpandable(c agent.ToolCall) bool {
 	if c.Preview != "" {
 		return previewLines(c.Preview) >= pendingPreviewLines+clipSlack

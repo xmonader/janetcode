@@ -217,6 +217,16 @@ func (m *model) layout() {
 	m.input.SetWidth(m.width - 4 - m.gutter())
 }
 
+// contentWidth is the width transcript entries are drawn at: what render
+// makes of the options refresh gives it.
+func (m *model) contentWidth() int {
+	w := max(m.width-m.viewport.barCols(), 20)
+	if g := m.gutter(); w-g >= 20 {
+		w -= g
+	}
+	return w
+}
+
 // refresh re-renders the transcript into the viewport, keeping it at the
 // bottom while it is pinned (see model.pinned).
 func (m *model) refresh(resized bool) {

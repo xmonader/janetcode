@@ -276,7 +276,7 @@ func (m *model) diffSeenWhole(c agent.ToolCall) bool {
 	if !c.PreviewShown() {
 		return false
 	}
-	if !pendingExpandable(c) || m.verbose {
+	if !m.pendingClipped(c) || m.verbose {
 		return true
 	}
 	e := m.transcript.findTool(c.ID)
@@ -300,7 +300,7 @@ func (m *model) pendingKeys() string {
 	if r := rungAt(c, m.rung); r.Rule != "" {
 		rule, learned = r.Rule, r.Learned
 	}
-	return m.permissionKeysAt(c.Name, m.suggestedRule(rule), learned, pendingExpandable(c), m.rung, len(c.Rungs))
+	return m.permissionKeysAt(c.Name, m.suggestedRule(rule), learned, m.pendingClipped(c), m.rung, len(c.Rungs))
 }
 
 // rungRule is the rule the highlighted rung of the pending prompt would
