@@ -549,7 +549,7 @@ func register(ctx context.Context, client *http.Client, endpoint, redirect, scop
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	resp, err := client.Do(req)
+	resp, err := sameOriginRedirects(client).Do(req)
 	if err != nil {
 		return "", "", err
 	}
@@ -575,7 +575,7 @@ func tokenRequest(ctx context.Context, client *http.Client, endpoint string, for
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	resp, err := client.Do(req)
+	resp, err := sameOriginRedirects(client).Do(req)
 	if err != nil {
 		return Token{}, err
 	}

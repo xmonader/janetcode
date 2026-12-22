@@ -90,7 +90,7 @@ func newHTTPTransport(c *Client, cfg ServerConfig, tokens *TokenStore) (*httpTra
 	client.Transport = egress.Transport(client.Transport, egress.KindMCP)
 	return &httpTransport{
 		c:         c,
-		client:    client,
+		client:    sameOriginRedirects(client),
 		url:       cfg.URL,
 		headers:   headers,
 		tokenFile: tokenFile,
