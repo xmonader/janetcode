@@ -297,8 +297,8 @@ func (m *Manager) begin(name string, gen int, onDone func(name string, c *mcp.Cl
 				delete(m.down, name)
 			}
 			m.clients[name] = c
-			m.register(c)
 			registerHosts(c, spec.cfg)
+			m.register(c)
 			go m.watch(name, c)
 			if back && m.Notify != nil {
 				notify, n := m.Notify, len(c.Tools())
@@ -385,6 +385,9 @@ func (m *Manager) toolsChanged(c *mcp.Client) {
 	if m.clients[c.Name] != c || m.Registry == nil {
 		return
 	}
+	// Before the tools can be called, so that a host rule covers a new one
+	// from its first call.
+	registerHosts(c, m.launch[c.Name].cfg)
 	prefix := mcp.ToolName(c.Name, "")
 	for _, name := range m.Registry.Names() {
 		if strings.HasPrefix(name, prefix) {
