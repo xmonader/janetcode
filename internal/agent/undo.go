@@ -76,6 +76,11 @@ type Checkpoint struct {
 	// the turn's messages out of the context along with its file changes.
 	Turn     int `json:"turn,omitempty"`
 	Messages int `json:"messages,omitempty"`
+	// Attempt is set on an entry whose restore stopped part way: the When of
+	// the state captured before that attempt, on the opposite stack. The
+	// retry extends that state instead of adding one of its own (see
+	// joinAttempt).
+	Attempt time.Time `json:"attempt,omitzero"`
 }
 
 // TouchedFile is one path a turn changed, with the hash of what the turn
@@ -365,8 +370,12 @@ func (a *Agent) Redo(ctx context.Context) ([]string, error) {
 	}
 	if captured {
 		a.manifestCaptured(ctx, before, &a.cp.all)
+		before = a.joinAttempt(ctx, entry, before, &a.cp.all)
 	}
 	if errors.As(err, new(partlyRestored)) {
+		if captured {
+			entry.Attempt = before.When
+		}
 		a.pushRedo(entry) // still there to redo once the cause is fixed
 	}
 	if serr := a.SaveUndo(); serr != nil {
@@ -401,6 +410,39 @@ func (a *Agent) manifestCaptured(ctx context.Context, cp Checkpoint, stack *[]Ch
 		(*stack)[n-1].Touched, (*stack)[n-1].Manifested = touched, true
 		a.cp.dirty = true
 	}
+}
+
+// joinAttempt folds the state captured before a retry, at the top of stack,
+// into the one captured before the attempt entry failed in, right below it.
+// Kept apart, one /redo after such an undo brought back only the files of
+// the retry and reported success. The older state holds everything as it
+// was before either attempt; what the retry changed is added to its
+// manifest. It returns the state that is now on top.
+func (a *Agent) joinAttempt(ctx context.Context, entry, captured Checkpoint, stack *[]Checkpoint) Checkpoint {
+	a.cp.mu.Lock()
+	n := len(*stack)
+	if entry.Attempt.IsZero() || n < 2 || !(*stack)[n-1].When.Equal(captured.When) ||
+		!(*stack)[n-2].When.Equal(entry.Attempt) || !(*stack)[n-1].Manifested || !(*stack)[n-2].Manifested {
+		a.cp.mu.Unlock()
+		return captured
+	}
+	first, retry := (*stack)[n-2], (*stack)[n-1]
+	touched := slices.Clone(first.Touched)
+	for _, tf := range retry.Touched {
+		if i := slices.IndexFunc(touched, func(have TouchedFile) bool { return have.Path == tf.Path }); i >= 0 {
+			touched[i] = tf
+		} else {
+			touched = append(touched, tf)
+		}
+	}
+	first.Touched = touched
+	*stack = append((*stack)[:n-2], first)
+	a.cp.dirty = true
+	a.cp.mu.Unlock()
+	if repo := a.snaps(); repo != nil && retry.Snap != nil && !sameSnap(first.Snap, retry.Snap) {
+		repo.Drop(context.WithoutCancel(ctx), *retry.Snap)
+	}
+	return first
 }
 
 // endTurn drops the turn's checkpoint when its git snapshot shows nothing
@@ -663,8 +705,12 @@ func (a *Agent) Undo(ctx context.Context) ([]string, error) {
 	}
 	if captured {
 		a.manifestCaptured(ctx, now, &a.cp.redo)
+		now = a.joinAttempt(ctx, cp, now, &a.cp.redo)
 	}
 	if errors.As(err, new(partlyRestored)) {
+		if captured {
+			cp.Attempt = now.When
+		}
 		// Some file could not be put back. The checkpoint may hold the
 		// only copy of it, so the turn stays there to undo again.
 		a.pushCheckpoint(cp)
