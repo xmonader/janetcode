@@ -109,6 +109,8 @@ func Run(ctx context.Context, opts Options) error {
 	if format == "" {
 		format = FormatText
 	}
+	stdout := &outputWriter{w: opts.Stdout}
+	opts.Stdout = stdout
 	rec := newRecorder(opts, format)
 	if opts.MaxWallTime > 0 {
 		var cancel context.CancelFunc
@@ -122,9 +124,52 @@ func Run(ctx context.Context, opts Options) error {
 	if err != nil && errors.Is(context.Cause(ctx), ErrWallTime) && !errors.Is(err, ErrWallTime) {
 		err = fmt.Errorf("%w (%s)", ErrWallTime, opts.MaxWallTime)
 	}
+	// Before the result object is built, so one that can still be written
+	// (the disk had room again) agrees with the exit code; and after, for
+	// the object itself.
+	err = stdout.failed(err)
 	rec.dossier = failureDossier(opts, rec, err)
 	rec.finish(opts.Agent, err)
-	return err
+	return stdout.failed(err)
+}
+
+// ErrOutput is returned when the run finished and what it wrote to stdout
+// did not all get there: a full disk, a file system that went away.
+var ErrOutput = errors.New("could not write the output")
+
+// outputWriter is stdout, remembering the first write that failed. The
+// answer and the result object are written from many places that cannot
+// stop the run, and their errors were dropped: a run into a full disk
+// exited 0 with its answer lost. A closed pipe (janetcode -p … | head) is
+// not seen here: the Go runtime ends the process with SIGPIPE on it.
+type outputWriter struct {
+	w   io.Writer
+	mu  sync.Mutex
+	err error
+}
+
+func (o *outputWriter) Write(p []byte) (int, error) {
+	n, err := o.w.Write(p)
+	if err != nil {
+		o.mu.Lock()
+		if o.err == nil {
+			o.err = err
+		}
+		o.mu.Unlock()
+	}
+	return n, err
+}
+
+// failed is runErr, or the lost output when the run itself went well.
+func (o *outputWriter) failed(runErr error) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if runErr != nil || o.err == nil {
+		return runErr
+	}
+	// The cause as text: a bare errno passes for a net.Error, and the run
+	// would exit as if the model had been unreachable.
+	return fmt.Errorf("%w: %v", ErrOutput, o.err)
 }
 
 // ErrWallTime is returned when a run reaches --max-wall-time.

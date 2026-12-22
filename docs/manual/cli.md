@@ -293,7 +293,7 @@ which its 3h44m fits.
 | code | meaning |
 |---|---|
 | 0 | the run finished |
-| 1 | anything else |
+| 1 | anything else, including a run whose output could not all be written to stdout (a full disk) |
 | 41 | no API key, or the endpoint rejected it (HTTP 401/403) |
 | 42 | the flags or the prompt do not make sense |
 | 52 | the configuration file cannot be used |

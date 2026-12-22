@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/tool"
 )
 
 func TestParseFormat(t *testing.T) {
@@ -397,5 +400,61 @@ func TestEnvelopePricesTieredModelPerCall(t *testing.T) {
 	}
 	if spent, ok := r.spentUSD(ag); !ok || spent-want > 1e-9 || want-spent > 1e-9 {
 		t.Fatalf("spentUSD = %v %v, want %v", spent, ok, want)
+	}
+}
+
+// fullDisk refuses every write past the first room bytes, as /dev/full and
+// a full file system do.
+type fullDisk struct{ room int }
+
+func (d *fullDisk) Write(p []byte) (int, error) {
+	if len(p) > d.room {
+		n := d.room
+		d.room = 0
+		return n, &os.PathError{Op: "write", Path: "/dev/stdout", Err: syscall.ENOSPC}
+	}
+	d.room -= len(p)
+	return len(p), nil
+}
+
+// A run whose answer never reached stdout exited 0, so the script reading
+// it took an empty file for the answer.
+func TestOutputThatCannotBeWrittenFailsTheRun(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","properties":{"n":{"type":"integer"}},"required":["n"]}`)
+	for name, c := range map[string]struct {
+		format Format
+		input  string
+		schema json.RawMessage
+		room   int
+	}{
+		"text":                      {format: FormatText},
+		"text, part written":        {format: FormatText, room: 3},
+		"json":                      {format: FormatJSON},
+		"stream-json":               {format: FormatStreamJSON},
+		"stream-json, last line":    {format: FormatStreamJSON, room: 120},
+		"stream-json conversation":  {format: FormatStreamJSON, input: `{"type":"user","text":"q"}`},
+		"text with a --json-schema": {format: FormatText, schema: schema},
+	} {
+		resp := endTurn("the answer")
+		responses := []*llm.Response{resp}
+		if c.schema != nil {
+			responses = []*llm.Response{{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockToolUse, ID: "c1", Name: StructuredToolName, Input: json.RawMessage(`{"n":1}`)}}}, StopReason: llm.StopToolUse}, resp}
+		}
+		ag := &agent.Agent{Provider: &fake{responses: responses}, Tools: tool.NewRegistry(), Model: "m"}
+		opts := Options{Agent: ag, Prompt: "q", Stdout: &fullDisk{room: c.room}, Stderr: io.Discard, Format: c.format, JSONSchema: c.schema}
+		if c.input != "" {
+			opts.Prompt, opts.Input = "", strings.NewReader(c.input)
+		}
+		err := Run(context.Background(), opts)
+		if !errors.Is(err, ErrOutput) || ExitCode(err) != ExitOther || !strings.Contains(err.Error(), "no space left") {
+			t.Errorf("%s: err = %v, exit code %d; want %v and %d", name, err, ExitCode(err), ErrOutput, ExitOther)
+		}
+	}
+}
+
+// The run's own failure is the one reported, whatever happened to stdout.
+func TestLostOutputDoesNotHideWhyTheRunFailed(t *testing.T) {
+	if err := (&outputWriter{err: syscall.ENOSPC}).failed(ErrBudget); err != ErrBudget {
+		t.Fatalf("err = %v", err)
 	}
 }
