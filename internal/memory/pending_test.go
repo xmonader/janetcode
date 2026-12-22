@@ -132,3 +132,75 @@ func TestConfirmCommand(t *testing.T) {
 		t.Fatal("expire did not retire the entry")
 	}
 }
+
+// A name made up from a description is its first few words, and two facts
+// can share them. The second used to be written over the first, held or
+// saved, with nothing said.
+func TestFactsSharingAMadeUpNameAreBothKept(t *testing.T) {
+	facts := []string{
+		"deploy staging cluster requires kubectl context alpha, region frankfurt, approval from Dana",
+		"deploy staging cluster requires kubectl version 1.31 pinned because newer breaks helm hooks",
+	}
+	has := func(es []Entry) bool {
+		found := 0
+		for _, f := range facts {
+			for _, e := range es {
+				if e.Description == f {
+					found++
+				}
+			}
+		}
+		return found == len(facts) && len(es) == len(facts)
+	}
+
+	s := confirmStore(t)
+	for i := 0; i < 2; i++ { // the second round repeats what already waits
+		for _, f := range facts {
+			if _, st, err := s.Put(Entry{Description: f, Source: "auto"}); err != nil || st != Held {
+				t.Fatalf("put = %v %v", st, err)
+			}
+		}
+	}
+	if p := s.Pending(); !has(p) {
+		t.Fatalf("pending = %+v, want both facts once each", p)
+	}
+	if _, err := s.Approve("all"); err != nil {
+		t.Fatal(err)
+	}
+	if es := s.Entries(); !has(es) {
+		t.Fatalf("approved entries = %+v, want both facts", es)
+	}
+
+	direct := &Store{Root: t.TempDir(), Key: "proj"}
+	for _, f := range facts {
+		if _, st, err := direct.Put(Entry{Body: f, Source: "user"}); err != nil || st != Created {
+			t.Fatalf("put = %v %v", st, err)
+		}
+	}
+	if es := direct.Entries(); !has(es) {
+		t.Fatalf("entries = %+v, want both facts", es)
+	}
+}
+
+// One pending directory holds both scopes, so the same name waiting for
+// one scope must not be overwritten by the other's. The same name in the
+// same scope is a revision, as it is for a saved entry.
+func TestPendingNameIsPerScope(t *testing.T) {
+	s := confirmStore(t)
+	for _, e := range []Entry{
+		{Name: "style", Description: "tabs here", Scope: "project", Source: "model"},
+		{Name: "style", Description: "spaces everywhere else", Scope: "global", Source: "model"},
+		{Name: "style", Description: "tabs here, width 4", Scope: "project", Source: "model"},
+	} {
+		if _, st, err := s.Put(e); err != nil || st != Held {
+			t.Fatalf("put = %v %v", st, err)
+		}
+	}
+	got := map[string]string{}
+	for _, p := range s.Pending() {
+		got[p.Scope] = p.Description
+	}
+	if len(s.Pending()) != 2 || got["project"] != "tabs here, width 4" || got["global"] != "spaces everywhere else" {
+		t.Fatalf("pending = %+v", s.Pending())
+	}
+}

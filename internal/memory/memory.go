@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -411,7 +412,11 @@ func (s *Store) put(e Entry, hold bool) (Entry, Status, error) {
 	if e.Body == "" {
 		e.Body = e.Description
 	}
-	if e.Name == "" {
+	// A name made up here is only the description's first words, so two
+	// different facts can share one. Only a name somebody chose says that
+	// an entry of that name is the same memory.
+	chosen := e.Name != ""
+	if !chosen {
 		e.Name = nameFor(e.Description)
 	}
 	e.Name = Slug(e.Name)
@@ -433,14 +438,14 @@ func (s *Store) put(e Entry, hold bool) (Entry, Status, error) {
 	defer s.mu.Unlock()
 	existing := s.read()
 	if hold && s.needsConfirm(e) {
-		return s.hold(e, existing)
+		return s.hold(e, existing, chosen)
 	}
 	now := time.Now()
 	for _, old := range existing {
 		if old.Inactive() {
 			continue // a retired entry is history; merging into it would reopen it
 		}
-		if old.Scope == e.Scope && (old.Name == e.Name || similar(old.Description, e.Description)) {
+		if old.Scope == e.Scope && (chosen && old.Name == e.Name || similar(old.Description, e.Description)) {
 			if old.Name != e.Name {
 				// Merge into the older entry; keep its name and history.
 				e.Name = old.Name
@@ -466,25 +471,31 @@ func (s *Store) put(e Entry, hold bool) (Entry, Status, error) {
 		}
 	}
 	e.Created, e.Updated = now, now
+	// The name may be taken by a retired entry, which stays on disk as
+	// history, or by a different fact; neither is overwritten.
+	e.Name = freeName(e.Name, s.dir(e.Scope))
 	e.Path = filepath.Join(s.dir(e.Scope), e.Name+".md")
-	if _, exists := readEntry(e.Path, e.Scope); exists {
-		// The name is taken by a retired entry, which stays on disk as
-		// history; the new knowledge gets a fresh name rather than
-		// overwriting it.
-		for i := 2; ; i++ {
-			name := fmt.Sprintf("%s-%d", e.Name, i)
-			p := filepath.Join(s.dir(e.Scope), name+".md")
-			if _, exists := readEntry(p, e.Scope); !exists {
-				e.Name, e.Path = name, p
-				break
-			}
-		}
-	}
 	if err := s.write(e); err != nil {
 		return e, Unchanged, err
 	}
 	s.trim(e.Scope, existing)
 	return e, Created, nil
+}
+
+// freeName is name, or name with the first number after it that no file
+// in dirs has.
+func freeName(name string, dirs ...string) string {
+	taken := func(n string) bool {
+		return slices.ContainsFunc(dirs, func(d string) bool {
+			_, err := os.Lstat(filepath.Join(d, n+".md"))
+			return err == nil
+		})
+	}
+	free := name
+	for i := 2; taken(free); i++ {
+		free = fmt.Sprintf("%s-%d", name, i)
+	}
+	return free
 }
 
 // evidenceCap keeps one entry's evidence list to the handful of

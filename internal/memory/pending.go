@@ -39,8 +39,9 @@ func (s *Store) needsConfirm(e Entry) bool {
 	return (s.Confirm.Load() || e.Tainted) && e.Source != "user"
 }
 
-// hold writes e as pending. The caller holds s.mu; e is normalised.
-func (s *Store) hold(e Entry, existing []Entry) (Entry, Status, error) {
+// hold writes e as pending. The caller holds s.mu; e is normalised, and
+// chosen says its name was given rather than made up from its text.
+func (s *Store) hold(e Entry, existing []Entry, chosen bool) (Entry, Status, error) {
 	for _, old := range existing {
 		if old.Closed() || old.Scope != e.Scope {
 			continue
@@ -48,10 +49,25 @@ func (s *Store) hold(e Entry, existing []Entry) (Entry, Status, error) {
 		if strings.EqualFold(old.Body, e.Body) && strings.EqualFold(old.Description, e.Description) {
 			return old, Unchanged, nil
 		}
-		if old.Name == e.Name || similar(old.Description, e.Description) {
+		if chosen && old.Name == e.Name || similar(old.Description, e.Description) {
 			e.MergesInto = old.Name
 			break
 		}
+	}
+	// Only a chosen name saved again in the same scope revises what waits
+	// under it; any other clash is a different memory and gets its own file.
+	clash := !chosen
+	for _, p := range s.pendingLocked() {
+		if p.Scope != e.Scope {
+			clash = clash || p.Name == e.Name
+		} else if !chosen && strings.EqualFold(p.Body, e.Body) && strings.EqualFold(p.Description, e.Description) {
+			return p, Held, nil
+		}
+	}
+	if clash {
+		// Clear of the saved entries too: approving it saves it under this
+		// name, which by then counts as chosen.
+		e.Name = freeName(e.Name, s.pendingDir(), s.dir(e.Scope))
 	}
 	now := time.Now()
 	e.Created, e.Updated, e.Pending = now, now, true
