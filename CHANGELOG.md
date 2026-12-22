@@ -47,7 +47,16 @@ Permissions and approvals:
   reader for quotes, comments and substitutions. An apostrophe in a comment
   hid the lines after it from deny rules, and so did `$((cmd); cmd)`, nested
   backticks and array subscripts. A line that cannot be read to its end is
-  never a safe read.
+  never a safe read, and neither is one that defines a function or hands
+  arguments to a `bash -c` line.
+- Here-documents are read by the same reader. A `<<` in a comment after `)`
+  hid the commands on the next lines from allow and deny rules.
+- A deny rule finds its command inside `{ ...; }`, `if`, `for`, `case` and
+  behind `time`.
+- A tag or branch name is no longer trusted in `git diff $(git describe)` or
+  `$(git rev-parse --abbrev-ref HEAD)`: a clone can bring one called
+  `--output=file`. Such lines ask.
+- Undo keeps a file that only its group could read from everybody else.
 - Protected paths see files written through quoted or `<>` redirections,
   output options (`curl -fsSLo f`, `cp -t dir`, `dd of=f`) and `{a,b}`.
 - MCP: a redirect off the server's origin is refused, and tools a server

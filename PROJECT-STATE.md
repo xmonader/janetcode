@@ -28,9 +28,8 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
 
 - Hardening round (2026-12-22, branch hardening-2026-12, CHANGELOG
   Unreleased): five reviews of the whole tree, one commit per defect with a
-  test that fails without it, then two independent reviews of the result.
-  Needs Go 1.26.12; `make vuln` is a gate. Known limits: the trust
-  fingerprint stops at 400 files or 8 MB; a missing cache-write rate still
+  test that fails without it, then three independent reviews of the result.
+  Needs Go 1.26.12; `make vuln` is a gate. Known limits: a missing cache-write rate still
   prices as $0; a login in one process during a token refresh in another can
   still be overwritten.
 
