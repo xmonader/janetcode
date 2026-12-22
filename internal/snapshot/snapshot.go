@@ -137,11 +137,11 @@ func (r *Repo) Take(ctx context.Context, label string) (Snap, error) {
 	return Snap{Commit: commit, Head: head, Root: r.Root, Private: r.private(ctx, idx)}, nil
 }
 
-// maxPrivate bounds Snap.Private: under a umask of 077 it would name every
-// file of the tree.
+// maxPrivate bounds Snap.Private: under a umask of 077 or 027 it would name
+// every file of the tree.
 const maxPrivate = 2000
 
-// private lists the files in idx that only their owner can read.
+// private lists the files in idx that not everybody can read.
 func (r *Repo) private(ctx context.Context, idx string) map[string]os.FileMode {
 	out, err := r.run(ctx, idx, "ls-files", "-z")
 	if err != nil {
@@ -150,7 +150,7 @@ func (r *Repo) private(ctx context.Context, idx string) map[string]os.FileMode {
 	modes := map[string]os.FileMode{}
 	for _, path := range strings.Split(strings.TrimSuffix(out, "\x00"), "\x00") {
 		st, err := os.Lstat(filepath.Join(r.Root, path))
-		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0o044 != 0 {
+		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0o004 != 0 {
 			continue
 		}
 		if len(modes) == maxPrivate {
@@ -315,7 +315,7 @@ func (r *Repo) apply(ctx context.Context, idx string, s Snap, items [][2]string)
 			continue
 		}
 		st, err := os.Lstat(filepath.Join(r.Root, path))
-		if err != nil || !st.Mode().IsRegular() || s.Private != nil && st.Mode().Perm()&0o044 == 0 {
+		if err != nil || !st.Mode().IsRegular() || s.Private != nil && st.Mode().Perm()&0o004 == 0 {
 			continue
 		}
 		modes[path] = st.Mode().Perm()
