@@ -1,6 +1,7 @@
 package tour
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -102,11 +103,11 @@ func TestBuildOrdersByRiskAndCollapsesChurn(t *testing.T) {
 	if b := tr.Brief(); !strings.Contains(b, "3 hunks (2 behaviour, 1 test)") || !strings.Contains(b, "2 lines mechanical collapsed") {
 		t.Errorf("brief = %q", b)
 	}
-	out := tr.Format("", false)
+	out, _ := tr.Format("", false)
 	if !strings.Contains(out, "intent: subtract") || !strings.Contains(out, "/tour all shows them") || strings.Contains(out, "a/fmt.go") {
 		t.Errorf("format:\n%s", out)
 	}
-	if all := tr.Format("", true); !strings.Contains(all, "[format] a/fmt.go") {
+	if all, _ := tr.Format("", true); !strings.Contains(all, "[format] a/fmt.go") {
 		t.Errorf("format all:\n%s", all)
 	}
 }
@@ -131,9 +132,6 @@ func TestBuildNetsAndAttributes(t *testing.T) {
 	}
 	if !intents["A returns two"] || !intents["B returns three"] {
 		t.Errorf("intents = %v", intents)
-	}
-	if len(tr.Seqs) != 2 {
-		t.Errorf("seqs = %v", tr.Seqs)
 	}
 }
 
@@ -191,5 +189,40 @@ func TestMeter(t *testing.T) {
 	}
 	if got := DebtLine(nil, 3); got != "" {
 		t.Errorf("empty line = %q", got)
+	}
+}
+
+// A new file of a thousand lines is one hunk: the tour cuts it, names what
+// it left out and says the file was not shown whole; past the tour's own
+// bound the last hunks are named without their lines.
+func TestFormatCutsLongHunks(t *testing.T) {
+	file := func(name string, n int) change.Change {
+		return change.Change{Path: name, After: []byte("package a\n" + strings.Repeat("var _ = f()\n", n-1))}
+	}
+	cs := []change.Change{file("small.go", 10)}
+	for i := range 12 {
+		cs = append(cs, file(fmt.Sprintf("big%02d.go", i), 1000))
+	}
+	for i := range cs {
+		cs[i].Seq = i + 1
+	}
+	tr := Build(cs, nil)
+	out, cut := tr.Format("", false)
+	if n := strings.Count(out, "\n"); n > maxTourLines+5*len(cs) {
+		t.Errorf("%d lines", n)
+	}
+	if !strings.Contains(out, "960 lines not shown · /tour all") || !strings.Contains(out, "1000 lines not shown") {
+		t.Errorf("the cuts are not named:\n%s", out)
+	}
+	for _, c := range cs {
+		if !strings.Contains(out, c.Path) {
+			t.Errorf("%s is missing", c.Path)
+		}
+	}
+	if len(cut) < 12 {
+		t.Errorf("cut = %v", cut)
+	}
+	if all, cut := tr.Format("", true); len(cut) != 0 || strings.Count(all, "\n") < 12000 {
+		t.Errorf("all: %d lines, cut %v", strings.Count(all, "\n"), cut)
 	}
 }

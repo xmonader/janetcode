@@ -109,6 +109,30 @@ func TestDebtClearedByReview(t *testing.T) {
 	}
 }
 
+// A tour that cut a file's hunk has not shown it: the file stays debt until
+// /tour all prints it whole.
+func TestCutTourLeavesTheDebt(t *testing.T) {
+	body := "package m\\n" + strings.Repeat("var _ = 1\\n", 99)
+	f := &fake{responses: []*llm.Response{
+		{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{
+			{Type: llm.BlockToolUse, ID: "c1", Name: "write_file", Input: []byte(`{"path":"big.go","content":"` + body + `"}`)},
+		}}, StopReason: llm.StopToolUse},
+		text("done"),
+	}}
+	a, root := newAgent(t, f, nil)
+	a.AutoApprove = true
+	a.Tools = tool.NewRegistry(tool.WriteFile{Root: root})
+	if err := a.Run(context.Background(), "go", nil); err != nil {
+		t.Fatal(err)
+	}
+	if out := a.TourText(context.Background(), "", root); !strings.Contains(out, "60 lines not shown") || !strings.Contains(out, "100 lines approved unread") {
+		t.Errorf("cut tour:\n%s", out)
+	}
+	if out := a.TourText(context.Background(), "all", root); strings.Contains(out, "not shown") || strings.Contains(out, "unread") {
+		t.Errorf("whole tour:\n%s", out)
+	}
+}
+
 func TestTourOff(t *testing.T) {
 	a, root := setupTourAgent(t)
 	a.Off = map[string]bool{"tour": true}

@@ -2122,7 +2122,8 @@ harness checks it against the project as it is now, since another
 subagent or the main agent may have changed it meanwhile:
 
 - a file both changed is merged when the two sets of edits touch
-  different declarations (Go is parsed with the standard parser, other
+  different declarations, or lines of one declaration with at least ten
+  unchanged lines between them (Go is parsed with the standard parser, other
   languages with a tree-sitter grammar in a `-tags treesitter` build,
   everything else by line ranges, more strictly). Two subagents that each
   added an import, or each appended a function, are merged too;
@@ -2397,7 +2398,9 @@ symbols are used in more places comes first (the same count the impact
 line on a permission prompt shows). Mechanical churn — a hunk whose
 tokens are identical on both sides (reformatting), or that only renames
 identifiers consistently to names no changed file used before — is
-collapsed behind a count; `/tour all` lists it after the rest. `/tour 3`
+collapsed behind a count; `/tour all` lists it after the rest. A hunk over
+40 lines is cut there, and past 400 lines the remaining hunks are listed
+by name only; `/tour all` prints everything. `/tour 3`
 tours turn 3. The classification is token equality, never a model's
 opinion, and errs towards "behaviour": an import that now names a
 different symbol, or a swap to a name already in use, is not a rename.
@@ -2410,7 +2413,8 @@ The comprehension-debt meter counts the changed lines this session that
 were approved without anyone reading them whole, per directory: a change
 approved by auto mode or a rule, or at a prompt whose diff was clipped and
 not expanded (ctrl+o), is debt; one approved with its whole diff on
-screen, or shown afterwards by `/tour` or `/changes n`, is not.
+screen, or shown whole afterwards by `/tour` or `/changes n`, is not. A
+file with a hunk the tour cut stays unread.
 Mechanical hunks, undos, and changes since undone never count. It appears
 at the end of `/tour`, under `/changes` and in `/stats`, in the terminal
 and the web UI alike, e.g. `comprehension debt: 1200 lines approved

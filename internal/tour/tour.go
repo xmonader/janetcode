@@ -37,9 +37,6 @@ func (it Item) Lines() int {
 type Tour struct {
 	Items      []Item
 	Mechanical []Item
-	// Seqs are the changes the tour was built from, for a caller that
-	// marks them reviewed once the tour has been shown.
-	Seqs []int
 }
 
 // Reach answers how many places use what changing before into after
@@ -61,7 +58,6 @@ func Build(changes []change.Change, reach Reach) Tour {
 			order = append(order, c.Path)
 		}
 		byPath[c.Path] = append(byPath[c.Path], c)
-		t.Seqs = append(t.Seqs, c.Seq)
 	}
 	scope := NewScope()
 	for _, path := range order {
@@ -210,11 +206,20 @@ func (t Tour) Brief() string {
 	return line + " · /tour"
 }
 
+const (
+	maxHunkLines = 40
+	maxTourLines = 400
+)
+
 // Format renders the tour for /tour: a header per hunk (rank, class,
 // path relative to root, reach, intent), the hunk itself, and at the end
-// the mechanical hunks as one count per class — or, with all, listed in
-// full after the rest.
-func (t Tour) Format(root string, all bool) string {
+// the mechanical hunks as one count per class, or with all in full. Unless all is given, a long hunk is cut at
+// maxHunkLines and the hunks past maxTourLines are named without their
+// lines, so the riskiest are what a person sees; cut holds the paths with
+// a hunk not shown whole, which nobody can be said to have read.
+func (t Tour) Format(root string, all bool) (text string, cut map[string]bool) {
+	cut = map[string]bool{}
+	shown := 0
 	var sb strings.Builder
 	for i, it := range t.Items {
 		fmt.Fprintf(&sb, "%d. [%s] %s %s", i+1, it.Class, textfmt.RelTo(root, it.Path), it.Hunk.Header())
@@ -225,8 +230,17 @@ func (t Tour) Format(root string, all bool) string {
 		if it.Intent != "" {
 			sb.WriteString("   intent: " + it.Intent + "\n")
 		}
-		for _, l := range it.Hunk.Lines {
+		lines := it.Hunk.Lines
+		if !all {
+			lines = lines[:min(len(lines), maxHunkLines, max(0, maxTourLines-shown))]
+		}
+		shown += len(lines)
+		for _, l := range lines {
 			sb.WriteString(strings.TrimRight(l, "\r\n") + "\n")
+		}
+		if n := len(it.Hunk.Lines) - len(lines); n > 0 {
+			cut[it.Path] = true
+			fmt.Fprintf(&sb, "… %s not shown · /tour all\n", textfmt.Plural(n, "line"))
 		}
 		sb.WriteString("\n")
 	}
@@ -252,5 +266,5 @@ func (t Tour) Format(root string, all bool) string {
 			}
 		}
 	}
-	return strings.TrimRight(sb.String(), "\n")
+	return strings.TrimRight(sb.String(), "\n"), cut
 }

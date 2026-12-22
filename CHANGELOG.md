@@ -17,6 +17,14 @@ and measurements behind each round are in `docs/notes/history.md`.
   (12 packages of this repository, 14 s on average) and 26 of 26 Python
   cases (two real projects, 3.9 s). Still off by default: whether it saves
   the model work is not measured.
+- `/tour` cuts a hunk over 40 lines and names the hunks past 400 lines
+  without their lines; `/tour all` prints everything. A file it cut stays
+  unread in the comprehension-debt meter. One recorded turn's tour was
+  13,122 lines.
+- `subagent_merge` merges two edits of one declaration when at least ten
+  unchanged lines are between them, and keeps the standard library's
+  imports in their own group. Over the 468 files both sides of this
+  repository's merges changed, 205 merge instead of 133.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.

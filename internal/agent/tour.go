@@ -116,8 +116,8 @@ func (a *Agent) TourBrief() string {
 
 // TourText is /tour: "[turn] [all]". It renders that turn's hunks (the
 // latest changing turn by default) riskiest first, with the mechanical
-// ones collapsed unless all is given, and marks every change in it
-// reviewed, since every hunk that is not mechanical was shown whole.
+// ones collapsed and the long ones cut unless all is given, and marks
+// reviewed the changes to every file whose hunks were shown whole.
 // Paths are shown relative to root, as /changes shows them.
 func (a *Agent) TourText(ctx context.Context, arg, root string) string {
 	if a.Off["tour"] {
@@ -145,10 +145,16 @@ func (a *Agent) TourText(ctx context.Context, arg, root string) string {
 	ctx, cancel := context.WithTimeout(ctx, reachBudget)
 	defer cancel()
 	t := tour.Build(cs, a.reach(ctx))
-	a.review.markSeqs(t.Seqs)
 	head := fmt.Sprintf("review tour of turn %d · %s", turn, t.Brief())
 	head = strings.TrimSuffix(head, " · /tour")
-	body := t.Format(root, all)
+	body, cut := t.Format(root, all)
+	var read []int
+	for _, c := range cs {
+		if !cut[c.Path] {
+			read = append(read, c.Seq)
+		}
+	}
+	a.review.markSeqs(read)
 	if line := a.DebtLine(root); line != "" {
 		body += "\n\n" + line
 	}
