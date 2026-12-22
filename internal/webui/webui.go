@@ -842,6 +842,12 @@ func (s *server) emit(e envelope) {
 // again. Called with mu held.
 func (s *server) logLocked(e envelope) {
 	e.first = e.Seq
+	if e.Type == "reset" {
+		// The page empties its thread on it. An entry that got in between
+		// the thread being cleared and this event must not take its later
+		// states to a place before it.
+		s.log = slices.DeleteFunc(s.log, func(old envelope) bool { return old.Entry != nil })
+	}
 	if e.Entry != nil {
 		// Nearly always the last few: the open entry is what changes.
 		for i := len(s.log) - 1; i >= 0; i-- {
@@ -853,9 +859,33 @@ func (s *server) logLocked(e envelope) {
 		}
 	}
 	s.log = append(s.log, e)
-	if len(s.log) > 2000 {
-		s.log = append([]envelope(nil), s.log[len(s.log)-1500:]...)
+	if len(s.log) > maxLog {
+		s.trimLocked()
 	}
+}
+
+// maxLog is how many events are kept, and keptLog how many are left when
+// there are more.
+const maxLog, keptLog = 2000, 1500
+
+// trimLocked drops the events that are oldest by when they happened. Their
+// place in the log does not say: a tool that ran long finishes in the place
+// it started in, and a page that was away when it did would never hear of
+// it. Called with mu held.
+func (s *server) trimLocked() {
+	seqs := make([]int, len(s.log))
+	for i, e := range s.log {
+		seqs[i] = e.Seq
+	}
+	slices.Sort(seqs)
+	oldest := seqs[len(seqs)-keptLog]
+	kept := make([]envelope, 0, maxLog+1)
+	for _, e := range s.log {
+		if e.Seq >= oldest {
+			kept = append(kept, e)
+		}
+	}
+	s.log = kept
 }
 
 // replayLocked is what a client that has every event up to since is

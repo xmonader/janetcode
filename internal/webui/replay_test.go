@@ -155,3 +155,43 @@ func TestReplayResumedAnywhereMissesNothing(t *testing.T) {
 		}
 	}
 }
+
+// A card keeps its place in the log for as long as it changes, so trimming
+// goes by when an event happened: a tool that ran long and finished while
+// the page was away is still news to it.
+func TestTrimmingTheLogKeepsWhatHappenedLast(t *testing.T) {
+	s := newServer(context.Background(), Options{})
+	ts := httptest.NewServer(s.handler())
+	defer ts.Close()
+	s.emitEntry(entry{ID: "e1", Kind: "tool", Text: "running"})
+	for range maxLog - 10 {
+		s.emit(envelope{Type: "status"})
+	}
+	last := fmt.Sprintf("%s.%d", s.run, s.seq)
+	s.emitEntry(entry{ID: "e1", Kind: "tool", Text: "finished"})
+	for range 20 {
+		s.emit(envelope{Type: "status"})
+	}
+	if n := len(s.log); n > maxLog || n < keptLog {
+		t.Fatalf("%d events kept", n)
+	}
+	if _, got, _ := readReplay(t, ts.URL, last); len(got) != 1 || got[0].Text != "finished" {
+		t.Errorf("the page resumed with %+v, want the finished card", got)
+	}
+}
+
+// An entry added between the thread being cleared and the event that says
+// so is part of the new thread once it changes again.
+func TestReplayPutsNoEntryBeforeAReset(t *testing.T) {
+	s := newServer(context.Background(), Options{})
+	id := s.add(entry{Kind: "tool", Text: "a"})
+	s.emit(envelope{Type: "reset"})
+	s.update(id, func(e *entry) { e.Text = "b" })
+	var order []string
+	for _, e := range s.replayLocked(0) {
+		order = append(order, e.Type)
+	}
+	if got := strings.Join(order, " "); got != "reset entry" {
+		t.Errorf("replay = %q, want the reset first", got)
+	}
+}
