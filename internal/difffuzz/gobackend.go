@@ -29,22 +29,23 @@ import (
 //  2. writes the package as it was before the change beside it, as
 //     <pkg>/janetcode_difffuzz_old — a subdirectory, so whatever internal/
 //     packages the original may import, the copy may too;
-//  3. finds the exported functions whose body changed, or that call
-//     something in the package that did, and whose parameters testing.F
-//     can generate (strings, []byte, numbers, bools) and whose results can
-//     be compared by value;
-//  4. writes one FuzzDiff_<Name> per function in <pkg>/janetcode_difffuzz_h,
-//     calling old and new on each input, twice each — a function that
-//     disagrees with itself is nondeterministic, and its input is skipped
-//     rather than reported — seeded with the literals the package and its
-//     tests already hold;
-//  5. runs the seeds once, then fuzzes each function for its share of the
+//  3. finds the functions and methods whose body changed, and the exported
+//     ones that call something in the package that did, whose arguments can
+//     be built from what testing.F generates (strings, []byte, numbers,
+//     bools, and the package's own structs of those) and whose results can
+//     be compared by value. An unexported function is compared only when no
+//     exported one that reaches it is, since only the package knows which
+//     inputs it is given;
+//  4. leaves out every one that can reach files, programs or the network
+//     (see gopure.go);
+//  5. writes a wrapper for each into both copies of the package (see
+//     gowrap.go) and one FuzzDiff_<Name> per function in
+//     <pkg>/janetcode_difffuzz_h, calling old and new on each input, twice
+//     each — a function that disagrees with itself is nondeterministic, and
+//     its input is skipped rather than reported — seeded with the literals
+//     the package and its tests already hold;
+//  6. runs the seeds once, then fuzzes each function for its share of the
 //     budget, stopping at the first disagreement.
-//
-// Methods, generic functions and parameters of the package's own types
-// are not compared: building a receiver or a value of a named type needs
-// knowledge of the type the AST alone does not give. They are where the
-// backend grows next.
 
 const (
 	goOldDir     = "janetcode_difffuzz_old"
@@ -124,7 +125,7 @@ func (goBackend) Run(ctx context.Context, req Request) Report {
 		}
 	}
 	if len(rep.Targets) == 0 && rep.Skipped == "" {
-		rep.Skipped = "no changed exported function with parameters the fuzzer can generate"
+		rep.Skipped = "no changed function with parameters the fuzzer can generate"
 	}
 	return rep
 }
@@ -209,29 +210,32 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 	if err != nil {
 		return Report{Skipped: err.Error()}
 	}
+	oldDir := filepath.Join(pkgDir, goOldDir)
+	tests := testSources(pkgDir)
 	if an.pkgName == "main" {
-		return Report{Skipped: "the changed package is a main package, which cannot be imported"}
+		an.pkgName = "janetcodemain"
+		for _, d := range []string{pkgDir, oldDir} {
+			if err := renameMain(d, an.pkgName); err != nil {
+				return Report{Skipped: "could not make the main package importable: " + err.Error()}
+			}
+		}
 	}
-	targets := an.targets[:0]
 	pure := newPurity(copyRoot, p.modPath)
-	for _, t := range an.targets {
-		if why := pure.reaches(p.importPath(), t.name); why != "" {
-			an.skipped["that touches files, programs or the network"]++
-			continue
-		}
-		if why := pure.reaches(p.importPath()+"/"+goOldDir, t.name); why != "" {
-			an.skipped["that touches files, programs or the network"]++
-			continue
-		}
-		targets = append(targets, t)
-	}
+	targets := an.choose(func(t goTarget) bool {
+		return pure.reaches(p.importPath(), t.name) == "" && pure.reaches(p.importPath()+"/"+goOldDir, t.name) == ""
+	})
 	if len(targets) == 0 {
-		return Report{Skipped: "no changed exported function in " + p.importPath() + " with parameters the fuzzer can generate" + an.skippedNote()}
+		return Report{Skipped: "no changed function in " + p.importPath() + " with parameters the fuzzer can generate" + an.skippedNote()}
 	}
 	if len(targets) > req.MaxTargets {
 		targets = targets[:req.MaxTargets]
 	}
-	seeds := literalSeeds(oldSrc, testSources(pkgDir))
+	for _, d := range []string{pkgDir, oldDir} {
+		if err := writeWrappers(d, an.pkgName, targets); err != nil {
+			return Report{Skipped: err.Error()}
+		}
+	}
+	seeds := literalSeeds(oldSrc, tests)
 	harness := genHarness(p.importPath(), targets, seeds)
 	hDir := filepath.Join(pkgDir, goHarnessDir)
 	if err := os.MkdirAll(hDir, 0o755); err != nil {
@@ -264,7 +268,7 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 	}
 	rep := Report{}
 	for _, t := range targets {
-		rep.Targets = append(rep.Targets, Target{Package: p.importPath(), Func: t.name, Why: t.why})
+		rep.Targets = append(rep.Targets, Target{Package: p.importPath(), Func: t.key, Why: t.why})
 	}
 	// The seeds first: one build, every function, every seed input.
 	out, err := run(goBuildTimeout, "test", "-count=1", "-run", "^FuzzDiff_", pkgArg)
@@ -286,14 +290,14 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		if ctx.Err() != nil {
 			break
 		}
-		out, err := run(per+goBuildTimeout, "test", "-count=1", "-run", "^$", "-fuzz", "^FuzzDiff_"+t.name+"$",
+		out, err := run(per+goBuildTimeout, "test", "-count=1", "-run", "^$", "-fuzz", "^FuzzDiff_"+t.id+"$",
 			"-fuzztime", fmt.Sprintf("%dms", per.Milliseconds()), "-parallel", "2", pkgArg)
 		if d := parseDivergence(out); d != nil {
 			rep.Diverged = d
 			return rep
 		}
 		if err != nil {
-			rep.Inconclusive = append(rep.Inconclusive, t.name)
+			rep.Inconclusive = append(rep.Inconclusive, t.key)
 			rep.Output = tail(out, 1500)
 			continue
 		}
@@ -448,17 +452,54 @@ func testSources(dir string) map[string][]byte {
 
 // goTarget is one function to compare.
 type goTarget struct {
-	name    string
-	params  []string // parameter types, one per parameter
+	name    string   // its plain name
+	key     string   // as the report names it: Split, T.M
+	id      string   // key as part of an identifier
+	params  []string // the generated values' types
+	recv    string   // the expression for its receiver, "" for a function
+	args    []string // the expressions for its arguments
+	spread  string   // "..." when the last argument is a variadic list
+	call    string   // the whole call
+	types   []string // the package's types the arguments are built from
 	results int
 	why     string
+	calls   map[string]bool // plain names it reaches in the package
 }
 
 type analysis struct {
 	pkgName string
-	targets []goTarget
-	// skipped counts changed exported functions left out, by reason.
+	// public and private are the candidates: what callers of the package
+	// can call, and what only the package can.
+	public, private []goTarget
+	// skipped counts changed functions left out, by reason.
 	skipped map[string]int
+}
+
+// choose is the candidates that are safe to call, the exported first. A
+// private one that a chosen exported one reaches is judged through it.
+func (a analysis) choose(safe func(goTarget) bool) []goTarget {
+	var out []goTarget
+	covered := map[string]bool{}
+	for _, t := range a.public {
+		if !safe(t) {
+			a.skipped["that touches files, programs or the network"]++
+			continue
+		}
+		out = append(out, t)
+		for n := range t.calls {
+			covered[n] = true
+		}
+	}
+	for _, t := range a.private {
+		switch {
+		case covered[t.name]:
+		case !safe(t):
+			a.skipped["that touches files, programs or the network"]++
+		default:
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func (a analysis) skippedNote() string {
@@ -477,12 +518,13 @@ func (a analysis) skippedNote() string {
 type goDecls struct {
 	pkgName string
 	funcs   map[string]*ast.FuncDecl // top-level functions by name; methods as Type.Method
+	types   map[string]ast.Expr      // its types without type parameters
 	text    map[string]string        // each declared name's source, whitespace folded
 }
 
 func parseSide(src map[string][]byte) (goDecls, error) {
 	fset := token.NewFileSet()
-	d := goDecls{funcs: map[string]*ast.FuncDecl{}, text: map[string]string{}}
+	d := goDecls{funcs: map[string]*ast.FuncDecl{}, types: map[string]ast.Expr{}, text: map[string]string{}}
 	names := make([]string, 0, len(src))
 	for n := range src {
 		names = append(names, n)
@@ -519,6 +561,9 @@ func parseSide(src map[string][]byte) (goDecls, error) {
 						}
 					case *ast.TypeSpec:
 						d.text[s.Name.Name] = text(s)
+						if s.TypeParams == nil {
+							d.types[s.Name.Name] = s.Type
+						}
 					}
 				}
 			}
@@ -541,10 +586,10 @@ func recvName(e ast.Expr) string {
 	return "?"
 }
 
-// analyse picks the functions to compare: exported, top-level, present on
-// both sides with the same signature, changed themselves or calling
-// (directly or through other functions of the package) something that
-// changed, and callable with generated inputs.
+// analyse picks the candidates: present on both sides with the same
+// signature, changed themselves or, when exported, calling (directly or
+// through other functions of the package) something that changed, and
+// callable with generated inputs.
 func analyse(oldSrc, newSrc map[string][]byte) (analysis, error) {
 	od, err := parseSide(oldSrc)
 	if err != nil {
@@ -594,12 +639,15 @@ func analyse(oldSrc, newSrc map[string][]byte) (analysis, error) {
 	var direct, indirect []goTarget
 	for _, key := range keys {
 		fn := nd.funcs[key]
-		if fn.Recv != nil || !ast.IsExported(fn.Name.Name) {
+		name := fn.Name.Name
+		exported := ast.IsExported(name)
+		own := od.text[key] != nd.text[key]
+		why, ok := affected[name]
+		if !ok || name == "init" || name == "main" || name == "_" || !own && (!exported || fn.Recv != nil) {
 			continue
 		}
-		why, ok := affected[fn.Name.Name]
-		if !ok {
-			continue
+		if own {
+			why = "its body changed"
 		}
 		old, ok := od.funcs[key]
 		switch {
@@ -613,19 +661,56 @@ func analyse(oldSrc, newSrc map[string][]byte) (analysis, error) {
 			an.skipped["generic"]++
 			continue
 		}
-		t, reason := targetOf(fn, why)
+		t, reason := targetOf(key, fn, nd, why)
+		for _, ty := range t.types {
+			if od.text[ty] != nd.text[ty] {
+				reason = "with a changed parameter type"
+			}
+		}
 		if reason != "" {
 			an.skipped[reason]++
 			continue
 		}
-		if why == "its body changed" {
+		switch {
+		case !exported:
+			t.why += "; it is unexported, so check that a caller can pass this input"
+			an.private = append(an.private, t)
+		case own:
+			t.calls = reached(nd, fn)
 			direct = append(direct, t)
-		} else {
+		default:
+			t.calls = reached(nd, fn)
 			indirect = append(indirect, t)
 		}
 	}
-	an.targets = append(direct, indirect...)
+	an.public = append(direct, indirect...)
 	return an, nil
+}
+
+// reached is the plain names of the package's functions fn's body can
+// reach, by name.
+func reached(d goDecls, fn *ast.FuncDecl) map[string]bool {
+	byName := map[string][]*ast.FuncDecl{}
+	for key, f := range d.funcs {
+		byName[plain(key)] = append(byName[plain(key)], f)
+	}
+	out := map[string]bool{}
+	queue := []*ast.FuncDecl{fn}
+	for len(queue) > 0 {
+		f := queue[0]
+		queue = queue[1:]
+		if f.Body == nil {
+			continue
+		}
+		ast.Inspect(f.Body, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok && len(byName[id.Name]) > 0 && !out[id.Name] {
+				out[id.Name] = true
+				queue = append(queue, byName[id.Name]...)
+			}
+			return true
+		})
+	}
+	return out
 }
 
 func plain(key string) string {
@@ -715,51 +800,6 @@ var fuzzable = map[string]bool{
 	"int": true, "int8": true, "int16": true, "int32": true, "int64": true,
 	"uint": true, "uint8": true, "uint16": true, "uint32": true, "uint64": true,
 	"float32": true, "float64": true,
-}
-
-// showable reports whether a result type compares by value when printed:
-// a basic type, an error (compared by its message), or a slice, array or
-// map of those. Pointers, functions, channels and the package's own types
-// are not: their printed form is an address or depends on the package.
-func showable(e ast.Expr, top bool) bool {
-	switch t := e.(type) {
-	case *ast.Ident:
-		return fuzzable[t.Name] || t.Name == "error" && top
-	case *ast.ArrayType:
-		return showable(t.Elt, false)
-	case *ast.MapType:
-		return showable(t.Key, false) && showable(t.Value, false)
-	}
-	return false
-}
-
-func targetOf(fn *ast.FuncDecl, why string) (goTarget, string) {
-	t := goTarget{name: fn.Name.Name, why: why}
-	for _, f := range fn.Type.Params.List {
-		ty := typeText(f.Type)
-		if strings.HasPrefix(ty, "...") {
-			return t, "variadic"
-		}
-		if !fuzzable[ty] {
-			return t, "with parameters the fuzzer cannot generate"
-		}
-		for range max(len(f.Names), 1) {
-			t.params = append(t.params, ty)
-		}
-	}
-	if len(t.params) == 0 {
-		return t, "without parameters"
-	}
-	if fn.Type.Results == nil || len(fn.Type.Results.List) == 0 {
-		return t, "without results"
-	}
-	for _, f := range fn.Type.Results.List {
-		if !showable(f.Type, true) {
-			return t, "with results that do not compare by value"
-		}
-		t.results += max(len(f.Names), 1)
-	}
-	return t, ""
 }
 
 // ---- seeds ----
@@ -926,38 +966,23 @@ func genHarness(importPath string, targets []goTarget, pool seedPool) []byte {
 	var b bytes.Buffer
 	b.WriteString("// Code generated by janetcode difffuzz. DO NOT EDIT.\n\n")
 	b.WriteString("package " + goHarnessDir + "\n\n")
-	b.WriteString("import (\n\t\"encoding/json\"\n\t\"fmt\"\n\t\"strings\"\n\t\"testing\"\n\n")
+	b.WriteString("import (\n\t\"encoding/json\"\n\t\"fmt\"\n\t\"reflect\"\n\t\"sort\"\n\t\"strings\"\n\t\"testing\"\n\n")
 	fmt.Fprintf(&b, "\tnewpkg %q\n\toldpkg %q\n)\n\n", importPath, importPath+"/"+goOldDir)
 	b.WriteString(harnessHelpers)
 	for _, t := range targets {
-		var params, args, fmts, vals []string
+		var params, args []string
 		for i, ty := range t.params {
-			a := fmt.Sprintf("a%d", i)
-			params = append(params, a+" "+ty)
-			if ty == "[]byte" {
-				// A function may write to its input: each call gets its own.
-				args = append(args, "append([]byte(nil), "+a+"...)")
-			} else {
-				args = append(args, a)
-			}
-			fmts = append(fmts, "%#v")
-			vals = append(vals, a)
+			params = append(params, fmt.Sprintf("a%d %s", i, ty))
+			args = append(args, fmt.Sprintf("a%d", i))
 		}
-		var rs []string
-		for i := range t.results {
-			rs = append(rs, fmt.Sprintf("r%d", i))
-		}
-		call := func(pkg string) string {
-			return fmt.Sprintf("func() []any { %s := %s.%s(%s); return []any{%s} }",
-				strings.Join(rs, ", "), pkg, t.name, strings.Join(args, ", "), strings.Join(rs, ", "))
-		}
-		fmt.Fprintf(&b, "func FuzzDiff_%s(f *testing.F) {\n", t.name)
+		list := strings.Join(args, ", ")
+		fmt.Fprintf(&b, "func FuzzDiff_%s(f *testing.F) {\n", t.id)
 		for _, s := range seedTuples(t.params, pool) {
 			fmt.Fprintf(&b, "\tf.Add(%s)\n", s)
 		}
 		fmt.Fprintf(&b, "\tf.Fuzz(func(t *testing.T, %s) {\n", strings.Join(params, ", "))
-		fmt.Fprintf(&b, "\t\tdifffuzzCompare(t, %q, fmt.Sprintf(\"%s(%s)\", %s), %s, %s)\n",
-			t.name, t.name, strings.Join(fmts, ", "), strings.Join(vals, ", "), call("oldpkg"), call("newpkg"))
+		fmt.Fprintf(&b, "\t\tdifffuzzCompare(t, %q, newpkg.%s%s(%s), func() []any { return oldpkg.%s%s(%s) }, func() []any { return newpkg.%s%s(%s) })\n",
+			t.key, wrapShow, t.id, list, wrapCall, t.id, list, wrapCall, t.id, list)
 		b.WriteString("\t})\n}\n\n")
 	}
 	return b.Bytes()
@@ -970,6 +995,49 @@ func genHarness(importPath string, targets []goTarget, pool seedPool) []byte {
 const harnessHelpers = `func difffuzzShow(v any) string {
 	if err, ok := v.(error); ok {
 		return fmt.Sprintf("error(%q)", err.Error())
+	}
+	if s := fmt.Sprintf("%#v", v); !strings.Contains(s, "0x") {
+		return s
+	}
+	// An address: what it points to is the result, not where it is.
+	return difffuzzDeep(reflect.ValueOf(v), 0)
+}
+
+func difffuzzDeep(v reflect.Value, depth int) string {
+	if depth > 12 {
+		return "..."
+	}
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return "nil"
+		}
+		return "&" + difffuzzDeep(v.Elem(), depth+1)
+	case reflect.Struct:
+		var parts []string
+		for i := range v.NumField() {
+			parts = append(parts, v.Type().Field(i).Name+":"+difffuzzDeep(v.Field(i), depth+1))
+		}
+		return v.Type().Name() + "{" + strings.Join(parts, ", ") + "}"
+	case reflect.Slice, reflect.Array:
+		if v.Kind() == reflect.Slice && v.IsNil() {
+			return "nil"
+		}
+		var parts []string
+		for i := range v.Len() {
+			parts = append(parts, difffuzzDeep(v.Index(i), depth+1))
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	case reflect.Map:
+		if v.IsNil() {
+			return "nil"
+		}
+		var parts []string
+		for _, k := range v.MapKeys() {
+			parts = append(parts, difffuzzDeep(k, depth+1)+":"+difffuzzDeep(v.MapIndex(k), depth+1))
+		}
+		sort.Strings(parts)
+		return "map[" + strings.Join(parts, ", ") + "]"
 	}
 	return fmt.Sprintf("%#v", v)
 }

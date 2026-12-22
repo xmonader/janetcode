@@ -29,7 +29,11 @@ and measurements behind each round are in `docs/notes/history.md`.
   network. It calls the changed functions for real with invented inputs,
   outside the sandbox, and used to do so for one that deletes the path it
   is given. What a function reaches is followed through the module's
-  packages; what cannot be placed is refused.
+  packages; what cannot be placed is refused. It now also compares
+  unexported functions, methods, `main` packages, and arguments and
+  results of the package's own structs. It stays narrow: 12 of this
+  repository's last 52 refactor and fix commits have a function it can
+  call.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.

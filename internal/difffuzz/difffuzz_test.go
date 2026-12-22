@@ -58,8 +58,8 @@ func Clamp(n int) int { return clamp(n) }
 // Same did not change.
 func Same(s string) int { return len(s) }
 
-// Ptr returns a pointer, which does not compare by value.
-func Ptr(n int) *int { return &n }
+// Chan returns a channel, which does not compare by value.
+func Chan(n int) chan int { return make(chan int, n) }
 
 type T struct{}
 
@@ -68,20 +68,20 @@ func (T) M(n int) int { return n }
 
 func TestAnalysePicksChangedAndAffected(t *testing.T) {
 	newSrc := strings.Replace(oldSrc, "if n < 0 {", "if n <= 0 {", 1)
-	newSrc = strings.Replace(newSrc, "func Ptr(n int) *int { return &n }", "func Ptr(n int) *int { m := n; return &m }", 1)
+	newSrc = strings.Replace(newSrc, "return make(chan int, n)", "m := n; return make(chan int, m)", 1)
 	an, err := analyse(map[string][]byte{"c.go": []byte(oldSrc)}, map[string][]byte{"c.go": []byte(newSrc)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
-	for _, tg := range an.targets {
+	for _, tg := range an.choose(func(goTarget) bool { return true }) {
 		names = append(names, tg.name+":"+tg.why)
 	}
 	if got := strings.Join(names, ","); got != "Clamp:it calls clamp, which changed" {
 		t.Errorf("targets = %s", got)
 	}
 	if an.skipped["with results that do not compare by value"] != 1 {
-		t.Errorf("skipped = %v, want Ptr left out for its pointer result", an.skipped)
+		t.Errorf("skipped = %v, want Chan left out for its result", an.skipped)
 	}
 }
 
@@ -91,8 +91,8 @@ func TestAnalyseSkipsChangedSignature(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(an.targets) != 0 || an.skipped["with a changed signature"] != 1 {
-		t.Errorf("targets %v skipped %v", an.targets, an.skipped)
+	if len(an.public)+len(an.private) != 0 || an.skipped["with a changed signature"] != 1 {
+		t.Errorf("targets %v skipped %v", an.public, an.skipped)
 	}
 }
 
@@ -216,5 +216,59 @@ func init() {
 	if out, err := exec.Command("pgrep", "-f", "sleep "+marker).Output(); err == nil {
 		_ = exec.Command("pkill", "-f", "sleep "+marker).Run()
 		t.Fatalf("the child outlived the cancelled run: pids %s", strings.TrimSpace(string(out)))
+	}
+}
+
+// Each function holds a seeded change its inputs reach, in a shape a
+// harness outside the package could not call: the report names it.
+func TestRunReachesInsideThePackage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and fuzzes")
+	}
+	const decls = "\n\ntype Opts struct {\n\tWidth int\n\tName string\n\tlog func(string)\n}\n\ntype Mode string\n\ntype node struct {\n\tval string\n\tnext *node\n}\n\nvar _ = strings.ToUpper\n\n"
+	for _, c := range []struct{ name, pkg, before, after, fn string }{
+		{"unexported", "p", `func low(s string) string { return strings.TrimSpace(s) }`, `func low(s string) string { return strings.Trim(s, " ") }`, "low"},
+		{"value method", "p", `func (o Opts) Wide() bool { return o.Width > 80 }`, `func (o Opts) Wide() bool { return o.Width >= 80 }`, "Opts.Wide"},
+		{"pointer method", "p", `func (o *Opts) Label(n int) string { if n > o.Width { return o.Name }; return "" }`, `func (o *Opts) Label(n int) string { if n >= o.Width { return o.Name }; return "" }`, "Opts.Label"},
+		{"struct parameter", "p", `func Fit(o Opts, s string) string { if o.Width < 0 { return "" }; return s }`, `func Fit(o Opts, s string) string { if o.Width <= 0 { return "" }; return s }`, "Fit"},
+		{"named string", "p", `func (m Mode) Known() bool { return m == "x" || m == "" }`, `func (m Mode) Known() bool { return m == "x" }`, "Mode.Known"},
+		{"list and variadic", "p", `func Join(sep string, xs ...string) string { return strings.Join(xs, sep) }`, `func Join(sep string, xs ...string) string { return strings.TrimSpace(strings.Join(xs, sep)) }`, "Join"},
+		{"pointer result", "p", `func Parse(s string) *node { return &node{val: s, next: &node{val: "x"}} }`, `func Parse(s string) *node { return &node{val: s, next: &node{val: "y"}} }`, "Parse"},
+		{"main package", "main", `func low(s string) string { return strings.TrimSpace(s) }`, `func low(s string) string { return strings.Trim(s, " ") }`, "low"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			src := func(fn string) string {
+				s := "package " + c.pkg + "\n\nimport \"strings\"" + decls + fn + "\n"
+				if c.pkg == "main" {
+					s += "\nfunc main() {}\n"
+				}
+				return s
+			}
+			root := t.TempDir()
+			for name, data := range map[string]string{"go.mod": "module example.com/p\n\ngo 1.22\n", "p.go": src(c.after), "p_test.go": "package " + c.pkg + "\n\nvar _ = []any{\" a\\t\", 80}\n"} {
+				if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r := Run(context.Background(), Request{Root: root, Budget: 5 * time.Second,
+				Files: []File{{Rel: "p.go", Before: []byte(src(c.before)), After: []byte(src(c.after)), Existed: true, Exists: true}}})
+			if r.Diverged == nil || r.Diverged.Func != c.fn {
+				t.Fatalf("no divergence in %s: %+v\n%s", c.fn, r, r.Output)
+			}
+			t.Log(r.Summary())
+			// The same code on both sides must agree, addresses and all.
+			if c.name == "pointer result" {
+				same := strings.Replace(src(c.before), "return &node{val: s, next", "n := s; return &node{val: n, next", 1)
+				if err := os.WriteFile(filepath.Join(root, "p.go"), []byte(same), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				r := Run(context.Background(), Request{Root: root, Budget: 2 * time.Second,
+					Files: []File{{Rel: "p.go", Before: []byte(src(c.before)), After: []byte(same), Existed: true, Exists: true}}})
+				if r.Diverged != nil || r.Skipped != "" || len(r.Targets) != 1 || !r.Targets[0].Passed {
+					t.Errorf("a refactor returning a pointer: %+v\n%s", r, r.Output)
+				}
+			}
+		})
 	}
 }

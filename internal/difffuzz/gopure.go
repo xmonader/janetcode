@@ -40,7 +40,8 @@ var partly = map[string]map[string]bool{
 	"os": names("ErrNotExist ErrExist ErrPermission ErrInvalid ErrClosed ErrDeadlineExceeded IsNotExist IsExist IsPermission IsTimeout " +
 		"PathSeparator PathListSeparator DevNull FileMode FileInfo DirEntry PathError LinkError SyscallError " +
 		"ModePerm ModeDir ModeSymlink ModeNamedPipe ModeSocket ModeDevice ModeCharDevice ModeIrregular ModeSetuid ModeSetgid ModeSticky ModeType ModeAppend ModeExclusive ModeTemporary " +
-		"O_RDONLY O_WRONLY O_RDWR O_APPEND O_CREATE O_EXCL O_SYNC O_TRUNC Getenv LookupEnv Expand IsPathSeparator"),
+		"O_RDONLY O_WRONLY O_RDWR O_APPEND O_CREATE O_EXCL O_SYNC O_TRUNC Getenv LookupEnv Expand IsPathSeparator " +
+		"UserHomeDir UserConfigDir UserCacheDir TempDir Getpid Getuid Getgid Getwd Hostname Executable Args"),
 	"path/filepath": names("Base Clean Dir Ext FromSlash ToSlash IsAbs IsLocal Join Match Rel Split SplitList VolumeName Separator ListSeparator ErrBadPattern SkipDir SkipAll WalkFunc"),
 	"go/parser":     names("ParseExpr Mode AllErrors ParseComments SkipObjectResolution ImportsOnly PackageClauseOnly DeclarationErrors Trace"),
 	"net":           names("ParseIP ParseCIDR ParseMAC SplitHostPort JoinHostPort IP IPNet IPMask IPv4 CIDRMask IPv4len IPv6len HardwareAddr"),

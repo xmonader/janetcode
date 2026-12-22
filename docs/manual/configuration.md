@@ -836,14 +836,20 @@ many words — a turn that changed Go code is, before it ends, compared
 with the code as it was before the turn: the module is copied to a
 temporary directory, the package as it was is written beside the new one
 under an alias import path, and a generated `testing.F` harness calls
-each changed exported function (and each that calls one) on both with
-the same inputs, seeded with the literals the package and its tests hold.
+each changed function or method, and each exported function that calls
+one, on both with the same inputs, seeded with the literals the package
+and its tests hold. An unexported function is compared only when no
+exported one that reaches it is, and the report then asks whether a
+caller can pass that input.
 The first input they disagree on sends the turn back once, naming the
 call and both results. Functions that disagree with themselves on an
 input (time, randomness) skip it. A function whose code can reach files,
 programs or the network is never called: the inputs are invented, and one
-could be a path to delete. Methods, generic functions and
-parameters of the package's own types are not compared yet; nothing is
+could be a path to delete. Arguments are strings,
+numbers, bools, lists of strings, and the package's own structs of those;
+a function that needs anything else (an interface, a map, a callback) and
+a generic one are not compared, which in a codebase built on such types is
+most of them. Nothing is
 written to the project, and the build runs with `GOPROXY=off`. It runs
 outside the session's sandbox, like the test ledger's replay.
 
