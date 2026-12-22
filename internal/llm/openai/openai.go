@@ -85,8 +85,12 @@ type dialect struct {
 	replayReasoning  bool // server rejects an assistant turn without its reasoning
 	// maxOut is the largest output limit the server accepts, learned from a
 	// 400 that refused a larger one; 0 until then. lastMax is the limit the
-	// last request asked for, the fallback when the refusal names none.
+	// refused request asked for, the fallback when the refusal names none.
 	maxOut, lastMax int
+	// rev counts what has been learned. A request remembers the count it
+	// was built under, so a refusal that arrives after another call has
+	// taught the provider something is known to be about an old request.
+	rev int
 }
 
 // New validates cfg and builds a provider.
@@ -320,7 +324,9 @@ attempts:
 			return nil, wd.Wrap(err)
 		}
 
+		rev := 0
 		build := func() (wireRequest, error) {
+			rev = p.dialectRev()
 			r := req
 			if p.mustReplay() {
 				r.DropReasoning = false
@@ -348,7 +354,8 @@ attempts:
 			return nil, err
 		}
 		for {
-			body, err := json.Marshal(p.applyDialect(w))
+			sent := p.applyDialect(w)
+			body, err := json.Marshal(sent)
 			if err != nil {
 				wd.Stop()
 				return nil, err
@@ -376,7 +383,7 @@ attempts:
 				}
 				continue attempts
 			}
-			if p.learnDialect(err) {
+			if p.resendAs(err, rev, max(sent.MaxTokens, sent.MaxCompletionTokens)) {
 				// A parameter the server rejects was dropped or renamed;
 				// resend immediately. Working out the dialect must not spend
 				// the budget meant for transient failures, and it does not:
@@ -456,7 +463,6 @@ func (p *Provider) applyDialect(w wireRequest) wireRequest {
 	if p.dialect.maxOut > 0 && w.MaxTokens > p.dialect.maxOut {
 		w.MaxTokens = p.dialect.maxOut
 	}
-	p.dialect.lastMax = w.MaxTokens
 	if p.dialect.useMaxCompletion {
 		w.MaxCompletionTokens, w.MaxTokens = w.MaxTokens, 0
 	}
@@ -477,8 +483,41 @@ func (p *Provider) applyDialect(w wireRequest) wireRequest {
 	return w
 }
 
+// dialectRev is how much has been learned so far.
+func (p *Provider) dialectRev() int {
+	p.dialect.mu.Lock()
+	defer p.dialect.mu.Unlock()
+	return p.dialect.rev
+}
+
+// resendAs reports whether a refused request should be built again and
+// resent. rev is the dialect it was built under and maxOut the output
+// limit it asked for. Calls that share the provider go out together and
+// are refused together: once the first refusal has been learned from, the
+// others are about a request nobody would send now, so they are resent
+// without reading them as news. The same complaint about the resent
+// request is then judged on its own, which is what ends the loop.
+func (p *Provider) resendAs(err error, rev, maxOut int) bool {
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Status != 400 {
+		return false
+	}
+	p.dialect.mu.Lock()
+	defer p.dialect.mu.Unlock()
+	if p.dialect.rev != rev {
+		return true
+	}
+	p.dialect.lastMax = maxOut
+	if !p.learnDialect(err) {
+		return false
+	}
+	p.dialect.rev++
+	return true
+}
+
 // learnDialect inspects a 400 for a parameter complaint we can work around.
-// It returns true when the request should be resent.
+// It returns true when the request should be resent. Called with the
+// dialect's lock held.
 func (p *Provider) learnDialect(err error) bool {
 	var ae *APIError
 	if !errors.As(err, &ae) || ae.Status != 400 {
@@ -488,8 +527,6 @@ func (p *Provider) learnDialect(err error) bool {
 	if ae.Detail != "" {
 		msg += " " + strings.ToLower(ae.Detail)
 	}
-	p.dialect.mu.Lock()
-	defer p.dialect.mu.Unlock()
 	switch {
 	case !p.dialect.useMaxCompletion && strings.Contains(msg, "max_completion_tokens") && strings.Contains(msg, "max_tokens"):
 		p.dialect.useMaxCompletion = true
