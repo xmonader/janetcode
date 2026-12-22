@@ -13,6 +13,8 @@ import (
 // model's words, never a value. It rides the event log, which is replayed
 // to every page that connects, so nothing secret may ever be in it.
 type secretPayload struct {
+	// ID is what the answer must name (see newPromptID).
+	ID      string `json:"id"`
 	Name    string `json:"name"`
 	EnvVar  string `json:"env_var"`
 	Purpose string `json:"purpose"`
@@ -20,12 +22,13 @@ type secretPayload struct {
 }
 
 type secretReq struct {
+	id    string
 	req   agent.SecretRequest
 	reply chan agent.SecretReply
 }
 
-func payloadOf(r agent.SecretRequest) *secretPayload {
-	return &secretPayload{Name: r.Name, EnvVar: r.EnvVar, Purpose: r.Purpose, Usage: r.Usage}
+func payloadOf(id string, r agent.SecretRequest) *secretPayload {
+	return &secretPayload{ID: id, Name: r.Name, EnvVar: r.EnvVar, Purpose: r.Purpose, Usage: r.Usage}
 }
 
 // AskSecret implements agent.SecretAsker: one card at a time, a second
@@ -39,11 +42,12 @@ func (s *server) AskSecret(ctx context.Context, req agent.SecretRequest) (agent.
 		return agent.SecretReply{}, ctx.Err()
 	}
 	reply := make(chan agent.SecretReply, 1)
+	id := newPromptID()
 	s.mu.Lock()
-	s.secreting = &secretReq{req: req, reply: reply}
+	s.secreting = &secretReq{id: id, req: req, reply: reply}
 	s.setPhaseLocked("waiting for your secret")
 	s.mu.Unlock()
-	s.emit(envelope{Type: "secret", Secret: payloadOf(req)})
+	s.emit(envelope{Type: "secret", Secret: payloadOf(id, req)})
 	s.emitStatus()
 	select {
 	case v := <-reply:
@@ -59,7 +63,9 @@ func (s *server) AskSecret(ctx context.Context, req agent.SecretRequest) (agent.
 	}
 }
 
-// secretAPI takes the user's answer: {"value": "..."} or {"declined": true}.
+// secretAPI takes the user's answer: {"id": "...", "value": "..."} or
+// {"id": "...", "declined": true}. The id is the request's: a value typed for
+// one request must never reach the caller of the next.
 // The body is read once into the reply channel; it is not logged, echoed
 // or kept.
 func (s *server) secretAPI(w http.ResponseWriter, r *http.Request) {
@@ -68,6 +74,7 @@ func (s *server) secretAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
+		ID       string `json:"id"`
 		Value    string `json:"value"`
 		Declined bool   `json:"declined"`
 	}
@@ -75,8 +82,17 @@ func (s *server) secretAPI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
+	if body.ID == "" {
+		http.Error(w, "id is required: the id of the secret request answered", http.StatusBadRequest)
+		return
+	}
 	s.mu.Lock()
 	req := s.secreting
+	if req != nil && req.id != body.ID {
+		s.mu.Unlock()
+		http.Error(w, errPromptGone, http.StatusConflict)
+		return
+	}
 	s.secreting = nil
 	s.mu.Unlock()
 	if req == nil {
@@ -99,5 +115,5 @@ func (s *server) secretPending() *secretPayload {
 	if s.secreting == nil {
 		return nil
 	}
-	return payloadOf(s.secreting.req)
+	return payloadOf(s.secreting.id, s.secreting.req)
 }

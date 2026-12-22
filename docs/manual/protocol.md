@@ -166,6 +166,19 @@ stream sends:
 Observers see everything the controller's page does, including permission
 requests (they cannot answer them).
 
+## Answering a prompt
+
+Prompts queue: the next one can come up the moment one is answered. So an
+answer names the prompt it was written for, and one that names a prompt no
+longer waiting is refused with `409` and reaches nothing.
+
+| Prompt | Its id | Answer |
+|---|---|---|
+| permission | `permission.id` in the event and in `GET /api/state` | `POST /api/permission` `{"id", "decision", ...}`; `id` is optional |
+| question | `question_id`, beside `questions`, in both | `POST /api/question` `{"id", "answers"}`; without `id` it is refused with `400` |
+| secret | `secret.id` in both | `POST /api/secret` `{"id", "value"}` or `{"id", "declined": true}`; without `id` it is refused with `400` |
+| a dashboard row | `prompt` in `GET /api/dashboard` | `POST /api/dashboard/reply` `{"id": <session>, "for": <prompt>, "text"}`; a row with no `prompt` is replied to without `for` |
+
 ## Ordering
 
 - **Prompts** queue first-in first-out behind the running turn. A turn

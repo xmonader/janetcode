@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 )
 
 type askReq struct {
+	// id names this batch of questions to the page (see newPromptID).
+	id        string
 	questions []agent.Question
 	reply     chan []agent.Answer
 }
@@ -31,6 +34,16 @@ type verdict struct {
 	// "" for the one the card offered first (see agent.ToolCall.Rungs).
 	rule string
 }
+
+// newPromptID names one question batch or secret request. An answer carries
+// the id of the prompt it was written for, so a second submit, or a page
+// that is behind, cannot answer the prompt that came up next. It is random
+// rather than counted so a page left over from an earlier run of the
+// server cannot name one of this run's prompts.
+func newPromptID() string { return rand.Text() }
+
+// errPromptGone refuses an answer to a prompt that is not the one waiting.
+const errPromptGone = "that prompt is no longer the one waiting"
 
 func (s *server) doCancel(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -112,7 +125,7 @@ func (s *server) permission(w http.ResponseWriter, r *http.Request) {
 	p := s.pending
 	if p != nil && body.ID != "" && body.ID != p.call.ID {
 		s.mu.Unlock()
-		http.Error(w, "that prompt is no longer the one waiting", http.StatusConflict)
+		http.Error(w, errPromptGone, http.StatusConflict)
 		return
 	}
 	s.pending = nil
@@ -159,13 +172,14 @@ func (s *server) Ask(ctx context.Context, qs []agent.Question) ([]agent.Answer, 
 		return nil, ctx.Err()
 	}
 	reply := make(chan []agent.Answer, 1)
+	id := newPromptID()
 	s.mu.Lock()
 	// A copy of its own: AskTimedOut marks these proceeded in place, and
 	// qs is the caller's and rides the event below to every page.
-	s.asking = &askReq{questions: append([]agent.Question(nil), qs...), reply: reply}
+	s.asking = &askReq{id: id, questions: append([]agent.Question(nil), qs...), reply: reply}
 	s.setPhaseLocked("waiting for your answer")
 	s.mu.Unlock()
-	s.emit(envelope{Type: "question", Questions: qs})
+	s.emit(envelope{Type: "question", QuestionID: id, Questions: qs})
 	s.emitStatus()
 	select {
 	case ans := <-reply:
@@ -193,11 +207,38 @@ func (s *server) AskTimedOut(qs []agent.Question, _ []agent.Answer) {
 	for i := range s.asking.questions {
 		s.asking.questions[i].Proceeded = true
 	}
-	open := append([]agent.Question(nil), s.asking.questions...)
+	id, open := s.asking.id, append([]agent.Question(nil), s.asking.questions...)
 	s.setPhaseLocked("")
 	s.mu.Unlock()
-	s.emit(envelope{Type: "question", Questions: open})
+	s.emit(envelope{Type: "question", QuestionID: id, Questions: open})
 	s.emitStatus()
+}
+
+// openQuestions is the batch waiting for an answer and its id, or "" and
+// nil. The questions are a copy: AskTimedOut changes them under the lock.
+func (s *server) openQuestions() (string, []agent.Question) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.asking == nil {
+		return "", nil
+	}
+	return s.asking.id, append([]agent.Question(nil), s.asking.questions...)
+}
+
+// takeQuestion removes and returns the open questions if they are the ones
+// id names; otherwise it returns nil and says why.
+func (s *server) takeQuestion(id string) (*askReq, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	req := s.asking
+	if req == nil {
+		return nil, "no question pending"
+	}
+	if req.id != id {
+		return nil, errPromptGone
+	}
+	s.asking = nil
+	return req, ""
 }
 
 func (s *server) questionAPI(w http.ResponseWriter, r *http.Request) {
@@ -206,18 +247,21 @@ func (s *server) questionAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
+		// ID is the question_id the answered questions came with.
+		ID      string         `json:"id"`
 		Answers []agent.Answer `json:"answers"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
-	s.mu.Lock()
-	req := s.asking
-	s.asking = nil
-	s.mu.Unlock()
+	if body.ID == "" {
+		http.Error(w, "id is required: the question_id of the questions answered", http.StatusBadRequest)
+		return
+	}
+	req, why := s.takeQuestion(body.ID)
 	if req == nil {
-		http.Error(w, "no question pending", http.StatusConflict)
+		http.Error(w, why, http.StatusConflict)
 		return
 	}
 	s.emit(envelope{Type: "question"}) // before the answer: see permission

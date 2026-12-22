@@ -24,6 +24,7 @@
     const qOtherText = document.getElementById("q-other-text");
     let qWaitTimer = null;
     let pendingQs = [];
+    let pendingQId = ""; // the server's id for pendingQs, sent back with the answers
     let qIdx = 0;
     let qAnswers = [];
 
@@ -165,8 +166,9 @@
       return askRungs.hidden ? "" : askRung.value;
     }
 
-    function showQuestions(qs) {
+    function showQuestions(qs, id) {
       pendingQs = Array.isArray(qs) && qs.length ? qs : [];
+      pendingQId = pendingQs.length ? id || "" : "";
       qIdx = 0;
       qAnswers = [];
       questionsEl.hidden = pendingQs.length === 0;
@@ -223,8 +225,7 @@
 
     qOpts.addEventListener("click", async (ev) => {
       if (ev.target.closest("button[data-dismiss]")) {
-        await post("/api/question", { answers: pendingQs.map(() => ({ label: "skipped" })) });
-        showQuestions([]);
+        await sendAnswers(pendingQs.map(() => ({ label: "skipped" })));
         return;
       }
       const b = ev.target.closest("button[data-label]");
@@ -248,8 +249,16 @@
         renderQuestion();
         return;
       }
-      await post("/api/question", { answers: qAnswers });
-      showQuestions([]);
+      await sendAnswers(qAnswers);
+    }
+
+    // sendAnswers answers the questions on the card by their id. The next
+    // batch can arrive on the event stream before this request returns, so
+    // the card is taken down only while it still shows the one answered.
+    async function sendAnswers(answers) {
+      const id = pendingQId;
+      await post("/api/question", { id, answers });
+      if (pendingQId === id) showQuestions([]);
     }
 
     const secretCard = document.getElementById("secret-card");
@@ -257,8 +266,10 @@
     // showSecret draws the private card for a request_secret call. The page
     // is only ever told the model's words; the value lives in this password
     // field until it is posted and is blanked straight after.
+    let secretId = "";
     function showSecret(s) {
       secretInput.value = "";
+      secretId = s ? s.id || "" : "";
       secretCard.hidden = !s;
       if (!s) return;
       document.getElementById("secret-title").textContent = "Secret requested: " + (s.name || "");
@@ -271,7 +282,10 @@
       const value = declined ? "" : secretInput.value;
       secretInput.value = "";
       if (!declined && !value) return;
-      if (await post("/api/secret", { value, declined })) showSecret(null);
+      const id = secretId;
+      const ok = await post("/api/secret", { id, value, declined });
+      // The next request may be on the card already (see sendAnswers).
+      if (ok && secretId === id) showSecret(null);
     }
     secretCard.addEventListener("submit", (ev) => { ev.preventDefault(); answerSecret(false); });
     document.getElementById("secret-decline").addEventListener("click", () => answerSecret(true));

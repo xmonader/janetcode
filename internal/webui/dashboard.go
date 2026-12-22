@@ -37,6 +37,9 @@ type dashRow struct {
 	Kind    string `json:"kind"` // live, bg or stored
 	Last    string `json:"last,omitempty"`
 	Waiting string `json:"waiting,omitempty"` // what an awaiting row waits for
+	// Prompt is the id of the prompt Waiting describes. A reply carries it
+	// back, so text typed for one prompt never answers the next.
+	Prompt  string `json:"prompt,omitempty"`
 	Updated string `json:"updated"`
 	Pinned  bool   `json:"pinned"`
 	Current bool   `json:"current"`
@@ -86,11 +89,11 @@ func (s *server) dashboardRows(dir string, infos []session.Info, live string, ru
 					switch st.State {
 					case session.BgWaiting:
 						r.Group, r.Replies, r.Stops = groupAwaiting, true, true
-						r.Waiting = bgWaitingFor(st)
+						r.Waiting, r.Prompt = bgWaitingFor(st), bgPromptID(st)
 					case session.BgRunning:
 						r.Group, r.Stops = groupWorking, true
 						if st.Question != nil {
-							r.Group, r.Replies, r.Waiting = groupAwaiting, true, bgWaitingFor(st)
+							r.Group, r.Replies, r.Waiting, r.Prompt = groupAwaiting, true, bgWaitingFor(st), bgPromptID(st)
 						}
 					}
 					if p := st.Pending; p != nil {
@@ -127,18 +130,31 @@ func bgWaitingFor(st session.BgStatus) string {
 	return "an answer"
 }
 
+// bgPromptID is the id of the prompt bgWaitingFor describes, which is also
+// the one a dashboard reply answers.
+func bgPromptID(st session.BgStatus) string {
+	switch {
+	case st.Question != nil:
+		return st.Question.ID
+	case st.Ask != nil:
+		return st.Ask.ID
+	}
+	return ""
+}
+
 // liveWaiting says what the live session waits on you for, "" when
-// nothing: an open permission prompt or question.
-func (s *server) liveWaiting() string {
+// nothing: an open permission prompt or question. id is the question's; a
+// permission prompt has none here, since the dashboard cannot answer it.
+func (s *server) liveWaiting() (waiting, id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
 	case s.pending != nil:
-		return "permission to run " + textfmt.Clip(s.pending.call.Name, 80)
+		return "permission to run " + textfmt.Clip(s.pending.call.Name, 80), ""
 	case s.asking != nil && len(s.asking.questions) > 0:
-		return textfmt.Clip(s.asking.questions[0].Prompt, 160)
+		return textfmt.Clip(s.asking.questions[0].Prompt, 160), s.asking.id
 	}
-	return ""
+	return "", ""
 }
 
 func (s *server) dashboardAPI(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +176,13 @@ func (s *server) dashboardAPI(w http.ResponseWriter, r *http.Request) {
 	if cur := s.sess(); cur != nil {
 		live = cur.Meta.ID
 	}
-	rows := s.dashboardRows(dir, infos, live, s.isRunning(), s.liveWaiting())
+	waiting, prompt := s.liveWaiting()
+	rows := s.dashboardRows(dir, infos, live, s.isRunning(), waiting)
+	for i := range rows {
+		if rows[i].Current {
+			rows[i].Prompt = prompt
+		}
+	}
 	groups := map[string][]dashRow{groupAwaiting: {}, groupWorking: {}, groupIdle: {}}
 	for _, row := range rows {
 		groups[row.Group] = append(groups[row.Group], row)
@@ -203,6 +225,9 @@ type dashBody struct {
 	ID     string `json:"id"`
 	Text   string `json:"text"`
 	Prompt string `json:"prompt"`
+	// For is the prompt id of the row a reply was typed on, "" when the
+	// row showed none.
+	For string `json:"for"`
 }
 
 func (s *server) dashboardOp(w http.ResponseWriter, r *http.Request) {
@@ -256,19 +281,18 @@ func (s *server) dashReply(b dashBody) (int, error) {
 	}
 	if s.isLive(b.ID) {
 		s.mu.Lock()
-		asking, running := s.asking, s.running
+		asking, permission, running := s.asking, s.pending != nil, s.running
 		s.mu.Unlock()
 		switch {
-		case s.liveWaiting() != "" && asking == nil:
+		case permission && asking == nil:
 			return http.StatusConflict, dashErr("this session waits for a permission decision: open it to allow or deny")
-		case asking != nil:
-			// A typed reply answers every open question as free text.
-			s.mu.Lock()
-			req := s.asking
-			s.asking = nil
-			s.mu.Unlock()
+		case asking != nil || b.For != "":
+			// A typed reply answers every open question as free text, if
+			// they are the ones its row showed. With them gone it is not
+			// sent on as steering either: it was written as an answer.
+			req, why := s.takeQuestion(b.For)
 			if req == nil {
-				return http.StatusConflict, dashErr("no question pending")
+				return http.StatusConflict, dashErr(why)
 			}
 			ans := make([]agent.Answer, len(req.questions))
 			for i := range ans {
@@ -298,6 +322,8 @@ func (s *server) dashReply(b dashBody) (int, error) {
 	switch {
 	case !ok:
 		return http.StatusConflict, dashErr("this session is not running: open it from the sidebar to continue it")
+	case b.For != bgPromptID(st):
+		return http.StatusConflict, dashErr(errPromptGone)
 	case st.Question != nil:
 		answers := make([]string, len(st.Question.Items))
 		for i := range answers {

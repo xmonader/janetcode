@@ -62,7 +62,7 @@
       ${peek}
       <div class="dash-meta">${esc(ago(r.updated))}</div>
       <div class="dash-actions">${actions.join("")}</div>
-      ${replyOpen ? `<form class="dash-reply" data-testid="dash-pending-reply" data-auto="${replying === r.id ? "" : "1"}" data-id="${esc(r.id)}"><input type="text" aria-label="Reply to ${esc(r.title)}" placeholder="${r.waiting ? "Your answer" : "Message"}" value="${esc(draft)}"><button type="submit">Send</button></form>` : ""}
+      ${replyOpen ? `<form class="dash-reply" data-testid="dash-pending-reply" data-auto="${replying === r.id ? "" : "1"}" data-id="${esc(r.id)}" data-for="${esc(r.prompt || "")}"><input type="text" aria-label="Reply to ${esc(r.title)}" placeholder="${r.waiting ? "Your answer" : "Message"}" value="${esc(draft)}"><button type="submit">Send</button></form>` : ""}
     </li>`;
   }
 
@@ -172,7 +172,7 @@
     const text = f.querySelector("input").value.trim();
     if (!text) return;
     busy = true;
-    const r = await post("/api/dashboard/reply", { id: f.dataset.id, text });
+    const r = await post("/api/dashboard/reply", { id: f.dataset.id, text, for: f.dataset.for });
     busy = false;
     note.textContent = r.ok ? "Sent." : r.error;
     if (r.ok) { replying = ""; draft = ""; }

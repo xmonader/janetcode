@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/cron"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
@@ -174,7 +175,7 @@ func TestDashboardReplyStopDispatch(t *testing.T) {
 		}
 	}
 	// A reply to the bg question lands in the reply file, once per item.
-	if code, body := dashPost(t, s, "reply", dashBody{ID: b.Meta.ID, Text: "postgres"}); code != 200 {
+	if code, body := dashPost(t, s, "reply", dashBody{ID: b.Meta.ID, For: "q1", Text: "postgres"}); code != 200 {
 		t.Fatalf("reply: %d %s", code, body)
 	}
 	if ans, ok := session.TakeBgReply(b.Path(), "q1"); !ok || len(ans) != 2 || ans[0] != "postgres" {
@@ -204,10 +205,10 @@ func TestDashboardReplyToWaitingPermission(t *testing.T) {
 	s, _, _, _, _, b := sessionEnv(t)
 	_ = session.WriteBgStatus(b.Path(), session.BgStatus{State: session.BgWaiting, PID: os.Getpid(), Started: time.Now(),
 		Ask: &session.BgAsk{ID: "p1", Tool: "bash", Summary: "rm x", Asked: time.Now()}})
-	if code, body := dashPost(t, s, "reply", dashBody{ID: b.Meta.ID, Text: "maybe"}); code != 400 || !strings.Contains(body, "allow, session or deny") {
+	if code, body := dashPost(t, s, "reply", dashBody{ID: b.Meta.ID, For: "p1", Text: "maybe"}); code != 400 || !strings.Contains(body, "allow, session or deny") {
 		t.Fatalf("%d %s", code, body)
 	}
-	if code, body := dashPost(t, s, "reply", dashBody{ID: b.Meta.ID, Text: "Allow"}); code != 200 {
+	if code, body := dashPost(t, s, "reply", dashBody{ID: b.Meta.ID, For: "p1", Text: "Allow"}); code != 200 {
 		t.Fatalf("%d %s", code, body)
 	}
 	if d, ok := session.TakeBgAnswer(b.Path(), "p1"); !ok || d != "allow" {
@@ -232,5 +233,64 @@ func TestDashboardPendingQuestionNeedsYou(t *testing.T) {
 	name, row = groupOf(g, b.Meta.ID)
 	if name != groupAwaiting || row.Pending == nil || row.Pending.Done || len(row.Pending.Choices) != 3 || !row.Stops {
 		t.Fatalf("running: %s %+v", name, row)
+	}
+}
+
+// A reply typed on a dashboard row answers the prompt that row showed. It
+// used to answer whichever prompt was up when it arrived.
+func TestDashboardReplyAnswersOnlyThePromptItsRowShowed(t *testing.T) {
+	s, _, _, cur, _, b := sessionEnv(t)
+	ask := func(q string) chan string {
+		out := make(chan string, 1)
+		go func() {
+			ans, _ := s.Ask(context.Background(), []agent.Question{{Prompt: q}})
+			if len(ans) == 1 {
+				out <- ans[0].Reason
+			}
+		}()
+		waitQuestion(t, s, q)
+		return out
+	}
+	rowPrompt := func(id string) string {
+		_, r := groupOf(dashGroups(t, s), id)
+		return r.Prompt
+	}
+
+	first := ask("Run the tests?")
+	reply := dashBody{ID: cur.Meta.ID, For: rowPrompt(cur.Meta.ID), Text: "yes"}
+	if code, body := dashPost(t, s, "reply", reply); code != http.StatusOK {
+		t.Fatalf("reply: %d %s", code, body)
+	}
+	if got := <-first; got != "yes" {
+		t.Fatalf("first question got %q", got)
+	}
+	// With no question up, the late answer is not steering or a prompt.
+	if code, body := dashPost(t, s, "reply", reply); code != http.StatusConflict {
+		t.Fatalf("late answer: %d %s", code, body)
+	}
+	second := ask("Drop the table?")
+	for name, r := range map[string]dashBody{"the first answer again": reply, "text typed before it came up": {ID: cur.Meta.ID, Text: "yes"}} {
+		if code, _ := dashPost(t, s, "reply", r); code != http.StatusConflict {
+			t.Fatalf("%s: %d, Drop the table? got %q", name, code, <-second)
+		}
+	}
+	if code, body := dashPost(t, s, "reply", dashBody{ID: cur.Meta.ID, For: rowPrompt(cur.Meta.ID), Text: "no"}); code != http.StatusOK {
+		t.Fatalf("its own reply: %d %s", code, body)
+	}
+	if got := <-second; got != "no" {
+		t.Fatalf("second question got %q", got)
+	}
+
+	// The same for a background run, whose prompts live in its status file.
+	waiting := func(id string) {
+		_ = session.WriteBgStatus(b.Path(), session.BgStatus{State: session.BgWaiting, PID: os.Getpid(), Started: time.Now(),
+			Ask: &session.BgAsk{ID: id, Tool: "bash", Summary: id, Asked: time.Now()}})
+	}
+	waiting("p1")
+	old := dashBody{ID: b.Meta.ID, For: rowPrompt(b.Meta.ID), Text: "allow"}
+	waiting("p2")
+	if code, _ := dashPost(t, s, "reply", old); code != http.StatusConflict {
+		d, _ := session.TakeBgAnswer(b.Path(), "p2")
+		t.Fatalf("answer for p1: %d, p2 got %q", code, d)
 	}
 }

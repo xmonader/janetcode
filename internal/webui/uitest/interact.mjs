@@ -745,6 +745,45 @@ const trajCheck = await evaljs(`(async () => {
 })()`);
 check('the trajectory view opens and "/" focuses its search', trajCheck.shown && trajCheck.focused && !trajCheck.errors.length, JSON.stringify(trajCheck));
 
+// An answer names the prompt it was written for, and the next prompt, which
+// can arrive while that answer is still being sent, keeps its card.
+const promptIds = await evaljs(`(async () => {
+  const say = (m) => window.__es.onmessage({ data: JSON.stringify(m) });
+  const plain = window.fetch;
+  const sent = [];
+  let next = null;
+  window.fetch = async (url, init) => {
+    if (url !== '/api/question' && url !== '/api/secret') return plain(url, init);
+    sent.push(JSON.parse(init.body).id);
+    if (next) say(next);
+    return new Response('{"ok":"1"}');
+  };
+  const settle = () => new Promise(r => setTimeout(r, 50));
+  const question = (id, prompt) => ({ type: 'question', question_id: id, questions: [{ prompt, options: [{ label: 'Yes' }] }] });
+  const secret = (id, name) => ({ type: 'secret', secret: { id, name, env_var: name } });
+  const out = {};
+  try {
+    const answer = () => document.querySelector('#q-opts button[data-label=Yes]').click();
+    say(question('q-one', 'first?'));
+    next = question('q-two', 'second?');
+    answer(); await settle();
+    out.question = document.getElementById('questions').hidden ? '' : document.getElementById('q-prompt').textContent;
+    next = null;
+    answer(); await settle();
+    const send = () => { document.getElementById('secret-input').value = 'v'; document.getElementById('secret-card').requestSubmit(); };
+    say(secret('s-one', 'ONE'));
+    next = secret('s-two', 'TWO');
+    send(); await settle();
+    out.secret = document.getElementById('secret-card').hidden ? '' : document.getElementById('secret-title').textContent;
+    next = null;
+    send(); await settle();
+    out.cleared = document.getElementById('questions').hidden && document.getElementById('secret-card').hidden;
+  } finally { window.fetch = plain; }
+  out.sent = sent.join();
+  return out;
+})()`);
+check('an answer names its prompt and leaves the next one up', promptIds.sent === 'q-one,q-two,s-one,s-two' && promptIds.question === 'second?' && promptIds.secret.includes('TWO') && promptIds.cleared, JSON.stringify(promptIds));
+
 // The terminal tab (terminal.js) builds xterm over the pty socket, and a
 // theme switch reaches it.
 const termCheck = await evaljs(`(async () => {

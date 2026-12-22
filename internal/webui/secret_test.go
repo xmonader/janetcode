@@ -54,7 +54,8 @@ func TestSecretValueReachesOnlyTheAsker(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"env_var":"JANETCODE_SECRET_DEPLOY"`) {
 		t.Fatalf("state does not show the open request: %s", rec.Body)
 	}
-	if rec := postSecret(h, map[string]any{"value": value}); rec.Code != 200 {
+	id := s.secretPending().ID
+	if rec := postSecret(h, map[string]any{"id": id, "value": value}); rec.Code != 200 {
 		t.Fatalf("answer: %d %s", rec.Code, rec.Body)
 	}
 	r := <-out
@@ -75,7 +76,7 @@ func TestSecretValueReachesOnlyTheAsker(t *testing.T) {
 	if strings.Contains(rec.Body.String(), value) || strings.Contains(rec.Body.String(), "JANETCODE_SECRET_DEPLOY") {
 		t.Fatalf("state still shows the answered request: %s", rec.Body)
 	}
-	if rec := postSecret(h, map[string]any{"value": value}); rec.Code != http.StatusConflict {
+	if rec := postSecret(h, map[string]any{"id": id, "value": value}); rec.Code != http.StatusConflict {
 		t.Fatalf("a second answer = %d, want 409", rec.Code)
 	}
 }
@@ -92,10 +93,47 @@ func TestSecretDeclineAndEmptyValue(t *testing.T) {
 			out <- r
 		}()
 		waitSecret(t, s)
+		body["id"] = s.secretPending().ID
 		postSecret(s.handler(), body)
 		if r := <-out; !r.Declined || r.Value != "" {
 			t.Errorf("%s: reply = %+v", name, r)
 		}
+	}
+}
+
+// Two requests in a row: the value typed for the first, submitted again
+// (a second tab, a double click), used to be given to the second.
+func TestSecretAnsweredTwiceDoesNotAnswerTheNextRequest(t *testing.T) {
+	s := newServer(context.Background(), Options{Version: "test"})
+	h := s.handler()
+	ask := func(env string) chan agent.SecretReply {
+		out := make(chan agent.SecretReply, 1)
+		go func() {
+			r, _ := s.AskSecret(context.Background(), agent.SecretRequest{Name: env, EnvVar: env})
+			out <- r
+		}()
+		return out
+	}
+	first := ask("DB_PASSWORD")
+	waitSecret(t, s)
+	id := s.secretPending().ID
+	body := map[string]any{"id": id, "value": "db-pw"}
+	if rec := postSecret(h, body); rec.Code != http.StatusOK {
+		t.Fatalf("answer: %d %s", rec.Code, rec.Body)
+	}
+	<-first
+	second := ask("PASTEBIN_TOKEN")
+	waitSecret(t, s)
+	for name, again := range map[string]map[string]any{"the same answer": body, "no id": {"value": "db-pw"}} {
+		if rec := postSecret(h, again); rec.Code == http.StatusOK {
+			t.Fatalf("%s: PASTEBIN_TOKEN was given %q", name, (<-second).Value)
+		}
+	}
+	if rec := postSecret(h, map[string]any{"id": s.secretPending().ID, "value": "own"}); rec.Code != http.StatusOK {
+		t.Fatalf("its own answer: %d %s", rec.Code, rec.Body)
+	}
+	if r := <-second; r.Value != "own" {
+		t.Fatalf("second request got %+v", r)
 	}
 }
 

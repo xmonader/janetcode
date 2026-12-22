@@ -36,6 +36,7 @@ func TestQuestionTimesOutAndStaysOpenForALateAnswer(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("the bounded wait never ended")
 	}
+	var id string
 	state := func() []agent.Question {
 		res, err := http.Get(ts.URL + "/api/state")
 		if err != nil {
@@ -43,18 +44,20 @@ func TestQuestionTimesOutAndStaysOpenForALateAnswer(t *testing.T) {
 		}
 		defer res.Body.Close()
 		var snap struct {
-			Questions []agent.Question `json:"questions"`
+			Questions  []agent.Question `json:"questions"`
+			QuestionID string           `json:"question_id"`
 		}
 		if err := json.NewDecoder(res.Body).Decode(&snap); err != nil {
 			t.Fatal(err)
 		}
+		id = snap.QuestionID
 		return snap.Questions
 	}
 	qs := state()
 	if len(qs) != 1 || !qs[0].Proceeded || qs[0].Recommended != "9000" || qs[0].Deadline.IsZero() {
 		t.Fatalf("after the timeout /api/state = %+v", qs)
 	}
-	body, _ := json.Marshal(map[string]any{"answers": []agent.Answer{{Label: "8080"}}})
+	body, _ := json.Marshal(map[string]any{"id": id, "answers": []agent.Answer{{Label: "8080"}}})
 	pr, err := http.Post(ts.URL+"/api/question", "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)

@@ -397,6 +397,8 @@ type envelope struct {
 	Notice    string           `json:"notice,omitempty"`
 	Error     string           `json:"error,omitempty"`
 	Questions []agent.Question `json:"questions,omitempty"`
+	// QuestionID names the batch in Questions; an answer must carry it.
+	QuestionID string `json:"question_id,omitempty"`
 	// Secret is an open secret request (see secretPayload); absent clears it.
 	Secret *secretPayload `json:"secret,omitempty"`
 	// Compose is a draft for the composer: /commit and /pr put the
@@ -678,17 +680,20 @@ func (s *server) snapshot() (helloPayload, []entry, *permPayload, []agent.Questi
 }
 
 func (s *server) state(w http.ResponseWriter, r *http.Request) {
-	hello, ents, p, qs, st := s.snapshot()
+	hello, ents, p, _, st := s.snapshot()
 	secretNow := s.secretPending()
+	// Read together, so the id is the one of the questions beside it.
+	questionID, qs := s.openQuestions()
 	writeJSON(w, map[string]any{
-		"hello":      hello,
-		"entries":    ents,
-		"permission": p,
-		"questions":  qs,
-		"secret":     secretNow,
-		"status":     st,
-		"guest":      s.guestPayload(),
-		"control":    s.controlView(clientID(r)),
+		"hello":       hello,
+		"entries":     ents,
+		"permission":  p,
+		"questions":   qs,
+		"question_id": questionID,
+		"secret":      secretNow,
+		"status":      st,
+		"guest":       s.guestPayload(),
+		"control":     s.controlView(clientID(r)),
 	})
 }
 

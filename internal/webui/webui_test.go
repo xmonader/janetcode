@@ -416,6 +416,7 @@ func TestAskQuestionRoundTrip(t *testing.T) {
 		got <- ans
 	}()
 	var qs []agent.Question
+	var id string
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		res, err := http.Get(ts.URL + "/api/state")
@@ -423,7 +424,8 @@ func TestAskQuestionRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		var snap struct {
-			Questions []agent.Question `json:"questions"`
+			Questions  []agent.Question `json:"questions"`
+			QuestionID string           `json:"question_id"`
 		}
 		if err := json.NewDecoder(res.Body).Decode(&snap); err != nil {
 			res.Body.Close()
@@ -431,7 +433,7 @@ func TestAskQuestionRoundTrip(t *testing.T) {
 		}
 		res.Body.Close()
 		if len(snap.Questions) > 0 {
-			qs = snap.Questions
+			qs, id = snap.Questions, snap.QuestionID
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -439,7 +441,7 @@ func TestAskQuestionRoundTrip(t *testing.T) {
 	if len(qs) != 1 || qs[0].Prompt != "Which approach?" {
 		t.Fatalf("questions on /api/state = %+v", qs)
 	}
-	body, _ := json.Marshal(map[string]any{"answers": []agent.Answer{{Label: "A"}}})
+	body, _ := json.Marshal(map[string]any{"id": id, "answers": []agent.Answer{{Label: "A"}}})
 	pr, err := http.Post(ts.URL+"/api/question", "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)

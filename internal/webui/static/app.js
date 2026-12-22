@@ -626,7 +626,7 @@
       case "status": applyStatus(msg.status); break;
       case "permission": showAsk(msg.permission); break;
       case "guest": applyGuest(msg.guest); break;
-      case "question": showQuestions(msg.questions); break;
+      case "question": showQuestions(msg.questions, msg.question_id); break;
       case "secret": showSecret(msg.secret); break;
       case "reset":
         log.innerHTML = "";

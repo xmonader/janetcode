@@ -171,12 +171,12 @@ func TestConcurrentAsksAreEachAnswered(t *testing.T) {
 		}(p)
 	}
 	for i := 0; i < 2; i++ {
-		var q string
+		var id, q string
 		deadline := time.Now().Add(3 * time.Second)
 		for q == "" && time.Now().Before(deadline) {
 			s.mu.Lock()
 			if s.asking != nil {
-				q = s.asking.questions[0].Prompt
+				id, q = s.asking.id, s.asking.questions[0].Prompt
 			}
 			s.mu.Unlock()
 			time.Sleep(5 * time.Millisecond)
@@ -184,7 +184,7 @@ func TestConcurrentAsksAreEachAnswered(t *testing.T) {
 		if q == "" {
 			t.Fatalf("question %d never came up", i)
 		}
-		b, _ := json.Marshal(map[string]any{"answers": []agent.Answer{{Label: q}}})
+		b, _ := json.Marshal(map[string]any{"id": id, "answers": []agent.Answer{{Label: q}}})
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/question", bytes.NewReader(b)))
 		if rec.Code != http.StatusOK {
@@ -198,5 +198,64 @@ func TestConcurrentAsksAreEachAnswered(t *testing.T) {
 		case <-time.After(3 * time.Second):
 			t.Fatalf("%q never got its answer", q)
 		}
+	}
+}
+
+// waitQuestion returns the id of the open question batch that starts with
+// prompt, once it is up.
+func waitQuestion(t *testing.T, s *server, prompt string) string {
+	t.Helper()
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		if id, qs := s.openQuestions(); len(qs) > 0 && qs[0].Prompt == prompt {
+			return id
+		}
+	}
+	t.Fatalf("%q never came up", prompt)
+	return ""
+}
+
+// Questions queue, so the next can come up as one is answered. The first
+// one's answer sent again (a second tab, a double click) used to answer it.
+func TestQuestionAnsweredTwiceDoesNotAnswerTheNextOne(t *testing.T) {
+	s := newServer(context.Background(), Options{Version: "test"})
+	h := s.handler()
+	post := func(body map[string]any) int {
+		b, _ := json.Marshal(body)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/question", bytes.NewReader(b)))
+		return rec.Code
+	}
+	ask := func(q string) chan string {
+		out := make(chan string, 1)
+		go func() {
+			ans, _ := s.Ask(context.Background(), []agent.Question{{Prompt: q}})
+			if len(ans) == 1 {
+				out <- ans[0].Label
+			}
+		}()
+		return out
+	}
+	yes := []agent.Answer{{Label: "Yes"}}
+	first := ask("Run the tests?")
+	id := waitQuestion(t, s, "Run the tests?")
+	if code := post(map[string]any{"id": id, "answers": yes}); code != http.StatusOK {
+		t.Fatalf("first answer: %d", code)
+	}
+	<-first
+	second := ask("Drop the table?")
+	next := waitQuestion(t, s, "Drop the table?")
+	if e, _ := lastOf(s, "question"); e.QuestionID != next {
+		t.Fatalf("the page was told id %q, want %q", e.QuestionID, next)
+	}
+	for name, body := range map[string]map[string]any{"the same answer": {"id": id, "answers": yes}, "no id": {"answers": yes}} {
+		if code := post(body); code == http.StatusOK {
+			t.Fatalf("%s: Drop the table? was answered %q", name, <-second)
+		}
+	}
+	if code := post(map[string]any{"id": next, "answers": []agent.Answer{{Label: "No"}}}); code != http.StatusOK {
+		t.Fatalf("its own answer: %d", code)
+	}
+	if got := <-second; got != "No" {
+		t.Fatalf("second question got %q", got)
 	}
 }
