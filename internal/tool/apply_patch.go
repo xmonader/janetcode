@@ -291,13 +291,26 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 	}
 	root := rootOf(t.Root, t.WS)
 	pl := &patchPlan{}
+	// byPath is keyed by where a path leads, so a file named twice, once
+	// through a symlink, is staged once; staged apart, the second copy
+	// overwrote the first one's change. Removing is the exception: it takes
+	// away the link, so there the last component stands for itself.
 	byPath := map[string]*patchFile{}
-	load := func(rel string) (*patchFile, error) {
+	local := t.WS == nil || t.WS.Local()
+	load := func(rel string, removing bool) (*patchFile, error) {
 		p, err := resolveWriteOn(t.WS, t.Root, rel)
 		if err != nil {
 			return nil, err
 		}
-		if f, ok := byPath[p]; ok {
+		key := p
+		if local {
+			if real, err := filepath.EvalSymlinks(p); err == nil && !removing {
+				key = real
+			} else if dir, err := resolveExisting(p); err == nil {
+				key = dir
+			}
+		}
+		if f, ok := byPath[key]; ok {
 			return f, nil
 		}
 		f := &patchFile{path: p, display: displayPath(root, p)}
@@ -315,14 +328,14 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 		default:
 			return nil, err
 		}
-		byPath[p] = f
+		byPath[key] = f
 		pl.files = append(pl.files, f)
 		return f, nil
 	}
 	// created marks files that exist only in the staged state.
 	created := map[*patchFile]bool{}
 	for _, op := range ops {
-		f, err := load(op.path)
+		f, err := load(op.path, op.kind == "delete")
 		if err != nil {
 			return nil, err
 		}
@@ -360,19 +373,24 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 			if err != nil {
 				return nil, err
 			}
-			f.after = after
 			pl.notes = append(pl.notes, notes...)
-			if op.move != "" {
-				dst, err := load(op.move)
+			if op.move == "" {
+				f.after = after
+			} else {
+				dst, err := load(op.move, false)
 				if err != nil {
 					return nil, err
 				}
 				if (dst.existed || created[dst]) && !dst.delete {
 					return nil, fmt.Errorf("*** Move to: %s already exists", dst.display)
 				}
-				dst.after, dst.form, dst.delete = f.after, f.form, false
+				dst.after, dst.form, dst.delete = after, f.form, false
 				created[dst] = true
-				f.delete = true
+				src, err := load(op.path, true)
+				if err != nil {
+					return nil, err
+				}
+				src.delete = true
 			}
 		}
 	}

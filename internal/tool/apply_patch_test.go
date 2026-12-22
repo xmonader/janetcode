@@ -335,3 +335,56 @@ func TestPatchContextLineIsNotAHeader(t *testing.T) {
 		t.Fatalf("b.md = %q", read(t, root, "b.md"))
 	}
 }
+
+// One file named by two paths, itself and a symlink to it, takes both
+// changes. The two were staged apart and the last one written won.
+func TestPatchSameFileThroughASymlink(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "AGENTS.md", "one\nmid\ntwo\n")
+	if err := os.Symlink("AGENTS.md", filepath.Join(root, "CLAUDE.md")); err != nil {
+		t.Skip(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "real"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, "real/f", "a\nb\n")
+	if err := os.Symlink("real", filepath.Join(root, "dir")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runPatch(t, root, `*** Begin Patch
+*** Update File: AGENTS.md
+@@
+-one
++ONE
+*** Update File: CLAUDE.md
+@@
+-two
++TWO
+*** Update File: dir/f
+@@
+-a
++A
+*** Update File: real/f
+@@
+-b
++B
+*** End Patch`); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, root, "AGENTS.md"); got != "ONE\nmid\nTWO\n" {
+		t.Fatalf("AGENTS.md = %q", got)
+	}
+	if got := read(t, root, "real/f"); got != "A\nB\n" {
+		t.Fatalf("real/f = %q", got)
+	}
+	// Deleting or moving the link takes away the link, not what it names.
+	if _, err := runPatch(t, root, "*** Begin Patch\n*** Update File: AGENTS.md\n@@\n-ONE\n+1\n*** Update File: CLAUDE.md\n*** Move to: moved.md\n@@\n-TWO\n+2\n*** End Patch"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "CLAUDE.md")); !os.IsNotExist(err) {
+		t.Fatalf("the moved link is still there: %v", err)
+	}
+	if a, m := read(t, root, "AGENTS.md"), read(t, root, "moved.md"); a != "1\nmid\nTWO\n" || m != "1\nmid\n2\n" {
+		t.Fatalf("AGENTS.md = %q, moved.md = %q", a, m)
+	}
+}
