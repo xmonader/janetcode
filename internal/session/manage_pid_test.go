@@ -3,9 +3,13 @@
 package session
 
 import (
+	"bytes"
 	"errors"
+	"os"
 	"os/exec"
+	"strconv"
 	"testing"
+	"time"
 )
 
 // A pid file left by a dead background run can name a number the system
@@ -22,6 +26,14 @@ func TestInUseIgnoresReusedPid(t *testing.T) {
 		t.Skip("no sleep binary:", err)
 	}
 	defer func() { _ = stranger.Process.Kill(); _ = stranger.Wait() }()
+	// For a moment after it starts a process shows this test's command line,
+	// then none, and one that cannot be told counts as janetcode.
+	cmdline := "/proc/" + strconv.Itoa(stranger.Process.Pid) + "/cmdline"
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if b, err := os.ReadFile(cmdline); err != nil || bytes.HasPrefix(b, []byte("sleep")) {
+			break
+		}
+	}
 	if err := s.WritePID(stranger.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
