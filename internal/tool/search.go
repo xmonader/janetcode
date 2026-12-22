@@ -202,7 +202,7 @@ func globToRegexp(pattern string) (*regexp.Regexp, error) {
 				sb.WriteString(",")
 			}
 		default:
-			sb.WriteString(regexp.QuoteMeta(string(c)))
+			sb.WriteString(regexp.QuoteMeta(pattern[i : i+1]))
 		}
 	}
 	if inBrace != 0 {

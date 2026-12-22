@@ -3,6 +3,7 @@ package tool
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -203,6 +204,28 @@ func TestEmptyProbeBudget(t *testing.T) {
 		out, _ := g.Run(context.Background(), raw(`{"pattern":"hello"}`))
 		if got := strings.Contains(out, "Case-insensitive"); got != want {
 			t.Fatalf("search %d: probed=%v, out %q", i, got, out)
+		}
+	}
+}
+
+// Patterns are walked by byte, and a letter outside ASCII is several.
+func TestGlobAndGrepFindNonASCIINames(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"café.go", "cafe.go", "日本.txt"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("needle\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for pattern, want := range map[string]string{"café*": "café.go", "*.{txt,日本}": "日本.txt", "日?.txt": "日本.txt"} {
+		in, _ := json.Marshal(map[string]string{"pattern": pattern})
+		out, err := Glob{Root: root}.Run(context.Background(), in)
+		if err != nil || !strings.Contains(out, want) || strings.Contains(out, "cafe.go") {
+			t.Errorf("glob %q = %q, %v; want %s", pattern, out, err, want)
+		}
+		in, _ = json.Marshal(map[string]string{"pattern": "needle", "glob": pattern})
+		out, err = Grep{Root: root}.Run(context.Background(), in)
+		if err != nil || !strings.Contains(out, want) || strings.Contains(out, "cafe.go") {
+			t.Errorf("grep in %q = %q, %v; want %s", pattern, out, err, want)
 		}
 	}
 }

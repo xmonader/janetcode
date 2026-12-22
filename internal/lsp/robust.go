@@ -356,7 +356,7 @@ func globRegexp(glob string) (*regexp.Regexp, error) {
 			sb.WriteString("[" + class + "]")
 			i += end
 		default:
-			sb.WriteString(regexp.QuoteMeta(string(ch)))
+			sb.WriteString(regexp.QuoteMeta(glob[i : i+1]))
 		}
 	}
 	sb.WriteString("$")

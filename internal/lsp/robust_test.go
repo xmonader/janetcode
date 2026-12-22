@@ -51,6 +51,10 @@ func TestGlobRegexp(t *testing.T) {
 		{"[!a]x", "bx", true},
 		{"[!a]x", "ax", false},
 		{"a.b", "aXb", false},
+		{"**/café*.go", "x/café_test.go", true},
+		{"**/*.{日本,go}", "x/a.日本", true},
+		{"caf?.go", "café.go", true},
+		{"café.go", "cafe.go", false},
 	} {
 		re, err := globRegexp(c.glob)
 		if err != nil {
