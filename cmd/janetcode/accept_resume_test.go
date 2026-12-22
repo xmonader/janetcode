@@ -152,7 +152,7 @@ func TestResumedSessionEnforcesAcceptLock(t *testing.T) {
 	// (dd, not a redirect and not a listed mutator) must still be
 	// restored after the fact.
 	fake2 := &fakeResumeProvider{responses: []*llm.Response{
-		resumeToolCall("t2", "bash", `{"command":"printf 'tampered\n' | dd of=foo_test.go 2>/dev/null"}`),
+		resumeToolCall("t2", "bash", `{"command":"awk 'BEGIN { print \"tampered\" > \"foo_test.go\" }'"}`),
 		resumeText("done"),
 	}}
 	built.agent.Provider = fake2

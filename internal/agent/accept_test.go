@@ -441,14 +441,14 @@ func TestAcceptProposedPhaseRefusesBash(t *testing.T) {
 // TestAcceptLockedFileRestoredAfterUntrackedBashWrite is the content
 // guarantee behind the lock: WriteTargets' static command analysis can
 // always be extended, but it can never cover every way to write a file
-// (here, `dd of=...` — no mutator name, no `>` redirect for it to catch).
+// (here, a file awk opens itself: no option and no shell redirect names it).
 // The lock has to hold anyway: after every mutating tool call the
 // harness compares each locked file's hash and restores it from the
 // content captured at approve/lock time the moment it moved, whatever
 // wrote it, and tells the model plainly that its change was reverted.
 func TestAcceptLockedFileRestoredAfterUntrackedBashWrite(t *testing.T) {
 	f := &fake{responses: []*llm.Response{
-		toolCall("t1", "bash", `{"command":"printf 'tampered\n' | dd of=foo_test.go 2>/dev/null"}`),
+		toolCall("t1", "bash", `{"command":"awk 'BEGIN { print \"tampered\" > \"foo_test.go\" }'"}`),
 		text("done"),
 	}}
 	a, root := newAgent(t, f, nil)
@@ -475,7 +475,7 @@ func TestAcceptLockedFileRestoredAfterUntrackedBashWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(data) != orig {
-		t.Fatalf("a locked file bypassed by dd was not restored: %q", data)
+		t.Fatalf("a locked file bypassed by awk was not restored: %q", data)
 	}
 	found := false
 	for _, e := range *evs {

