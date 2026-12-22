@@ -158,6 +158,10 @@ type chunkMeta struct {
 		// Discard says the message streamed before it was cut off and
 		// is void: its retry follows in full.
 		Discard bool `json:"discard,omitempty"`
+		// Discards is the messageId Discard voids, "" when the call was
+		// cut off before it streamed a message: the last message the
+		// client has is then a finished one, and stands.
+		Discards *string `json:"discards,omitempty"`
 	} `json:"janetcode"`
 }
 
@@ -167,9 +171,10 @@ func noticeMeta() *chunkMeta {
 	return m
 }
 
-func discardMeta() *chunkMeta {
+func discardMeta(msgID string) *chunkMeta {
 	m := noticeMeta()
 	m.Janetcode.Discard = true
+	m.Janetcode.Discards = &msgID
 	return m
 }
 

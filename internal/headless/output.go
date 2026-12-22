@@ -229,6 +229,11 @@ type recorder struct {
 	// the next text is another model call's, and running the two
 	// together read "I'll list the files.The files are …".
 	textBreak bool
+	// kept is how much of turnText finished messages wrote. The rest is
+	// the message streaming now, which a discard takes back; keptBreak is
+	// textBreak as it stood where that message began.
+	kept      int
+	keptBreak bool
 	answer    string
 	sessionID string
 	model     string
@@ -262,7 +267,13 @@ func (r *recorder) beginTurn() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.answer, r.verdict = "", ""
+	r.resetText()
+}
+
+// resetText empties the turn's text.
+func (r *recorder) resetText() {
 	r.turnText.Reset()
+	r.textBreak, r.kept, r.keptBreak = false, 0, false
 }
 
 // writeResult writes a result line now, for one message of a stream-json
@@ -354,6 +365,7 @@ func (r *recorder) event(e agent.Event) (sep string) {
 	case agent.EvToolRun:
 		r.tools++
 		r.textBreak = r.turnText.Len() > 0
+		r.keptBreak = r.textBreak
 		if e.Call != nil {
 			r.started[e.Call.ID] = true
 			r.emit(streamEvent{Type: "tool_start", Name: e.Call.Name, ID: e.Call.ID, Intent: e.Call.Intent, Input: json.RawMessage(e.Call.Input)})
@@ -391,11 +403,17 @@ func (r *recorder) event(e agent.Event) (sep string) {
 		if e.Retry != nil {
 			r.emit(streamEvent{Type: "retry", Text: e.Retry.Reason, Attempts: e.Retry.Attempts, WaitMS: e.Retry.Wait.Milliseconds()})
 		}
+	case agent.EvTextBlockDone:
+		r.kept, r.keptBreak = r.turnText.Len(), r.textBreak
 	case agent.EvDiscard:
 		// The dead attempt's deltas are void — the retried call replaces
 		// them. Without this the answer would read "half anfull answer".
+		// Only that attempt's: the turn's earlier messages were finished
+		// and nothing resends them.
+		kept := r.turnText.String()[:r.kept]
 		r.turnText.Reset()
-		r.textBreak = false
+		r.turnText.WriteString(kept)
+		r.textBreak = r.keptBreak
 		r.started = map[string]bool{}
 		// The stream has already carried those deltas as text lines,
 		// which cannot be taken back: a line says they are void, or a
@@ -415,8 +433,7 @@ func (r *recorder) event(e agent.Event) (sep string) {
 		if t := strings.TrimSpace(r.turnText.String()); t != "" {
 			r.answer = t
 		}
-		r.turnText.Reset()
-		r.textBreak = false
+		r.resetText()
 		u := usageOf(e.Usage)
 		r.emit(streamEvent{Type: "turn_done", StopReason: string(e.StopReason), Usage: &u})
 	}

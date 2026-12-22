@@ -187,7 +187,8 @@ stops cleanly and the result says `cancelled`.
 The usage and verdict ride in the ACP prompt result under
 `_meta.janetcode` (`verdict`, `usage`, `toolCalls`), and a message chunk
 that is the harness speaking carries `_meta.janetcode.notice` (with
-`discard` when the message before it is void). An editor that does not
+`discard` when a message was cut off and is void, and `discards` naming
+its `messageId`, empty when the call was cut off before it sent one). An editor that does not
 know the key ignores it; any other ACP client can read it too.
 
 `examples/sdk` is a small program built on it. It streams the answer,

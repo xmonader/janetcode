@@ -313,3 +313,50 @@ func TestLive(t *testing.T) {
 		t.Fatalf("greeting.txt = %q", got)
 	}
 }
+
+// A model call that drops while it is only thinking takes nothing back
+// from the answer: the message before it was finished.
+func TestCallCutWhileThinkingKeepsTheEarlierText(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var req struct{ Tools []json.RawMessage }
+		_ = json.Unmarshal(raw, &req)
+		w.Header().Set("Content-Type", "text/event-stream")
+		send := func(chunk string) { io.WriteString(w, "data: "+chunk+"\n\n") }
+		if len(req.Tools) == 0 {
+			send(`{"choices":[{"delta":{"content":"{}"},"finish_reason":"stop"}]}`)
+			send("[DONE]")
+			return
+		}
+		switch calls.Add(1) {
+		case 1:
+			send(`{"choices":[{"delta":{"content":"The bug is in parse.go."}}]}`)
+			send(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"write_file","arguments":"{\"path\":\"out.txt\",\"content\":\"hi\"}"}}]},"finish_reason":"tool_calls"}]}`)
+		case 2:
+			send(`{"choices":[{"delta":{"reasoning_content":"hmm"}}]}`)
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		default:
+			send(`{"choices":[{"delta":{"content":"Fixed it."},"finish_reason":"stop"}]}`)
+		}
+		send("[DONE]")
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	discarded := false
+	res, err := sdk.Run(ctx, sdk.Options{Binary: janetcode(t), Dir: t.TempDir(), Env: isolatedEnv(t, srv.URL), Provider: "openai", Model: "test-model", Mode: sdk.ModeYolo,
+		OnEvent: func(e sdk.Event) {
+			discarded = discarded || e.Kind == sdk.EventNotice && strings.Contains(e.Text, "cut off mid-stream")
+		}}, "fix it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !discarded {
+		t.Fatal("no call was cut off: the test does not reach what it checks")
+	}
+	if !strings.Contains(res.Text, "The bug is in parse.go.") || !strings.Contains(res.Text, "Fixed it.") {
+		t.Fatalf("text = %q, want both messages", res.Text)
+	}
+}

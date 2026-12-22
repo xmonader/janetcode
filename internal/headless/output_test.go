@@ -340,6 +340,32 @@ func TestDiscardResetsTheTurnText(t *testing.T) {
 	}
 }
 
+// A discard voids the message that was streaming, not the ones the turn
+// had already finished: the result used to lose everything said before the
+// tool calls that preceded a dropped connection.
+func TestDiscardKeepsTheTurnsFinishedMessages(t *testing.T) {
+	call := &agent.ToolCall{ID: "c1", Name: "bash"}
+	first := []agent.Event{
+		{Kind: agent.EvText, Text: "The bug is in parse.go."}, {Kind: agent.EvTextBlockDone},
+		{Kind: agent.EvToolRun, Call: call}, {Kind: agent.EvToolResult, Call: call},
+	}
+	for name, cut := range map[string][]agent.Event{
+		"cut after some text":  {{Kind: agent.EvText, Text: "I fix"}, {Kind: agent.EvDiscard}},
+		"cut while thinking":   {{Kind: agent.EvThinking, Text: "hm"}, {Kind: agent.EvDiscard}},
+		"cut before it spoke":  {{Kind: agent.EvDiscard}},
+		"cut twice in one row": {{Kind: agent.EvText, Text: "I"}, {Kind: agent.EvDiscard}, {Kind: agent.EvText, Text: "I fix"}, {Kind: agent.EvDiscard}},
+	} {
+		r := newRecorder(Options{Stdout: io.Discard}, FormatJSON)
+		for _, e := range append(append(append([]agent.Event{}, first...), cut...),
+			agent.Event{Kind: agent.EvText, Text: "I fixed it."}, agent.Event{Kind: agent.EvTextBlockDone}, agent.Event{Kind: agent.EvTurnDone}) {
+			r.event(e)
+		}
+		if want := "The bug is in parse.go.\n\nI fixed it."; r.answer != want {
+			t.Errorf("%s: answer = %q, want %q", name, r.answer, want)
+		}
+	}
+}
+
 // The routing evidence (github issue #4) reaches a headless reader: every
 // detoured model call is one entry in the result's routes, main calls are
 // not listed, and a run that never left its own model omits the field.

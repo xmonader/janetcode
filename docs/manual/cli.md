@@ -185,7 +185,8 @@ the run reports itself; it applies only to `-p` (and `--watch`).
   call finally answers, since until then there is nothing to report.
   A `discard` line means the model call that streamed the `text` lines
   before it was cut off mid-stream: those deltas are void, and the retry
-  streams its whole answer again after it.
+  streams its whole answer again after it. Text from before that call (up
+  to the last `tool_result`) stands, and is in the `result`.
   A `background_job` line is written when a background job starts
   (`status` `running`) and when it ends (`finished`, `failed` for a
   non-zero exit, or `killed`), with `id`, `command`, `elapsed_secs` and,

@@ -229,3 +229,56 @@ func TestOtherOpenFailuresAreNotLeaseConflicts(t *testing.T) {
 		t.Fatalf("error = %+v", m.Error)
 	}
 }
+
+// eventsRunner emits a scripted turn.
+type eventsRunner struct{ events []agent.Event }
+
+func (r *eventsRunner) RunBlocks(_ context.Context, _ []llm.Block, emit func(agent.Event)) error {
+	for _, e := range r.events {
+		emit(e)
+	}
+	return nil
+}
+func (r *eventsRunner) MessagesSnapshot() []llm.Message { return nil }
+func (r *eventsRunner) SetApprover(agent.Approver)      {}
+
+// A discard names the message it voids, and none when the call was cut off
+// before it sent any: a client that took it to mean the last message it
+// had threw away one that was finished.
+func TestADiscardNamesTheMessageItVoids(t *testing.T) {
+	r := &eventsRunner{events: []agent.Event{
+		{Kind: agent.EvText, Text: "finished"}, {Kind: agent.EvTextBlockDone},
+		{Kind: agent.EvDiscard}, // refused before a word
+		{Kind: agent.EvThinking, Text: "hm"}, {Kind: agent.EvDiscard},
+		{Kind: agent.EvText, Text: "whole"}, {Kind: agent.EvTextBlockDone},
+	}}
+	dir, cwd := t.TempDir(), t.TempDir()
+	c, stop := newClient(t, Options{Version: "test", NewAgent: func(_, _ string) (TurnRunner, *session.Session, error) {
+		s, err := session.New(dir, cwd, "fake", "m")
+		return r, s, err
+	}})
+	defer stop()
+	id := newSessionID(t, c)
+	c.call("session/prompt", promptParams{SessionID: id, Prompt: []contentBlock{textBlock("go")}})
+	_, updates := c.readUntil(isResponse)
+	var got []string
+	for _, m := range updates {
+		var p struct {
+			Update msgUpdate `json:"update"`
+		}
+		if err := json.Unmarshal(m.Params, &p); err != nil {
+			t.Fatal(err)
+		}
+		switch u := p.Update; {
+		case u.Meta == nil:
+			got = append(got, u.MessageID)
+		case u.Meta.Janetcode.Discards == nil:
+			got = append(got, "discards nothing named")
+		default:
+			got = append(got, "discards "+*u.Meta.Janetcode.Discards)
+		}
+	}
+	if s := strings.Join(got, ", "); s != "msg-1, discards , msg-2, discards msg-2, msg-3" {
+		t.Fatalf("updates = %s", s)
+	}
+}

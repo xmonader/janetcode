@@ -681,6 +681,8 @@ func (c *Client) update(raw json.RawMessage) {
 				Janetcode struct {
 					Notice  bool `json:"notice"`
 					Discard bool `json:"discard"`
+					// Discards is absent from a janetcode that predates it.
+					Discards *string `json:"discards"`
 				} `json:"janetcode"`
 			} `json:"_meta"`
 			ToolCallID string          `json:"toolCallId"`
@@ -712,13 +714,16 @@ func (c *Client) update(raw json.RawMessage) {
 			ev.Kind = EventThinking
 		case u.Meta.Janetcode.Notice:
 			ev.Kind, ev.Text = EventNotice, strings.Trim(strings.TrimSpace(cb.Text), "_()")
-			if u.Meta.Janetcode.Discard && st != nil {
+			void := u.Meta.Janetcode.Discards
+			if u.Meta.Janetcode.Discard && st != nil && (void == nil || *void == st.msgID) {
 				// The message streamed so far was cut off and is resent
-				// whole: the void part leaves the answer.
+				// whole: the void part leaves the answer. A call cut off
+				// while it was only thinking names a message that has no
+				// text here, and the finished one before it stays.
 				kept := st.text.String()[:st.msgStart]
 				st.text.Reset()
 				st.text.WriteString(kept)
-				st.msgID = ""
+				st.msgID, st.msgStart = "", st.text.Len()
 			}
 		case st != nil:
 			if u.MessageID != st.msgID {
