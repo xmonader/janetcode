@@ -5,6 +5,16 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Features measured on real cases (2026-12-22)
+
+- `--why-broke` works on a session that began outside a git repository or
+  before the first commit. Its start is rebuilt from the tree as it is now
+  with every recorded change rewound, and the report says so. It refused
+  these sessions before.
+- The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
+  ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
+  recorded sessions were on numbers like these.
+
 ### Hardening round (2026-12-22)
 
 Things that behave differently:

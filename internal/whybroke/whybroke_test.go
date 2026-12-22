@@ -3,6 +3,7 @@ package whybroke
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -218,6 +219,58 @@ func TestWhyBrokeFallsBackToTurnSnapshotsForAShellChange(t *testing.T) {
 	// The work-tree snapshot it took is gone again.
 	if refs := whyGit(t, f.root, "for-each-ref", snapshot.RefPrefix); strings.Count(refs, "\n")+1 > len(f.cps)+1 {
 		t.Errorf("a snapshot ref was left behind:\n%s", refs)
+	}
+}
+
+// A session that began in a directory with no repository, or before the
+// first commit, records no start state. Its start is the tree as it is now
+// with the recorded changes rewound.
+func TestWhyBrokeWithoutARecordedStart(t *testing.T) {
+	for _, repo := range []bool{false, true} {
+		t.Run(fmt.Sprintf("repository now %v", repo), func(t *testing.T) {
+			f := &whyFixture{t: t, root: t.TempDir()}
+			whyWrite(t, f.root, "check.sh", "! grep -q bad value.txt\n") // never recorded
+			for _, turn := range []struct {
+				prompt string
+				files  map[string]string
+			}{
+				{"start", map[string]string{"value.txt": "ok\n"}},
+				{"regenerate the value", map[string]string{"value.txt": "bad\n"}},
+				{"more notes", map[string]string{"notes.txt": "n\n"}},
+			} {
+				f.prompts = append(f.prompts, turn.prompt)
+				for rel, body := range turn.files {
+					f.edit(rel, body, "")
+				}
+			}
+			if repo {
+				whyGit(t, f.root, "init", "-q")
+			}
+			path := f.save("20261010-000000-why004")
+
+			r, err := Run(context.Background(), Options{Test: "sh check.sh", SessionPath: path})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Culprit == nil || r.Culprit.Seq != 2 || r.Culprit.Prompt != "regenerate the value" {
+				t.Fatalf("report %+v culprit %+v\n%s", r, r.Culprit, r.Text())
+			}
+			if !strings.Contains(r.Text(), "recorded no start state") {
+				t.Errorf("the report does not say its start was rebuilt:\n%s", r.Text())
+			}
+			if got, _ := os.ReadFile(filepath.Join(f.root, "value.txt")); string(got) != "bad\n" {
+				t.Errorf("the work tree changed: value.txt is %q", got)
+			}
+			if repo {
+				if refs := whyGit(t, f.root, "for-each-ref", snapshot.RefPrefix); refs != "" {
+					t.Errorf("a snapshot ref was left behind: %s", refs)
+				}
+			}
+			r, err = Run(context.Background(), Options{Test: "test -f check.sh", SessionPath: path})
+			if err != nil || r.Culprit != nil || r.Verdict != "passes" {
+				t.Fatalf("passing test: %+v %v", r, err)
+			}
+		})
 	}
 }
 

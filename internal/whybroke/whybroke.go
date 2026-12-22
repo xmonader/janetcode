@@ -138,19 +138,31 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	if sess.meta.Start == nil || sess.meta.Start.Snap == "" {
-		return Report{}, badArg("session %s has no recorded start state (it began outside a git repository, before any commit, or before start states were recorded)", sess.meta.ID)
+	changes := liveChanges(sess.changes)
+	recordedStart := sess.meta.Start != nil && sess.meta.Start.Snap != ""
+	if !recordedStart && len(changes) == 0 {
+		return Report{}, badArg("session %s has no recorded start state and no recorded file changes, so there is nothing to bisect", sess.meta.ID)
 	}
-	repo, err := snapshot.Open(ctx, sess.meta.Cwd)
+	repo, closeRepo, err := openRepo(ctx, sess.meta.Cwd, recordedStart)
 	if err != nil {
 		return Report{}, fmt.Errorf("the session's directory %s: %w", sess.meta.Cwd, err)
 	}
+	defer closeRepo()
 	cmd, err := Command(repo.Root, opts.Test)
 	if err != nil {
 		return Report{}, err
 	}
 	r := Report{SessionID: sess.meta.ID, Command: cmd}
-	start := snapshot.Snap{Commit: sess.meta.Start.Snap, Head: sess.meta.Start.Head}
+	var start snapshot.Snap
+	if recordedStart {
+		start = snapshot.Snap{Commit: sess.meta.Start.Snap, Head: sess.meta.Start.Head}
+	} else {
+		if start, err = repo.Take(ctx, "why-broke"); err != nil {
+			return r, fmt.Errorf("snapshot the work tree: %w", err)
+		}
+		defer repo.Drop(context.Background(), start)
+		r.Notes = append(r.Notes, "the session recorded no start state (it began outside a git repository, before any commit, or before start states were recorded), so its start was rebuilt from the tree as it is now with every recorded change rewound; what shell commands or hand edits changed is in every state")
+	}
 
 	runAt := func(st state) (bool, string, error) {
 		dir, derr := os.MkdirTemp("", "janetcode-whybroke-")
@@ -170,9 +182,13 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	}
 
 	// Change by change first.
-	changes := liveChanges(sess.changes)
 	r.Mode = "changes"
-	states := []state{{label: "session start", build: func(ctx context.Context, dir string) error { return repo.Export(ctx, start, dir) }}}
+	states := []state{{label: "session start", build: func(ctx context.Context, dir string) error {
+		if err := repo.Export(ctx, start, dir); err != nil || recordedStart {
+			return err
+		}
+		return materialize(repo.Root, dir, changes, 0)
+	}}}
 	for i, c := range changes {
 		k := i + 1
 		states = append(states, state{
@@ -189,7 +205,7 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	if err != nil {
 		return r, err
 	}
-	if culprit == 0 && r.Verdict == "passes" {
+	if culprit == 0 && r.Verdict == "passes" && recordedStart {
 		// Start plus every recorded change passes: try the snapshots,
 		// which hold what the shell did too, ending at the tree now.
 		turnStates, cps, notes, drop, terr := turnStates(ctx, repo, start, sess)
@@ -216,6 +232,27 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 		r.Verdict = "found"
 	}
 	return r, nil
+}
+
+// openRepo opens the repository the session ran in. A directory that is
+// none, for a session whose start is rebuilt from the tree as it is now,
+// gets a private store in a temporary directory; closeRepo removes it.
+func openRepo(ctx context.Context, cwd string, recordedStart bool) (repo *snapshot.Repo, closeRepo func(), err error) {
+	closeRepo = func() {}
+	repo, err = snapshot.Open(ctx, cwd)
+	if recordedStart || !errors.Is(err, snapshot.ErrNotRepo) {
+		return repo, closeRepo, err
+	}
+	store, err := os.MkdirTemp("", "janetcode-whybroke-store-")
+	if err != nil {
+		return nil, closeRepo, err
+	}
+	closeRepo = func() { os.RemoveAll(store) }
+	if repo, err = snapshot.OpenShadow(ctx, cwd, store); err != nil {
+		closeRepo()
+		return nil, func() {}, err
+	}
+	return repo, closeRepo, nil
 }
 
 // bisect finds the first failing state, assuming the first passes and
