@@ -466,6 +466,9 @@ func (m *model) keyBackspace(tea.KeyMsg) (tea.Cmd, bool) {
 	if loc[len(loc)-1][1] != len(v) {
 		return nil, false
 	}
+	if text, pos := m.vimText(); pos != len(text) {
+		return nil, false // the cursor is on something else
+	}
 	m.input.SetValue(v[:loc[len(loc)-1][0]])
 	m.input.CursorEnd()
 	m.layout()
