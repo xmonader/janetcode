@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/xmonader/janetcode/internal/perm"
 )
 
 func TestProviderLabelNamesWhereOpenAIPoints(t *testing.T) {
@@ -57,5 +60,43 @@ func TestUseEnvKeyAndUpdateProviderKeepDefault(t *testing.T) {
 	}
 	if saved.Provider != "first" || saved.Model != "m1" || saved.Providers["mine"].KeyEnv != "MY_KEY" || len(saved.Providers["mine"].Keys()) != 0 {
 		t.Fatalf("file = %s", data)
+	}
+}
+
+// A config.json kept in a dotfiles repository is a symlink. Every save
+// used to replace the link with a file of its own, so the copy under
+// version control silently stopped being the one in use.
+func TestSavesWriteThroughASymlinkedConfig(t *testing.T) {
+	rule, err := perm.Parse("bash(make test)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, save := range map[string]func(string) error{
+		"UpdateKey":     func(p string) error { return UpdateKey(p, "theme", "light") },
+		"Update":        func(p string) error { return Update(p, "mine", Provider{Type: "openai"}, "m") },
+		"AddPermission": func(p string) error { return AddPermission(p, "allow", rule) },
+		"SaveModelMeta": func(p string) error { return SaveModelMeta(p, "m", ModelMeta{ContextWindow: 1000}) },
+	} {
+		dir := t.TempDir()
+		target, link := filepath.Join(dir, "dotfiles.json"), filepath.Join(dir, "config.json")
+		if err := os.WriteFile(target, []byte(`{"compact_at": 5}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
+			t.Skip(err)
+		}
+		if err := save(link); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if st, err := os.Lstat(link); err != nil || st.Mode()&os.ModeSymlink == 0 {
+			t.Errorf("%s replaced the link with a file", name)
+		}
+		data, _ := os.ReadFile(target)
+		if !strings.Contains(string(data), "compact_at") || string(data) == `{"compact_at": 5}` {
+			t.Errorf("%s: the linked file holds %s", name, data)
+		}
+		if st, _ := os.Stat(target); st.Mode().Perm() != 0o600 {
+			t.Errorf("%s: mode = %v; a config holds keys and is kept private", name, st.Mode().Perm())
+		}
 	}
 }

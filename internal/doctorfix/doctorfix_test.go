@@ -284,3 +284,34 @@ func TestVerifyTrustIsLeftToTheUser(t *testing.T) {
 		}
 	}
 }
+
+// A config kept elsewhere through a symlink is repaired where it is, not
+// replaced by a file of its own.
+func TestConfigRepairWritesThroughASymlink(t *testing.T) {
+	h := newHome(t)
+	target := filepath.Join(t.TempDir(), "dotfiles.json")
+	if err := os.WriteFile(target, []byte(`{"them": "dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, h.ConfigPath); err != nil {
+		t.Skip(err)
+	}
+	fixed := false
+	for _, f := range Check(h.Env) {
+		if f.ID == "config-key" {
+			fixed = true
+			if err := f.apply(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !fixed {
+		t.Fatal("the misspelled key was not found")
+	}
+	if st, err := os.Lstat(h.ConfigPath); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link was replaced with a file")
+	}
+	if data, _ := os.ReadFile(target); !strings.Contains(string(data), `"theme"`) {
+		t.Errorf("the linked file holds %s", data)
+	}
+}

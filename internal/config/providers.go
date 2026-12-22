@@ -430,12 +430,13 @@ func UpdateKey(path, key string, value any) error {
 }
 
 // writePrivate atomically replaces path with data, readable by the owner
-// only.
+// only. A config.json that is a symlink, as dotfile managers make it, stays
+// one: the file it names is what changes.
 func writePrivate(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return fsutil.WriteFileAtomic(path, data, 0o600)
+	return fsutil.WriteFileAtomic(fsutil.FollowLink(path), data, 0o600)
 }
 
 // AddPermission appends a rule under "permissions" in the config file,

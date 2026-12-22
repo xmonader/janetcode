@@ -241,7 +241,7 @@ func configKeyFixes(env Env) []Fix {
 				// config file: a crash mid-write here would leave a
 				// truncated config, which is the class of damage this
 				// package exists to repair.
-				return fsutil.WriteFileAtomic(path, fixed, fsutil.PrivateFileMode)
+				return fsutil.WriteFileAtomic(fsutil.FollowLink(path), fixed, fsutil.PrivateFileMode)
 			}})
 	}
 	return out
