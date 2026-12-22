@@ -227,6 +227,41 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
   check('terminal: the reason for a hang-up is shown', terms[terms.length - 1].out.includes('controlled by the phone'), terms[terms.length - 1].out);
 }
 
+// The dashboard: a reply typed for one prompt is never sent as the answer
+// to the one that took its place.
+{
+  const el = () => ({ hidden: false, innerHTML: '', textContent: '', h: {}, addEventListener(t, f) { this.h[t] = f; }, querySelector() { return null; }, setAttribute() {}, focus() {} });
+  const els = {};
+  const posted = [];
+  let prompt = 'P1';
+  let tick = null;
+  const rows = () => ['s1', 's2'].map((id) => ({ id, title: id, kind: 'bg', canReply: true, waiting: 'q', pending: { text: 'q' }, prompt: id === 's1' ? prompt : 'other', updated: '' }));
+  const document = { activeElement: null, getElementById: (id) => (els[id] = els[id] || el()) };
+  const win = {
+    document, window: { dispatchEvent() {} }, Event: class {}, setInterval: (f) => { tick = f; }, clearInterval() {},
+    fetch: async (u, o) => {
+      if (!o) return { ok: true, json: async () => ({ groups: { awaiting: rows() } }) };
+      posted.push(JSON.parse(o.body));
+      const ok = posted[posted.length - 1].for === prompt;
+      return { ok, text: async () => (ok ? '{}' : 'that prompt is no longer the one waiting') };
+    },
+  };
+  require('vm').runInNewContext(readFileSync(join(here, '../static/dashboard.js'), 'utf8'), win);
+  const settle = () => new Promise((r) => setTimeout(r, 5));
+  const forms = () => [...els['dash-body'].innerHTML.matchAll(/data-id="(s\d)" data-for="([^"]*)".*? value="([^"]*)"/g)].map((m) => m.slice(1).join('|')).join(' ');
+  win.window.janetDashboard.open(); await settle();
+  const form = { dataset: { id: 's1', for: 'P1' }, querySelector: () => ({ value: 'no, keep it' }) };
+  document.activeElement = { value: 'no, keep it', closest: () => form, blur() { document.activeElement = null; } };
+  tick(); await settle();
+  document.activeElement = null; prompt = 'P2';
+  tick(); await settle();
+  check('dashboard: a draft keeps the prompt and the card it was typed for', forms() === 's1|P1|no, keep it s2|other|', forms());
+  const submit = () => els['dash-body'].h.submit({ target: { closest: () => form }, preventDefault() {} });
+  document.activeElement = { closest: () => form, blur() { document.activeElement = null; } };
+  await submit(); await settle();
+  check('dashboard: it is refused, and the box then answers the new prompt', posted[0].for === 'P1' && forms() === 's1|P2|no, keep it s2|other|', forms());
+}
+
 console.log(`md-test: ${pass} pass, ${fail} fail`);
 if (bad.length) { console.log('FAILURES:'); for (const b of bad) console.log(' -', b); }
 process.exit(fail ? 1 : 0);

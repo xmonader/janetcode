@@ -18,6 +18,10 @@
   let timer = null;
   let replying = ""; // id of the card whose reply box is open
   let draft = "";
+  let draftOn = ""; // id of the card draft was typed on
+  // The id of the prompt draft was typed for, null when there is none. The
+  // prompt can change under the text, and the answer must not follow it.
+  let draftFor = null;
   let busy = false;
 
   async function post(path, data) {
@@ -52,6 +56,7 @@
     // A run's pending question has its reply box open already; the choices
     // fill it in. A finished run's question can only be read.
     const replyOpen = replying === r.id || (pend && !pend.done && r.canReply);
+    const mine = draft !== "" && draftOn === r.id;
     const actions = [];
     if (r.canReply) actions.push(`<button type="button" data-act="reply" data-id="${esc(r.id)}">Reply</button>`);
     if (r.canStop) actions.push(`<button type="button" data-act="stop" data-id="${esc(r.id)}" class="danger">Stop</button>`);
@@ -62,7 +67,7 @@
       ${peek}
       <div class="dash-meta">${esc(ago(r.updated))}</div>
       <div class="dash-actions">${actions.join("")}</div>
-      ${replyOpen ? `<form class="dash-reply" data-testid="dash-pending-reply" data-auto="${replying === r.id ? "" : "1"}" data-id="${esc(r.id)}" data-for="${esc(r.prompt || "")}"><input type="text" aria-label="Reply to ${esc(r.title)}" placeholder="${r.waiting ? "Your answer" : "Message"}" value="${esc(draft)}"><button type="submit">Send</button></form>` : ""}
+      ${replyOpen ? `<form class="dash-reply" data-testid="dash-pending-reply" data-auto="${replying === r.id ? "" : "1"}" data-id="${esc(r.id)}" data-for="${esc(mine && draftFor !== null ? draftFor : r.prompt || "")}"><input type="text" aria-label="Reply to ${esc(r.title)}" placeholder="${r.waiting ? "Your answer" : "Message"}" value="${esc(mine ? draft : "")}"><button type="submit">Send</button></form>` : ""}
     </li>`;
   }
 
@@ -99,6 +104,7 @@
     if (busy || root.hidden) return;
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest(".dash-reply")) {
       draft = document.activeElement.value; // keep what is being typed across a poll
+      ({ id: draftOn, for: draftFor } = document.activeElement.closest(".dash-reply").dataset);
       return;
     }
     try {
@@ -141,6 +147,7 @@
       case "reply":
         replying = replying === id ? "" : id;
         draft = "";
+        draftFor = null;
         load();
         break;
       case "stop": {
@@ -176,6 +183,11 @@
     busy = false;
     note.textContent = r.ok ? "Sent." : r.error;
     if (r.ok) { replying = ""; draft = ""; }
+    else { draft = text; draftOn = f.dataset.id; }
+    // Refused, it was for a prompt that has gone: the box now says what is
+    // asked, and sending again answers that.
+    draftFor = null;
+    if (document.activeElement) document.activeElement.blur(); // load leaves a box in use alone
     load();
   });
   $("dash-dispatch-form").addEventListener("submit", async (ev) => {
