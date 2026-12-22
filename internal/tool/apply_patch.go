@@ -163,7 +163,13 @@ func parsePatch(text string) ([]patchOp, error) {
 		hunk = nil
 	}
 	header := func(l, prefix string) (string, bool) {
-		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), prefix); ok {
+		if cur < 0 {
+			l = strings.TrimSpace(l)
+		}
+		// Inside a section only column 0 makes a header: the space that
+		// marks a context line is what tells a file's own text about
+		// patches from an instruction to this one.
+		if rest, ok := strings.CutPrefix(l, prefix); ok {
 			return strings.TrimSpace(rest), true
 		}
 		return "", false
@@ -198,7 +204,7 @@ func parsePatch(text string) ([]patchOp, error) {
 			op.move = p
 			continue
 		}
-		if strings.TrimSpace(l) == "*** End of File" {
+		if strings.TrimRight(l, " \t") == "*** End of File" {
 			if hunk != nil {
 				hunk.eof = true
 			}
@@ -646,13 +652,24 @@ func (t ApplyPatch) Run(ctx context.Context, input json.RawMessage) (string, err
 	return strings.Join(out, "\n"), nil
 }
 
-// patchPaths are the paths the patch names, unresolved, for the gates.
+// patchPaths are the paths the patch names, unresolved, for the gates. A
+// patch that does not parse is scanned line by line instead: it will not
+// be applied, and naming too much there is the safe direction.
 func patchPaths(input json.RawMessage) []string {
 	var in patchInput
 	if json.Unmarshal(input, &in) != nil {
 		return nil
 	}
 	var out []string
+	if ops, err := parsePatch(in.text()); err == nil {
+		for _, op := range ops {
+			out = append(out, op.path)
+			if op.move != "" {
+				out = append(out, op.move)
+			}
+		}
+		return out
+	}
 	for _, l := range strings.Split(in.text(), "\n") {
 		l = strings.TrimSpace(l)
 		for _, p := range []string{"*** Add File:", "*** Delete File:", "*** Update File:", "*** Move to:"} {

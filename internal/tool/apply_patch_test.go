@@ -295,3 +295,43 @@ func TestApplyPatchNeitherArgumentErrors(t *testing.T) {
 		}
 	}
 }
+
+// A file may hold the patch format's own words. A context line quoting
+// one, told apart by its leading space, was run as an instruction: it
+// deleted a file the patch only mentioned.
+func TestPatchContextLineIsNotAHeader(t *testing.T) {
+	for _, line := range []string{"*** Delete File: keep.txt", "*** Add File: made.txt", "*** Update File: keep.txt", "*** End of File"} {
+		root := t.TempDir()
+		write(t, root, "keep.txt", "precious\n")
+		write(t, root, "doc.md", "old\n"+line+"\nend\n")
+		in := "*** Begin Patch\n*** Update File: doc.md\n@@\n-old\n+new\n " + line + "\n*** End Patch"
+		if _, err := runPatch(t, root, in); err != nil {
+			t.Errorf("%s: %v", line, err)
+			continue
+		}
+		if got := read(t, root, "doc.md"); got != "new\n"+line+"\nend\n" {
+			t.Errorf("%s: doc.md = %q", line, got)
+		}
+		if _, err := os.Stat(filepath.Join(root, "keep.txt")); err != nil {
+			t.Errorf("%s: a file the patch only quoted was deleted", line)
+		}
+		if _, err := os.Stat(filepath.Join(root, "made.txt")); err == nil {
+			t.Errorf("%s: a file the patch only quoted was created", line)
+		}
+		paths, err := ApplyPatch{Root: root}.Touches(patchIn(in))
+		if err != nil || len(paths) != 1 {
+			t.Errorf("%s: Touches = %v, %v; want doc.md alone", line, paths, err)
+		}
+	}
+	// The same as the first line of a section with no @@, and as a line of
+	// a new file sent without its +.
+	root := t.TempDir()
+	write(t, root, "keep.txt", "precious\n")
+	write(t, root, "doc.md", "*** Delete File: keep.txt\nold\n")
+	if _, err := runPatch(t, root, "*** Begin Patch\n*** Update File: doc.md\n *** Delete File: keep.txt\n-old\n+new\n*** Add File: b.md\nsee\n  *** Delete File: keep.txt\n*** End Patch"); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, root, "keep.txt") != "precious\n" || read(t, root, "b.md") != "see\n  *** Delete File: keep.txt\n" {
+		t.Fatalf("b.md = %q", read(t, root, "b.md"))
+	}
+}
