@@ -219,7 +219,14 @@ func Commit(ctx context.Context, root string, files []string, msg string) (strin
 	if _, err := gitx.Run(ctx, root, names, append([]string{"add", "--all", "--"}, files...)...); err != nil {
 		return "", gitx.Wrapf(err, "git add")
 	}
-	if _, err := gitx.RunInputEnv(ctx, root, names, []byte(msg+"\n"), append([]string{"commit", "--file=-", "--only", "--"}, files...)...); err != nil {
+	// The repository's hooks inherit the environment of a commit, and with
+	// LiteralPaths in it a hook that lints '*.go' matched nothing and let
+	// everything through. Here each path says for itself that it is literal.
+	literal := make([]string, len(files))
+	for i, f := range files {
+		literal[i] = ":(literal)" + f
+	}
+	if _, err := gitx.RunInputEnv(ctx, root, nil, []byte(msg+"\n"), append([]string{"commit", "--file=-", "--only", "--"}, literal...)...); err != nil {
 		return "", gitx.Wrapf(err, "git commit")
 	}
 	sha, err := gitx.Run(ctx, root, nil, "rev-parse", "HEAD")
