@@ -424,3 +424,37 @@ func TestAFailedMoveOfAWaitingCommandStillTimesOut(t *testing.T) {
 		t.Fatal("the command was still running 20s later")
 	}
 }
+
+// What is typed into a program that is no shell is that program's
+// language: a > in a query writes no file.
+func TestStdinToANonShellIsNotReadAsShell(t *testing.T) {
+	needsProc(t)
+	root := t.TempDir()
+	jobs := &Jobs{Dir: t.TempDir()}
+	t.Cleanup(jobs.KillAll)
+	b := Bash{Root: root, Jobs: jobs}
+	for _, command := range []string{"cat", "sh"} {
+		in, _ := json.Marshal(map[string]any{"command": command, "background": true})
+		if _, err := b.Run(context.Background(), in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jt := JobTool{Jobs: jobs, Root: root}
+	for _, c := range []struct {
+		id   int
+		text string
+		ask  bool
+	}{
+		{1, "SELECT * FROM t WHERE a > 5;", false},
+		{1, "def f(x): return x >= 2", false},
+		{1, "rm -rf /", true},
+		{1, "echo x > /etc/passwd", true},
+		{2, "echo x > out.txt", true},
+		{9, "echo x > out.txt", true}, // no such job: judged as a shell
+	} {
+		in, _ := json.Marshal(map[string]any{"action": "stdin", "id": c.id, "text": c.text})
+		if ask, why := jt.Guard(in); ask != c.ask {
+			t.Errorf("job %d, %q: ask = %v (%s), want %v", c.id, c.text, ask, why, c.ask)
+		}
+	}
+}

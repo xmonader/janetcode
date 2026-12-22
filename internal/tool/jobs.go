@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -644,12 +645,49 @@ func (JobTool) stdinText(input json.RawMessage) string {
 // under auto-approve whichever way it reaches one. Which directory the job
 // stands in is not followed, so a write to a relative path asks too. An
 // answer to an installer's question is no such command and passes.
+//
+// A job that is no shell reads another language, in which `a > 5` writes no
+// file. There a line asks only for what is dangerous under any reading, not
+// for being one the shell rules cannot judge.
 func (t JobTool) Guard(input json.RawMessage) (bool, string) {
 	text := t.stdinText(input)
 	if text == "" {
 		return false, ""
 	}
-	return Bash{Root: t.Root, WS: t.WS}.guardFrom(text, rootOf(t.Root, t.WS), "", false)
+	root := rootOf(t.Root, t.WS)
+	if !t.toShell(input) {
+		if risk, _ := shell.ClassifyFrom(text, root, "", false); risk == shell.RiskUnknown && selfModifyingCommand(text, root) == "" {
+			return false, ""
+		}
+	}
+	return Bash{Root: t.Root, WS: t.WS}.guardFrom(text, root, "", false)
+}
+
+// shellWords are the programs that hand what is typed to a shell, on this
+// machine or another.
+var shellWords = map[string]bool{
+	"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "fish": true, "ash": true, "busybox": true,
+	"pwsh": true, "powershell": true, "cmd": true, "su": true, "sudo": true, "doas": true, "ssh": true,
+	"screen": true, "tmux": true, "script": true, "nix-shell": true, "chroot": true, "at": true, "xargs": true, "parallel": true,
+}
+
+// toShell reports whether the job a stdin call types into is a shell. A
+// shell named anywhere in its command counts (docker exec -it x bash), and
+// so does a job that cannot be looked up.
+func (t JobTool) toShell(input json.RawMessage) bool {
+	var in struct {
+		ID int `json:"id"`
+	}
+	if t.Jobs == nil || json.Unmarshal(input, &in) != nil {
+		return true
+	}
+	job, ok := t.Jobs.Get(in.ID)
+	if !ok || !shell.Understood(job.Command) {
+		return true
+	}
+	return slices.ContainsFunc(strings.FieldsFunc(job.Command, func(r rune) bool { return strings.ContainsRune(" \t\n;&|()'\"`$", r) }), func(w string) bool {
+		return shellWords[strings.TrimSuffix(filepath.Base(w), ".exe")]
+	})
 }
 
 // Warn implements Warner with bash's warnings, for the same reason.
