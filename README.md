@@ -20,7 +20,7 @@ janetcode --update  # later: the newest release, checked the same way
 janetcode --uninstall          # remove the binary; --purge also removes settings and sessions
 ```
 
-From source (Go 1.25+):
+From source (Go 1.26.12+):
 
 ```sh
 git clone https://github.com/xmonader/janetcode

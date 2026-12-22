@@ -9,7 +9,7 @@
 #
 #   docker run --rm -p 127.0.0.1:8787:8787 -v "$PWD:/work" -e OPENAI_API_KEY \
 #     ghcr.io/xmonader/janetcode --web --web-addr 0.0.0.0:8787
-FROM golang:1.25 AS build
+FROM golang:1.26.12 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

@@ -102,12 +102,12 @@ func handledAccess(abi int) uint64 {
 // the only connect allowed. Bind stays unhandled, so a dev server can
 // still listen.
 func rulesetAttr(abi int, net, proxy bool) unix.LandlockRulesetAttr {
-	attr := unix.LandlockRulesetAttr{Access_fs: handledAccess(abi)}
+	attr := unix.LandlockRulesetAttr{Handled_access_fs: handledAccess(abi)}
 	if !net && abi >= 4 {
-		attr.Access_net = unix.LANDLOCK_ACCESS_NET_BIND_TCP | unix.LANDLOCK_ACCESS_NET_CONNECT_TCP
+		attr.Handled_access_net = unix.LANDLOCK_ACCESS_NET_BIND_TCP | unix.LANDLOCK_ACCESS_NET_CONNECT_TCP
 	}
 	if net && proxy && abi >= 4 {
-		attr.Access_net = unix.LANDLOCK_ACCESS_NET_CONNECT_TCP
+		attr.Handled_access_net = unix.LANDLOCK_ACCESS_NET_CONNECT_TCP
 	}
 	if abi >= 6 {
 		attr.Scoped = unix.LANDLOCK_SCOPE_SIGNAL
