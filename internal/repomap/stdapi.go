@@ -3,6 +3,7 @@ package repomap
 import (
 	"bufio"
 	"context"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,7 +17,8 @@ import (
 // call yet — `FindAllStringSubmatchIndex` for a regexp fix — and the index,
 // which only knows the repository's own files, called it missing
 // (realrepo hugo-replacere). The toolchain lists every exported name of
-// the standard library in $GOROOT/api; a name found there is known.
+// the standard library in $GOROOT/api, or failing that its source does; a
+// name found there is known.
 
 var (
 	goAPIOnce  sync.Once
@@ -60,12 +62,55 @@ func goRoot() string {
 	return ""
 }
 
+// goSrcName takes exported names out of a source line: a function, method
+// or type at the margin, or an indented name, which is a grouped constant
+// or variable, a struct field or an interface method. It also takes the
+// odd call out of a function body; a name too many only leaves a warning
+// out.
+var goSrcName = regexp.MustCompile(`^(?:func (?:\([^)]*\) )?|type |const |var |\t)([A-Z][A-Za-z0-9_]*)`)
+
+// loadGoSrc reads the names from the library's source. A toolchain the go
+// command downloaded for itself has no api directory, only src.
+func loadGoSrc(root string) map[string]bool {
+	names := map[string]bool{}
+	src := filepath.Join(root, "src")
+	_ = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case "cmd", "internal", "vendor", "testdata":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		for line := range strings.Lines(string(data)) {
+			if m := goSrcName.FindStringSubmatch(line); m != nil {
+				names[m[1]] = true
+			}
+		}
+		return nil
+	})
+	return names
+}
+
 func loadGoAPI(root string) map[string]bool {
 	names := map[string]bool{}
 	if root == "" {
 		return names
 	}
 	files, _ := filepath.Glob(filepath.Join(root, "api", "go1*.txt"))
+	if len(files) == 0 {
+		return loadGoSrc(root)
+	}
 	for _, p := range files {
 		f, err := os.Open(p)
 		if err != nil {
