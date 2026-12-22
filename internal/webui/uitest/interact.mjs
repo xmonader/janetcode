@@ -2,9 +2,23 @@
 // Assertions, not eyeballs — run: node interact.mjs <url>
 // Requires chrome with --remote-debugging-port=9223 (see make ui-test).
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 const CDP_PORT = Number(process.env.UI_CDP_PORT || 9223);
 const APP = process.argv[2] || 'http://127.0.0.1:8787/';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// The model behind the page. It refuses every request for good, so a turn
+// ends at once, in an error. A port nobody listens on does not do that: a
+// refused connection is retried for minutes, and the turn stayed busy
+// through every later check.
+if (process.env.UI_MODEL_PORT) {
+  const model = createServer((req, res) => {
+    req.resume();
+    res.writeHead(400, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'the ui-test model answers nothing' } }));
+  });
+  await new Promise((ok, no) => model.once('error', no).listen(Number(process.env.UI_MODEL_PORT), '127.0.0.1', ok));
+}
 
 async function getWsUrl() {
   for (let i = 0; i < 40; i++) {
@@ -262,7 +276,7 @@ check('phone rail state not persisted', await evaljs(`localStorage.getItem('jane
 
 // 13. a turn that ends while the tab is in the background marks the tab
 // title, and looking at the tab clears it. The stub provider refuses the
-// connection, so the turn ends fast — in an error, which still ends it.
+// request, so the turn ends fast — in an error, which still ends it.
 await cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 await evaljs(`location.reload(); 1`);
 await sleep(2000);

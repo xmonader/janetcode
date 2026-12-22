@@ -129,6 +129,8 @@ UI_PORT ?= 18991
 # Chrome's debug port for ui-test, ui-visual and ui-shot; give each
 # concurrent run (another worktree) its own.
 UI_CDP_PORT ?= 9223
+# The model ui-test talks to: interact.mjs answers there, with an error.
+UI_MODEL_PORT ?= 18999
 export UI_CDP_PORT
 UI_VISUAL_CDP_PORT ?= 9224
 # The web UI requires its access token; the ui-* runs fix it so the
@@ -137,13 +139,13 @@ UI_TOKEN := uitest-token
 CHROME ?= google-chrome
 ui-test: build
 	@tmp=$$(mktemp -d); trap 'pkill -P $$srv 2>/dev/null; kill $$srv $$chr 2>/dev/null; pkill -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; sleep 0.3; pkill -9 -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; rm -rf $$tmp 2>/dev/null' EXIT INT TERM; mkdir -p $$tmp/janetcode; \
-	printf '%s' '{"provider":"stub","model":"stub/stub-model","providers":{"stub":{"type":"openai","base_url":"http://127.0.0.1:9/v1","api_key":"sk-test","models":["stub-model"]}}}' > $$tmp/janetcode/config.json; \
+	printf '%s' '{"provider":"stub","model":"stub/stub-model","providers":{"stub":{"type":"openai","base_url":"http://127.0.0.1:$(UI_MODEL_PORT)/v1","api_key":"sk-test","models":["stub-model"]}}}' > $$tmp/janetcode/config.json; \
 	XDG_CONFIG_HOME=$$tmp XDG_DATA_HOME=$$tmp JANETCODE_WEB_TOKEN=$(UI_TOKEN) ./bin/janetcode --web --web-addr 127.0.0.1:$(UI_PORT) >/dev/null 2>&1 & \
 	srv=$$!; \
 	for i in $$(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:$(UI_PORT)/ && break; sleep 0.5; done; \
 	$(CHROME) --headless=new --no-sandbox --disable-gpu --window-size=1440,900 --remote-debugging-port=$(UI_CDP_PORT) --user-data-dir=$$tmp/chrome about:blank >/dev/null 2>&1 & \
 	chr=$$!; \
-	node internal/webui/uitest/interact.mjs http://127.0.0.1:$(UI_PORT)/?token=$(UI_TOKEN) $$tmp/janetcode/sessions; \
+	UI_MODEL_PORT=$(UI_MODEL_PORT) node internal/webui/uitest/interact.mjs http://127.0.0.1:$(UI_PORT)/?token=$(UI_TOKEN) $$tmp/janetcode/sessions; \
 	rc=$$?; kill $$srv $$chr 2>/dev/null; wait $$srv $$chr 2>/dev/null; exit $$rc
 
 # First run in a real browser: --web with no config and no key opens on
