@@ -433,7 +433,7 @@ func TestStdinToANonShellIsNotReadAsShell(t *testing.T) {
 	jobs := &Jobs{Dir: t.TempDir()}
 	t.Cleanup(jobs.KillAll)
 	b := Bash{Root: root, Jobs: jobs}
-	for _, command := range []string{"cat", "sh"} {
+	for _, command := range []string{"cat", "sh", "$SHELL", "make shell"} {
 		in, _ := json.Marshal(map[string]any{"command": command, "background": true})
 		if _, err := b.Run(context.Background(), in); err != nil {
 			t.Fatal(err)
@@ -450,6 +450,8 @@ func TestStdinToANonShellIsNotReadAsShell(t *testing.T) {
 		{1, "rm -rf /", true},
 		{1, "echo x > /etc/passwd", true},
 		{2, "echo x > out.txt", true},
+		{3, "echo x > out.txt", true},
+		{4, "echo x > out.txt", true}, // a target can start a shell
 		{9, "echo x > out.txt", true}, // no such job: judged as a shell
 	} {
 		in, _ := json.Marshal(map[string]any{"action": "stdin", "id": c.id, "text": c.text})

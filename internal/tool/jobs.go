@@ -663,17 +663,26 @@ func (t JobTool) Guard(input json.RawMessage) (bool, string) {
 	return Bash{Root: t.Root, WS: t.WS}.guardFrom(text, root, "", false)
 }
 
-// shellWords are the programs that hand what is typed to a shell, on this
-// machine or another.
+// ownLanguage are the programs known to read a language of their own. What
+// is typed into anything else may reach a shell: $SHELL, or a make target
+// that starts one, does not say so.
+var ownLanguage = map[string]bool{
+	"python": true, "python3": true, "ipython": true, "node": true, "deno": true, "bun": true, "irb": true, "ruby": true,
+	"psql": true, "mysql": true, "mariadb": true, "sqlite3": true, "redis-cli": true, "mongosh": true, "duckdb": true,
+	"lua": true, "ghci": true, "iex": true, "erl": true, "julia": true, "R": true, "bc": true, "cat": true, "gdb": true, "dlv": true,
+}
+
+// shellWords are programs that hand what is typed to a shell, on this
+// machine or another. One named anywhere in a command counts.
 var shellWords = map[string]bool{
 	"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "fish": true, "ash": true, "busybox": true,
 	"pwsh": true, "powershell": true, "cmd": true, "su": true, "sudo": true, "doas": true, "ssh": true,
 	"screen": true, "tmux": true, "script": true, "nix-shell": true, "chroot": true, "at": true, "xargs": true, "parallel": true,
 }
 
-// toShell reports whether the job a stdin call types into is a shell. A
-// shell named anywhere in its command counts (docker exec -it x bash), and
-// so does a job that cannot be looked up.
+// toShell reports whether the job a stdin call types into may be a shell:
+// all but one whose every command is known to read its own language. A job
+// that cannot be looked up counts as one.
 func (t JobTool) toShell(input json.RawMessage) bool {
 	var in struct {
 		ID int `json:"id"`
@@ -684,6 +693,11 @@ func (t JobTool) toShell(input json.RawMessage) bool {
 	job, ok := t.Jobs.Get(in.ID)
 	if !ok || !shell.Understood(job.Command) {
 		return true
+	}
+	for _, argv := range shell.Argvs(job.Command) {
+		if !ownLanguage[argv[0]] && argv[0] != "cd" {
+			return true
+		}
 	}
 	return slices.ContainsFunc(strings.FieldsFunc(job.Command, func(r rune) bool { return strings.ContainsRune(" \t\n;&|()'\"`$", r) }), func(w string) bool {
 		return shellWords[strings.TrimSuffix(filepath.Base(w), ".exe")]
