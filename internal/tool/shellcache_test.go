@@ -2,12 +2,15 @@ package tool
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/xmonader/janetcode/internal/gitx/gitxtest"
 )
 
 func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
@@ -25,6 +28,7 @@ func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
 	}
 	run("init", "-q")
 	os.WriteFile(filepath.Join(root, "a.txt"), []byte("1"), 0o644)
+	os.WriteFile(filepath.Join(root, "test.sh"), []byte("cat a.txt\n"), 0o644)
 	run("add", ".")
 	run("commit", "-q", "-m", "init")
 
@@ -40,7 +44,7 @@ func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
 	if strings.Contains(second, "[cached") || strings.TrimSpace(strings.Split(second, "\n")[0]) != "2" {
 		t.Fatalf("second = %q (first %q)", second, first)
 	}
-	stable := `{"command":"cat a.txt"}`
+	stable := `{"command":"sh test.sh"}`
 	b.Run(context.Background(), raw(stable))
 	third, _ := b.Run(context.Background(), raw(stable))
 	if !strings.Contains(third, "[cached") || !strings.HasPrefix(third, "1") {
@@ -51,7 +55,7 @@ func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
 	if out, _ := b.Run(context.Background(), raw(stable)); strings.Contains(out, "[cached") || !strings.HasPrefix(out, "2") {
 		t.Fatalf("after edit = %q", out)
 	}
-	if out, _ := b.Run(context.Background(), raw(`{"command":"cat a.txt # no-cache"}`)); strings.Contains(out, "[cached") {
+	if out, _ := b.Run(context.Background(), raw(`{"command":"sh test.sh # no-cache"}`)); strings.Contains(out, "[cached") {
 		t.Fatalf("no-cache = %q", out)
 	}
 	// Outside git nothing is cached.
@@ -115,5 +119,137 @@ func TestShellCacheIsBounded(t *testing.T) {
 	c.put("fresh", "output")
 	if out, _, ok := c.get("fresh"); !ok || out != "output" {
 		t.Fatalf("a fresh entry was not served: %q %v", out, ok)
+	}
+}
+
+// cacheRepo is a repository with a tracked a.txt and *.log ignored, and a
+// bash tool with a cache on it.
+func cacheRepo(t *testing.T) (root string, run func(command string) string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root = t.TempDir()
+	gitxtest.InitRepo(t, root)
+	for name, text := range map[string]string{"a.txt": "one\n", ".gitignore": "*.log\n"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"add", "."}, {"commit", "-q", "-m", "init"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	b := Bash{Root: root, Cache: &ShellCache{}}
+	return root, func(command string) string {
+		t.Helper()
+		in, _ := json.Marshal(map[string]string{"command": command})
+		out, err := b.Run(context.Background(), in)
+		if err != nil {
+			t.Fatalf("%s: %v", command, err)
+		}
+		return out
+	}
+}
+
+// A replay runs nothing. A command stored under the tree it started from
+// was skipped once that tree came back, and the model was told it had run.
+func TestShellCacheNeverReplaysACommandThatWrites(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "report.txt")
+	for _, c := range []struct{ name, file, write string }{
+		{"untracked file", "gen.txt", "echo hi > gen.txt"},
+		{"gitignored file", "out.log", "echo hi > out.log"},
+		{"file outside the repository", outside, "echo hi > " + outside},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root, run := cacheRepo(t)
+			file := c.file
+			if !filepath.IsAbs(file) {
+				file = filepath.Join(root, file)
+			}
+			run(c.write)
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+			out := run(c.write)
+			if _, err := os.Stat(file); err != nil {
+				t.Fatalf("the second %q did not run: %v; result %q", c.write, err, out)
+			}
+		})
+	}
+}
+
+// What a command reads may be somewhere the fingerprint does not look.
+func TestShellCacheNeverReplaysAReadGitCannotVouchFor(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "x.txt")
+	for _, c := range []struct{ name, file, read string }{
+		{"gitignored file", "out.log", "cat out.log"},
+		{"gitignored file in a search", "out.log", "grep -r . --include=out.log ."},
+		{"gitignored file read by a script", "out.log", "sh -c 'cat out.log'"},
+		{"file outside the repository", outside, "cat " + outside},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root, run := cacheRepo(t)
+			file := c.file
+			if !filepath.IsAbs(file) {
+				file = filepath.Join(root, file)
+			}
+			for _, want := range []string{"first", "second"} {
+				if err := os.WriteFile(file, []byte(want+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if out := run(c.read); !strings.Contains(out, want) {
+					t.Fatalf("%q = %q, want the file as it is now (%q)", c.read, out, want)
+				}
+			}
+		})
+	}
+	t.Run("tracked file git was told to ignore changes to", func(t *testing.T) {
+		root, run := cacheRepo(t)
+		run("git update-index --assume-unchanged a.txt")
+		run("cat a.txt")
+		if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("second\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out := run("cat a.txt"); !strings.HasPrefix(out, "second") {
+			t.Fatalf("cat a.txt = %q, want the file as it is now", out)
+		}
+	})
+}
+
+// A test run is stored under the tree it was made for only if it left that
+// tree alone and passed.
+func TestShellCacheStoresOnlyAPassingRunThatLeftTheTreeAlone(t *testing.T) {
+	for _, c := range []struct {
+		name, script string
+		cached       bool
+	}{
+		{"passes", "echo ok\n", true},
+		{"fails", "echo no; exit 1\n", false},
+		{"writes a file", "echo hi > gen.txt\n", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root, run := cacheRepo(t)
+			if err := os.WriteFile(filepath.Join(root, "test.sh"), []byte(c.script), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			run("sh test.sh")
+			_ = os.Remove(filepath.Join(root, "gen.txt"))
+			if out := run("sh test.sh"); strings.Contains(out, "[cached") != c.cached {
+				t.Errorf("second run = %q, want cached %v", out, c.cached)
+			}
+		})
+	}
+	for command, want := range map[string]bool{
+		"go test ./...": true, "pytest -q": true, "npm test": true,
+		"go build ./...": false, "make": false, "cat a.txt": false, "rm -rf tests": false,
+		"go test ./... > out.txt": false, "go test ./... && ./deploy": false,
+	} {
+		if got := replayable(command); got != want {
+			t.Errorf("replayable(%q) = %v, want %v", command, got, want)
+		}
 	}
 }

@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/gitx"
+	"github.com/xmonader/janetcode/internal/shell"
 )
 
 // ShellCache returns the previous result of a command when it is run again
 // on an unchanged tree. A model that reruns the full test suite after
 // every thought is otherwise invisible to loop detection, because passing
-// is not failing. The tree fingerprint is HEAD plus `git status` plus the
+// is not failing. Only a passing test run is stored (see replayable). The
+// tree fingerprint is HEAD plus `git status` plus the
 // size and mtime of every changed file, so any edit invalidates every
 // entry; entries also expire so clock- or network-dependent commands are
 // not served stale for long. Append `# no-cache` to a command to force a
@@ -28,6 +30,21 @@ type ShellCache struct {
 type shellEntry struct {
 	out  string
 	when time.Time
+}
+
+// replayable reports whether command is a plain test run, the one kind of
+// command worth answering from the cache. A replay runs nothing, so a
+// command that is run for what it writes must never get one: with
+// everything cached, writing a file, deleting it and writing it again left
+// no file. Builds and scripts are out for the same reason, and reads cost
+// less than the lookup.
+//
+// The fingerprint does not cover gitignored files, so a test run whose
+// result hangs on one (a local .env) can be replayed after that file
+// changed, until the entry expires. The replay says it is one, and how to
+// force a rerun.
+func replayable(command string) bool {
+	return shell.IsCheck(command) && shell.IsTestRun(command) && !strings.ContainsAny(command, ";&|<>`$\n")
 }
 
 const noCacheMarker = "# no-cache"

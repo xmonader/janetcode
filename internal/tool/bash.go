@@ -164,7 +164,10 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		}
 		return fmt.Sprintf("Started background job %d (pid %d): %s\nOutput is collected in %s. You will be told when it finishes; the job tool shows output, waits, or kills it.", job.ID, job.Pid, in.Command, job.OutPath), nil
 	}
-	cacheKey := t.Cache.key(root, in.Command)
+	cacheKey := ""
+	if replayable(in.Command) {
+		cacheKey = t.Cache.key(root, in.Command)
+	}
 	if in.Stdin == nil && (t.WS == nil || t.WS.Local()) && (t.Sandbox == nil || !t.Sandbox.Enabled()) {
 		if out, age, ok := t.Cache.get(cacheKey); ok {
 			return out + fmt.Sprintf("\n[cached: this exact command ran %s ago on an identical tree and nothing has changed since; append '%s' to force a rerun]", age.Round(time.Second), noCacheMarker), nil
@@ -412,7 +415,12 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	}
 	result = textfmt.Truncate(result)
 	if in.Stdin == nil && (t.WS == nil || t.WS.Local()) && (t.Sandbox == nil || !t.Sandbox.Enabled()) {
-		t.Cache.put(cacheKey, result)
+		// Stored only when the tree is still the one the key was made from:
+		// a run that changed a file, or had one change under it, is no
+		// answer for either tree.
+		if cacheKey != "" && exit == 0 && t.Cache.key(root, in.Command) == cacheKey {
+			t.Cache.put(cacheKey, result)
+		}
 	}
 	// Not part of what is cached: a replay of this command on an unchanged
 	// tree has nothing new to report.
