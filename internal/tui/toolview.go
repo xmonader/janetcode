@@ -104,7 +104,7 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 	if o.renderer != nil {
 		if r, ok := o.renderer(e.call.Name); ok {
 			if lines := r.RenderCall(json.RawMessage(e.inputJSON()), tool.RenderContext{Expanded: o.expand(e)}); len(lines) > 0 {
-				summary = truncateLine(strings.Join(lines, " · "), width-len(e.call.Name)-14)
+				summary = truncateLine(textfmt.Reveal(strings.Join(lines, " · ")), width-len(e.call.Name)-14)
 			}
 		}
 	}
@@ -119,7 +119,7 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 			// one at a time), and "so far" would stay stale until then.
 			summary += " · waiting for approval"
 		} else if s := streamingSummary(e.call.Name, e.input.String(), o.cwd); s != "" {
-			summary = s
+			summary = textfmt.Reveal(s)
 		}
 	}
 	sb.WriteString(name + " " + t.styles.dim.Render(summary))
@@ -155,7 +155,7 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 		if o.pending.call.Preview != "" {
 			sb.WriteString("\n" + renderPreview(t.styles, o.pending.call.Preview, width, previewMax, !o.expand(e)))
 		} else if full := prettyInputFor(e.call.Name, e.inputJSON(), o.expand(e)); full != "" && e.call.Name != "bash" {
-			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(full, inputMax, !o.expand(e)), "  ")))
+			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(textfmt.Reveal(full), inputMax, !o.expand(e)), "  ")))
 		}
 		return t.finishTool(e, sb.String(), width, o)
 	}
@@ -362,11 +362,11 @@ func previewBody(preview string) []string {
 // renderPreview draws a unified diff with line numbers, elided gaps and
 // word-level highlighting (see diff.go), or shows plain preview text as
 // it is when the preview is not a diff. A preview carries the file's own
-// bytes: an edit to a CRLF file is a diff whose every line ends in \r,
-// which sent the cursor back over the line it ended, so it is laid out
-// as a terminal would show it first.
+// bytes, and it is what the call is approved by, so its control characters
+// are written out rather than obeyed: a \r inside a line would otherwise
+// hide everything before it. The \r that ends a CRLF line is dropped.
 func renderPreview(sty *styles, preview string, width, maxLines int, expandable bool) string {
-	preview = displayText(preview)
+	preview = textfmt.Reveal(preview)
 	if hunks, ok := parseUnifiedDiff(preview); ok {
 		return renderDiff(sty, hunks, width, maxLines, expandable)
 	}

@@ -118,10 +118,12 @@ func argumentKeys(raw string) string {
 }
 
 // Clip fits s on one line of at most max columns: newlines show as ⏎,
-// wide runes count double and are never split, and a cut ends in "…".
+// control characters are written out (see textfmt.Reveal), as the line may
+// be what a person approves the call by; wide runes count double and are
+// never split, and a cut ends in "…".
 // Below 10 columns nothing useful fits, so 10 is the floor.
 func Clip(s string, max int) string {
-	s = strings.ReplaceAll(s, "\n", "⏎ ")
+	s = strings.ReplaceAll(textfmt.Reveal(s), "\n", "⏎ ")
 	if max < 10 {
 		max = 10
 	}

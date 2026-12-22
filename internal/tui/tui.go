@@ -413,9 +413,23 @@ func tick() tea.Cmd {
 // which keepLink tells apart from any the text brought (see links.go).
 func (m *model) View() string {
 	if m.opts.Plain {
-		return toPlain(textfmt.StripUnsafeANSI(m.view()))
+		return toPlain(dropCursorControls(textfmt.StripUnsafeANSI(m.view())))
 	}
-	return textfmt.StripUnsafeANSIKeeping(m.view(), keepLink)
+	return dropCursorControls(textfmt.StripUnsafeANSIKeeping(m.view(), keepLink))
+}
+
+// dropCursorControls removes what is left in a filtered frame that would
+// still draw text somewhere other than where it was laid out: a carriage
+// return, a backspace and the other C0 controls, and the bidi controls. A
+// view that prints a command, a title or a status as it was given would
+// otherwise send them to the terminal.
+func dropCursorControls(frame string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 && r != '\n' && r != '\t' && r != 0x1b || r == 0x7f || textfmt.BidiControl(r) {
+			return -1
+		}
+		return r
+	}, frame)
 }
 
 func (m *model) view() string {

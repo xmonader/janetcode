@@ -752,13 +752,14 @@ func unpad(s string) string {
 // repository — a tool's argument, a server's name, a skill's description
 // — before it is shown in a prompt. A C0 or C1 sequence in a file the
 // model was asked to look at could otherwise move the cursor, repaint the
-// prompt, or hide what is actually being approved.
+// prompt, or hide what is actually being approved. Bidi controls go too:
+// they draw the text around them in another order than it is in.
 func sanitize(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
 		case r == '\t':
 			return ' '
-		case r < 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f:
+		case r < 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f, textfmt.BidiControl(r):
 			return -1
 		}
 		return r
