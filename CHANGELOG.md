@@ -43,6 +43,9 @@ and measurements behind each round are in `docs/notes/history.md`.
   two quick tries, about a second, in the middle of its edits: Z.ai's coding
   plan answers that way as soon as a few sessions run at once. With
   `fallback_models` set, the next model still takes over at once.
+- `--session-ref save` counts its 1 MB as git stores a session, compressed.
+  Of 77 real sessions 76 are now saved whole (it was 70) and none is
+  refused (it was 4, the longest ones).
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.

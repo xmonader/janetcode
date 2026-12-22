@@ -3,6 +3,7 @@ package janetref
 import (
 	"bufio"
 	"bytes"
+	"compress/zlib"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -20,7 +21,8 @@ import (
 // --show` and `--what-if` read it like a local one once it is opened —
 // and re-run its evidence (`janetcode --proof verify`).
 //
-// A record is held under MaxSessionBytes. The transcript is the only part
+// A record is held under MaxSessionBytes as git stores and pushes it, which
+// is compressed: a transcript shrinks five to seven times. The transcript is the only part
 // that grows: when it does not fit, every long string in it — tool
 // output, file contents in messages, base64 images — is clipped, harder
 // each round, until it does. The structure (every event, every message,
@@ -29,7 +31,8 @@ import (
 // SessionsPrefix is where saved sessions live.
 const SessionsPrefix = Prefix + "sessions/"
 
-// MaxSessionBytes is the default bound on one saved session's files.
+// MaxSessionBytes is the default bound on one saved session's files,
+// compressed.
 const MaxSessionBytes = 1 << 20
 
 // Record file names.
@@ -80,7 +83,7 @@ type SessionParts struct {
 
 // SaveSession writes a session's record to its ref, replacing an earlier
 // save of the same session (the previous one stays as the parent commit).
-// It refuses rather than writing a record over max bytes (0 is
+// It refuses rather than writing a record over max compressed bytes (0 is
 // MaxSessionBytes) that clipping could not bring under it.
 func SaveSession(ctx context.Context, repo, id string, p SessionParts, max int) (SessionInfoRecord, error) {
 	if !ValidID(id) {
@@ -96,7 +99,7 @@ func SaveSession(ctx context.Context, repo, id string, p SessionParts, max int) 
 	fixed := 0
 	if len(p.Evidence) > 0 {
 		files[EvidenceFile] = p.Evidence
-		fixed += len(p.Evidence)
+		fixed += storedSize(p.Evidence)
 	}
 	if len(p.Probes) > 0 {
 		data, err := json.MarshalIndent(probeRecord{Version: probesVersion, Probes: p.Probes}, "", "  ")
@@ -104,7 +107,7 @@ func SaveSession(ctx context.Context, repo, id string, p SessionParts, max int) 
 			return info, err
 		}
 		files[SessionProbes] = data
-		fixed += len(data)
+		fixed += storedSize(data)
 	}
 	transcript, clip, err := FitTranscript(p.Transcript, max-fixed-1024)
 	if err != nil {
@@ -128,18 +131,28 @@ func SaveSession(ctx context.Context, repo, id string, p SessionParts, max int) 
 }
 
 // FitTranscript returns the transcript, clipped as little as clipSteps
-// allows to fit in budget bytes, and the clip length used (0: whole).
+// allows to fit in budget compressed bytes, and the clip length used (0: whole).
 func FitTranscript(raw []byte, budget int) ([]byte, int, error) {
 	for _, n := range clipSteps {
 		out := raw
 		if n > 0 {
 			out = ClipTranscript(raw, n)
 		}
-		if len(out) <= budget {
+		if storedSize(out) <= budget {
 			return out, n, nil
 		}
 	}
-	return nil, 0, fmt.Errorf("the transcript is %d bytes and does not fit in %d even with every string clipped to %d bytes", len(raw), budget, clipSteps[len(clipSteps)-1])
+	return nil, 0, fmt.Errorf("the transcript is %d bytes and does not fit in %d compressed even with every string clipped to %d bytes", len(raw), budget, clipSteps[len(clipSteps)-1])
+}
+
+// storedSize is what data takes in the repository: git compresses every
+// object with zlib.
+func storedSize(data []byte) int {
+	var z bytes.Buffer
+	w := zlib.NewWriter(&z)
+	_, _ = w.Write(data) // a bytes.Buffer never fails
+	_ = w.Close()
+	return z.Len()
 }
 
 // ClipTranscript clips every JSON string longer than n bytes in each line

@@ -3,8 +3,11 @@ package janetref
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -155,8 +158,12 @@ func TestClipTranscriptKeepsEveryLineValid(t *testing.T) {
 	if len(lines[2]) > 140 {
 		t.Fatalf("a non-JSON line was not clipped: %d bytes", len(lines[2]))
 	}
-	// FitTranscript clips only as far as it must.
-	if got, n, err := FitTranscript(raw, len(raw)); err != nil || n != 0 || !bytes.Equal(got, raw) {
+	// FitTranscript clips only as far as it must. Text that does not
+	// compress, so that its length is what counts.
+	noise := make([]byte, 6000)
+	rand.New(rand.NewSource(1)).Read(noise)
+	raw = []byte(`{"type":"event","output":"` + hex.EncodeToString(noise) + `"}` + "\n")
+	if got, n, err := FitTranscript(raw, 8000); err != nil || n != 0 || !bytes.Equal(got, raw) {
 		t.Fatalf("a transcript that fits was clipped: %d %v", n, err)
 	}
 	if _, n, err := FitTranscript(raw, 2000); err != nil || n == 0 {
@@ -189,8 +196,10 @@ func TestSessionRoundTripThroughARemote(t *testing.T) {
 	janetrefGit(t, repo, "remote", "add", "origin", bare)
 
 	id := "20261010-024131-d921ad"
+	noise := make([]byte, 4000) // hex of it compresses to about 4 KB
+	rand.New(rand.NewSource(1)).Read(noise)
 	transcript := `{"type":"meta","meta":{"id":"` + id + `","title":"fix paging","model":"m","start":{"head":"abc"}}}` + "\n" +
-		`{"type":"event","seq":1,"t":"tool/result","output":"` + strings.Repeat("z", 4000) + `"}` + "\n"
+		`{"type":"event","seq":1,"t":"tool/result","output":"` + hex.EncodeToString(noise) + `"}` + "\n"
 	info, err := SaveSession(ctx, repo, id, SessionParts{Transcript: []byte(transcript), Evidence: []byte(`[]`), Probes: []StoredProbe{{Cmd: "p1", Session: id}}}, 3000)
 	if err != nil {
 		t.Fatal(err)
@@ -256,5 +265,22 @@ func TestSessionRoundTripThroughARemote(t *testing.T) {
 	}
 	if _, err := OpenSession(ctx, clone, "nope", dir); err == nil {
 		t.Fatal("a missing session opened")
+	}
+}
+
+// The bound is on what git stores and pushes, which is compressed: a long
+// session of many short events, over it as text, is saved whole.
+func TestFitTranscriptCountsCompressedBytes(t *testing.T) {
+	var raw bytes.Buffer
+	for i := range 20000 {
+		fmt.Fprintf(&raw, `{"type":"event","turn":%d,"name":"bash","output":"ok package %d"}`+"\n", i/40, i)
+	}
+	const budget = 256 << 10
+	if raw.Len() < 4*budget {
+		t.Fatalf("the transcript is only %d bytes", raw.Len())
+	}
+	got, clip, err := FitTranscript(raw.Bytes(), budget)
+	if err != nil || clip != 0 || !bytes.Equal(got, raw.Bytes()) {
+		t.Fatalf("clip %d, %d of %d bytes, %v; want it whole", clip, len(got), raw.Len(), err)
 	}
 }

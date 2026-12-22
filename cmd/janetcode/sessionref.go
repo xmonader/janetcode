@@ -147,7 +147,7 @@ func sessionRefSave(ctx context.Context, w io.Writer, root, cwd, id string) erro
 	}
 	clip := "whole"
 	if info.Clipped > 0 {
-		clip = fmt.Sprintf("long strings clipped to %d bytes to stay under %d KB", info.Clipped, janetref.MaxSessionBytes>>10)
+		clip = fmt.Sprintf("long strings clipped to %d bytes to stay under %d KB compressed", info.Clipped, janetref.MaxSessionBytes>>10)
 	}
 	fmt.Fprintf(w, "saved %s under %s%s (%s)\npush it with: janetcode --session-ref push\n", id, janetref.SessionsPrefix, id, clip)
 	return nil

@@ -2698,7 +2698,7 @@ costs a few git calls per commit. It rides on `proof_notes`;
 a commit under `refs/janetcode/sessions/<id>` (default: the latest session
 in this directory). It holds the transcript, the proof records and signed
 evidence of the last 50 commits that name the session, and the probes it
-left in the probe memory, under 1 MB: a transcript that does not fit has
+left in the probe memory, under 1 MB as git stores it, compressed: a transcript that does not fit has
 its long strings (tool output, file contents, images) clipped until it
 does, its structure kept whole. Saving again replaces the record and keeps
 the old one as its parent.
