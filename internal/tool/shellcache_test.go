@@ -17,6 +17,9 @@ func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
+	// Run under `make test`, an inner make announces its directory first.
+	t.Setenv("MAKELEVEL", "")
+	t.Setenv("MAKEFLAGS", "")
 	root := t.TempDir()
 	run := func(args ...string) {
 		cmd := exec.Command("git", args...)
@@ -28,7 +31,7 @@ func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
 	}
 	run("init", "-q")
 	os.WriteFile(filepath.Join(root, "a.txt"), []byte("1"), 0o644)
-	os.WriteFile(filepath.Join(root, "test.sh"), []byte("cat a.txt\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "Makefile"), []byte("test:\n\t@cat a.txt\n"), 0o644)
 	run("add", ".")
 	run("commit", "-q", "-m", "init")
 
@@ -44,7 +47,7 @@ func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
 	if strings.Contains(second, "[cached") || strings.TrimSpace(strings.Split(second, "\n")[0]) != "2" {
 		t.Fatalf("second = %q (first %q)", second, first)
 	}
-	stable := `{"command":"sh test.sh"}`
+	stable := `{"command":"make test"}`
 	b.Run(context.Background(), raw(stable))
 	third, _ := b.Run(context.Background(), raw(stable))
 	if !strings.Contains(third, "[cached") || !strings.HasPrefix(third, "1") {
@@ -55,7 +58,7 @@ func TestShellCacheReplaysOnUnchangedTree(t *testing.T) {
 	if out, _ := b.Run(context.Background(), raw(stable)); strings.Contains(out, "[cached") || !strings.HasPrefix(out, "2") {
 		t.Fatalf("after edit = %q", out)
 	}
-	if out, _ := b.Run(context.Background(), raw(`{"command":"sh test.sh # no-cache"}`)); strings.Contains(out, "[cached") {
+	if out, _ := b.Run(context.Background(), raw(`{"command":"make test # no-cache"}`)); strings.Contains(out, "[cached") {
 		t.Fatalf("no-cache = %q", out)
 	}
 	// Outside git nothing is cached.
@@ -227,18 +230,18 @@ func TestShellCacheStoresOnlyAPassingRunThatLeftTheTreeAlone(t *testing.T) {
 		name, script string
 		cached       bool
 	}{
-		{"passes", "echo ok\n", true},
-		{"fails", "echo no; exit 1\n", false},
-		{"writes a file", "echo hi > gen.txt\n", false},
+		{"passes", "echo ok", true},
+		{"fails", "echo no; exit 1", false},
+		{"writes a file", "echo hi > gen.txt", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, run := cacheRepo(t)
-			if err := os.WriteFile(filepath.Join(root, "test.sh"), []byte(c.script), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(root, "Makefile"), []byte("test:\n\t@"+c.script+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			run("sh test.sh")
+			run("make test")
 			_ = os.Remove(filepath.Join(root, "gen.txt"))
-			if out := run("sh test.sh"); strings.Contains(out, "[cached") != c.cached {
+			if out := run("make test"); strings.Contains(out, "[cached") != c.cached {
 				t.Errorf("second run = %q, want cached %v", out, c.cached)
 			}
 		})

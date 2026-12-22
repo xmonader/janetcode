@@ -3,6 +3,7 @@ package tool
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -43,8 +44,57 @@ type shellEntry struct {
 // result hangs on one (a local .env) can be replayed after that file
 // changed, until the entry expires. The replay says it is one, and how to
 // force a rerun.
+//
+// The command has to be a test runner this knows, with options that only
+// choose or print tests: the word test is in `git checkout test` too, and
+// `go test -coverprofile=f` is run for f.
 func replayable(command string) bool {
-	return shell.IsCheck(command) && shell.IsTestRun(command) && !strings.ContainsAny(command, ";&|<>`$\n")
+	if strings.ContainsAny(command, ";&|<>`$\n") {
+		return false
+	}
+	words := shell.Words(command)
+	for _, r := range testRunners {
+		if len(words) >= len(r.words) && slices.Equal(words[:len(r.words)], r.words) {
+			args := words[len(r.words):]
+			return len(args) == 0 || !r.bare && !slices.ContainsFunc(args, func(a string) bool {
+				name, _, _ := strings.Cut(a, "=")
+				return strings.HasPrefix(a, "-") && !plainTestOptions[strings.TrimLeft(name, "-")]
+			})
+		}
+	}
+	return false
+}
+
+// testRunners are the commands whose passing result may be replayed. The
+// arguments of a bare one mean whatever a project's own file says, so it
+// is only known without any.
+var testRunners = []struct {
+	words []string
+	bare  bool
+}{
+	{words: []string{"go", "test"}},
+	{words: []string{"cargo", "test"}},
+	{words: []string{"cargo", "nextest", "run"}},
+	{words: []string{"pytest"}},
+	{words: []string{"python", "-m", "pytest"}},
+	{words: []string{"python3", "-m", "pytest"}},
+	{words: []string{"python", "-m", "unittest"}},
+	{words: []string{"python3", "-m", "unittest"}},
+	{words: []string{"make", "test"}, bare: true},
+	{words: []string{"just", "test"}, bare: true},
+	{words: []string{"npm", "test"}, bare: true},
+	{words: []string{"npm", "run", "test"}, bare: true},
+	{words: []string{"pnpm", "test"}, bare: true},
+	{words: []string{"yarn", "test"}, bare: true},
+	{words: []string{"bun", "test"}, bare: true},
+}
+
+// plainTestOptions are the options, without their dashes, that write
+// nothing. -count is not one: it is how a rerun is asked for.
+var plainTestOptions = map[string]bool{
+	"v": true, "vv": true, "q": true, "x": true, "s": true, "k": true, "m": true, "run": true, "race": true, "short": true,
+	"failfast": true, "timeout": true, "tags": true, "p": true, "parallel": true, "lib": true, "all": true, "workspace": true,
+	"release": true, "verbose": true, "quiet": true, "package": true, "test": true, "": true,
 }
 
 const noCacheMarker = "# no-cache"
