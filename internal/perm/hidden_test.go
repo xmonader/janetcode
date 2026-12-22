@@ -68,3 +68,19 @@ func TestRulesSeeEverySubstitution(t *testing.T) {
 		}
 	}
 }
+
+// A protected path is protected however the redirection to it is spelled.
+func TestProtectedPathsSeeEveryRedirection(t *testing.T) {
+	t.Setenv("HOME", "/home/dev")
+	p := NewProtected(nil)
+	for _, cmd := range []string{
+		"echo x 1<>~/.bashrc",
+		`echo x > \/home/dev/.bashrc`,
+		`echo ">" >"/home/dev/.bashrc"`,
+		`echo x > ".git"/hooks/pre-commit`,
+	} {
+		if p.Reason(bashCall("/work/repo", cmd)) == "" {
+			t.Errorf("%q is not a protected write", cmd)
+		}
+	}
+}

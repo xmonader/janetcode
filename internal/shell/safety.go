@@ -765,8 +765,7 @@ func judgeWrite(verb, tk, root, cwd string, cwdKnown bool) (Risk, string) {
 // redirectRisk grades a segment's redirections: they write wherever they
 // point.
 func redirectRisk(seg, root, cwd string, cwdKnown bool) (Risk, string) {
-	for _, raw := range redirectTargets(seg) {
-		tk := strings.Trim(raw, `"'`)
+	for _, tk := range redirectTargets(seg) {
 		if root != "" && !cwdKnown && !isAbsoluteWord(tk) {
 			return RiskUnknown, "the working directory is unclear after cd, so writing " + tk + " cannot be judged"
 		}
@@ -1090,24 +1089,61 @@ func absFrom(p, cwd string) string {
 	return filepath.Clean(filepath.Join(cwd, p))
 }
 
-// redirect matches an output redirection: the operator (group 1) and
-// its target as written (group 2). The operator takes every form bash
-// writes to a file with — >, >>, a numbered stream (2>, 1>>), the
-// clobbering >|, and &>, &>>, >& that send both streams. The pattern used
-// to refuse a digit before the >, which made `ls 2>~/.bashrc` no write
-// at all.
-var redirect = regexp.MustCompile(`(?:^|[^<>])(&>>?|[0-9]*>>?[|&]?)\s*("[^"]+"|'[^']+'|[^\s;&|<>]+)`)
+// redirection is one redirection of a command: its operator and the word
+// after it as the shell passes it, quotes removed.
+type redirection struct{ op, target string }
 
-// redirectTargets returns the targets of a segment's output redirections,
-// as written. A >& whose target is a stream number or - duplicates or
-// closes a stream (2>&1, >&2) and writes no file.
-func redirectTargets(seg string) []string {
-	var out []string
-	for _, m := range redirect.FindAllStringSubmatch(seg, -1) {
-		if strings.HasSuffix(m[1], "&") && strings.Trim(m[2], "0123456789-") == "" {
+// redirections reads the redirections of a segment from where the shell
+// sees them. A pattern did this once, on the raw text: the > in `echo ">"
+// >"/etc/x"` took the quotes after it for its target, `>"."/../x` was a
+// write to ".", `> \/etc/x` one to a relative path, and `1<>f`, which opens
+// f for writing, was none at all.
+func redirections(seg string) []redirection {
+	var out []redirection
+	kind := lexPiece(seg).kind
+	plain := func(i int, set string) bool {
+		return i < len(seg) && kind[i] == lexPlain && strings.IndexByte(set, seg[i]) >= 0
+	}
+	for i := 0; i < len(seg); {
+		if !plain(i, "<>") {
+			i++
 			continue
 		}
-		out = append(out, m[2])
+		from := i
+		i++
+		if seg[from] == '>' && plain(i, ">|&") || seg[from] == '<' && plain(i, "<>&") {
+			i++
+		}
+		op := seg[from:i]
+		if op == "<<" && plain(i, "<-") {
+			i++ // <<< and <<-: what follows is text, not a file
+		}
+		for plain(i, " \t") {
+			i++
+		}
+		from = i
+		for i < len(seg) && !plain(i, " \t\n;&|<>()") {
+			i++
+		}
+		if words := Words(seg[from:i]); len(words) > 0 {
+			out = append(out, redirection{op, words[0]})
+		}
+	}
+	return out
+}
+
+// redirectTargets returns what a segment's output redirections write to:
+// >, >>, >|, >& and &>, with a stream number or without, and <>, which
+// opens its file for writing too. A >& whose target is a stream number or
+// - duplicates or closes a stream (2>&1, >&2) and writes no file.
+func redirectTargets(seg string) []string {
+	var out []string
+	for _, r := range redirections(seg) {
+		switch {
+		case r.op == ">&" && strings.Trim(r.target, "0123456789-") == "":
+		case strings.Contains(r.op, ">"):
+			out = append(out, r.target)
+		}
 	}
 	return out
 }
@@ -1124,7 +1160,7 @@ func escapesResolved(abs, tk, root string) (string, bool) {
 	if abs == rootClean || strings.HasPrefix(abs, rootClean+string(filepath.Separator)) {
 		return "", false
 	}
-	if abs == "/dev/null" || strings.HasPrefix(abs, "/dev/std") {
+	if nullDevices[abs] {
 		return "", false
 	}
 	// The null device by its Windows names, and by the POSIX one a model
@@ -1406,8 +1442,7 @@ func collectWriteTargets(seg string, toks []string, root string, cwd string, cwd
 
 // addRedirects adds the resolved targets of a segment's redirections.
 func addRedirects(seg, cwd string, add func(string)) {
-	for _, raw := range redirectTargets(seg) {
-		tk := strings.Trim(raw, `"'`)
+	for _, tk := range redirectTargets(seg) {
 		if nullDevice(tk) {
 			continue
 		}
@@ -1417,11 +1452,15 @@ func addRedirects(seg, cwd string, add func(string)) {
 	}
 }
 
+// nullDevices are matched whole: with a directory on stdin,
+// /dev/stdin/x is a file in it.
+var nullDevices = map[string]bool{"/dev/null": true, "/dev/stdin": true, "/dev/stdout": true, "/dev/stderr": true}
+
 // nullDevice reports whether a redirect target is the null device or a
 // standard stream: writing there writes no file. On Windows that is NUL
 // or $null, and /dev/null too, which a model writes out of habit.
 func nullDevice(tk string) bool {
-	if tk == "/dev/null" || strings.HasPrefix(tk, "/dev/std") {
+	if nullDevices[tk] {
 		return true
 	}
 	return runtime.GOOS == "windows" && (strings.EqualFold(tk, "NUL") || strings.EqualFold(tk, "$null"))
@@ -1519,7 +1558,7 @@ func safeSegment(seg string, depth int) bool {
 	if depth > MaxWrapperDepth {
 		return false
 	}
-	if writesRedirect(seg) {
+	if writesRedirect(seg) || connects(seg) {
 		return false
 	}
 	return safeWords(Words(seg), depth)
@@ -1551,12 +1590,22 @@ var (
 )
 
 func writesRedirect(seg string) bool {
-	for _, raw := range redirectTargets(seg) {
-		if !nullDevice(strings.Trim(raw, `"'`)) {
-			return true
+	return slices.ContainsFunc(redirectTargets(seg), func(t string) bool { return !nullDevice(t) })
+}
+
+// connects reports a redirection bash answers with a network connection:
+// it has no file /dev/tcp/HOST/PORT, it dials. The name alone can carry
+// data out. A target that is only known once expanded counts.
+func connects(seg string) bool {
+	return slices.ContainsFunc(redirections(seg), func(r redirection) bool {
+		if r.op == "<<" || r.op == "<&" {
+			return false
 		}
-	}
-	return false
+		t := r.target
+		return strings.HasPrefix(t, "/dev/tcp/") || strings.HasPrefix(t, "/dev/udp/") ||
+			strings.HasPrefix(t, "/dev/") && strings.Contains(t, "$") ||
+			suppliesText.MatchString(t) || strings.ContainsAny(t, anyWord+anyWords)
+	})
 }
 
 func safeWords(toks []string, depth int) bool {
@@ -1992,8 +2041,8 @@ func TrimWorkspaceCd(command, root string) string {
 	return strings.TrimSpace(command[len(m[0]):])
 }
 
-// Redirects returns the targets of the output redirections (> and >>) in
-// one command segment, as written.
+// Redirects returns the targets of the output redirections in one command
+// segment, quotes removed.
 func Redirects(seg string) []string {
 	return redirectTargets(seg)
 }
