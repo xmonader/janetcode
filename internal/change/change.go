@@ -3,6 +3,7 @@ package change
 import (
 	"errors"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/xmonader/janetcode/internal/diff"
@@ -79,7 +80,18 @@ func Revert(cur []string, c Change) (reverted []string, ok bool, badHunk int) {
 		if !found {
 			return nil, false, i + 1
 		}
-		lines = append(append(append([]string{}, lines[:at]...), old...), lines[at+len(new):]...)
+		rest := lines[at+len(new):]
+		if n := len(old); n > 0 && len(rest) > 0 && !strings.HasSuffix(old[n-1], "\n") {
+			// The hunk reached the end of a file with no final newline, and
+			// lines were added after it since: without one now, the last
+			// line put back and the first of those would become one line.
+			eol := "\n"
+			if len(new) > 0 && strings.HasSuffix(new[len(new)-1], "\r\n") {
+				eol = "\r\n"
+			}
+			old[n-1] += eol
+		}
+		lines = append(append(append([]string{}, lines[:at]...), old...), rest...)
 	}
 	return lines, true, 0
 }
