@@ -432,3 +432,45 @@ func TestCompoundCommandsAndMoreWrappersAreLookedInto(t *testing.T) {
 		}
 	}
 }
+
+// An option can be shortened, and one that takes its argument after a =
+// only leaves the next word to be an operand. Both made a write pass for a
+// read.
+func TestSafeReadRefusesShortenedWritingOptions(t *testing.T) {
+	for _, cmd := range []string{
+		"sort --outp=pwned f",
+		"sort --o pwned f",
+		"sort --compress-prog=./x f",
+		"ag --pag=./x y",
+		"file --comp -m magic",
+		"date --se=2020-01-01",
+		"git diff --outpu=pwned",
+		"git log --out=pwned",
+		"git branch --color pwned",
+		"git branch --column pwned",
+		"git branch --abbrev pwned",
+		"git branch --color main -Dq",
+		"git branch --list x --delet",
+		"git branch --unset-up",
+		"git branch -qf main HEAD~1",
+		"git symbolic-ref --delet refs/heads/x",
+		"git symbolic-ref -qd refs/heads/x",
+	} {
+		if SafeRead(cmd) {
+			t.Errorf("SafeRead(%q) = true", cmd)
+		}
+	}
+	if !writesPwned(t, "sort --outp=pwned f") {
+		t.Log("this sort does not take a shortened option")
+	}
+	for _, cmd := range []string{
+		"sort --check f", "sort --reverse --key=2 f", "git log --oneline --color", "git diff --no-color --stat",
+		"git branch --color=never -avv", "git branch --contains HEAD", "git branch --merged main", "git branch --show-current",
+		"git branch --list 'x*' --color", "git branch --sort=-committerdate --format='%(refname)'", "git branch -r --no-merged",
+		"git symbolic-ref --short HEAD", "date --utc", "file --mime-type f",
+	} {
+		if !SafeRead(cmd) {
+			t.Errorf("SafeRead(%q) = false", cmd)
+		}
+	}
+}

@@ -1634,7 +1634,8 @@ func writesOrRuns(toks []string) bool {
 			if a == "--" {
 				return false
 			}
-			if long != "" && (a == long || strings.HasPrefix(a, long+"=")) {
+			// The GNU tools take --outp for --output.
+			if name, _, _ := strings.Cut(a, "="); long != "" && strings.HasPrefix(a, "--") && shortens(name, []string{long}) {
 				return true
 			}
 			if short != 0 && len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.IndexByte(a[1:], short) >= 0 {
@@ -1731,6 +1732,12 @@ func testEvaluates(args []string) bool {
 	return false
 }
 
+// branchChanges are the options with which git branch changes something.
+var branchChanges = []string{
+	"--delete", "--move", "--copy", "--force", "--track", "--no-track", "--set-upstream-to", "--unset-upstream",
+	"--edit-description", "--create-reflog", "--recurse-submodules",
+}
+
 func safeGit(args []string) bool {
 	i := 0
 	for i < len(args) && strings.HasPrefix(args[i], "-") {
@@ -1762,7 +1769,8 @@ func safeGit(args []string) bool {
 	rest := args[i+1:]
 	for _, a := range rest {
 		// diff, log and show write their output to a file with --output.
-		if a == "--output" || strings.HasPrefix(a, "--output=") {
+		// git takes any unambiguous start of an option.
+		if name, _, _ := strings.Cut(a, "="); strings.HasPrefix(a, "--") && shortens(name, []string{"--output"}) {
 			return false
 		}
 	}
@@ -1776,10 +1784,13 @@ func safeGit(args []string) bool {
 			switch {
 			case a == "-l" || a == "--list":
 				list = true
-			case slices.Contains([]string{"--contains", "--no-contains", "--merged", "--no-merged", "--points-at", "--sort", "--format", "--color", "--column", "--abbrev"}, a):
-				j++
-			case slices.Contains([]string{"-d", "-D", "-m", "-M", "-c", "-C", "-f", "-u", "-t", "--delete", "--move", "--copy", "--force", "--track", "--no-track", "--set-upstream-to", "--unset-upstream", "--edit-description", "--create-reflog"}, a),
-				strings.HasPrefix(a, "--set-upstream-to=") || strings.HasPrefix(a, "--track="):
+			case slices.Contains([]string{"--contains", "--no-contains", "--merged", "--no-merged", "--points-at", "--sort", "--format"}, a):
+				j++ // --color, --column and --abbrev take theirs after a = only
+			case strings.HasPrefix(a, "--"):
+				if name, _, _ := strings.Cut(a, "="); shortens(name, branchChanges) {
+					return false
+				}
+			case strings.HasPrefix(a, "-") && strings.ContainsAny(a, "dDmMcCfut"):
 				return false
 			case strings.HasPrefix(a, "-"):
 			default:
@@ -1793,7 +1804,11 @@ func safeGit(args []string) bool {
 		n := 0
 		for j := 0; j < len(rest); j++ {
 			switch a := rest[j]; {
-			case a == "-d" || a == "--delete":
+			case strings.HasPrefix(a, "--"):
+				if shortens(a, []string{"--delete"}) {
+					return false
+				}
+			case strings.HasPrefix(a, "-") && strings.Contains(a, "d"):
 				return false
 			case a == "-m":
 				j++
