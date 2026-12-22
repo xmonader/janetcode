@@ -212,7 +212,19 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 	if an.pkgName == "main" {
 		return Report{Skipped: "the changed package is a main package, which cannot be imported"}
 	}
-	targets := an.targets
+	targets := an.targets[:0]
+	pure := newPurity(copyRoot, p.modPath)
+	for _, t := range an.targets {
+		if why := pure.reaches(p.importPath(), t.name); why != "" {
+			an.skipped["that touches files, programs or the network"]++
+			continue
+		}
+		if why := pure.reaches(p.importPath()+"/"+goOldDir, t.name); why != "" {
+			an.skipped["that touches files, programs or the network"]++
+			continue
+		}
+		targets = append(targets, t)
+	}
 	if len(targets) == 0 {
 		return Report{Skipped: "no changed exported function in " + p.importPath() + " with parameters the fuzzer can generate" + an.skippedNote()}
 	}

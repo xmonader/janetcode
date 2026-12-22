@@ -840,7 +840,9 @@ each changed exported function (and each that calls one) on both with
 the same inputs, seeded with the literals the package and its tests hold.
 The first input they disagree on sends the turn back once, naming the
 call and both results. Functions that disagree with themselves on an
-input (time, randomness) skip it. Methods, generic functions and
+input (time, randomness) skip it. A function whose code can reach files,
+programs or the network is never called: the inputs are invented, and one
+could be a path to delete. Methods, generic functions and
 parameters of the package's own types are not compared yet; nothing is
 written to the project, and the build runs with `GOPROXY=off`. It runs
 outside the session's sandbox, like the test ledger's replay.

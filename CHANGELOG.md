@@ -25,6 +25,11 @@ and measurements behind each round are in `docs/notes/history.md`.
   unchanged lines are between them, and keeps the standard library's
   imports in their own group. Over the 468 files both sides of this
   repository's merges changed, 205 merge instead of 133.
+- `diff_fuzz` never calls a function that can reach files, programs or the
+  network. It calls the changed functions for real with invented inputs,
+  outside the sandbox, and used to do so for one that deletes the path it
+  is given. What a function reaches is followed through the module's
+  packages; what cannot be placed is refused.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.
