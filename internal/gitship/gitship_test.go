@@ -216,3 +216,17 @@ func TestPlanCommitDiffHoldsQuotedNewFile(t *testing.T) {
 		t.Fatalf("diff lacks the new file:\n%s", plan.Diff)
 	}
 }
+
+// A file name is not a pattern: committing [id].tsx used to sweep the
+// person's own d.tsx into the commit with it.
+func TestCommitTakesFileNamesLiterally(t *testing.T) {
+	dir := repo(t)
+	write(t, dir, "[id].tsx", "route\n")
+	write(t, dir, "d.tsx", "mine\n")
+	if _, err := Commit(context.Background(), dir, []string{"[id].tsx"}, "add route"); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, dir, "show", "--name-only", "--format=", "HEAD"); got != "[id].tsx" {
+		t.Fatalf("committed %q, want [id].tsx alone", got)
+	}
+}

@@ -178,15 +178,16 @@ func looksSecret(root, rel string) string {
 // capped for a prompt.
 func diffOf(ctx context.Context, root string, files []string) string {
 	var sb strings.Builder
+	names := []string{gitx.LiteralPaths}
 	args := append([]string{"diff", "HEAD", "--stat", "--patch", "--no-color", "--"}, files...)
-	if out, err := gitx.Run(ctx, root, nil, args...); err == nil {
+	if out, err := gitx.Run(ctx, root, names, args...); err == nil {
 		sb.WriteString(out)
-	} else if out, err := gitx.Run(ctx, root, nil, append([]string{"diff", "--cached", "--no-color", "--"}, files...)...); err == nil {
+	} else if out, err := gitx.Run(ctx, root, names, append([]string{"diff", "--cached", "--no-color", "--"}, files...)...); err == nil {
 		sb.WriteString(out) // no HEAD yet: the first commit
 	}
 	// -z, or a name git quotes (non-ASCII, a quote) comes back in a
 	// spelling no file has.
-	untracked, _ := gitx.Run(ctx, root, nil, append([]string{"ls-files", "-z", "--others", "--exclude-standard", "--"}, files...)...)
+	untracked, _ := gitx.Run(ctx, root, names, append([]string{"ls-files", "-z", "--others", "--exclude-standard", "--"}, files...)...)
 	for _, f := range strings.Split(untracked, "\x00") {
 		if f == "" || sb.Len() > maxDiff {
 			continue
@@ -214,10 +215,11 @@ func Commit(ctx context.Context, root string, files []string, msg string) (strin
 	if msg == "" {
 		return "", errors.New("empty commit message")
 	}
-	if _, err := gitx.Run(ctx, root, nil, append([]string{"add", "--all", "--"}, files...)...); err != nil {
+	names := []string{gitx.LiteralPaths}
+	if _, err := gitx.Run(ctx, root, names, append([]string{"add", "--all", "--"}, files...)...); err != nil {
 		return "", gitx.Wrapf(err, "git add")
 	}
-	if _, err := gitx.RunInput(ctx, root, []byte(msg+"\n"), append([]string{"commit", "--file=-", "--only", "--"}, files...)...); err != nil {
+	if _, err := gitx.RunInputEnv(ctx, root, names, []byte(msg+"\n"), append([]string{"commit", "--file=-", "--only", "--"}, files...)...); err != nil {
 		return "", gitx.Wrapf(err, "git commit")
 	}
 	sha, err := gitx.Run(ctx, root, nil, "rev-parse", "HEAD")

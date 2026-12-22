@@ -474,3 +474,32 @@ func TestTakeSeesARacySameSizeEdit(t *testing.T) {
 		t.Errorf("a.txt = %q, want the edited a2", got)
 	}
 }
+
+// A file name is not a pattern. git reads [id].tsx after "--" as one, so
+// restoring it also rewrote d.tsx, which the caller had asked to skip.
+func TestRestoreTakesFileNamesLiterally(t *testing.T) {
+	root := initRepo(t)
+	write(t, filepath.Join(root, "[id].tsx"), "route\n")
+	write(t, filepath.Join(root, "d.tsx"), "d\n")
+	ctx := context.Background()
+	r, err := Open(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := r.Take(ctx, "before")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(root, "[id].tsx"), "changed\n")
+	write(t, filepath.Join(root, "d.tsx"), "later work\n")
+	skip := map[string]bool{filepath.Join(r.Root, "d.tsx"): true}
+	if _, err := r.RestoreSkip(ctx, s, skip); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "[id].tsx")); string(b) != "route\n" {
+		t.Fatalf("[id].tsx = %q, want it restored", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "d.tsx")); string(b) != "later work\n" {
+		t.Fatalf("d.tsx = %q: a skipped file was overwritten", b)
+	}
+}

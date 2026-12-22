@@ -249,7 +249,7 @@ func Commit(ctx context.Context, dir, msg string) (string, error) {
 			}
 		}
 		if len(add) > 0 {
-			if _, err := gitx.Run(ctx, c.Root, nil, append([]string{"add", "--"}, add...)...); err != nil {
+			if _, err := gitx.Run(ctx, c.Root, []string{gitx.LiteralPaths}, append([]string{"add", "--"}, add...)...); err != nil {
 				return "", gitx.Wrapf(err, "stage")
 			}
 		}

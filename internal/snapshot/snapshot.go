@@ -590,6 +590,7 @@ func (r *Repo) run(ctx context.Context, index string, args ...string) (string, e
 	env := []string{
 		"GIT_AUTHOR_NAME=janetcode", "GIT_AUTHOR_EMAIL=janetcode@localhost",
 		"GIT_COMMITTER_NAME=janetcode", "GIT_COMMITTER_EMAIL=janetcode@localhost",
+		gitx.LiteralPaths,
 	}
 	if index != "" {
 		env = append(env, "GIT_INDEX_FILE="+index)

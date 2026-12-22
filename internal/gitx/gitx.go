@@ -182,6 +182,12 @@ func ApplyEnv(ctx context.Context, dir string, env []string, patch []byte) error
 	return err
 }
 
+// LiteralPaths is the environment entry that makes git read every path it
+// is given as a name. Without it a path after "--" is a pattern, and one
+// taken from a file that exists still is: [id].tsx also names d.tsx.
+// Every call that passes file names rather than a user's pattern sets it.
+const LiteralPaths = "GIT_LITERAL_PATHSPECS=1"
+
 // ByteExactEnv is the environment for git commands that copy file
 // content between a work tree and the object store on janetcode's behalf
 // — snapshots, undo, scratch checkouts — so the bytes that come back are

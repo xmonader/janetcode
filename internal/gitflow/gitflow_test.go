@@ -360,3 +360,18 @@ func TestPRCommentsAndIssueRefuseFlagLookingArguments(t *testing.T) {
 		t.Errorf("gh was run: %s", b)
 	}
 }
+
+// A file name is not a pattern: staging the new file [c]redentials.json
+// used to stage the withheld credentials.json with it.
+func TestCommitTakesFileNamesLiterally(t *testing.T) {
+	gitEnv(t)
+	dir := repo(t)
+	write(t, dir, "[c]redentials.json", "{}\n")
+	write(t, dir, "credentials.json", "{}\n")
+	if _, err := Commit(context.Background(), dir, "add a file"); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, dir, "show", "--name-only", "--format=", "HEAD"); strings.TrimSpace(got) != "[c]redentials.json" {
+		t.Fatalf("committed %q, want the credential file left out", got)
+	}
+}
