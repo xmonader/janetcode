@@ -99,3 +99,28 @@ func TestInterruptRecordsNoVerdict(t *testing.T) {
 		t.Error("an interrupted turn left a ledger")
 	}
 }
+
+// The tool-call limit says why the turn stopped. The record made after it
+// must not put a green verdict on top.
+func TestALimitKeepsItsOwnVerdict(t *testing.T) {
+	root := ledgerProject(t, totalCheck)
+	f := &fake{responses: []*llm.Response{
+		toolCall("t1", "write_file", `{"path":"calc.sh","content":"total() { echo 42; }\n"}`),
+		toolCall("t2", "bash", `{"command":"sh tests/check.sh"}`),
+		toolCall("t3", "bash", `{"command":"echo more"}`),
+		text("summary"),
+	}}
+	a := ledgerAgent(f, root, nil)
+	a.MaxToolCalls = 2
+	var verdicts []string
+	if err := a.Run(context.Background(), "go", func(e Event) {
+		if e.Kind == EvVerdict {
+			verdicts = append(verdicts, e.Text)
+		}
+	}); err == nil {
+		t.Fatal("the run went past its limit")
+	}
+	if len(verdicts) != 1 || !strings.Contains(verdicts[0], "tool-call limit") {
+		t.Errorf("verdicts = %q", verdicts)
+	}
+}

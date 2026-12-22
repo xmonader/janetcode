@@ -145,8 +145,9 @@ func (a *Agent) staticLedger(root string, files []ledgerFile) (proof.Integrity, 
 // ended on an error, such as --max-wall-time, before the end-of-turn gates
 // could run. Without it a run that rewrote a test and then hit its limit
 // left no sign of the edit. The time or budget is spent, so no test is
-// replayed and nothing goes back to the model.
-func (a *Agent) recordCutShort(emit func(Event)) {
+// replayed and nothing goes back to the model. A tool-call or cost limit
+// has shown its own verdict by now, which a second one would replace.
+func (a *Agent) recordCutShort(err error, emit func(Event)) {
 	if a.mutations == 0 {
 		return
 	}
@@ -167,7 +168,8 @@ func (a *Agent) recordCutShort(emit func(Event)) {
 	}
 	outcome := a.Outcome()
 	a.logOutcome(outcome)
-	if !a.Off["verdict"] && outcome.Verdict != VerdictNoChanges {
+	said := errors.Is(err, ErrToolLimit) || errors.Is(err, ErrBudget)
+	if !said && !a.Off["verdict"] && outcome.Verdict != VerdictNoChanges {
 		emit(verdictEvent(outcome))
 	}
 }
