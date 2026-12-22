@@ -23,6 +23,10 @@ type Snapshot struct {
 	Path    string `json:"path"`
 	Data    []byte `json:"data,omitempty"`
 	Existed bool   `json:"existed"`
+	// Mode is the file's permissions, which an undo has to give back when
+	// the turn deleted it: a key recreated 0644 is a leaked key. 0 in a
+	// checkpoint saved before the field existed.
+	Mode os.FileMode `json:"mode,omitempty"`
 	// Failed marks a file whose state before the turn could not be read
 	// — a permission, a device error, something that is not a regular
 	// file. Restoring the empty copy would write over the real content
@@ -868,6 +872,7 @@ func (a *Agent) restore(ctx context.Context, cp Checkpoint, scoped bool) ([]stri
 			// place and reported the undo done.
 			rest, uerr := uncoveredCopies(context.WithoutCancel(ctx), repo, *cp.Snap, cp.Files)
 			d, cerrs := restoreCopies(rest, cp, scoped)
+			cerrs = append(cerrs, restoreModes(cp.Files, reverted)...)
 			if gerr := errors.Join(err, uerr); gerr != nil {
 				cerrs = append([]error{partlyRestored{gerr}}, cerrs...)
 			}
@@ -890,6 +895,36 @@ func (a *Agent) finishRestore(ctx context.Context, cp Checkpoint, errs []error) 
 		repo.Drop(context.WithoutCancel(ctx), *cp.Snap)
 	}
 	return err
+}
+
+// restoreModes gives the files a git restore put back the permissions
+// their copies recorded: git keeps an executable bit and nothing else.
+// lines is what the restore reported.
+func restoreModes(files []Snapshot, lines []string) []error {
+	restored := make(map[string]bool, len(lines))
+	for _, l := range lines {
+		if p, ok := strings.CutPrefix(l, "restored "); ok {
+			restored[p] = true
+		}
+	}
+	var errs []error
+	for _, f := range files {
+		// git names a file under the resolved top level.
+		p := f.Path
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
+			p = filepath.Join(dir, filepath.Base(p))
+		}
+		if !f.Existed || f.Mode == 0 || !restored[p] && !restored[f.Path] {
+			continue
+		}
+		if st, err := os.Lstat(p); err != nil || !st.Mode().IsRegular() || st.Mode().Perm() == f.Mode {
+			continue
+		}
+		if err := os.Chmod(p, f.Mode); err != nil {
+			errs = append(errs, partlyRestored{err})
+		}
+	}
+	return errs
 }
 
 // putBack reports whether f's path already holds the state its copy

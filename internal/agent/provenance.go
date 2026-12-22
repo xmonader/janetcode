@@ -28,6 +28,7 @@ type pending struct {
 	path    string
 	existed bool
 	data    []byte
+	mode    os.FileMode
 }
 
 // before reads the paths a tool call will touch, for the provenance
@@ -52,7 +53,7 @@ func (a *Agent) before(t tool.Tool, input []byte) []pending {
 			continue
 		}
 		if data, err := os.ReadFile(p); err == nil {
-			pd.data, pd.existed = data, true
+			pd.data, pd.existed, pd.mode = data, true, fileMode(p)
 		} else if !errors.Is(err, os.ErrNotExist) {
 			continue
 		}
@@ -82,7 +83,7 @@ func (a *Agent) after(u llm.Block, explicitIntent string, pend []pending) (chang
 		if a.UndoOwner != nil {
 			owner = a.UndoOwner
 		}
-		owner.record(Change{Turn: a.turnN, Call: u.ID, Tool: u.Name, Intent: a.intentFor(u.ID, explicitIntent), Path: p.path, Existed: p.existed, Before: p.data, After: data, Gone: !exists, Attempt: a.attemptTag})
+		owner.record(Change{Turn: a.turnN, Call: u.ID, Tool: u.Name, Intent: a.intentFor(u.ID, explicitIntent), Path: p.path, Existed: p.existed, Mode: p.mode, Before: p.data, After: data, Gone: !exists, Attempt: a.attemptTag})
 		changed = true
 		a.logEvent(session.Event{Type: session.TypeFileChange, CallID: u.ID, Name: p.path, Arguments: contentDigest(p.data, p.existed) + "->" + contentDigest(data, exists)})
 	}
@@ -296,7 +297,7 @@ func (a *Agent) UndoChange(seq int) (string, error) {
 	if rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
 		return "", rerr
 	}
-	exists := rerr == nil
+	exists, mode := rerr == nil, fileMode(c.Path)
 	var verb string
 	switch {
 	case !c.Existed:
@@ -316,7 +317,11 @@ func (a *Agent) UndoChange(seq int) (string, error) {
 		if err := os.MkdirAll(filepath.Dir(c.Path), 0o755); err != nil {
 			return "", err
 		}
-		if err := fsutil.AtomicWrite(c.Path, c.Before); err != nil {
+		mode := c.Mode
+		if mode == 0 { // recorded before changes kept it
+			mode = fsutil.DefaultFileMode
+		}
+		if err := fsutil.AtomicWriteMode(c.Path, c.Before, mode); err != nil {
 			return "", err
 		}
 		verb = "recreated"
@@ -339,7 +344,7 @@ func (a *Agent) UndoChange(seq int) (string, error) {
 	}
 	a.markUndone(seq)
 	now, nerr := os.ReadFile(c.Path)
-	a.record(Change{Turn: a.turnN, Tool: "undo", Intent: fmt.Sprintf("undo #%d: %s", seq, c.Intent), Path: c.Path, Existed: exists, Before: data, After: now, Gone: errors.Is(nerr, os.ErrNotExist)})
+	a.record(Change{Turn: a.turnN, Tool: "undo", Intent: fmt.Sprintf("undo #%d: %s", seq, c.Intent), Path: c.Path, Existed: exists, Mode: mode, Before: data, After: now, Gone: errors.Is(nerr, os.ErrNotExist)})
 	// Relative to the session's root: the line is shown to the user and
 	// handed to the model, and an absolute path is noise to both.
 	return verb + " " + textfmt.RelTo(a.displayRoot(), c.Path), nil

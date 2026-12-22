@@ -14,6 +14,7 @@ import (
 	"syscall"
 
 	"github.com/xmonader/janetcode/internal/diff"
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 // ApplyPatch applies a multi-file patch in the codex-style envelope
@@ -269,6 +270,10 @@ type patchFile struct {
 	existed       bool
 	delete        bool
 	origData      []byte // bytes on disk before, to roll back
+	// mode is what the file is created with when it is not on disk, as at
+	// the end of a move or when a deletion is rolled back: 0600 or an
+	// executable bit is the file's own, not the path's.
+	mode os.FileMode
 }
 
 type patchPlan struct {
@@ -313,7 +318,7 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 		if f, ok := byPath[key]; ok {
 			return f, nil
 		}
-		f := &patchFile{path: p, display: displayPath(root, p)}
+		f := &patchFile{path: p, display: displayPath(root, p), mode: fsutil.DefaultFileMode}
 		data, err := readFileOf(ctx, t.WS, p)
 		switch {
 		case err == nil:
@@ -321,6 +326,9 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 				return nil, &ErrPriorRead{Path: f.display, Verb: "edit", Cause: CauseBinary}
 			}
 			f.existed, f.origData = true, data
+			if st, err := statOf(ctx, t.WS, p); local && err == nil {
+				f.mode = st.Mode().Perm()
+			}
 			f.before, f.form = decodeText(data)
 			f.after = f.before
 		case os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR):
@@ -384,7 +392,7 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 				if (dst.existed || created[dst]) && !dst.delete {
 					return nil, fmt.Errorf("*** Move to: %s already exists", dst.display)
 				}
-				dst.after, dst.form, dst.delete = after, f.form, false
+				dst.after, dst.form, dst.mode, dst.delete = after, f.form, f.mode, false
 				created[dst] = true
 				src, err := load(op.path, true)
 				if err != nil {
@@ -615,9 +623,9 @@ func (t ApplyPatch) Run(ctx context.Context, input json.RawMessage) (string, err
 			w := written[i]
 			switch {
 			case w.delete:
-				_ = writeFileOf(ctx, t.WS, w.path, w.origData)
+				_ = writeNewFileOf(ctx, t.WS, w.path, w.origData, w.mode)
 			case w.existed:
-				_ = writeFileOf(ctx, t.WS, w.path, w.origData)
+				_ = writeNewFileOf(ctx, t.WS, w.path, w.origData, w.mode)
 			default:
 				_ = host.Remove(ctx, w.path)
 			}
@@ -639,7 +647,7 @@ func (t ApplyPatch) Run(ctx context.Context, input json.RawMessage) (string, err
 				werr = mkdirAllOf(ctx, t.WS, filepath.Dir(f.path), 0o755)
 			}
 			if werr == nil {
-				werr = writeFileOf(ctx, t.WS, f.path, data)
+				werr = writeNewFileOf(ctx, t.WS, f.path, data, f.mode)
 			}
 		}
 		if werr != nil {

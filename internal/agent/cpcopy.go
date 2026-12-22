@@ -78,6 +78,9 @@ func captureCopy(path string, dir func() string) Snapshot {
 	case err != nil:
 		s.Failed = true
 		return s
+	}
+	s.Mode = st.Mode().Perm()
+	switch {
 	case st.Mode().IsRegular() && st.Size() > maxCopyBytes:
 		s.Existed, s.TooLarge, s.Size = true, true, st.Size()
 		return s
@@ -143,8 +146,17 @@ func streamBlob(path, dir string) (string, error) {
 // target and renamed over it, so an interrupted restore never leaves half
 // a file.
 func restoreCopy(f Snapshot) error {
+	mode := f.Mode
+	if st, err := os.Stat(f.Path); err == nil && mode == 0 {
+		mode = st.Mode().Perm()
+	} else if mode == 0 {
+		mode = fsutil.DefaultFileMode
+	}
 	if f.Blob == "" {
-		return fsutil.AtomicWrite(f.Path, f.Data)
+		if err := fsutil.AtomicWriteMode(f.Path, f.Data, mode); err != nil {
+			return err
+		}
+		return os.Chmod(f.Path, mode) // a file that was there kept its own
 	}
 	in, err := os.Open(f.Blob)
 	if err != nil {
@@ -154,10 +166,6 @@ func restoreCopy(f Snapshot) error {
 	target := f.Path
 	if real, err := filepath.EvalSymlinks(target); err == nil {
 		target = real
-	}
-	mode := fsutil.DefaultFileMode
-	if st, err := os.Stat(target); err == nil {
-		mode = st.Mode().Perm()
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".tmp-*")
 	if err != nil {
@@ -178,6 +186,15 @@ func restoreCopy(f Snapshot) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), target)
+}
+
+// fileMode is path's permissions, or 0 when it cannot be read.
+func fileMode(path string) os.FileMode {
+	st, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	return st.Mode().Perm()
 }
 
 // tooLargeReason is what an undo says about a file its checkpoint could

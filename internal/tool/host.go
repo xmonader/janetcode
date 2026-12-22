@@ -21,6 +21,8 @@ import (
 // helper can be cancelled with the tool call that started it.
 type FS interface {
 	ReadFile(ctx context.Context, path string) ([]byte, error)
+	// WriteFile replaces path with data. perm is for a file it creates; an
+	// existing one keeps its mode.
 	WriteFile(ctx context.Context, path string, data []byte, perm os.FileMode) error
 	Stat(ctx context.Context, path string) (os.FileInfo, error)
 	ReadDir(ctx context.Context, path string) ([]os.DirEntry, error)
@@ -260,7 +262,7 @@ func (Local) WriteFile(_ context.Context, path string, data []byte, perm os.File
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return fsutil.AtomicWrite(path, data)
+	return fsutil.AtomicWriteMode(path, data, perm)
 }
 func (Local) Stat(_ context.Context, path string) (os.FileInfo, error) { return os.Stat(path) }
 func (Local) ReadDir(_ context.Context, path string) ([]os.DirEntry, error) {
@@ -373,13 +375,19 @@ func readFileOf(ctx context.Context, ws *Workspace, path string) ([]byte, error)
 }
 
 func writeFileOf(ctx context.Context, ws *Workspace, path string, data []byte) error {
+	return writeNewFileOf(ctx, ws, path, data, fsutil.DefaultFileMode)
+}
+
+// writeNewFileOf is writeFileOf with the mode the file gets if it is not
+// there yet. One that is keeps its own.
+func writeNewFileOf(ctx context.Context, ws *Workspace, path string, data []byte, mode os.FileMode) error {
 	if ws != nil {
-		return ws.Host().WriteFile(ctx, path, data, 0o644)
+		return ws.Host().WriteFile(ctx, path, data, mode)
 	}
 	if err := checkFinalComponent(path); err != nil {
 		return err
 	}
-	return fsutil.AtomicWrite(path, data)
+	return fsutil.AtomicWriteMode(path, data, mode)
 }
 
 func statOf(ctx context.Context, ws *Workspace, path string) (os.FileInfo, error) {

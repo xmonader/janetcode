@@ -151,7 +151,7 @@ ls) shift; [ "$1" = "-1Ap" ] && shift; ls -1Ap "$1" ;;
 mkdir) shift; mkdir -p "$2" ;;
 tee) shift; cat > "$1" ;;
 find) shift; find "$@" ;;
-chmod) exit 0 ;;
+chmod) chmod "$2" "$3" ;;
 sh|bash) shift; { [ "$1" = "-lc" ] || [ "$1" = "-c" ]; } && shift; eval "$1" ;;
 *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
@@ -368,4 +368,36 @@ func readTestFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// Every edit of a remote file ended with chmod 0644, which took the
+// executable bit off a script and opened a private key to everyone.
+func TestRemoteWriteKeepsAnExistingFilesMode(t *testing.T) {
+	fs := installFakeSSH(t)
+	h, err := DialSSH("user@host")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, mode := range map[string]os.FileMode{"run.sh": 0o755, "key.pem": 0o600} {
+		p := filepath.Join(fs, name)
+		if err := os.WriteFile(p, []byte("old\n"), mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.WriteFile(context.Background(), p, []byte("new\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if st, err := os.Stat(p); err != nil || st.Mode().Perm() != mode {
+			t.Errorf("%s: mode = %v (%v), want %v", name, st.Mode().Perm(), err, mode)
+		}
+		if b, _ := os.ReadFile(p); string(b) != "new\n" {
+			t.Errorf("%s = %q", name, b)
+		}
+	}
+	p := filepath.Join(fs, "new.txt")
+	if err := h.WriteFile(context.Background(), p, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(p); st.Mode().Perm() != 0o600 {
+		t.Errorf("a new file's mode = %v, want the one asked for", st.Mode().Perm())
+	}
 }

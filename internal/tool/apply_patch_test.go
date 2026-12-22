@@ -388,3 +388,22 @@ func TestPatchSameFileThroughASymlink(t *testing.T) {
 		t.Fatalf("AGENTS.md = %q, moved.md = %q", a, m)
 	}
 }
+
+// A moved file is the same file: a script stays executable and a private
+// key private. The destination used to be created 0644.
+func TestPatchMoveKeepsTheMode(t *testing.T) {
+	root := t.TempDir()
+	for name, mode := range map[string]os.FileMode{"run.sh": 0o755, "key": 0o600} {
+		write(t, root, name, "a\n")
+		if err := os.Chmod(filepath.Join(root, name), mode); err != nil {
+			t.Fatal(err)
+		}
+		in := "*** Begin Patch\n*** Update File: " + name + "\n*** Move to: moved-" + name + "\n@@\n-a\n+b\n*** End Patch"
+		if _, err := runPatch(t, root, in); err != nil {
+			t.Fatal(err)
+		}
+		if st, err := os.Stat(filepath.Join(root, "moved-"+name)); err != nil || st.Mode().Perm() != mode {
+			t.Errorf("%s: moved file = %v, %v; want mode %v", name, st, err, mode)
+		}
+	}
+}

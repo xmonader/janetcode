@@ -2,6 +2,7 @@ package change
 
 import (
 	"errors"
+	"os"
 	"time"
 
 	"github.com/xmonader/janetcode/internal/diff"
@@ -20,8 +21,11 @@ type Change struct {
 	When    time.Time `json:"when"`
 	Path    string    `json:"path"`
 	Existed bool      `json:"existed"`
-	Before  []byte    `json:"before,omitempty"`
-	After   []byte    `json:"after,omitempty"`
+	// Mode is the permissions the file had before, for an undo that has
+	// to recreate it. 0 when it did not exist or was not recorded.
+	Mode   os.FileMode `json:"mode,omitempty"`
+	Before []byte      `json:"before,omitempty"`
+	After  []byte      `json:"after,omitempty"`
 	// Gone says the change left no file at Path, which an empty After
 	// alone cannot tell from a file emptied: an undo removed it, or a
 	// turn restore did. Undoing such a change puts Before back.

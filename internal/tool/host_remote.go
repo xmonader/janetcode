@@ -88,6 +88,9 @@ func (h *remoteHost) WriteFile(ctx context.Context, path string, data []byte, pe
 	if err := h.MkdirAll(ctx, filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
+	if _, err := h.argv(ctx, nil, "test", "-e", path); err == nil {
+		perm = 0 // tee writes into the file that is there, mode and all
+	}
 	out, err := h.argv(ctx, bytes.NewReader(data), "tee", path)
 	if err != nil {
 		return remoteErr("write", path, out, err)

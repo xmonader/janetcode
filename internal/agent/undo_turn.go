@@ -265,9 +265,10 @@ func (a *Agent) applyTurnRestore(ctx context.Context, tr TurnRestore, cp Checkpo
 	}
 	before := make(map[string][]byte, len(paths))
 	existed := make(map[string]bool, len(paths))
+	modes := make(map[string]os.FileMode, len(paths))
 	for _, p := range paths {
 		if data, err := os.ReadFile(p); err == nil {
-			before[p], existed[p] = data, true
+			before[p], existed[p], modes[p] = data, true, fileMode(p)
 		}
 	}
 	repo := a.snaps()
@@ -289,6 +290,7 @@ func (a *Agent) applyTurnRestore(ctx context.Context, tr TurnRestore, cp Checkpo
 		// the file copies, go back from those copies.
 		rest, uerr := uncoveredCopies(context.WithoutCancel(ctx), repo, *cp.Snap, cp.Files)
 		d, cerrs := restoreCopies(rest, cp, false)
+		cerrs = append(cerrs, restoreModes(cp.Files, done)...)
 		done = append(done, d...)
 		err = errors.Join(append([]error{err, uerr}, cerrs...)...)
 	} else {
@@ -312,7 +314,7 @@ func (a *Agent) applyTurnRestore(ctx context.Context, tr TurnRestore, cp Checkpo
 				continue
 			}
 			moved++
-			a.record(Change{Turn: a.turnN, Tool: "undo", Intent: intent, Path: p, Existed: existed[p], Before: before[p], After: now, Gone: errors.Is(nerr, os.ErrNotExist)})
+			a.record(Change{Turn: a.turnN, Tool: "undo", Intent: intent, Path: p, Existed: existed[p], Mode: modes[p], Before: before[p], After: now, Gone: errors.Is(nerr, os.ErrNotExist)})
 		}
 		if moved > 0 {
 			if serr := a.SaveUndo(); serr != nil {
@@ -333,7 +335,7 @@ func (a *Agent) applyTurnRestore(ctx context.Context, tr TurnRestore, cp Checkpo
 	var rep UndoReport
 	for _, p := range paths {
 		now, nerr := os.ReadFile(p)
-		a.record(Change{Turn: a.turnN, Tool: "undo", Intent: intent, Path: p, Existed: existed[p], Before: before[p], After: now, Gone: errors.Is(nerr, os.ErrNotExist)})
+		a.record(Change{Turn: a.turnN, Tool: "undo", Intent: intent, Path: p, Existed: existed[p], Mode: modes[p], Before: before[p], After: now, Gone: errors.Is(nerr, os.ErrNotExist)})
 	}
 	for _, d := range done {
 		verb, path, ok := strings.Cut(d, " ")

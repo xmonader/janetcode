@@ -276,6 +276,14 @@ func (r *Repo) apply(ctx context.Context, idx string, s Snap, items [][2]string)
 			restore = append(restore, path)
 		}
 	}
+	// git writes a file 0644 or 0755 and replaces what is there to do it, so
+	// a file the user keeps private has to be made so again.
+	modes := map[string]os.FileMode{}
+	for _, path := range restore {
+		if st, err := os.Lstat(filepath.Join(r.Root, path)); err == nil && st.Mode().IsRegular() {
+			modes[path] = st.Mode().Perm()
+		}
+	}
 	// In batches: a turn that touched tens of thousands of files would
 	// otherwise overrun the system's limit on a command line.
 	for batch := range slices.Chunk(restore, checkoutBatch) {
@@ -283,6 +291,11 @@ func (r *Repo) apply(ctx context.Context, idx string, s Snap, items [][2]string)
 		if _, err := r.run(ctx, idx, args...); err != nil {
 			errs = append(errs, err)
 			failed = true
+		}
+	}
+	for path, had := range modes {
+		if err := keepPrivate(filepath.Join(r.Root, path), had); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	// A checkout that fails has still written the paths it could, so what
@@ -300,6 +313,23 @@ func (r *Repo) apply(ctx context.Context, idx string, s Snap, items [][2]string)
 		}
 	}
 	return done, errors.Join(errs...)
+}
+
+// keepPrivate gives a file git just rewrote the read and write bits it had
+// before, with git's word on whether it is executable.
+func keepPrivate(path string, had os.FileMode) error {
+	st, err := os.Lstat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return nil // not written, or no longer a file
+	}
+	want := had & 0o666
+	if st.Mode()&0o111 != 0 {
+		want |= want & 0o444 >> 2
+	}
+	if want == st.Mode().Perm() {
+		return nil
+	}
+	return os.Chmod(path, want)
 }
 
 // checkoutBatch is how many paths one git checkout is given.
