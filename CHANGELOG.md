@@ -5,6 +5,83 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Hardening round (2026-12-22)
+
+Things that behave differently:
+- Building from source needs Go 1.26.12. With the dependency updates this
+  closes 40 known vulnerabilities the code could reach; `make vuln`
+  (govulncheck) is now a release gate.
+- A test run that timed out, was moved to the background, or had its exit
+  code hidden by the rest of its command line no longer counts as passing.
+- Text typed into a background job goes through the same checks as a bash
+  command, so some of it now asks.
+- Removing a worktree whose commits are on no branch needs `--force`.
+- `apply_patch` takes a `*** Delete File:` style line for a header only at
+  the start of a line. A context line quoting one used to delete the file.
+- The shell cache replays only passing runs of known test runners, with
+  options that write no file.
+- A turn that has read untrusted content asks for every network command that
+  names no host (`git push`, `npm install`).
+- A project whose recipes, skills or other trusted files include symbolic
+  links asks for trust once more, and again when what they lead to changes.
+- Cached input is priced as ordinary input when the model has no known
+  cache rate, and long prompts at the long-prompt rate where there is one.
+- Web API: `POST /api/question` and `/api/secret` need the `id` of the
+  prompt they answer, and `/api/term` needs control of the session
+  (docs/manual/protocol.md).
+- ACP: `session/load` of a session with a turn running fails with -32011.
+- `-p` exits 1 when its output could not be written.
+
+Permissions and approvals:
+- A call that named an argument twice, or in another letter case
+  (`{"command": "ls", "Command": "rm x"}`), was checked as one command and
+  run as the other, past a deny rule. It is now refused; a single
+  wrong-case name is read as the declared one.
+- The approval prompt shows control and bidi characters, the whole command
+  and its stdin, the input a hook rewrote, the warning on a long command,
+  and long diff lines (ctrl+o). Typing that runs into a prompt no longer
+  answers it.
+- An answer in the web page cannot land on the next prompt, and a
+  read-only page no longer has a writable terminal.
+- The shell guard, the permission rules and the safe-read list now share one
+  reader for quotes, comments and substitutions. An apostrophe in a comment
+  hid the lines after it from deny rules, and so did `$((cmd); cmd)`, nested
+  backticks and array subscripts. A line that cannot be read to its end is
+  never a safe read.
+- Protected paths see files written through quoted or `<>` redirections,
+  output options (`curl -fsSLo f`, `cp -t dir`, `dd of=f`) and `{a,b}`.
+- MCP: a redirect off the server's origin is refused, and tools a server
+  adds later are covered by its host rules.
+
+Lost work:
+- An undo that stops part way keeps its checkpoint, and one `/redo` brings
+  the whole turn back. Undo, patch moves and
+  remote writes keep file modes; file names holding glob characters are
+  taken literally; malformed UTF-16 is refused, not rewritten.
+- A finished editing subagent keeps its changes until they are collected.
+- A turn ended by a limit still records its verdict and test ledger.
+- Two memories whose generated names collide are both kept; a symlinked
+  `config.json` stays a symlink.
+- A draft survives a question, secret, editor or dictation that ends under
+  an approval; backspace deletes a paste chip only right behind it.
+- `/commit` lets the repository's hooks use file patterns as usual.
+- A `redis://:password@host` URL is redacted.
+- A dropped model call takes back only its own text in `-p` and the SDK.
+
+Providers, MCP, LSP, web and SDK:
+- An overload reported in the middle of a Responses or Gemini stream is
+  retried, and parallel calls refused for one parameter are all resent.
+- An OAuth login survives a cancelled or simultaneous token refresh, a
+  stdio server's last reply is delivered, and a reconnect replaces a start
+  still in flight.
+- A language server is no longer killed by 4 KB of stderr, or left running
+  after its stream breaks.
+- A page that connects gets each transcript entry once (one 70 KB answer
+  was a 107 MB replay). The terminal takes pastes over 32 KB and keeps
+  characters split between reads.
+- An interrupt sent right behind a message cancels that message's turn, and
+  cancelling an SDK prompt's context always reaches its turn.
+
 ### Re-indenting edit fallback
 - `edit_file`: when no earlier rung matches, whole lines are compared
   ignoring leading whitespace; a unique match is applied and `new_string`

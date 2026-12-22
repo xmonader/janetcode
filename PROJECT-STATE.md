@@ -26,20 +26,13 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   ui-test ui-turn ui-a11y ui-visual` (UI_CDP_PORT/UI_VISUAL_CDP_PORT for
   concurrent runs). install.sh verified against the public v0.3.0 release.
 
-- qwengo TUI parity round 3 + session-log fixes (2026-12-03, 80 commits
-  after 84c6d926): session cost on the status line, exit summary + resume
-  command, edit-before-approve (e), OSC 8 links + ctrl+click + click
-  zones, find bar (ctrl+f), /copy code|all + alt+y, alt+i stdin to a
-  running command, resume picker search/rename/delete, palette (alt+p),
-  /settings, favourites (alt+j), dirty marker, /stats history,
-  double/triple click, scrollbar. From real sessions: progress-aware
-  tool-call cap (file writes only, ceiling 400), subagent partial findings
-  + stall retry, reasoning-loop detector (ceiling 250k chars), bash-
-  rewritten files reported (no blind write_file refusal), provider-prefix
-  pricing (zai/glm-5.3). Live-checked: cost, exit summary, approvals (9
-  scenarios), copy, find, palette, shell input, edit-before-approve.
-  Not live-checked: reasoning detector against a real glm loop (none
-  saved), subagent partials, scrollbar/double-click.
+- Hardening round (2026-12-22, branch hardening-2026-12, CHANGELOG
+  Unreleased): five reviews of the whole tree, one commit per defect with a
+  test that fails without it, then two independent reviews of the result.
+  Needs Go 1.26.12; `make vuln` is a gate. Known limits: the trust
+  fingerprint stops at 400 files or 8 MB; a missing cache-write rate still
+  prices as $0; a login in one process during a token refresh in another can
+  still be overwritten.
 
 ## Next
 - crush/freebuff round (2026-12-18, CHANGELOG Unreleased): numbered secret
@@ -52,17 +45,9 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   (deepseek-flash + Kimi, 3 seeds), affinity header against ai02 cache
   misses, reindent on gpt-oss-20b, Anthropic live check of warmer /
   sigrecover / 1h TTL. Run outputs are not on this machine.
-- FreeHand round (2026-12-05, docs/benchmarks/freehand/REPORT.md):
-  `context_meter` and `context_edit` landed, both off by default. On
-  deepseek-v4-flash, context_edit was never called (0/33 runs); the meter
-  read 42-59% less context on `large`, mixed on `hard`, inside the noise
-  at 3 runs. Next: 6+ runs on `large` plus glm-5.3 before a default
-  change; context_edit unchecked against Anthropic.
-- Programmatic tools: `call_result` returns structured read/glob/grep/MCP
-  data; `list_tools`/`describe_tool` discover APIs without schema activation.
-  Python output capture is bounded; retry stops on refusal/limit/unknown;
-  enabled Docker sandboxes select `run_code` at startup. Live token/cost
-  effects still need an A/B run (no savings inferred from unit tests).
+- `context_meter`/`context_edit` stay off by default until 6+ runs on
+  `large` plus glm-5.3; `call_result` token savings need an A/B run
+  (both in docs/notes/history.md, moved 2026-12-22).
 - Live-verify against api.anthropic.com itself (needs an sk-ant key).
 - Fix GitHub Actions billing; then ci/release.yml run again (GHCR image).
 - All GitHub issues #1-#12 closed (2026-11-16); #1-#3, #5, #8-#12 landed on
@@ -81,18 +66,12 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
 - Eval Wilson CI pools repeated runs as iid.
 - Mid-turn Jev consumer rejected twice on measurements (docs/notes/jev.md);
   revisit only with a harness-side "did the state change" check.
-- Open UI questions: shared view model for TUI/web. app.js was split from
-  2,821 to ~1,190 lines: one file per area (find, settings, panels, notify,
-  switchmenu, modemenu, sessionsrail, workspacepane, approvals, composer,
-  palette, guest) over a shared `JanetState` (state.js holds the state map).
-  What stays in app.js is the transcript render, event stream and header
-  chips: render() writes the DOM caches (nodes, open* sets) that the event
-  stream, find and markdown export read, so they cannot move without a
-  render/stream interface.
+- app.js keeps the transcript render, event stream and header chips: find
+  and markdown export read the DOM caches render() writes, so splitting
+  further needs a render/stream interface.
 - Left open from the deep review: seatbelt mach-lookup allowlist is
   untested on a Mac; the `workspace` sandbox keeps unix sockets (use
-  `strict`); `settingsapply` can write the decisions map a web request's
-  config copy shares.
+  `strict`).
 - `/pr` and `/pr-comments` verified live against github.com 2026-11-16
   (docs/notes/github-live.md). The Action on a hosted runner is not: the
   account's Actions jobs do not start (billing) and the repo has no secret.
@@ -110,19 +89,10 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
 - A project's skills/agents/commands/rules/recipes need project trust
   (`instructions`); hooks/MCP/verify/allow rules/recipes need `full`.
   JANETCODE.md/AGENTS.md/CLAUDE.md are always read (2026-09-30).
-- 2026-10-02 orient/baseline A/B (docs/benchmarks/orient-baseline):
-  `verify_baseline` on by default (held-out controls 0/4 → 5/5); orient
-  advice stays off — no headroom on hidden/gated/hard for DeepSeek
-  V4.1 Flash, retest on a set the executor fails. Live evals: use the
-  broker's self-hosted routes (`deepseek-ai/DeepSeek-V4.1-Flash`,
-  `XiaomiMiMo/MiMo-V2.6-Flash-RL`, `Qwen/Qwen3.8-27B-FP8`), one task at
-  a time; ~45% of runs drop as INFRA (504 over mycelium).
-- Lean execution round 2026-10-08 (docs/benchmarks/lean-ab, ideas from
-  hero_agent's effbench): small repo inlined in turn 1, then_run, background
-  LSP checks, cache-stable tool loading, headless memory opt-in, cut-off
-  replies sent back. MiMo V2.6 Flash, Novita-only: calls −41%, wall −28%,
-  cost −12%, passes level. Inlining carries most of it. The broker mixes
-  upstreams (GMICloud writes ~3x less): compare on one `served.provider`.
+- `verify_baseline` is on by default, orient advice off (2026-10-02,
+  docs/benchmarks/orient-baseline). Small repos are inlined in turn 1
+  (2026-10-08, docs/benchmarks/lean-ab). Live evals: use the broker's
+  self-hosted routes and compare on one `served.provider`.
 - A compiled agent loop (`run_plan`, explore-then-compile) was measured and
   rejected 2026-10-02 (docs/benchmarks/jit): models barely use it and it
   saves nothing; the code stays on branch development_jit. Before any live

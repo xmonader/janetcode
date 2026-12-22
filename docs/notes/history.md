@@ -1,6 +1,59 @@
 # janetcode — round-by-round history (moved out of PROJECT-STATE.md 2026-09-24; newest first)
 
 ## Current State
+- Moved from PROJECT-STATE.md 2026-12-22:
+
+- qwengo TUI parity round 3 + session-log fixes (2026-12-03, 80 commits
+  after 84c6d926): session cost on the status line, exit summary + resume
+  command, edit-before-approve (e), OSC 8 links + ctrl+click + click
+  zones, find bar (ctrl+f), /copy code|all + alt+y, alt+i stdin to a
+  running command, resume picker search/rename/delete, palette (alt+p),
+  /settings, favourites (alt+j), dirty marker, /stats history,
+  double/triple click, scrollbar. From real sessions: progress-aware
+  tool-call cap (file writes only, ceiling 400), subagent partial findings
+  + stall retry, reasoning-loop detector (ceiling 250k chars), bash-
+  rewritten files reported (no blind write_file refusal), provider-prefix
+  pricing (zai/glm-5.3). Live-checked: cost, exit summary, approvals (9
+  scenarios), copy, find, palette, shell input, edit-before-approve.
+  Not live-checked: reasoning detector against a real glm loop (none
+  saved), subagent partials, scrollbar/double-click.
+
+- FreeHand round (2026-12-05, docs/benchmarks/freehand/REPORT.md):
+  `context_meter` and `context_edit` landed, both off by default. On
+  deepseek-v4-flash, context_edit was never called (0/33 runs); the meter
+  read 42-59% less context on `large`, mixed on `hard`, inside the noise
+  at 3 runs. Next: 6+ runs on `large` plus glm-5.3 before a default
+  change; context_edit unchecked against Anthropic.
+- Programmatic tools: `call_result` returns structured read/glob/grep/MCP
+  data; `list_tools`/`describe_tool` discover APIs without schema activation.
+  Python output capture is bounded; retry stops on refusal/limit/unknown;
+  enabled Docker sandboxes select `run_code` at startup. Live token/cost
+  effects still need an A/B run (no savings inferred from unit tests).
+
+- Lean execution round 2026-10-08 (docs/benchmarks/lean-ab, ideas from
+  hero_agent's effbench): small repo inlined in turn 1, then_run, background
+  LSP checks, cache-stable tool loading, headless memory opt-in, cut-off
+  replies sent back. MiMo V2.6 Flash, Novita-only: calls −41%, wall −28%,
+  cost −12%, passes level. Inlining carries most of it. The broker mixes
+  upstreams (GMICloud writes ~3x less): compare on one `served.provider`.
+
+- 2026-10-02 orient/baseline A/B (docs/benchmarks/orient-baseline):
+  `verify_baseline` on by default (held-out controls 0/4 → 5/5); orient
+  advice stays off — no headroom on hidden/gated/hard for DeepSeek
+  V4.1 Flash, retest on a set the executor fails. Live evals: use the
+  broker's self-hosted routes (`deepseek-ai/DeepSeek-V4.1-Flash`,
+  `XiaomiMiMo/MiMo-V2.6-Flash-RL`, `Qwen/Qwen3.8-27B-FP8`), one task at
+  a time; ~45% of runs drop as INFRA (504 over mycelium).
+
+- Open UI questions: shared view model for TUI/web. app.js was split from
+  2,821 to ~1,190 lines: one file per area (find, settings, panels, notify,
+  switchmenu, modemenu, sessionsrail, workspacepane, approvals, composer,
+  palette, guest) over a shared `JanetState` (state.js holds the state map).
+  What stays in app.js is the transcript render, event stream and header
+  chips: render() writes the DOM caches (nodes, open* sets) that the event
+  stream, find and markdown export read, so they cannot move without a
+  render/stream interface.
+
 - Moved from PROJECT-STATE.md 2026-11-16 (rounds 2026-09-30 .. 2026-11-16):
 
 - User-expectation checklist 2026-09-30 (docs/notes/user-expectations.md):
