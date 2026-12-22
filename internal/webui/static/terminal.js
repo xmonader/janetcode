@@ -6,8 +6,9 @@
   "use strict";
 
   // JanetTerminal draws into termView and returns what app.js needs: show
-  // and hide for the view ring, restyle for a theme change.
-  global.JanetTerminal = function (termView) {
+  // and hide for the view ring, restyle for a theme change. query names the
+  // page's client when the browser's cookie does not (control.js).
+  global.JanetTerminal = function (termView, query) {
     let term = null;
     let termFit = null;
     let termWS = null;
@@ -69,7 +70,7 @@
       const proto = location.protocol === "https:" ? "wss" : "ws";
       // Each handler talks to its own socket and terminal, and one that is
       // no longer current does nothing.
-      const ws = new WebSocket(`${proto}://${location.host}/api/term`);
+      const ws = new WebSocket(`${proto}://${location.host}/api/term${query || ""}`);
       const t = term;
       termWS = ws;
       ws.onmessage = (ev) => {
@@ -79,7 +80,9 @@
           if (m.type === "out") t.write(m.data);
         } catch (_) {}
       };
+      let opened = false;
       ws.onopen = () => {
+        opened = true;
         if (ws !== termWS) { ws.close(); return; }
         t.onData((d) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: "in", data: d })));
         document.fonts.ready.then(fitTerm);
@@ -89,8 +92,13 @@
       };
       // A shell whose server went away used to sit on its last prompt,
       // taking keystrokes that went nowhere.
-      ws.onclose = () => {
-        if (ws === termWS && term === t) t.write("\r\n\x1b[2m[disconnected: the shell ended. Open the Terminal tab again for a new one]\x1b[0m\r\n");
+      ws.onclose = (ev) => {
+        if (ws !== termWS || term !== t) return;
+        // A refused upgrade reaches the page as a close with no reason, so
+        // the line names what refuses one. A reason comes from the server.
+        const why = !opened ? "no terminal: this page does not control the session, or janetcode is not running"
+          : ev && ev.reason ? "disconnected: " + ev.reason : "disconnected: the shell ended";
+        t.write("\r\n\x1b[2m[" + why + ". Open the Terminal tab again for a new one]\x1b[0m\r\n");
       };
     }
 

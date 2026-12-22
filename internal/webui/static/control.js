@@ -92,6 +92,6 @@
       return body;
     }
 
-    return { apply, explain, observing, eventsURL: observing ? "/events?role=observer&client=" + encodeURIComponent(me) : "/events" };
+    return { apply, explain, observing, termQuery: observing ? "?client=" + encodeURIComponent(me) : "", eventsURL: observing ? "/events?role=observer&client=" + encodeURIComponent(me) : "/events" };
   };
 })(window);

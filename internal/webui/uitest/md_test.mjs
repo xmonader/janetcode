@@ -211,6 +211,20 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
   fresh.readyState = 1; fresh.onopen();
   old.onmessage({ data: JSON.stringify({ type: 'out', data: 'STALE' }) });
   check('terminal: a stale socket writes nothing', !terms[terms.length - 1].out.includes('STALE'));
+  // An observer page names itself, or the socket would go out under the
+  // browser's cookie, which may be the controller's. The line a closed
+  // terminal ends on says why there is no shell.
+  const obs = win.JanetTerminal({ hidden: true, clientHeight: 400 }, '?client=obs-1');
+  obs.show();
+  const refused = sockets[sockets.length - 1];
+  check('terminal: an observer names its client', refused.url.endsWith('/api/term?client=obs-1'), refused.url);
+  refused.close();
+  check('terminal: a refused socket says control is missing', terms[terms.length - 1].out.includes('does not control the session'), terms[terms.length - 1].out);
+  obs.show();
+  const taken = sockets[sockets.length - 1];
+  taken.readyState = 1; taken.onopen();
+  taken.onclose({ reason: 'this session is controlled by the phone' });
+  check('terminal: the reason for a hang-up is shown', terms[terms.length - 1].out.includes('controlled by the phone'), terms[terms.length - 1].out);
 }
 
 console.log(`md-test: ${pass} pass, ${fail} fail`);

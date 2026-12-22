@@ -153,7 +153,15 @@ func (s *server) protocolOK(r *http.Request) *sessionproto.Conflict {
 	return nil
 }
 
+// termPath is the terminal's websocket.
+const termPath = "/api/term"
+
 func isMutation(r *http.Request) bool {
+	// A websocket opens with a GET, and this one is a shell in the
+	// workspace: the widest change there is.
+	if r.URL.Path == termPath {
+		return true
+	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return false

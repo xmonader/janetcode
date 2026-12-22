@@ -64,3 +64,96 @@ func TestTerminalHandlerEndsWhenTheShellStopsReading(t *testing.T) {
 		t.Fatal("the terminal handler is still running after its socket closed")
 	}
 }
+
+// dialTerm opens a terminal as client.
+func (e *ctlEnv) dialTerm(client string) (*websocket.Conn, *http.Response, error) {
+	e.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws, res, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(e.ts.URL, "http")+termPath+"?client="+client, nil)
+	if err == nil {
+		e.t.Cleanup(func() { ws.CloseNow() })
+	}
+	return ws, res, err
+}
+
+// typeTerm sends keystrokes.
+func typeTerm(t *testing.T, ws *websocket.Conn, keys string) {
+	t.Helper()
+	b, _ := json.Marshal(map[string]string{"type": "in", "data": keys})
+	if err := ws.Write(context.Background(), websocket.MessageText, b); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// readTerm returns what the terminal printed up to and including want, or
+// up to the error that ended it.
+func readTerm(t *testing.T, ws *websocket.Conn, want string) (string, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	got := ""
+	for !strings.Contains(got, want) {
+		_, b, err := ws.Read(ctx)
+		if err != nil {
+			return got, err
+		}
+		var m struct{ Data string }
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		got += m.Data
+	}
+	return got, nil
+}
+
+// The terminal is a shell in the workspace, reached with a GET, and every
+// GET was open: a page watching read-only could type into it.
+func TestTerminalNeedsControlOfTheSession(t *testing.T) {
+	t.Setenv("SHELL", "/bin/sh")
+	e := newCtlEnv(t, time.Minute)
+	e.open("watcher", "observer").next(t, "hello", func(env envelope) bool { return env.Type == "hello" })
+
+	for _, client := range []string{"watcher", "bystander"} {
+		if client == "bystander" {
+			if code, out, _ := e.call("owner", "POST", "/api/control", `{"action":"acquire"}`); code != http.StatusOK {
+				t.Fatalf("acquire: %d %s", code, out)
+			}
+		}
+		ws, res, err := e.dialTerm(client)
+		if err == nil {
+			typeTerm(t, ws, "echo changed > f; echo do''ne\n")
+			readTerm(t, ws, "done")
+			b, _ := os.ReadFile(filepath.Join(e.s.cwd(), "f"))
+			t.Fatalf("%s opened a terminal and wrote %q in the workspace", client, b)
+		}
+		if res == nil || res.StatusCode != http.StatusConflict {
+			t.Fatalf("%s: %v %v, want 409", client, res, err)
+		}
+	}
+}
+
+// A terminal opened under control does not outlive it.
+func TestTerminalClosesWhenControlMovesOn(t *testing.T) {
+	t.Setenv("SHELL", "/bin/sh")
+	e := newCtlEnv(t, time.Minute)
+	ws, _, err := e.dialTerm("laptop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	typeTerm(t, ws, "echo re''ady\n")
+	if got, err := readTerm(t, ws, "ready"); err != nil {
+		t.Fatalf("the controller's own terminal: %q, %v", got, err)
+	}
+	if code, out, _ := e.call("phone", "POST", "/api/control", `{"action":"take"}`); code != http.StatusOK {
+		t.Fatalf("take: %d %s", code, out)
+	}
+	typeTerm(t, ws, "echo changed > f; echo do''ne\n")
+	got, err := readTerm(t, ws, "done")
+	if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Fatalf("after losing control: %q, %v; want the socket closed", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(e.s.cwd(), "f")); err == nil {
+		t.Fatal("the shell ran what was typed after control moved on")
+	}
+}

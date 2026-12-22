@@ -47,8 +47,12 @@ A *change* is every `POST`, `PUT`, `PATCH` or `DELETE` under `/api/` except
 `/api/mermaid` (it only renders a diagram) and `/api/control` (it checks for
 itself): a prompt, steering, cancel, a permission or question or secret
 answer, a slash command, connecting a provider, a new, loaded or forked
-session, file upload, rewind, workspace changes. Every `GET` is open to
-every client, observers included. `/guest/<token>/...` is a separate
+session, file upload, rewind, workspace changes. The terminal
+(`/api/term`) is one too, although a websocket opens with a `GET`: it is a
+shell in the workspace. Opening it needs control, and so does each
+keystroke, so a terminal closes on the first one typed after control has
+moved to another client. Every other `GET` is open to every client,
+observers included. `/guest/<token>/...` is a separate
 credential and not a client of this protocol.
 
 ## Naming a client

@@ -11,6 +11,8 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/creack/pty"
+
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // termAPI bridges a websocket to a shell on a pseudo-terminal in the
@@ -110,6 +112,13 @@ func (s *server) termAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		switch msg.Type {
 		case "in":
+			// Control can move on while a terminal stays open, so typing
+			// is checked like any other change. It also renews the lease.
+			busy, queued := s.busyQueued()
+			if refused := s.ctl.Authorize(clientID(r), clientName(r), 0, busy, queued); refused != nil {
+				c.Close(websocket.StatusPolicyViolation, textfmt.Clip(refused.Message, 100))
+				return
+			}
 			select {
 			case input <- []byte(msg.Data):
 			default:
