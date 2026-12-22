@@ -77,6 +77,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// been applied to m.input below, so this only relayouts — and only
 	// resizes the viewport — on a frame where the row count actually
 	// changed, never on every keystroke.
+	if _, isKey := msg.(tea.KeyMsg); isKey && m.mode() == modePrompt {
+		m.lastTyped = time.Now()
+	}
 	before := m.footerHeight()
 	m.input, cmd = m.input.Update(msg)
 	cmds = append(cmds, cmd)

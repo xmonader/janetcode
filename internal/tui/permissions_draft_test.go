@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -30,6 +31,9 @@ func TestPromptKeepsTheDraftBeingTyped(t *testing.T) {
 			h.update(tea.WindowSizeMsg{Width: 120, Height: 30})
 			h.m.startTurn("thinking")
 			h.typed("half a message")
+			// The user has stopped typing by the time the prompt comes up
+			// (see TestTypeAheadDoesNotAnswerAnApproval for when not).
+			h.m.lastTyped = time.Time{}
 			reply := make(chan verdict, 1)
 			h.update(permissionMsg{call: agent.ToolCall{ID: "e1", Name: "edit_file", Input: json.RawMessage(`{"path":"a.go"}`)}, reply: reply})
 			if v := plain(h.m.View()); !strings.Contains(v, "allow once") && !strings.Contains(v, "y once") {

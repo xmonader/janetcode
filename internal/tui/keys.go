@@ -249,6 +249,9 @@ func (m *model) handleDenyKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 // a run of characters typed at a prompt is ignored as a whole rather
 // than answering with its first letter.
 func (m *model) handlePendingKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if m.typedThrough(msg) {
+		return nil, true
+	}
 	switch keyName(msg) {
 	case "y", "Y", "enter":
 		m.answer(agent.Allow, "")

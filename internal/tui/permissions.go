@@ -106,6 +106,9 @@ type permissionMsg struct {
 	// the prompt arrived hid the keys and was then wiped by n. It is put
 	// aside for the prompt and put back when the prompt closes.
 	draft string
+	// typedAt is the last key of a message that was being typed as the
+	// prompt came up, zero once the typing has paused (see typedThrough).
+	typedAt time.Time
 	// edited is the user's version of the proposed file (e at the
 	// prompt; see editproposal.go), nil until there is one, and
 	// modelPreview the model's diff it replaced on screen.
@@ -126,6 +129,9 @@ func (m *model) showPermission(msg permissionMsg) {
 		msg.draft = m.input.Value()
 		if msg.draft != "" {
 			m.setInput("")
+			if time.Since(m.lastTyped) < typingPause {
+				msg.typedAt = time.Now()
+			}
 		}
 	}
 	msg.shownAt = time.Now()
@@ -135,6 +141,49 @@ func (m *model) showPermission(msg permissionMsg) {
 	m.term.announce("janetcode", "approval needed: "+msg.call.Name)
 	m.layout() // an impact line claims a footer row
 	m.refresh(false)
+}
+
+// typingPause is how long the keys must rest, after a prompt has come up
+// in the middle of a message, before they answer it.
+const typingPause = 700 * time.Millisecond
+
+// typedOver reports whether the message this prompt interrupted is still
+// being typed.
+func (p *permissionMsg) typedOver() bool {
+	return !p.typedAt.IsZero() && time.Since(p.typedAt) < typingPause
+}
+
+// typedThrough takes a key press that carries on the message the prompt
+// interrupted, reporting whether it was one. The letters go on with the
+// message, which is waiting in draft, and enter, which was going to send
+// it, does nothing: the prompt was not there when the sentence was begun,
+// and its y or a must not allow a call nobody has read. esc and ctrl+c
+// are never held back; they only refuse.
+func (m *model) typedThrough(msg tea.KeyMsg) bool {
+	p := m.pending
+	if p.typedAt.IsZero() || msg.Paste {
+		return false
+	}
+	if !p.typedOver() {
+		p.typedAt = time.Time{}
+		return false
+	}
+	switch {
+	case msg.Type == tea.KeySpace:
+		p.draft += " "
+	case msg.Type == tea.KeyRunes && !msg.Alt:
+		p.draft += string(msg.Runes)
+	case msg.Type == tea.KeyBackspace:
+		if r := []rune(p.draft); len(r) > 0 {
+			p.draft = string(r[:len(r)-1])
+		}
+	case msg.Type == tea.KeyEnter:
+	default:
+		return false
+	}
+	p.typedAt = time.Now()
+	m.refresh(false)
+	return true
 }
 
 // nextPermission puts up the prompt that was waiting behind the one just

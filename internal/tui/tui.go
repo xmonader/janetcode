@@ -49,6 +49,8 @@ type model struct {
 	styles *styles
 	// quitArmedAt is when ctrl+c was last pressed while idle.
 	quitArmedAt time.Time
+	// lastTyped is when a key last went into the composer.
+	lastTyped time.Time
 	// pendingClosedAt is when the last permission prompt closed.
 	pendingClosedAt time.Time
 	approver        *tuiApprover

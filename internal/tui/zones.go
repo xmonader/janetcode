@@ -111,6 +111,7 @@ func (m *model) clickPermission(key string) tea.Cmd {
 		m.refresh(false)
 		return nil
 	}
+	m.pending.typedAt = time.Time{} // a click is not typing
 	cmd, _ := m.handlePendingKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
 	return cmd
 }

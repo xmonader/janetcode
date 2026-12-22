@@ -342,6 +342,8 @@ func (m *model) statusView() string {
 	switch {
 	case m.mode() == modeDeny:
 		left = m.styles.warn.Render("● denied · waiting for your reason")
+	case m.pending != nil && m.pending.typedOver():
+		left = m.styles.warn.Render("● approval needed · pause typing to answer it")
 	case m.pending != nil:
 		left = m.styles.warn.Render("● approval needed")
 	case m.hsearch != nil:
