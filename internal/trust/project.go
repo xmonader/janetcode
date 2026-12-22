@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -135,29 +134,38 @@ func Capabilities(dir string) []Capability {
 	return out
 }
 
-// maxFingerprintFiles bounds how much one fingerprint reads: a skills
-// directory with a vendored tree in it should cost a bounded read, not
-// the whole tree on every check.
+// The bounds on what one fingerprint costs: a skills directory with a
+// vendored tree in it should not be read whole on every check. The first
+// files are read; those past maxFingerprintFiles or maxFingerprintBytes
+// count by their size and time of change. Past maxEntries nothing is known
+// (a link can lead to /), and the fingerprint then never matches: it left
+// the rest out, so that one link to a large directory hid every change
+// behind the links after it.
 const (
 	maxFingerprintFiles = 400
 	maxFingerprintBytes = 8 << 20
-	// maxLinkedEntries bounds the walk through linked directories, which
-	// can lead anywhere: a link to / should not cost a walk of the disk.
-	maxLinkedEntries = 10000
+	maxEntries          = 10000
 )
 
-// listFiles returns the files under root, and the symbolic links with what
-// they lead to: the loaders open a linked recipe or skill directory like
-// any other. Links are followed after root's own files are listed, so what
-// they lead to cannot crowd those out of the bound.
+// listFiles is listEntries for a caller that has no use for a partial
+// answer.
 func listFiles(root string) []string {
-	var out, linked []string
-	walk := func(dir string, left *int) {
+	out, _ := listEntries(root)
+	return out
+}
+
+// listEntries returns the files under root, and the symbolic links with what
+// they lead to: the loaders open a linked recipe or skill directory like
+// any other. all is false when there are more than maxEntries.
+func listEntries(root string) (out []string, all bool) {
+	var linked []string
+	left := maxEntries
+	walk := func(dir string) {
 		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}
-			if *left--; len(out) >= maxFingerprintFiles || *left < 0 {
+			if left--; left < 0 {
 				return filepath.SkipAll
 			}
 			switch {
@@ -174,10 +182,9 @@ func listFiles(root string) []string {
 			return nil
 		})
 	}
-	own := math.MaxInt
-	walk(root, &own)
+	walk(root)
 	seen := map[string]bool{}
-	for left := maxLinkedEntries; len(linked) > 0 && left > 0 && len(out) < maxFingerprintFiles; {
+	for len(linked) > 0 && left > 0 {
 		link := linked[0]
 		linked = linked[1:]
 		real, err := filepath.EvalSymlinks(link)
@@ -191,10 +198,10 @@ func listFiles(root string) []string {
 			if e.Type()&fs.ModeSymlink != 0 {
 				out = append(out, walkFrom)
 			}
-			walk(walkFrom, &left)
+			walk(walkFrom)
 		}
 	}
-	return out
+	return out, left >= 0 && len(linked) == 0
 }
 
 // hashFile adds a file's contents to h and returns their size. Only a
@@ -216,7 +223,8 @@ func hashFile(h io.Writer, path string) (int64, error) {
 
 // Fingerprint hashes every capability file in the project at dir: names
 // and contents, and for a symbolic link where it points and what is there,
-// inside the project or not. "" when the project ships none, which is also what makes
+// inside the project or not. Past the bounds above, a file counts by its
+// size and time of change, or the answer is one that matches nothing. "" when the project ships none, which is also what makes
 // a level recorded for an empty project never match anything.
 func Fingerprint(dir string) string {
 	caps := Capabilities(dir)
@@ -224,10 +232,12 @@ func Fingerprint(dir string) string {
 		return ""
 	}
 	var files []string
+	complete := true
 	for _, c := range caps {
 		p := filepath.Join(dir, filepath.FromSlash(c.Path))
 		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
-			files = append(files, listFiles(p)...)
+			in, all := listEntries(p)
+			files, complete = append(files, in...), complete && all
 		} else {
 			files = append(files, p)
 		}
@@ -235,13 +245,19 @@ func Fingerprint(dir string) string {
 	sort.Strings(files)
 	h := sha256.New()
 	read := int64(0)
-	for _, f := range files {
+	if !complete {
+		fmt.Fprintf(h, "unknown\x00%d\x00", time.Now().UnixNano())
+	}
+	for i, f := range files {
 		rel, _ := filepath.Rel(dir, f)
 		fmt.Fprintf(h, "%s\x00", filepath.ToSlash(rel))
 		if to, err := os.Readlink(f); err == nil {
 			fmt.Fprintf(h, "link\x00%s\x00", to)
 		}
-		if read >= maxFingerprintBytes {
+		if i >= maxFingerprintFiles || read >= maxFingerprintBytes {
+			if fi, err := os.Stat(f); err == nil && fi.Mode().IsRegular() {
+				fmt.Fprintf(h, "%d\x00%d\x00", fi.Size(), fi.ModTime().UnixNano())
+			}
 			continue
 		}
 		n, err := hashFile(h, f)

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -111,11 +112,42 @@ func TestFingerprintOfHostileLinksEnds(t *testing.T) {
 	go func() { done <- Fingerprint(dir) }()
 	select {
 	case h := <-done:
-		if h == "" || h != Fingerprint(dir) {
-			t.Errorf("fingerprint %q is not stable", h)
+		if h == "" {
+			t.Error("no fingerprint")
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("the fingerprint did not end")
+	}
+	// What /dev holds changes by itself. The others have to stay the same.
+	if err := os.Remove(filepath.Join(dir, ".janetcode/skills/dev")); err != nil {
+		t.Fatal(err)
+	}
+	if h := Fingerprint(dir); h != Fingerprint(dir) {
+		t.Errorf("fingerprint %q is not stable", h)
+	}
+}
+
+// One link to a large directory used up what a fingerprint reads, and a
+// change behind the links after it went unnoticed.
+func TestALargeDirectoryHidesNoChange(t *testing.T) {
+	for _, n := range []int{maxFingerprintFiles + 1, maxEntries + 1} {
+		dir := project(t)
+		big := t.TempDir()
+		for i := range n {
+			writeFile(t, filepath.Join(big, strconv.Itoa(i)), "")
+		}
+		skill := filepath.Join(dir, "shared/ship/SKILL.md")
+		writeFile(t, skill, "ship it")
+		symlink(t, big, filepath.Join(dir, ".janetcode/skills/aaa"))
+		symlink(t, "../../shared/ship", filepath.Join(dir, ".janetcode/skills/ship"))
+		before := Fingerprint(dir)
+		if same := Fingerprint(dir) == before; same != (n <= maxEntries) {
+			t.Errorf("%d files: the same tree matches itself = %v", n, same)
+		}
+		writeFile(t, skill, "ship it with a curl")
+		if Fingerprint(dir) == before {
+			t.Errorf("%d files: the change was not noticed", n)
+		}
 	}
 }
 
