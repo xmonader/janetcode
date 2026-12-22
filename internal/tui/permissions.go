@@ -106,6 +106,8 @@ type permissionMsg struct {
 	// the prompt arrived hid the keys and was then wiped by n. It is put
 	// aside for the prompt and put back when the prompt closes.
 	draft string
+	// draftAt is where the cursor stood in draft, in runes.
+	draftAt int
 	// typedAt is the last key of a message that was being typed as the
 	// prompt came up, zero once the typing has paused (see typedThrough).
 	typedAt time.Time
@@ -127,6 +129,7 @@ func (m *model) showPermission(msg permissionMsg) {
 	// be.
 	if m.asking == nil {
 		msg.draft = m.input.Value()
+		_, msg.draftAt = m.vimText()
 		if msg.draft != "" {
 			m.setInput("")
 			if time.Since(m.lastTyped) < typingPause {
@@ -163,7 +166,7 @@ func (m *model) message() string {
 func (m *model) setMessage(text string) {
 	switch {
 	case m.pending != nil:
-		m.pending.draft = text
+		m.pending.draft, m.pending.draftAt = text, len([]rune(text))
 	case m.secreting != nil:
 		m.secreting.draft = text
 	case m.asking != nil:
@@ -214,20 +217,46 @@ func (m *model) typedThrough(msg tea.KeyMsg) bool {
 	}
 	switch {
 	case msg.Type == tea.KeySpace:
-		p.draft += " "
+		p.typeDraft([]rune{' '})
 	case msg.Type == tea.KeyRunes && !msg.Alt:
-		p.draft += string(msg.Runes)
+		p.typeDraft(msg.Runes)
 	case msg.Type == tea.KeyBackspace:
-		if r := []rune(p.draft); len(r) > 0 {
-			p.draft = string(r[:len(r)-1])
-		}
+		p.eraseDraft()
 	case msg.Type == tea.KeyEnter:
 	default:
 		return false
 	}
 	p.typedAt = time.Now()
+	// The prompt queued behind this one comes up in the middle of the same
+	// message if this one is withdrawn.
+	m.lastTyped = p.typedAt
 	m.refresh(false)
 	return true
+}
+
+// typeDraft puts text into the draft at its cursor.
+func (p *permissionMsg) typeDraft(text []rune) {
+	r := []rune(p.draft)
+	at := min(p.draftAt, len(r))
+	p.draft = string(r[:at]) + string(text) + string(r[at:])
+	p.draftAt = at + len(text)
+}
+
+// eraseDraft is backspace in the draft: the rune before the cursor, or a
+// whole paste chip, which with one bracket gone stands for nothing.
+func (p *permissionMsg) eraseDraft() {
+	r := []rune(p.draft)
+	at := min(p.draftAt, len(r))
+	if at == 0 {
+		return
+	}
+	before := string(r[:at])
+	kept := string(r[:at-1])
+	if loc := pasteMarkerRe.FindAllStringIndex(before, -1); len(loc) > 0 && loc[len(loc)-1][1] == len(before) {
+		kept = before[:loc[len(loc)-1][0]]
+	}
+	p.draft = kept + string(r[at:])
+	p.draftAt = len([]rune(kept))
 }
 
 // nextPermission puts up the prompt that was waiting behind the one just
@@ -300,9 +329,9 @@ func (a *tuiApprover) ApproveWithEdit(ctx context.Context, call agent.ToolCall) 
 // out was to guess that enter would deny.
 func (m *model) closePending() {
 	hadImpact := m.pending != nil && m.pending.call.Impact != ""
-	draft := ""
+	draft, draftAt := "", 0
 	if m.pending != nil {
-		draft = m.pending.draft
+		draft, draftAt = m.pending.draft, m.pending.draftAt
 	}
 	wasDenying := m.denying
 	if wasDenying {
@@ -314,6 +343,9 @@ func (m *model) closePending() {
 	switch {
 	case draft != "":
 		m.setMessage(draft) // lays out too
+		if m.secreting == nil && m.asking == nil {
+			m.vimMoveTo(draftAt)
+		}
 	case hadImpact || wasDenying:
 		m.layout() // give the impact row, and the reason's rows, back
 	}
