@@ -402,3 +402,25 @@ func TestUserAnswersKeepsEOFAndTimeout(t *testing.T) {
 		t.Fatalf("an unanswered prompt did not end at the timeout: %q after %s", out, time.Since(start))
 	}
 }
+
+// The same for a command that stopped to ask something: it gets end of
+// file instead of an answer, and what it does next is still bounded.
+func TestAFailedMoveOfAWaitingCommandStillTimesOut(t *testing.T) {
+	needsProc(t)
+	b := Bash{Root: t.TempDir(), Jobs: brokenJobs(t)}
+	ch := make(chan string, 1)
+	go func() {
+		out, err := b.Run(context.Background(), json.RawMessage(`{"command":"printf 'Password: '; read -r x; echo \"got:$x\"; sleep 30","timeout_ms":6000}`))
+		ch <- fmt.Sprint(out, err)
+	}()
+	select {
+	case out := <-ch:
+		// "got:" says the move was tried and failed: only then is the pipe
+		// closed under the read.
+		if !strings.Contains(out, "got:") || !strings.Contains(out, "timed out after 6s") {
+			t.Fatalf("result = %q", out)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the command was still running 20s later")
+	}
+}

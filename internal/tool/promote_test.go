@@ -328,3 +328,66 @@ func TestHoldNoteNamesThePassingCheck(t *testing.T) {
 		}
 	}
 }
+
+// brokenJobs is a registry that cannot make a job: its directory is a file.
+func brokenJobs(t *testing.T) *Jobs {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return &Jobs{Dir: file}
+}
+
+// When the move to the background fails the command stays in the
+// foreground, and there cancel and timeout_ms have to keep working.
+func TestAFailedPromotionStillObeysCancelAndTimeout(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell")
+	}
+	for _, c := range []struct {
+		name, input string
+		cancel      bool
+	}{
+		{"cancel", `{"command":"sleep 30","timeout_ms":120000}`, true},
+		{"timeout", `{"command":"sleep 30","timeout_ms":1500}`, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			run := &Running{}
+			b := Bash{Root: t.TempDir(), Jobs: brokenJobs(t), Running: run}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			type res struct {
+				out string
+				err error
+			}
+			ch := make(chan res, 1)
+			go func() {
+				out, err := b.Run(ctx, json.RawMessage(c.input))
+				ch <- res{out, err}
+			}()
+			for deadline := time.Now().Add(5 * time.Second); len(run.List()) == 0; time.Sleep(5 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("the command never registered as promotable")
+				}
+			}
+			if job, err := run.PromoteLatest(); err == nil {
+				t.Fatalf("promoted to job %d; the test needs the promotion to fail", job)
+			}
+			if c.cancel {
+				cancel()
+			}
+			select {
+			case r := <-ch:
+				if c.cancel && r.err != context.Canceled {
+					t.Fatalf("cancelled command returned %q, %v", r.out, r.err)
+				}
+				if !c.cancel && !strings.Contains(r.out, "timed out after 1.5s") {
+					t.Fatalf("timed out command returned %q, %v", r.out, r.err)
+				}
+			case <-time.After(15 * time.Second):
+				t.Fatal("the command was still running 15s later")
+			}
+		})
+	}
+}

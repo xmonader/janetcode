@@ -280,6 +280,22 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		hold = holdT.C
 	}
 
+	// waitOut is for a command that could not be made a job. Nothing was
+	// handed over, so it stays in the foreground, under the same cancel and
+	// timeout as before.
+	waitOut := func() error {
+		fg.hand(0)
+		pipe.unhand()
+		pipe.eof()
+		select {
+		case err := <-wait:
+			return err
+		case <-ctx.Done():
+			killCmd()
+			return <-wait
+		}
+	}
+
 	select {
 	case err = <-wait:
 		// The command finished on its own. Anyone waiting on a promotion
@@ -297,10 +313,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		// lose what it has done, so it becomes a job the model answers.
 		job, perr := t.Jobs.AdoptWith(in.Command, cmd, out, wait, pipe.hand())
 		if perr != nil {
-			fg.hand(0)
-			pipe.unhand()
-			pipe.eof()
-			err = <-wait
+			err = waitOut()
 			break
 		}
 		promoted = true
@@ -310,15 +323,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	case <-hold:
 		job, perr := t.Jobs.AdoptWith(in.Command, cmd, out, wait, pipe.hand())
 		if perr != nil {
-			fg.hand(0)
-			pipe.unhand()
-			pipe.eof()
-			select {
-			case err = <-wait:
-			case <-ctx.Done():
-				killCmd()
-				err = <-wait
-			}
+			err = waitOut()
 			break
 		}
 		promoted = true
@@ -336,11 +341,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	case <-promoteChan(fg):
 		job, perr := t.Jobs.AdoptWith(in.Command, cmd, out, wait, pipe.hand())
 		if perr != nil {
-			// Promotion failed, so nothing was handed over: wait it out.
-			fg.hand(0)
-			pipe.unhand()
-			pipe.eof()
-			err = <-wait
+			err = waitOut()
 			break
 		}
 		promoted = true
