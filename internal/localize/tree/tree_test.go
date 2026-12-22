@@ -52,3 +52,39 @@ func TestScratchHoldsUncommittedChangesUnderTheProjectPrefix(t *testing.T) {
 		t.Fatalf("the scratch copy outlived cleanup: %v", err)
 	}
 }
+
+// A project in no repository gets a copy too, without what it ignores.
+func TestScratchCopiesADirectoryInNoRepository(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root := t.TempDir()
+	for name, body := range map[string]string{"a.txt": "a\n", ".gitignore": "/.venv\n", ".venv/x": "x\n", "sub/b.txt": "b\n"} {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir, cleanup, err := Scratch(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"a.txt": "a\n", "sub/b.txt": "b\n"} {
+		if got, err := os.ReadFile(filepath.Join(dir, name)); err != nil || string(got) != want {
+			t.Errorf("%s in the copy: %q %v", name, got, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".venv")); !os.IsNotExist(err) {
+		t.Errorf("the ignored directory was copied: %v", err)
+	}
+	cleanup()
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("the copy outlived cleanup: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".git")); !os.IsNotExist(err) {
+		t.Errorf("the project gained a .git: %v", err)
+	}
+}

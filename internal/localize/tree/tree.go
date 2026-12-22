@@ -7,6 +7,8 @@ package tree
 
 import (
 	"context"
+	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -25,9 +27,13 @@ func Run(ctx context.Context, req localize.Request) localize.Report {
 
 // Scratch checks the repository holding root out, as it stands, into a
 // throwaway worktree, and returns root's directory inside it. cleanup
-// removes the worktree and the snapshot it was made from.
+// removes the worktree and the snapshot it was made from. A root in no
+// repository is copied instead (see export).
 func Scratch(ctx context.Context, root string) (dir string, cleanup func(), err error) {
 	repo, err := snapshot.Open(ctx, root)
+	if errors.Is(err, snapshot.ErrNotRepo) {
+		return export(ctx, root)
+	}
 	if err != nil {
 		return "", nil, err
 	}
@@ -55,4 +61,35 @@ func Scratch(ctx context.Context, root string) (dir string, cleanup func(), err 
 		return "", nil, err
 	}
 	return filepath.Join(top, filepath.FromSlash(strings.TrimSpace(prefix))), func() { done(); drop() }, nil
+}
+
+// export is Scratch for a directory in no repository: a copy of what a
+// repository there would track, made through a private store. Like /undo
+// there, it refuses a home directory and one too large to copy.
+func export(ctx context.Context, root string) (dir string, cleanup func(), err error) {
+	tmp, err := os.MkdirTemp("", "janetcode-localize-")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup = func() { os.RemoveAll(tmp) }
+	repo, err := snapshot.OpenShadow(ctx, root, filepath.Join(tmp, "store"))
+	if err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	snap, err := repo.Take(ctx, "localize base")
+	if err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	dir = filepath.Join(tmp, "tree")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	if err := repo.Export(ctx, snap, dir); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	return dir, cleanup, nil
 }
