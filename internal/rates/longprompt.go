@@ -61,6 +61,7 @@ func (l *LongPrompt) tiers(e Entry) []llm.PriceTier {
 		return nil
 	}
 	tier := llm.PriceTier{Input: e.Input * 1e6, Output: e.Output * 1e6, CacheRead: e.CacheRead * 1e6, CacheWrite: e.CacheWrite * 1e6}
+	readNamed := e.CacheReadRaw != nil
 	var out []llm.PriceTier
 	for _, step := range []struct {
 		above int
@@ -87,6 +88,9 @@ func (l *LongPrompt) tiers(e Entry) []llm.PriceTier {
 		}
 		if !found {
 			continue
+		}
+		if readNamed = readNamed || len(step.rates[2]) > 0; !readNamed {
+			next.CacheRead = next.Input // see cacheRead
 		}
 		tier.MaxPrompt = step.above
 		out = append(out, tier)

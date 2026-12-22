@@ -37,8 +37,12 @@ const maxBytes = 16 << 20
 type Entry struct {
 	Input      float64 `json:"input_cost_per_token"`
 	Output     float64 `json:"output_cost_per_token"`
-	CacheRead  float64 `json:"cache_read_input_token_cost"`
 	CacheWrite float64 `json:"cache_creation_input_token_cost"`
+
+	// CacheReadRaw is the cache-read rate as written, nil when the entry
+	// names none. CacheRead is what settle makes of it (see cacheRead).
+	CacheReadRaw *float64 `json:"cache_read_input_token_cost"`
+	CacheRead    float64  `json:"-"`
 
 	// TieredRaw is the "tiered_pricing" list as written. It is kept raw
 	// and decoded apart from the flat rates so that one malformed tier
@@ -54,6 +58,16 @@ type Entry struct {
 	*LongPrompt
 }
 
+// cacheRead is the rate for cached input. An entry that names none says
+// nothing about it, which is not the same as free, so it is priced as
+// ordinary input: an upper bound, as for the built-in prices.
+func cacheRead(named *float64, input float64) float64 {
+	if named == nil {
+		return input
+	}
+	return *named
+}
+
 // settle decides whether e is a priced model. An entry with a flat rate is
 // kept as is. One with only tiered pricing takes its rates from the tiers,
 // when they are sound; otherwise it is dropped like any unpriced model.
@@ -63,6 +77,7 @@ func (e *Entry) settle() bool {
 	long := e.LongPrompt
 	e.LongPrompt = nil
 	if e.Input != 0 || e.Output != 0 {
+		e.CacheRead = cacheRead(e.CacheReadRaw, e.Input)
 		e.Tiers = long.tiers(*e)
 		return true
 	}
@@ -89,7 +104,7 @@ func parseTiers(raw json.RawMessage) []llm.PriceTier {
 	var in []struct {
 		Input      float64   `json:"input_cost_per_token"`
 		Output     float64   `json:"output_cost_per_token"`
-		CacheRead  float64   `json:"cache_read_input_token_cost"`
+		CacheRead  *float64  `json:"cache_read_input_token_cost"`
 		CacheWrite float64   `json:"cache_creation_input_token_cost"`
 		Range      []float64 `json:"range"`
 	}
@@ -106,13 +121,14 @@ func parseTiers(raw json.RawMessage) []llm.PriceTier {
 	out := make([]llm.PriceTier, 0, len(in))
 	next := 0.0
 	for _, t := range in {
+		read := cacheRead(t.CacheRead, t.Input)
 		if !ok(t.Range[0]) || !ok(t.Range[1]) || t.Range[0] != next || t.Range[1] <= t.Range[0] ||
-			t.Range[1] > math.MaxInt32 || !ok(t.Input) || !ok(t.Output) || !ok(t.CacheRead) || !ok(t.CacheWrite) ||
+			t.Range[1] > math.MaxInt32 || !ok(t.Input) || !ok(t.Output) || !ok(read) || !ok(t.CacheWrite) ||
 			(t.Input == 0 && t.Output == 0) {
 			return nil
 		}
 		next = t.Range[1]
-		out = append(out, llm.PriceTier{MaxPrompt: int(t.Range[1]), Input: t.Input * 1e6, Output: t.Output * 1e6, CacheRead: t.CacheRead * 1e6, CacheWrite: t.CacheWrite * 1e6})
+		out = append(out, llm.PriceTier{MaxPrompt: int(t.Range[1]), Input: t.Input * 1e6, Output: t.Output * 1e6, CacheRead: read * 1e6, CacheWrite: t.CacheWrite * 1e6})
 	}
 	return out
 }
