@@ -251,6 +251,9 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 
 	case permissionMsg:
 		m.drainEvents() // the tool entry must exist before the prompt shows
+		if e := m.transcript.findTool(msg.call.ID); e != nil {
+			e.takeInput(msg.call.Input)
+		}
 		if m.pending != nil {
 			// Another caller is being asked already — subagents run side
 			// by side and each can bubble a prompt up. This one waits its

@@ -276,6 +276,7 @@ func (t *transcript) apply(ev agent.Event) {
 			e = t.add(&entry{kind: entryTool})
 		}
 		e.call = *ev.Call
+		e.takeInput(ev.Call.Input)
 		e.running = true
 		e.started = time.Now()
 	case agent.EvToolResult:
@@ -607,6 +608,19 @@ func (e *entry) thoughtFor() time.Duration {
 		return 0
 	}
 	return e.ended.Sub(e.started)
+}
+
+// takeInput makes input what the entry shows as the call's arguments, in
+// place of what the model streamed: a hook, or the agent's own repair of a
+// path, may have changed them since, and what is asked about and run is
+// the changed call.
+func (e *entry) takeInput(input []byte) {
+	if len(input) == 0 || e.inputJSON() == string(input) {
+		return
+	}
+	e.input.Reset()
+	e.input.Write(input)
+	e.rendered, e.final = "", false
 }
 
 func (e *entry) inputJSON() string {
