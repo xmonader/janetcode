@@ -795,10 +795,28 @@ const termCheck = await evaljs(`(async () => {
   await new Promise(r => setTimeout(r, 200));
   const after = getComputedStyle(document.querySelector('#terminal .xterm-viewport') || document.body).backgroundColor;
   document.getElementById('theme-toggle').click();
+  // A paste longer than the server takes in one message goes in pieces that
+  // add up to it, with no character cut in two. Nothing is really sent.
+  const frames = [];
+  const send = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (d) { frames.push(d); };
+  const big = 'x' + '\u{1F600}'.repeat(400000);
+  const clip = new DataTransfer();
+  clip.setData('text/plain', big);
+  document.querySelector('#terminal .xterm-helper-textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: clip, bubbles: true, cancelable: true }));
+  await new Promise(r => setTimeout(r, 200));
+  WebSocket.prototype.send = send;
+  const typed = frames.map((f) => JSON.parse(f)).filter((m) => m.type === 'in').map((m) => m.data);
+  const paste = {
+    whole: typed.join('').includes(big), pieces: typed.length,
+    fits: frames.every((f) => new TextEncoder().encode(f).length < 1 << 20),
+    cut: typed.some((d) => !d.isWellFormed()),
+  };
   document.querySelector('#view-ring [data-view=chat]').click();
-  return { shown, restyled: before !== after, hiddenAgain: document.getElementById('terminal').hidden };
+  return { shown, restyled: before !== after, hiddenAgain: document.getElementById('terminal').hidden, paste };
 })()`);
 check('the terminal tab opens a shell and follows the theme', termCheck.shown && termCheck.restyled && termCheck.hiddenAgain, JSON.stringify(termCheck));
+check('a long paste reaches the terminal in pieces', termCheck.paste.whole && termCheck.paste.pieces > 1 && termCheck.paste.fits && !termCheck.paste.cut, JSON.stringify(termCheck.paste));
 
 const tabKeys = await evaljs(`(async () => {
   const ring = document.getElementById('view-ring');

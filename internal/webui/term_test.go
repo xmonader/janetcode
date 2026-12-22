@@ -157,3 +157,32 @@ func TestTerminalClosesWhenControlMovesOn(t *testing.T) {
 		t.Fatal("the shell ran what was typed after control moved on")
 	}
 }
+
+// scriptTerm opens a terminal whose shell is script.
+func scriptTerm(t *testing.T, script string) *websocket.Conn {
+	t.Helper()
+	sh := filepath.Join(t.TempDir(), "sh")
+	if err := os.WriteFile(sh, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SHELL", sh)
+	ws, _, err := newCtlEnv(t, time.Minute).dialTerm("page")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ws
+}
+
+// A paste is one message. One past 32 KB closed the socket, and the shell
+// with whatever ran in it.
+func TestTerminalTakesALargePaste(t *testing.T) {
+	const size = 200_000
+	ws := scriptTerm(t, "stty raw -echo; echo ready; head -c 200000 | wc -c; echo counted; sleep 30")
+	if got, err := readTerm(t, ws, "ready"); err != nil {
+		t.Fatalf("%q, %v", got, err)
+	}
+	typeTerm(t, ws, strings.Repeat("x", size))
+	if got, err := readTerm(t, ws, "counted"); err != nil || !strings.Contains(got, "200000") {
+		t.Fatalf("after the paste the shell said %q, %v", got, err)
+	}
+}

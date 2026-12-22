@@ -12,6 +12,18 @@
     let term = null;
     let termFit = null;
     let termWS = null;
+    // A paste arrives from xterm as one string. The server takes messages up
+    // to 1 MiB and JSON writes a control character as six bytes, so a long
+    // one goes in pieces, never cut between the halves of a surrogate pair.
+    const PIECE = 128 * 1024;
+    function sendInput(ws, text) {
+      for (let i = 0; i < text.length;) {
+        let end = Math.min(i + PIECE, text.length);
+        if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+        ws.send(JSON.stringify({ type: "in", data: text.slice(i, end) }));
+        i = end;
+      }
+    }
     function termTheme() {
       const dark = document.documentElement.dataset.theme === "dark";
       return dark ? {
@@ -84,7 +96,7 @@
       ws.onopen = () => {
         opened = true;
         if (ws !== termWS) { ws.close(); return; }
-        t.onData((d) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: "in", data: d })));
+        t.onData((d) => ws.readyState === WebSocket.OPEN && sendInput(ws, d));
         document.fonts.ready.then(fitTerm);
         fitTerm();
         new ResizeObserver(() => fitTerm()).observe(termView);

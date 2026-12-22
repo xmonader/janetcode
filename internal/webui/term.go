@@ -15,6 +15,11 @@ import (
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
+// termReadLimit is the largest message a terminal takes. A paste is one
+// message, and past the library's own limit of 32 KB it closed the socket
+// and the shell with it. terminal.js splits a paste to stay under this.
+const termReadLimit = 1 << 20
+
 // termAPI bridges a websocket to a shell on a pseudo-terminal in the
 // session's directory — "drop into a terminal" without leaving the page.
 // One shell per connection: when the socket closes the shell is reaped,
@@ -25,6 +30,7 @@ func (s *server) termAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.CloseNow()
+	c.SetReadLimit(termReadLimit)
 
 	shell := os.Getenv("SHELL")
 	if shell == "" {
