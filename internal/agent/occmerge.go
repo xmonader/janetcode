@@ -556,7 +556,7 @@ func mergedReport(in occ.Input, res, first occ.Result, repaired bool) string {
 		b.WriteString("- applied as the subagent left them: " + strings.Join(res.Clean, ", ") + "\n")
 	}
 	if len(res.Merged) > 0 {
-		b.WriteString("- merged with changes made meanwhile (they touched other declarations): " + strings.Join(res.Merged, ", ") + "\n")
+		b.WriteString("- merged with changes made meanwhile (they touched other declarations, or distant lines of the same one): " + strings.Join(res.Merged, ", ") + "\n")
 	}
 	if len(res.Independent) > 0 {
 		b.WriteString("- read by the subagent and changed meanwhile, in nothing its edits use: " + strings.Join(res.Independent, ", ") + "\n")

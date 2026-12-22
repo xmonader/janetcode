@@ -746,7 +746,8 @@ subagent's work (`task` with `edit: true`) into the project when it
 finishes, instead of handing the patch to the model to `git apply`. The
 subagent's read-set — the files it read, the greps and globs it ran — is
 checked against what changed in the project meanwhile; edits that touch
-different declarations than the concurrent change are merged with no
+different declarations than the concurrent change, or distant lines of
+the same one, are merged with no
 model call, and what collides is sent back to the subagent for one
 repair round with both sides' diffs. It is off by default because it
 writes to the project without the main model applying anything, and

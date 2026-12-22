@@ -37,8 +37,14 @@ func importsMerged(base []string, rs []region, oc, tc []chunk, ours, theirs []by
 		return oc, tc, nil
 	}
 	lo, hi := imps[0].start, imps[len(imps)-1].end
+	// A side that added a second group has its blank line matched with the
+	// one below the imports, and the rest of the group inserted after that.
+	below := hi
+	for below < len(base) && strings.TrimSpace(base[below]) == "" {
+		below++
+	}
 	inImports := func(c chunk) bool {
-		if c.start < lo || c.end > hi {
+		if c.start < lo || c.end > below {
 			return false
 		}
 		for _, l := range c.ins {
@@ -97,20 +103,30 @@ func importsMerged(base []string, rs []region, oc, tc []chunk, ours, theirs []by
 	for k := range keep {
 		specs = append(specs, k)
 	}
-	// gofmt's order within one group: by path.
-	sort.Slice(specs, func(i, j int) bool { return specPath(specs[i]) < specPath(specs[j]) })
+	// The standard library first, then the rest, each in gofmt's order.
+	sort.Slice(specs, func(i, j int) bool {
+		a, b := specPath(specs[i]), specPath(specs[j])
+		if sa, sb := stdlib(a), stdlib(b); sa != sb {
+			return sa
+		}
+		return a < b
+	})
 	eol := "\n"
 	if strings.HasSuffix(base[lo], "\r\n") {
 		eol = "\r\n"
 	}
-	c := chunk{start: lo, end: hi}
+	c := chunk{start: lo, end: below}
 	if len(specs) > 0 {
 		c.ins = append(c.ins, "import ("+eol)
-		for _, s := range specs {
+		for i, s := range specs {
+			if i > 0 && stdlib(specPath(specs[i-1])) && !stdlib(specPath(s)) {
+				c.ins = append(c.ins, eol)
+			}
 			c.ins = append(c.ins, "\t"+s+eol)
 		}
 		c.ins = append(c.ins, ")"+eol)
 	}
+	c.ins = append(c.ins, base[hi:below]...)
 	return oo, to, &c
 }
 
@@ -137,6 +153,13 @@ func specPath(spec string) string {
 		return spec[i+1:]
 	}
 	return spec
+}
+
+// stdlib reports whether a quoted import path is the standard library's:
+// its first element has no dot.
+func stdlib(quoted string) bool {
+	first, _, _ := strings.Cut(strings.Trim(quoted, "`\""), "/")
+	return !strings.Contains(first, ".")
 }
 
 // pruneImports drops the imports the merged file no longer uses. Taking

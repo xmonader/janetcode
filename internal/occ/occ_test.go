@@ -1,6 +1,7 @@
 package occ
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -43,15 +44,40 @@ func TestMergeDisjointDeclarations(t *testing.T) {
 	}
 }
 
-// Two edits to different lines of one function are not independent: the
-// declaration is the unit, so the pair is handed back, never merged by
-// lines into a function neither side wrote.
+// Two edits close together in one function are not independent: the pair
+// is handed back, never merged by lines into a function neither side wrote.
 func TestMergeSameDeclarationDifferentLinesConflicts(t *testing.T) {
 	ours := strings.Replace(goBase, `y := "b"`, `y := "bee"`, 1)
 	theirs := strings.Replace(goBase, `return y`, `return y + "!"`, 1)
 	_, why := Merge("p.go", []byte(goBase), []byte(ours), []byte(theirs))
 	if !strings.Contains(why, "both sides changed B") {
 		t.Fatalf("why = %q, want the clash named by declaration", why)
+	}
+}
+
+// Far apart in one long declaration, two edits are: each side added its own
+// row to a table.
+func TestMergeSameDeclarationFarApart(t *testing.T) {
+	row := func(i int) string { return fmt.Sprintf("\t\"k%02d\": %d,\n", i, i) }
+	table := func(rows ...int) string {
+		s := "package p\n\nvar table = map[string]int{\n"
+		for _, i := range rows {
+			s += row(i)
+		}
+		return s + "}\n"
+	}
+	var rows []int
+	for i := 0; i < 30; i += 2 {
+		rows = append(rows, i)
+	}
+	base := table(rows...)
+	add := func(after, i int) string { return strings.Replace(base, row(after), row(after)+row(i), 1) }
+	got, why := Merge("p.go", []byte(base), []byte(add(0, 1)), []byte(add(26, 27)))
+	if why != "" || !strings.Contains(string(got), row(0)+row(1)+row(2)) || !strings.Contains(string(got), row(26)+row(27)+row(28)) {
+		t.Fatalf("why %q, merged:\n%s", why, got)
+	}
+	if _, why := Merge("p.go", []byte(base), []byte(add(0, 1)), []byte(add(16, 17))); !strings.Contains(why, "both sides changed table") {
+		t.Fatalf("eight lines apart: why = %q, want the clash", why)
 	}
 }
 

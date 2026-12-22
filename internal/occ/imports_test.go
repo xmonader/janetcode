@@ -36,6 +36,18 @@ func TestMergeBothWidenASingleImport(t *testing.T) {
 	}
 }
 
+// The merged block keeps the standard library apart from the rest.
+func TestMergeImportsKeepsTheGroups(t *testing.T) {
+	ours := strings.Replace(oneImport, `import "fmt"`, "import (\n\t\"fmt\"\n\n\t\"example.com/m/up\"\n)", 1)
+	ours = strings.Replace(ours, `return "b"`, `return up.Per("b")`, 1)
+	theirs := strings.Replace(oneImport, `import "fmt"`, "import (\n\t\"fmt\"\n\t\"sort\"\n)", 1)
+	theirs = strings.Replace(theirs, `return "c"`, `s := []string{"c"}; sort.Strings(s); return s[0]`, 1)
+	got, why := Merge("p.go", []byte(oneImport), []byte(ours), []byte(theirs))
+	if want := "import (\n\t\"fmt\"\n\t\"sort\"\n\n\t\"example.com/m/up\"\n)\n"; why != "" || !strings.Contains(string(got), want) {
+		t.Fatalf("why %q, merged:\n%s", why, got)
+	}
+}
+
 // One side removed the last use of fmt and its import; the other added
 // an import. The union would keep fmt, unused, which Go refuses.
 func TestMergeImportsPrunesWhatNoSideUses(t *testing.T) {

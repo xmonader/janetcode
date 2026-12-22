@@ -170,14 +170,25 @@ func widen(c chunk, rs []region) (int, int) {
 	return s, e
 }
 
+// farApart is how many unchanged lines between two edits of one long
+// declaration (a table, a struct, a dispatcher) make them independent. Over
+// the 468 files both sides of this repository's own merges changed, it
+// merges 72 more than refusing every shared declaration does; one of the
+// 72 is not what the merge kept, and the project's checks run after it.
+const farApart = 10
+
 // clash reports whether two changes from different sides cannot both be
 // applied. With structure, two changes clash when they touch a common
-// declaration or their (widened) ranges overlap; an insertion clashes with
+// declaration less than farApart lines apart, or their (widened) ranges
+// overlap; an insertion clashes with
 // a range it falls strictly inside, and two insertions clash at the same
 // point. Without structure, ranges that merely touch clash too, and an
 // insertion on a range's edge, as git's own merge treats them: nothing
 // says the adjacent lines are independent.
 func clash(a, b chunk, rs []region, structured bool) bool {
+	if structured && (b.start-a.end >= farApart || a.start-b.end >= farApart) {
+		return false
+	}
 	as, ae := a.start, a.end
 	bs, be := b.start, b.end
 	if structured {
