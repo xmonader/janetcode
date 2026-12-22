@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/xmonader/janetcode/internal/filelock"
 	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
@@ -211,13 +213,57 @@ func (s *TokenStore) Bearer(ctx context.Context, client *http.Client, name, serv
 	if !force && !t.Expired() {
 		return t.AccessToken, true, nil
 	}
+	// The refresh outlives the call that asked for it. The authorization
+	// server spends the old refresh token when the request arrives, so
+	// walking away before the reply is stored would lose the login. A
+	// cancelled caller still returns at once.
+	type result struct {
+		tok string
+		ok  bool
+		err error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		tok, ok, err := s.refresh(context.WithoutCancel(ctx), client, name, serverURL, t.AccessToken)
+		ch <- result{tok, ok, err}
+	}()
+	select {
+	case r := <-ch:
+		return r.tok, r.ok, r.err
+	case <-ctx.Done():
+		return "", true, ctx.Err()
+	}
+}
+
+// refreshTimeout bounds one refresh, which no caller's context does.
+const refreshTimeout = 30 * time.Second
+
+// refresh replaces the stored token, one refresh at a time in this process
+// and across every process sharing the file. old is the access token the
+// caller found unusable.
+func (s *TokenStore) refresh(ctx context.Context, client *http.Client, name, serverURL, old string) (token string, ok bool, err error) {
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
+	// A process holds the lock for one refresh, so waiting longer than one
+	// may take means the lock is of no use. Then, and on a filesystem
+	// without locks, the refresh goes ahead unlocked: at worst it finds the
+	// token spent, and not refreshing at all would be sure to fail.
+	lctx, cancelWait := context.WithTimeout(ctx, refreshTimeout+5*time.Second)
+	defer cancelWait()
+	if release, lerr := filelock.Wait(lctx, s.Path+".lock"); lerr == nil {
+		defer release()
+	}
+	ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
+	defer cancel()
 	// Someone else may have refreshed while this caller waited for the
-	// lock; their token is the live one, and spending the refresh token
+	// locks; their token is the live one, and spending the refresh token
 	// again would revoke it.
-	if cur, ok := s.Get(name, serverURL); ok && cur.AccessToken != t.AccessToken && !cur.Expired() {
-		return cur.AccessToken, true, nil
+	t, ok := s.Get(name, serverURL)
+	if !ok {
+		return "", false, nil // logged out meanwhile
+	}
+	if t.AccessToken != old && !t.Expired() {
+		return t.AccessToken, true, nil
 	}
 	if t.RefreshToken == "" {
 		return "", true, fmt.Errorf("%w: the token expired and cannot be refreshed", ErrAuthRequired)

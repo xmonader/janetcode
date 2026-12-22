@@ -1,6 +1,6 @@
 //go:build !windows
 
-package session
+package filelock
 
 import (
 	"errors"
@@ -8,9 +8,9 @@ import (
 	"syscall"
 )
 
-// tryLock takes an exclusive, non-blocking lock on f. ok is false when
+// Try takes an exclusive, non-blocking lock on f. ok is false when
 // another process holds it; err is set when the filesystem cannot lock.
-func tryLock(f *os.File) (ok bool, err error) {
+func Try(f *os.File) (ok bool, err error) {
 	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 	if err == nil {
 		return true, nil
@@ -21,4 +21,5 @@ func tryLock(f *os.File) (ok bool, err error) {
 	return false, err
 }
 
-func unlock(f *os.File) { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }
+// Unlock gives the lock back; closing f does too.
+func Unlock(f *os.File) { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }

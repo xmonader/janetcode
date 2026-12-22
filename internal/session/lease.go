@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/xmonader/janetcode/internal/filelock"
 )
 
 // A session is driven by one process at a time. Two janetcode processes
@@ -138,7 +140,7 @@ func (s *Session) Acquire() error {
 	if err != nil {
 		return fmt.Errorf("session lease: %w", err)
 	}
-	ok, lerr := tryLock(f)
+	ok, lerr := filelock.Try(f)
 	if lerr != nil {
 		// A filesystem without locks: fall back to the recorded holder,
 		// taken over when its process is gone.
@@ -195,7 +197,7 @@ func (s *Session) Release() {
 	}
 	delete(held, path)
 	_ = h.f.Truncate(0)
-	unlock(h.f)
+	filelock.Unlock(h.f)
 	h.f.Close()
 }
 
@@ -214,9 +216,9 @@ func Holder(sessionPath string) (LeaseInfo, bool) {
 		return LeaseInfo{}, false
 	}
 	defer f.Close()
-	ok, lerr := tryLock(f)
+	ok, lerr := filelock.Try(f)
 	if lerr == nil && ok {
-		unlock(f)
+		filelock.Unlock(f)
 		return LeaseInfo{}, false
 	}
 	in, err := readLease(f)
