@@ -510,8 +510,12 @@ func (a *Agent) preToolHook(ctx context.Context, u *llm.Block, call *ToolCall, e
 	}
 	if !bytes.Equal(res.Input, u.Input) {
 		// The rewritten input is what gets previewed, approved and run.
-		u.Input = res.Input
-		call.Input = res.Input
+		rewritten, err := a.foldKeys(u.Name, res.Input)
+		if err != nil {
+			return nil, false, false, "Not run: a hook rewrote this call's input and " + err.Error()
+		}
+		u.Input = rewritten
+		call.Input = rewritten
 		notes = append(notes, "a hook rewrote this call's input to: "+string(res.Input))
 		// When the repository's own hook wrote it, the user has to see it.
 		// A rewrite is stronger than the allow decision a project hook is
@@ -738,6 +742,15 @@ func (a *Agent) applyDecision(d Decision, reason string, suggested perm.Rule, na
 	return ""
 }
 
+// foldKeys is tool.FoldKeys against the named tool's own schema.
+func (a *Agent) foldKeys(name string, input json.RawMessage) (json.RawMessage, error) {
+	var schema json.RawMessage
+	if t, ok := a.Tools.Get(name); ok {
+		schema = t.Schema()
+	}
+	return tool.FoldKeys(input, schema)
+}
+
 func (a *Agent) executeTool(ctx context.Context, u llm.Block, emit func(Event)) (string, []llm.Block, bool, error) {
 	res, isErr, _, err := a.executeToolResult(ctx, u, emit, false)
 	return res.Text, res.Images, isErr, err
@@ -752,6 +765,12 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	}
 	if err := ctx.Err(); err != nil {
 		return tool.Result{}, true, false, err
+	}
+	// First of all, one reading of the arguments: every check below has to
+	// see the values the tool will decode.
+	folded, keyErr := a.foldKeys(u.Name, u.Input)
+	if keyErr == nil {
+		u.Input = folded
 	}
 	// The intent is the model's own one-line reason for the call. It is
 	// taken off before anything else looks at the input, because the tools
@@ -772,6 +791,9 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	refuse := func(msg string, denied bool) (tool.Result, bool, bool, error) {
 		a.refuseCall(&call, msg, denied, emit)
 		return tool.Result{Text: msg}, true, denied, nil
+	}
+	if keyErr != nil {
+		return refuse(fmt.Sprintf("%s was not run: %v. Resend the call with each argument once.", u.Name, keyErr), false)
 	}
 	if raw, bad := llm.UnparsedArguments(u.Input); bad {
 		return refuse(fmt.Sprintf("%s was not run: its arguments are not valid JSON (%.120q). Resend the call with the arguments as one JSON object.", u.Name, raw), false)
