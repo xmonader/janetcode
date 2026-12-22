@@ -186,3 +186,31 @@ func TestTerminalTakesALargePaste(t *testing.T) {
 		t.Fatalf("after the paste the shell said %q, %v", got, err)
 	}
 }
+
+// A character whose bytes come in two reads reached the page as
+// replacement characters.
+func TestTerminalKeepsACharacterSplitBetweenReads(t *testing.T) {
+	// The script waits for a key between the halves, so they are two reads
+	// however slow the machine is.
+	ws := scriptTerm(t, `stty raw -echo; printf 'ready\342\202'; head -c 1 >/dev/null; printf '\254 done'; sleep 30`)
+	got, err := readTerm(t, ws, "ready")
+	if err != nil {
+		t.Fatalf("%q, %v", got, err)
+	}
+	typeTerm(t, ws, "k")
+	rest, err := readTerm(t, ws, "done")
+	if got += rest; err != nil || got != "ready€ done" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestWholeRunes(t *testing.T) {
+	for in, want := range map[string]int{
+		"": 0, "ab": 2, "a€": 4, "a\xe2\x82": 1, "\xe2": 0, "a\xf0\x9f\x98": 1, "a\U0001F600": 5,
+		"a\xff": 2, "\x82\x82\x82\x82\x82": 5, "\xe2a": 2, "a\xe2\x82\xac\xe2": 4,
+	} {
+		if got := wholeRunes([]byte(in)); got != want {
+			t.Errorf("wholeRunes(%q) = %d, want %d", in, got, want)
+		}
+	}
+}

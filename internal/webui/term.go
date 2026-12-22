@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"github.com/creack/pty"
@@ -19,6 +20,23 @@ import (
 // message, and past the library's own limit of 32 KB it closed the socket
 // and the shell with it. terminal.js splits a paste to stay under this.
 const termReadLimit = 1 << 20
+
+// wholeRunes is how much of b can be sent as text now: all of it, or all
+// but a last character whose remaining bytes are still to be read. Output
+// travels as JSON strings, which turned each half of a character split
+// between two reads into replacement characters. Bytes that are not UTF-8
+// at all are not held back.
+func wholeRunes(b []byte) int {
+	for i := len(b) - 1; i >= 0 && i >= len(b)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(b[i]) {
+			if utf8.FullRune(b[i:]) {
+				break
+			}
+			return i
+		}
+	}
+	return len(b)
+}
 
 // termAPI bridges a websocket to a shell on a pseudo-terminal in the
 // session's directory — "drop into a terminal" without leaving the page.
@@ -70,9 +88,15 @@ func (s *server) termAPI(w http.ResponseWriter, r *http.Request) {
 	// pty -> socket, until the shell exits or the socket dies.
 	go func() {
 		buf := make([]byte, 32*1024)
+		held := 0 // bytes at the start of buf kept from the last read
 		for {
-			n, err := f.Read(buf)
-			if n > 0 && !send(map[string]any{"type": "out", "data": string(buf[:n])}) {
+			n, err := f.Read(buf[held:])
+			n += held
+			whole := n
+			if err == nil {
+				whole = wholeRunes(buf[:n])
+			}
+			if whole > 0 && !send(map[string]any{"type": "out", "data": string(buf[:whole])}) {
 				cancel()
 				return
 			}
@@ -80,6 +104,7 @@ func (s *server) termAPI(w http.ResponseWriter, r *http.Request) {
 				cancel()
 				return
 			}
+			held = copy(buf, buf[whole:n])
 		}
 	}()
 
