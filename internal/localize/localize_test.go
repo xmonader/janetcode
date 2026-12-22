@@ -386,7 +386,7 @@ func TestRunSkipsWithoutWorkToDo(t *testing.T) {
 		t.Fatalf("one hunk: %q", rep.Skipped)
 	}
 	two := []Edit{one[0], {Path: "b.go", Exists: true, After: []byte("package a\n")}}
-	if rep := Run(context.Background(), Request{Edits: two, Output: "FAILED test_a.py::test_x\n"}); !strings.Contains(rep.Skipped, "no failing tests") {
+	if rep := Run(context.Background(), Request{Edits: two, Output: "not ok 1 - adds two numbers\n"}); !strings.Contains(rep.Skipped, "no failing tests") {
 		t.Fatalf("unknown runner: %q", rep.Skipped)
 	}
 	if rep := Run(context.Background(), Request{Edits: two, Output: "--- FAIL: TestA (0.00s)\nFAIL\tx\t0.1s\n"}); rep.Skipped != "no throwaway worktree" {

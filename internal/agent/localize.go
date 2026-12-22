@@ -147,11 +147,8 @@ func localizeKey(edits []localize.Edit, output string) string {
 		h.Write([]byte{0})
 	}
 	var fails []string
-	for _, l := range strings.Split(output, "\n") {
-		if strings.HasPrefix(l, "--- FAIL: ") {
-			name, _, _ := strings.Cut(strings.TrimPrefix(l, "--- FAIL: "), " ")
-			fails = append(fails, name)
-		}
+	for _, t := range localize.Failures(output) {
+		fails = append(fails, t.Pkg+" "+t.Name)
 	}
 	sort.Strings(fails)
 	h.Write([]byte(strings.Join(fails, "\n")))

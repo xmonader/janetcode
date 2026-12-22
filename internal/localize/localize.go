@@ -13,9 +13,9 @@
 // not reproduce in a clean copy, or comes from a runner this package does
 // not know produces nothing.
 //
-// One runner is implemented, `go test` (see Go); Lang is the seam for
-// pytest with coverage.py and node with c8, which need only name their
-// failures, rerun a subset and report per-test coverage. The throwaway
+// Two runners are implemented, `go test` (see Go) and pytest (see Pytest);
+// Lang is the seam for another, which need only name its failures, rerun a
+// subset and report what each test covered. The throwaway
 // worktree comes from internal/localize/tree, which also has the Run the
 // composition root hands the agent.
 package localize
@@ -45,10 +45,21 @@ func (t Test) String() string { return t.Name }
 // Outcome is one rerun of some tests.
 type Outcome struct {
 	Failed map[Test]bool
+	// Why is what each failing test failed on, for a runner that can tell
+	// (an exception's type). Taking a hunk away can break a test in a new
+	// way, a name no longer defined, which is not the failure at hand.
+	Why map[Test]string
 	// Judged is false when the run says nothing about the tests: a
 	// package did not build, or the run was cut off.
 	Judged bool
 	Output string
+}
+
+// Tree is where a runner works: Dir is the project in the throwaway copy,
+// where tests run, and Root the real one, which holds what the copy leaves
+// out (a virtual environment). Nothing is written under Root.
+type Tree struct {
+	Root, Dir string
 }
 
 // Lang is one test runner.
@@ -57,16 +68,27 @@ type Lang interface {
 	// Failures names the failing tests in a red run's output; none when
 	// the output is not this runner's.
 	Failures(output string) []Test
-	// Run reruns exactly these tests in dir.
-	Run(ctx context.Context, dir string, tests []Test) Outcome
+	// Run reruns exactly these tests in t.Dir.
+	Run(ctx context.Context, t Tree, tests []Test) Outcome
 	// Spectra runs tests of the failing tests' packages one at a time
 	// with coverage, at most max of them, the failing ones first, and
 	// returns what it has when ctx ends.
-	Spectra(ctx context.Context, dir string, failing []Test, max int) ([]Spectrum, error)
+	Spectra(ctx context.Context, t Tree, failing []Test, max int) ([]Spectrum, error)
 }
 
 // Langs are the runners tried, in order, when a Request names none.
-var Langs = []Lang{Go{}}
+var Langs = []Lang{Go{}, Pytest{}}
+
+// Failures names the failing tests in a red run's output, by the first
+// known runner that recognises it.
+func Failures(output string) []Test {
+	for _, l := range Langs {
+		if f := l.Failures(output); len(f) > 0 {
+			return f
+		}
+	}
+	return nil
+}
 
 // Edit is one file as the turn found it and as it is now. Path is
 // relative to the project root.
@@ -247,6 +269,7 @@ func Run(ctx context.Context, req Request) (rep Report) {
 		return rep
 	}
 	defer cleanup()
+	tree := Tree{Root: req.Root, Dir: dir}
 	perEdit := make([][]change.Hunk, len(req.Edits))
 	first := make([]int, len(req.Edits)) // each edit's first unit
 	for i := range rep.Units {
@@ -287,7 +310,7 @@ func Run(ctx context.Context, req Request) (rep Report) {
 			return Outcome{}, err
 		}
 		rep.Runs++
-		return lang.Run(c, dir, tests), nil
+		return lang.Run(c, tree, tests), nil
 	}
 	logf := func(format string, a ...any) {
 		if req.Log != nil {
@@ -356,7 +379,7 @@ func Run(ctx context.Context, req Request) (rep Report) {
 			return false, nil
 		}
 		for _, t := range rep.Tests {
-			if o.Failed[t] {
+			if o.Failed[t] && o.Why[t] == full.Why[t] {
 				return true, nil
 			}
 		}
@@ -399,7 +422,7 @@ func Run(ctx context.Context, req Request) (rep Report) {
 			if max <= 0 {
 				max = DefaultMaxTests
 			}
-			spectra, _ := lang.Spectra(ctx, dir, rep.Tests, max)
+			spectra, _ := lang.Spectra(ctx, tree, rep.Tests, max)
 			rep.Spectra = len(spectra)
 			rep.Suspects = ochiai(spectra)
 			markEdited(rep.Suspects, req.Edits, rep.Units)

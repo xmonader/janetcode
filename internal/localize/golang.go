@@ -92,10 +92,11 @@ func (Go) Failures(output string) []Test {
 	return failed
 }
 
-// Run reruns tests (only those) in dir. The outcome is judged only when
+// Run reruns tests (only those). The outcome is judged only when
 // every package involved built and ran: a subset of hunks that does not
 // compile says nothing about the tests.
-func (Go) Run(ctx context.Context, dir string, tests []Test) Outcome {
+func (Go) Run(ctx context.Context, t Tree, tests []Test) Outcome {
+	dir := t.Dir
 	pkgs, names := splitTests(tests)
 	args := append([]string{"test", "-count=1", "-run", runPattern(names)}, pkgs...)
 	out, _ := goCmd(ctx, dir, args...)
@@ -116,7 +117,8 @@ func (Go) Run(ctx context.Context, dir string, tests []Test) Outcome {
 // coverage: every failing test, and passing ones up to max runs in all.
 // What it has when ctx ends is returned without an error: a spectrum
 // from fewer tests ranks less sharply, it does not rank wrongly.
-func (Go) Spectra(ctx context.Context, dir string, failing []Test, max int) ([]Spectrum, error) {
+func (Go) Spectra(ctx context.Context, t Tree, failing []Test, max int) ([]Spectrum, error) {
+	dir := t.Dir
 	pkgs, _ := splitTests(failing)
 	isFailing := map[Test]bool{}
 	for _, t := range failing {

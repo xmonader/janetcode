@@ -11,6 +11,12 @@ and measurements behind each round are in `docs/notes/history.md`.
   before the first commit. Its start is rebuilt from the tree as it is now
   with every recorded change rewound, and the report says so. It refused
   these sessions before.
+- `localize_failures` works for pytest as well as `go test`, and in a
+  directory that is no git repository. On planted one-operator bugs among
+  harmless hunks it named exactly the broken hunk in 39 of 39 Go cases
+  (12 packages of this repository, 14 s on average) and 26 of 26 Python
+  cases (two real projects, 3.9 s). Still off by default: whether it saves
+  the model work is not measured.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.
