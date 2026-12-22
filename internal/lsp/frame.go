@@ -56,14 +56,20 @@ type limitedWriter struct {
 	n int
 }
 
+// Write keeps the first n bytes and drops the rest, and reports all of p as
+// written: a shorter count is an error to os/exec, which then closes the
+// pipe the server is writing to.
 func (l *limitedWriter) Write(p []byte) (int, error) {
+	size := len(p)
 	if l.n <= 0 {
-		return len(p), nil
+		return size, nil
 	}
 	if len(p) > l.n {
 		p = p[:l.n]
 	}
 	l.n -= len(p)
-	_, err := l.w.Write(p)
-	return len(p), err
+	if _, err := l.w.Write(p); err != nil {
+		return 0, err
+	}
+	return size, nil
 }

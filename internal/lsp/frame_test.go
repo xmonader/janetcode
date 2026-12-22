@@ -2,7 +2,9 @@ package lsp
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"io"
 	"strings"
 	"testing"
 )
@@ -53,5 +55,20 @@ func TestQueryClientIsStableAcrossCalls(t *testing.T) {
 	}
 	if first != m.clients["gopls"] {
 		t.Fatal("the choice should be the first server by name")
+	}
+}
+
+// os/exec copies a server's stderr through this writer. A short count ends
+// the copy and closes the pipe, and the server dies on its next log line.
+func TestLimitedWriterTakesEverythingAndKeepsTheStart(t *testing.T) {
+	var kept bytes.Buffer
+	w := &limitedWriter{w: &kept, n: 10}
+	for _, chunk := range []string{"12345", "6789012345", "more"} {
+		if n, err := io.Copy(w, strings.NewReader(chunk)); err != nil || n != int64(len(chunk)) {
+			t.Fatalf("writing %q = %d, %v; want all of it taken", chunk, n, err)
+		}
+	}
+	if kept.String() != "1234567890" {
+		t.Fatalf("kept %q, want the first 10 bytes", kept.String())
 	}
 }
