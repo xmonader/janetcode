@@ -316,6 +316,11 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 			}
 		}
 		if f, ok := byPath[key]; ok {
+			if removing {
+				// What goes is the name the patch removes, which an
+				// earlier section may have reached through a link.
+				f.path, f.display = p, displayPath(root, p)
+			}
 			return f, nil
 		}
 		f := &patchFile{path: p, display: displayPath(root, p), mode: fsutil.DefaultFileMode}
