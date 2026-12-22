@@ -484,8 +484,24 @@ func AddPermission(path, kind string, rule perm.Rule) error {
 	return writePrivate(path, append(out, '\n'))
 }
 
+// Keeping is m with what it leaves out taken from old: a model list that
+// names no price has not said the one on record is wrong.
+func (m ModelMeta) Keeping(old ModelMeta) ModelMeta {
+	if m.ContextWindow == 0 {
+		m.ContextWindow = old.ContextWindow
+	}
+	if m.MaxOutput == 0 {
+		m.MaxOutput = old.MaxOutput
+	}
+	if m.Price == nil {
+		m.Price = old.Price
+	}
+	return m
+}
+
 // SaveModelMeta records what a model list said about a model, rewriting
-// only the "models" key of the config file.
+// only that model's entry under the "models" key of the config file. What
+// the list did not say stays as it was, a price set by hand included.
 func SaveModelMeta(path, model string, meta ModelMeta) error {
 	if model == "" || (meta.ContextWindow == 0 && meta.MaxOutput == 0 && meta.Price == nil) {
 		return nil
@@ -498,18 +514,27 @@ func SaveModelMeta(path, model string, meta ModelMeta) error {
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	models := map[string]ModelMeta{}
+	models := map[string]json.RawMessage{}
 	if r, ok := raw["models"]; ok && len(r) > 0 {
 		if err := json.Unmarshal(r, &models); err != nil {
 			return fmt.Errorf("config %s: models: %w", path, err)
 		}
 	}
-	if old, ok := models[model]; ok && sameMeta(old, meta) {
-		return nil
+	if r, ok := models[model]; ok {
+		var old ModelMeta
+		if err := json.Unmarshal(r, &old); err != nil {
+			return fmt.Errorf("config %s: models: %s: %w", path, model, err)
+		}
+		if meta = meta.Keeping(old); sameMeta(old, meta) {
+			return nil
+		}
 	}
-	models[model] = meta
-	enc, err := json.Marshal(models)
+	enc, err := json.Marshal(meta)
 	if err != nil {
+		return err
+	}
+	models[model] = enc
+	if enc, err = json.Marshal(models); err != nil {
 		return err
 	}
 	raw["models"] = enc

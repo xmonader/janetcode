@@ -1,8 +1,10 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -98,5 +100,34 @@ func TestApplyKVValidatesTheme(t *testing.T) {
 	// modes are enforced and the name is left to load to judge.
 	if _, err := ApplyKV(&Config{}, "theme", "whatever"); err != nil {
 		t.Errorf("a config with no theme set refused a name: %v", err)
+	}
+}
+
+// A model list that gives a context window and no price used to erase the
+// price the user had written for that model.
+func TestSaveModelMetaKeepsWhatTheListLeavesOut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"models":{"m":{"context_window":1000,"max_output":77,"price":{"input":3,"output":15}},"other":{"context_window":5,"note":"mine"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveModelMeta(path, "m", MetaOf(llm.ModelInfo{ID: "m", ContextWindow: 2000})); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Models map[string]ModelMeta
+	}
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	m := saved.Models["m"]
+	if m.ContextWindow != 2000 || m.MaxOutput != 77 || m.Price == nil || m.Price.Input != 3 || m.Price.Output != 15 {
+		t.Fatalf("saved = %s", data)
+	}
+	if !strings.Contains(string(data), `"note": "mine"`) {
+		t.Fatalf("another model's entry was rewritten: %s", data)
 	}
 }

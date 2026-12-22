@@ -266,7 +266,7 @@ func (m *model) rememberModel(mi llm.ModelInfo) {
 		if m.opts.Config.Models == nil {
 			m.opts.Config.Models = map[string]config.ModelMeta{}
 		}
-		m.opts.Config.Models[mi.ID] = meta
+		m.opts.Config.Models[mi.ID] = meta.Keeping(m.opts.Config.Models[mi.ID])
 	}
 	if m.opts.ConfigPath != "" {
 		if err := config.SaveModelMeta(m.opts.ConfigPath, mi.ID, meta); err != nil {

@@ -272,7 +272,7 @@ func (s *server) applyConnect(next *config.Config, name string, p config.Provide
 		for k, v := range s.opts.Config.Models {
 			models[k] = v
 		}
-		models[model] = meta
+		models[model] = meta.Keeping(models[model])
 		s.opts.Config.Models = models
 		if err := config.SaveModelMeta(s.opts.ConfigPath, model, meta); err != nil {
 			s.errf("saving what %s said about %s: %v", name, model, err)
