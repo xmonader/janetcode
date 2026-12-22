@@ -35,3 +35,27 @@ func TestFoldKeys(t *testing.T) {
 		t.Errorf("long s: %s, %v", got, err)
 	}
 }
+
+func TestFoldKeysInsideArguments(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","properties":{"edits":{"type":"array","items":{"type":"object","properties":{"old":{},"new":{}}}},"any":{"type":"object"},"loose":true}}`)
+	for in, want := range map[string]string{
+		`{"edits":[{"old":"a","New":"b"}]}`:           `{"edits":[{"old":"a","new":"b"}]}`,
+		`{"edits":"[{\"old\":\"a\",\"New\":\"b\"}]"}`: `{"edits":[{"old":"a","new":"b"}]}`,
+		`{"edits":[{"old":"a","new":"b"}]}`:           `{"edits":[{"old":"a","new":"b"}]}`,
+		`{"any":{"k":1,"K":2},"loose":{"a":1,"A":2}}`: `{"any":{"k":1,"K":2},"loose":{"a":1,"A":2}}`,
+		`{"edits":"not a list"}`:                      `{"edits":"not a list"}`,
+		`{"edits":null}`:                              `{"edits":null}`,
+	} {
+		if got, err := FoldKeys(json.RawMessage(in), schema); err != nil || string(got) != want {
+			t.Errorf("FoldKeys(%s) = %s, %v; want %s", in, got, err, want)
+		}
+	}
+	for _, in := range []string{
+		`{"edits":[{"old":"a","new":"shown","New":"hidden"}]}`,
+		`{"edits":"[{\"new\":\"shown\",\"New\":\"hidden\"}]"}`,
+	} {
+		if got, err := FoldKeys(json.RawMessage(in), schema); err == nil {
+			t.Errorf("FoldKeys(%s) = %s, want an error", in, got)
+		}
+	}
+}
