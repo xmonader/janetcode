@@ -213,6 +213,11 @@ func keyProblem(err error) (llm.Failure, bool) {
 	return llm.ClassifyFailure(ae.Status, full), true
 }
 
+// maxEmbedBodyRead bounds a successful embeddings reply. A vector of 3072
+// numbers is about 40 KB of JSON, so this holds well over a thousand of
+// them in one request.
+const maxEmbedBodyRead = 64 << 20
+
 // Embed implements llm.Embedder via POST /embeddings.
 func (p *Provider) Embed(ctx context.Context, model string, texts []string) ([][]float32, error) {
 	if len(texts) == 0 {
@@ -235,7 +240,11 @@ func (p *Provider) Embed(ctx context.Context, model string, texts []string) ([][
 		return nil, err
 	}
 	defer resp.Body.Close()
-	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, llm.MaxErrorBodyRead))
+	limit := int64(llm.MaxErrorBodyRead)
+	if resp.StatusCode/100 == 2 {
+		limit = maxEmbedBodyRead + 1
+	}
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if resp.StatusCode/100 != 2 {
 		msg := llm.SafeErrorMessage(resp.StatusCode, strings.TrimSpace(string(raw)))
 		if msg == "" {
@@ -253,6 +262,9 @@ func (p *Provider) Embed(ctx context.Context, model string, texts []string) ([][
 	}
 	if readErr != nil {
 		return nil, fmt.Errorf("embeddings: read response: %w", readErr)
+	}
+	if len(raw) > maxEmbedBodyRead {
+		return nil, fmt.Errorf("embeddings: the reply is larger than %d MiB", maxEmbedBodyRead>>20)
 	}
 	var out struct {
 		Data []struct {
