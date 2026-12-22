@@ -508,7 +508,10 @@ func foldCommands(events []session.Event, turn int, root, sandbox string) []Comm
 			if exit == 127 && notFoundRe.MatchString(e.Output) {
 				continue
 			}
-			c := CommandEvidence{Command: cmd, Source: "bash", Exit: exit, Sandbox: sandbox, Status: string(evidence.Classify(exit, e.Output, false))}
+			c := CommandEvidence{Command: cmd, Source: "bash", Exit: exit, Sandbox: sandbox, Status: string(evidence.ClassifyCommand(cmd, exit, e.Output))}
+			if evidence.Unfinished(e.Output) != "" {
+				c.Status = string(evidence.Inconclusive)
+			}
 			c.Output, c.OutputPartial = OutputDigest(e.Output, root)
 			put(c, e.Seq)
 		}

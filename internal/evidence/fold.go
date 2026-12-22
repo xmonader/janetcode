@@ -300,15 +300,15 @@ func bashCheck(e session.Event, idx int, o Options) (Check, bool) {
 			}
 		}
 	}
-	if strings.HasPrefix(e.Output, "Started background job ") || strings.HasPrefix(e.Output, "Still running after ") {
-		c.Status, c.Exit, c.Summary = Inconclusive, 0, "still running in the background; no result yet"
+	if why := Unfinished(e.Output); why != "" {
+		c.Status, c.Exit, c.Summary = Inconclusive, 0, why
 		return c, true
 	}
 	c.Exit = bashExit(e)
 	if c.Exit == 127 && notFoundRe.MatchString(e.Output) {
 		return Check{}, false
 	}
-	c.Status = Classify(c.Exit, e.Output, false)
+	c.Status = ClassifyCommand(cmd, c.Exit, e.Output)
 	c.Summary = Summarize(e.Output)
 	c.BuildBroke = c.Status == Failed && BuildBroke(e.Output)
 	return c, true

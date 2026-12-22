@@ -445,3 +445,19 @@ func TestPushFetchCarriesEvidence(t *testing.T) {
 		t.Fatalf("evidence after fetch: ok=%v err=%v", ok, err)
 	}
 }
+
+// Signed evidence must not say a check passed when it was killed part way
+// or when the rest of the line replaced its exit code.
+func TestFoldCommandsDoesNotSignAnUnfinishedOrMaskedCheckAsPassed(t *testing.T) {
+	for _, c := range []struct{ cmd, out, want string }{
+		{"go test ./...", "ok  \tex/a\t0.002s\n\n[command timed out after 2m0s and was killed]", "inconclusive"},
+		{"go test ./...; echo done", "--- FAIL: TestB (0.00s)\nFAIL\nFAIL\tex/b\t0.002s\nFAIL\ndone", "failed"},
+		{"go test ./...; echo done", "ok  \tex/a\t0.002s\ndone", "passed"},
+	} {
+		in, _ := json.Marshal(map[string]string{"command": c.cmd})
+		got := foldCommands([]session.Event{{Type: session.TypeToolResult, Turn: 1, Seq: 1, Name: "bash", CallID: "c1", Arguments: string(in), Output: c.out}}, 1, "", "")
+		if len(got) != 1 || got[0].Status != c.want {
+			t.Errorf("%q with output %q recorded as %+v, want status %s", c.cmd, c.out, got, c.want)
+		}
+	}
+}

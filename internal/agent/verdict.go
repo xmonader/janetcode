@@ -181,19 +181,20 @@ var refusalPrefixes = []string{DeniedMessage, CancelledMessage, "Denied by permi
 // does not mark a non-zero exit as an error — the model reads the
 // "[exit code N]" line it appends — so the line is what says a check came
 // back red, unless the tool noted that for this command exit 1 is an
-// answer (grep finding nothing), not a failure.
+// answer (grep finding nothing), not a failure. A test run whose exit code
+// the rest of the line replaced is judged by what its runner reported.
 func runFailed(e session.Event) bool {
 	if e.IsError {
 		return true
 	}
 	m := reExitCode.FindAllStringSubmatchIndex(e.Output, -1)
 	if len(m) == 0 {
-		return false
+		return evidence.MaskedFailure(shell.CommandOf(e.Arguments), e.Output)
 	}
 	last := m[len(m)-1]
 	switch code := e.Output[last[2]:last[3]]; {
 	case code == "0":
-		return false
+		return evidence.MaskedFailure(shell.CommandOf(e.Arguments), e.Output)
 	case code == "1" || code == "141":
 		n, _ := strconv.Atoi(code)
 		return tool.NoMatchMeaning(shell.CommandOf(e.Arguments), n) == ""
@@ -207,16 +208,15 @@ func runFailed(e session.Event) bool {
 // that went on to run the very same suite green reported as a failure.
 var notFoundRe = regexp.MustCompile(`(?im)^.*(command not found|: not found|No such file or directory)\s*$`)
 
+// unfinished: the command went to a background job (asked for, or moved
+// there while it ran) or was killed part way, so its result says nothing
+// about whether it passed. Counted as a green check, a backgrounded
+// whole-suite run on realrepo hugo was reported as passed while it was
+// still running.
+func unfinished(e session.Event) bool { return evidence.Unfinished(e.Output) != "" }
+
 // neverRan reports whether a bash result is a command that never started:
 // exit 127 with the shell saying so. It is not a check that came back red.
-// unfinished: the command went to a background job (asked for, or moved
-// there after holding the turn), so its result says nothing about
-// whether it passed. Counted as a green check, a backgrounded whole-suite
-// run on realrepo hugo was reported as passed while it was still running.
-func unfinished(e session.Event) bool {
-	return strings.HasPrefix(e.Output, "Started background job ") || strings.HasPrefix(e.Output, "Still running after ")
-}
-
 func neverRan(e session.Event) bool {
 	if e.IsError {
 		return false

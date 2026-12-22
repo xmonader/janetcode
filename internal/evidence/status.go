@@ -5,7 +5,9 @@
 // headless result, /status and the turn line all read the same Report
 // instead of keeping their own idea of "passed".
 //
-// The exit code is authoritative. Nothing here, and nothing an advisory
+// The exit code is authoritative, as long as it is the check's own: a line
+// like `go test ./...; echo done` exits with echo's, and there the runner's
+// report of failed tests is what counts (MaskedFailure). Nothing here, and nothing an advisory
 // classifier (the optional decision service) says, changes whether a
 // command passed: an advisory is recorded beside the check, never in it.
 package evidence

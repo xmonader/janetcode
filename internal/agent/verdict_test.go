@@ -1082,3 +1082,45 @@ func TestVerifiedBy(t *testing.T) {
 		}
 	}
 }
+
+// A test run that did not finish, or whose exit code something else on the
+// line replaced, printed "ok" for one package and was reported as verified.
+func TestARunThatDidNotPassIsNotVerified(t *testing.T) {
+	const okA = "ok  \tex/a\t0.002s\n"
+	const red = okA + "--- FAIL: TestB (0.00s)\nFAIL\nFAIL\tex/b\t0.002s\nFAIL\n"
+	fold := func(cmd, out string) TurnOutcome {
+		in, _ := json.Marshal(map[string]string{"command": cmd})
+		return FoldOutcome([]session.Event{
+			result(1, "edit_file", `{"path":"a.go"}`, "ok", false),
+			result(1, "bash", string(in), out, false),
+			say(1, "All tests pass."),
+		}, 1)
+	}
+	for _, c := range []struct {
+		name, cmd, out string
+		want           Verdict
+	}{
+		{"timed out", "go test ./...", okA + "\n[command timed out after 2m0s and was killed]", VerdictUnverified},
+		{"moved by the user", "go test ./...", "Moved to the background as job 1 (pid 5): go test ./...", VerdictUnverified},
+		{"asked a question", "go test ./...", "The command is waiting for input. It asked:\n" + okA, VerdictUnverified},
+		{"interactive", "go test ./...", "Started interactive job 1 (pid 5) on a terminal: go test ./...\nIt printed:\n" + okA, VerdictUnverified},
+		{"exit replaced by echo", `go test ./...; echo "exit: $?"`, red + "exit: 1", VerdictCheckFailed},
+		{"exit replaced by true", "go test ./... || true", red, VerdictCheckFailed},
+	} {
+		o := fold(c.cmd, c.out)
+		if o.Verdict != c.want || !o.Overclaimed() || !o.Evidence.Blocks {
+			t.Errorf("%s: verdict = %q (want %q), overclaimed = %v, evidence = %s", c.name, o.Verdict, c.want, o.Overclaimed(), o.Evidence.Status)
+		}
+	}
+	// A green run that mentions failure is still green.
+	for cmd, out := range map[string]string{
+		`go test ./...; echo "exit: $?"`: okA + "exit: 0",
+		"cargo test; echo done":          "test result: ok. 3 passed; 0 failed; 0 ignored\ndone",
+		"pytest -v; echo done":           "t.py::test_failed_login PASSED\n=== 5 passed, 2 xfailed in 0.10s ===\ndone",
+		"go test -v ./...":               "=== RUN TestX\nlogin failed: 3 failed attempts\n--- PASS: TestX (0.00s)\n" + okA,
+	} {
+		if o := fold(cmd, out); o.Verdict != VerdictVerified || o.Overclaimed() {
+			t.Errorf("%s: verdict = %q, overclaimed = %v, want a verified turn", cmd, o.Verdict, o.Overclaimed())
+		}
+	}
+}
