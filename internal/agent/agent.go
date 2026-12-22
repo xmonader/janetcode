@@ -784,6 +784,11 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 		case err != nil:
 			reason = "error: " + textfmt.TruncateTo(err.Error(), 200)
 		}
+		// An interrupt is left alone: the person who pressed it is there,
+		// and the next turn usually carries on with the same work.
+		if err != nil && !errors.Is(err, context.Canceled) {
+			a.recordCutShort(emit)
+		}
 		a.logEvent(session.Event{Type: session.TypeTurnEnd, Turn: a.turnN, Reason: reason})
 	}()
 	// Collected here, after the turn's work and before the turn closes:

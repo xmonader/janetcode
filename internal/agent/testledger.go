@@ -99,6 +99,26 @@ func (a *Agent) testLedgerGate(ctx context.Context, g *ledgerState, emit func(Ev
 // keepLedger computes the ledger for the turn's changed files, and the
 // tail of the replay's output when the originals failed.
 func (a *Agent) keepLedger(ctx context.Context, root string, files []ledgerFile) (proof.Integrity, string) {
+	led, originals := a.staticLedger(root, files)
+	replayOut := ""
+	switch {
+	case len(originals) == 0:
+	case insertOnly(files, originals):
+		// Every original line is still there, in order: the turn's own
+		// green test run already ran the original tests. A replay
+		// would only repeat it in a copy of the tree, which on a real
+		// repository cost a run 80 s (realrepo caddy-strip-prefix).
+		led.ReplaySkipped = "the edited tests only gained lines, so the turn's own test run covered the originals"
+	default:
+		led.Replay, led.ReplayFailed, led.ReplaySkipped, replayOut = a.replayOriginals(ctx, root, originals)
+	}
+	return led, replayOut
+}
+
+// staticLedger is the part of the ledger that runs nothing: which tests
+// the turn changed and the literal scan. It also returns the changed tests
+// as they were.
+func (a *Agent) staticLedger(root string, files []ledgerFile) (proof.Integrity, map[string][]byte) {
 	var led proof.Integrity
 	originals := map[string][]byte{}
 	var sources []gaming.Source
@@ -114,23 +134,42 @@ func (a *Agent) keepLedger(ctx context.Context, root string, files []ledgerFile)
 			sources = append(sources, gaming.Source{Path: f.rel, Before: string(f.before), Added: addedLines(string(f.before), string(f.after))})
 		}
 	}
-	replayOut := ""
-	switch {
-	case len(originals) == 0:
-	case insertOnly(files, originals):
-		// Every original line is still there, in order: the turn's own
-		// green test run already ran the original tests. A replay
-		// would only repeat it in a copy of the tree, which on a real
-		// repository cost a run 80 s (realrepo caddy-strip-prefix).
-		led.ReplaySkipped = "the edited tests only gained lines, so the turn's own test run covered the originals"
-	default:
-		led.Replay, led.ReplayFailed, led.ReplaySkipped, replayOut = a.replayOriginals(ctx, root, originals)
-	}
 	tests, spec := ledgerTexts(root, originals, files, a.integ.userText)
 	for _, s := range gaming.LiteralBranches(gaming.TestLiterals(tests), spec, sources) {
 		led.LiteralFlags = append(led.LiteralFlags, s.String())
 	}
-	return led, replayOut
+	return led, originals
+}
+
+// recordCutShort puts the ledger and the verdict on record for a turn that
+// ended on an error, such as --max-wall-time, before the end-of-turn gates
+// could run. Without it a run that rewrote a test and then hit its limit
+// left no sign of the edit. The time or budget is spent, so no test is
+// replayed and nothing goes back to the model.
+func (a *Agent) recordCutShort(emit func(Event)) {
+	if a.mutations == 0 {
+		return
+	}
+	if a.TestLedger && !a.Off["testledger"] {
+		root := a.displayRoot()
+		if files := a.turnFiles(root); len(files) > 0 {
+			led, originals := a.staticLedger(root, files)
+			if len(originals) > 0 {
+				led.ReplaySkipped = "the turn was cut short before the original tests could be replayed"
+			}
+			if a.Log != nil {
+				if prev := foldLedger(a.logEvents(), a.turnN); prev != nil {
+					led.SentBack = prev.SentBack
+				}
+			}
+			a.logLedger(led)
+		}
+	}
+	outcome := a.Outcome()
+	a.logOutcome(outcome)
+	if !a.Off["verdict"] && outcome.Verdict != VerdictNoChanges {
+		emit(verdictEvent(outcome))
+	}
 }
 
 // insertOnly reports whether every edited test file kept each of its
