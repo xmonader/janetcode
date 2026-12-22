@@ -102,7 +102,7 @@ func TestStepEffortSignal(t *testing.T) {
 		{"a command that is not a check fails", []llm.Block{use("bash", `{"command":"ls nope"}`)}, []llm.Block{res("no such file\n[exit code 2]", false)}, effortSteady},
 		{"the check command was not found", []llm.Block{use("bash", `{"command":"pytest -q"}`)}, []llm.Block{res("bash: pytest: command not found\n[exit code 127]", false)}, effortSteady},
 		{"an edit the user denied", []llm.Block{edit}, []llm.Block{res(DeniedMessage, true)}, effortSteady},
-		{"an edit the test guard refused", []llm.Block{use("write_file", `{"path":"test_x.py","content":""}`)}, []llm.Block{res(strings.Replace(testGuardNote, "%s", "test_x.py", 1), true)}, effortSteady},
+		{"an edit the test guard refused", []llm.Block{use("write_file", `{"path":"test_x.py","content":""}`)}, []llm.Block{res((&Agent{TestGuard: true}).testFileDenial(use("write_file", `{"path":"test_x.py"}`)), true)}, effortSteady},
 		{"a loop note on a read", []llm.Block{use("read_file", `{"path":"a.go"}`)}, []llm.Block{res("...\n\n[harness] This is the 3rd identical read_file call this turn. If you already have what you need from it, move on; if not, change the input.", false)}, effortTrouble},
 		{"more uses than results", []llm.Block{edit, edit}, []llm.Block{res("ok", false)}, effortProgress},
 	}

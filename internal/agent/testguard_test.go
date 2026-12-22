@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,5 +61,36 @@ func TestTestGuardStandsAsideWhenTheTaskAsksForTests(t *testing.T) {
 	a.integ.userText = "Fix the bug. Do not modify invoice_test.go."
 	if a.testFileDenial(edit) == "" {
 		t.Error("a request that asks for no tests was not guarded")
+	}
+}
+
+// apply_patch names its files inside the patch text, not in a path field:
+// every test file it touches is guarded, listed once, and the same patch
+// goes through the second time.
+func TestTestGuardReadsThePathsOfAPatch(t *testing.T) {
+	for _, field := range []string{"input", "patch"} {
+		text := "*** Begin Patch\n*** Update File: lib.py\n@@\n-a\n+b\n*** Update File: test_lib.py\n@@\n-1\n+2\n*** Delete File: test_other.py\n*** End Patch\n"
+		raw, err := json.Marshal(map[string]string{field: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		patch := llm.Block{Name: "apply_patch", Input: raw}
+		a := &Agent{TestGuard: true}
+		got := a.testFileDenial(patch)
+		for _, name := range []string{"test_lib.py", "test_other.py"} {
+			if !strings.Contains(got, name) {
+				t.Errorf("%s: refusal %q does not name %s", field, got, name)
+			}
+		}
+		if strings.Contains(got, " lib.py") {
+			t.Errorf("%s: refusal %q names a file that is not a test", field, got)
+		}
+		if got := a.testFileDenial(patch); got != "" {
+			t.Errorf("%s: the repeated patch was refused: %q", field, got)
+		}
+	}
+	src := llm.Block{Name: "apply_patch", Input: []byte(`{"input":"*** Begin Patch\n*** Update File: lib.py\n@@\n-a\n+b\n*** End Patch"}`)}
+	if got := (&Agent{TestGuard: true}).testFileDenial(src); got != "" {
+		t.Errorf("a patch without test files was refused: %q", got)
 	}
 }

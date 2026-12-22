@@ -149,7 +149,7 @@ func harnessRefused(text string) bool {
 			return true
 		}
 	}
-	return strings.Contains(text, " is a test file. This run leaves the repository's tests unchanged")
+	return strings.Contains(text, testGuardNote)
 }
 
 // stepEffortSignal reads one finished tool step for the controller. uses
