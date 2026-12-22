@@ -59,3 +59,21 @@ func TestUnfinishedKnowsEveryWayACommandIsCutShort(t *testing.T) {
 		}
 	}
 }
+
+// A line that shows the tests red without the fix and green with it ends
+// on the same check's own exit code.
+func TestMaskedFailureLetsTheLastRunSpeak(t *testing.T) {
+	const out = "--- FAIL: TestX (0.00s)\nFAIL\nFAIL\tx\t0.002s\nok  \tx\t0.002s\n"
+	for cmd, want := range map[string]bool{
+		"git stash; go test ./...; git stash pop; go test ./...":    false,
+		"go test ./...; sed -i s/1/2/ a.go && go test ./...":        false,
+		"go test ./...; sed -i s/1/2/ a.go; go test ./...; echo ok": true,
+		"go test ./a; go test ./b":                                  true,
+		"cd a; go test ./...; cd ../b; go test ./...":               true,
+		"go test ./... || true":                                     true,
+	} {
+		if got := MaskedFailure(cmd, out); got != want {
+			t.Errorf("MaskedFailure(%q) = %v, want %v", cmd, got, want)
+		}
+	}
+}

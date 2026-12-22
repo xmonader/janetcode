@@ -55,19 +55,45 @@ func MaskedFailure(cmd, output string) bool {
 	return failReportRe.MatchString(output) && exitReplaced(cmd)
 }
 
-// exitReplaced reports whether the line goes on after its first check in
-// a way that runs, and exits, whether or not the check passed.
+// exitReplaced reports whether the line goes on after one of its checks in
+// a way that runs, and exits, whether or not that check passed. A check
+// that the line runs again at its end, as in `git stash; go test ./...;
+// git stash pop; go test ./...`, was replaced by its own later result.
 func exitReplaced(cmd string) bool {
+	type check struct {
+		seg, rest string
+		dir       int // how many times the line changed directory before it
+	}
+	var checks []check
+	rest, dir := cmd, 0
 	for _, seg := range shell.Segments(cmd) {
-		if !shell.IsCheck(seg) {
-			continue
+		if i := strings.Index(rest, seg); i >= 0 {
+			rest = rest[i+len(seg):]
 		}
-		if i := strings.Index(cmd, seg); i >= 0 {
-			cmd = cmd[i+len(seg):]
+		if words := shell.Words(seg); len(words) > 0 && (words[0] == "cd" || words[0] == "pushd" || words[0] == "popd") {
+			dir++
 		}
-		return strings.Contains(cmd, "||") || strings.ContainsAny(strings.TrimRight(cmd, "; \t\n"), ";\n")
+		if shell.IsCheck(seg) {
+			checks = append(checks, check{strings.TrimSpace(seg), rest, dir})
+		}
+	}
+	if len(checks) == 0 {
+		return false
+	}
+	last := checks[len(checks)-1]
+	for _, c := range checks {
+		repeated := c.seg == last.seg && c.dir == last.dir && c.rest != last.rest
+		if goesOn(c.rest) && !(repeated && !goesOn(last.rest)) {
+			return true
+		}
 	}
 	return false
+}
+
+// goesOn reports whether rest, what follows a command on its line, can run
+// after that command failed.
+func goesOn(rest string) bool {
+	return strings.Contains(rest, "||") || strings.ContainsAny(strings.TrimRight(rest, "; \t\n"), ";\n")
 }
 
 // ClassifyCommand is Classify for a finished shell command line, whose
