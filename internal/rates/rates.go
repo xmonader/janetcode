@@ -44,10 +44,14 @@ type Entry struct {
 	// and decoded apart from the flat rates so that one malformed tier
 	// costs only the tiers, never the entry or the whole table.
 	TieredRaw json.RawMessage `json:"tiered_pricing,omitempty"`
-	// Tiers are the decoded, validated tiers (per million tokens), set
-	// only for an entry with no flat rate of its own: a flat price keeps
-	// meaning exactly what it did.
+	// Tiers are the decoded, validated tiers (per million tokens): from
+	// "tiered_pricing" for an entry with no flat rate of its own, else from
+	// the flat rates and the "_above_<N>k_tokens" ones beside them.
 	Tiers []llm.PriceTier `json:"-"`
+
+	// LongPrompt is allocated by the decoder only for an entry that has
+	// such rates; settle turns it into Tiers and drops it.
+	*LongPrompt
 }
 
 // settle decides whether e is a priced model. An entry with a flat rate is
@@ -56,7 +60,10 @@ type Entry struct {
 func (e *Entry) settle() bool {
 	raw := e.TieredRaw
 	e.TieredRaw = nil
+	long := e.LongPrompt
+	e.LongPrompt = nil
 	if e.Input != 0 || e.Output != 0 {
+		e.Tiers = long.tiers(*e)
 		return true
 	}
 	tiers := parseTiers(raw)
