@@ -242,7 +242,7 @@ func TestEverydayCommandsKeepTheirClassification(t *testing.T) {
 func FuzzLexers(f *testing.F) {
 	for _, s := range []string{
 		"ls # don't\nrm x", "echo \"$(echo '\"' `a \\`b\\``)\"", "echo $((1+2)) $((a); b)", "cat <<'EOF'\nx\nEOF",
-		"case x in a) b;; esac", "echo ${x:-\"}\"} $'\\'' >&2", "$(($(($(($((", "`\\`\\`", "a \\\n#b", "${ a; }",
+		"case x in a) b;; esac", "echo ${x:-\"}\"} $'\\'' >&2", "$(($(($(($((", "`\\`\\`", "a \\\n#b", "${ a; }", "{a,{b,c}}{1..3} '' {,}",
 	} {
 		f.Add(s)
 	}
@@ -264,6 +264,7 @@ func FuzzLexers(f *testing.F) {
 		}
 		Words(s)
 		stripQuoted(s)
+		commandArgs(s)
 		Redirects(s)
 		StripHeredocs(s)
 		Classify(s, "/work/repo")
@@ -280,7 +281,7 @@ func FuzzLexers(f *testing.F) {
 // directory a line is run in.
 var saferTokens = []string{
 	" ", " ", " ", " ", "\n", "\n", ";", " | ", " && ", "'", "'", `"`, `"`, `\`, "\\\n", "`", "`", "\\`", "$(", "$(", ")", ")", "$((", "))",
-	"(", "{ ", "; }", "${", "${x:-", "${x#", "${a[", "]", "}", "$'", `\'`, " #", "# ", "<(", "$[",
+	"(", "{ ", "; }", "${", "${x:-", "${x#", "${a[", "]", "}", "$'", `\'`, "{", ",", "}", "{touch,pwned}", "-opwned", " #", "# ", "<(", "$[",
 	"echo ", "echo ", "ls ", "cat ", "cat f", "printf ", "test ", "sort ", "-v ", "-o ", "x", "a[", "1", "+", "x=",
 	"case x in x) ", ";; esac", "if true; then ", "; fi",
 	"touch pwned", "touch pwned", "touch pwned", "\ntouch pwned\n",

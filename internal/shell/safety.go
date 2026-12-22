@@ -202,53 +202,6 @@ var (
 	sedOddSubst    = regexp.MustCompile(`(^|[;{}\s\d$])s[^/\w\s\\]`)
 )
 
-// outputFlags are the flags whose argument is a path the command writes,
-// per command. Only flags that certainly take a path are listed: curl's
-// -O takes none and wget's -O does, so guessing from the letter would
-// judge the URL after `curl -O https://…` as a file.
-var outputFlags = map[string][]string{
-	"go":      {"-o"},
-	"cc":      {"-o"},
-	"gcc":     {"-o"},
-	"g++":     {"-o"},
-	"clang":   {"-o"},
-	"clang++": {"-o"},
-	"c++":     {"-o"},
-	"rustc":   {"-o"},
-	"ld":      {"-o"},
-	"objcopy": {"-o"},
-	"curl":    {"-o", "--output"},
-	"wget":    {"-O", "--output-document"},
-	"sort":    {"-o"},
-	"gzip":    {"-o"},
-	"ffmpeg":  {"-o"},
-	"dd":      {"of="},
-}
-
-// outputArg reads the path an output flag names, in either spelling the
-// flag takes: separated (`-o path`, and then i moves past it) or
-// attached (`-opath`, `--output=path`).
-func outputArg(toks []string, flags []string, i *int) (string, bool) {
-	tk := toks[*i]
-	for _, f := range flags {
-		switch {
-		case tk == f:
-			if *i+1 >= len(toks) {
-				return "", false
-			}
-			*i++
-			return toks[*i], true
-		case strings.HasPrefix(f, "--"):
-			if v, ok := strings.CutPrefix(tk, f+"="); ok {
-				return v, true
-			}
-		case len(tk) > len(f) && strings.HasPrefix(tk, f):
-			return tk[len(f):], true
-		}
-	}
-	return "", false
-}
-
 // Classify grades a command line run with root as the working directory.
 // The reason describes the first problem found.
 func Classify(command, root string) (Risk, string) {
@@ -341,7 +294,10 @@ func classifyAt(command, root, cwd string, cwdKnown bool, depth int) (Risk, stri
 	entryCwd, entryKnown, moved := cwd, cwdKnown, false
 	inCase := false
 	for _, seg := range Segments(command) {
-		toks := Words(seg)
+		toks, ok := commandArgs(seg)
+		if !ok {
+			note(RiskUnknown, "the braces in "+strings.TrimSpace(seg)+" expand to too many words to judge")
+		}
 		if dir, known, isCd := cdTokens(toks, cwd, cwdKnown); isCd {
 			cwd, cwdKnown, moved = dir, known, true
 			continue
@@ -604,34 +560,22 @@ func classifyPaths(toks []string, seg, root string, cwd string, cwdKnown bool, d
 			}
 		}
 	}
-	// An output flag names a write target as plainly as cp's second
-	// argument or a `>` does, and until this read it, `go build -o
-	// ~/bin/svc-lint` was graded ordinary — which is how two recorded
-	// eval runs installed a binary into the user's home without the
-	// guard ever looking. The flag lists are per command because -o is
-	// an output path for cc and a remote-name switch for curl.
-	if flags, ok := outputFlags[toks[0]]; ok {
-		for i := 1; i < len(toks); i++ {
-			tk, isOut := outputArg(toks, flags, &i)
-			if !isOut || tk == "" {
-				continue
+	for _, tk := range outputPaths(toks) {
+		if root != "" && !cwdKnown && !isAbsoluteWord(tk) {
+			return RiskUnknown, "the working directory is unclear after cd, so writing " + tk + " cannot be judged"
+		}
+		abs, ok := resolvePathArg(tk, cwd)
+		if !ok {
+			if r, why := fuzzyTarget("write", tk, cwd, cwdKnown, root); r != RiskOrdinary {
+				return r, why
 			}
-			if root != "" && !cwdKnown && !isAbsoluteWord(tk) {
-				return RiskUnknown, "the working directory is unclear after cd, so writing " + tk + " cannot be judged"
-			}
-			abs, ok := resolvePathArg(tk, cwd)
-			if !ok {
-				if r, why := fuzzyTarget("write", tk, cwd, cwdKnown, root); r != RiskOrdinary {
-					return r, why
-				}
-				continue
-			}
-			if catastrophicTarget(abs) {
-				return RiskCatastrophic, toks[0] + " writes to " + abs
-			}
-			if p, out := escapesResolved(abs, tk, root); out {
-				return RiskEscapes, toks[0] + " writes to " + p + ", outside the workspace"
-			}
+			continue
+		}
+		if catastrophicTarget(abs) {
+			return RiskCatastrophic, toks[0] + " writes to " + abs
+		}
+		if p, out := escapesResolved(abs, tk, root); out {
+			return RiskEscapes, toks[0] + " writes to " + p + ", outside the workspace"
 		}
 	}
 	return redirectRisk(seg, root, cwd, cwdKnown)
@@ -1361,7 +1305,7 @@ func writeTargetsAt(command, root, cwd string, cwdKnown bool, depth int, add fun
 	entryCwd, entryKnown := cwd, cwdKnown
 	inCase := false
 	for _, seg := range Segments(command) {
-		toks := Words(seg)
+		toks, _ := commandArgs(seg)
 		if dir, known, isCd := cdTokens(toks, cwd, cwdKnown); isCd {
 			cwd, cwdKnown = dir, known
 			continue
@@ -1433,6 +1377,15 @@ func collectWriteTargets(seg string, toks []string, root string, cwd string, cwd
 	if mutators[toks[0]] {
 		for _, tk := range mutatorTargets(toks) {
 			if abs, ok := resolvePathArg(tk, cwd); ok {
+				add(abs)
+			}
+		}
+	}
+	// dd's of= is judged by Classify and is not listed here: the accept lock
+	// counts on restoring what it writes.
+	if toks[0] != "dd" {
+		for _, tk := range outputPaths(toks) {
+			if abs, ok := resolvePathArg(tk, cwd); ok && !nullDevice(tk) {
 				add(abs)
 			}
 		}
@@ -1532,7 +1485,7 @@ func lineCommands(line string, depth int) (cmds []LineCommand, bodies []string, 
 	for _, sp := range l.spans {
 		b.WriteString(line[last:sp.from])
 		switch {
-		case line[sp.from] == '<' || line[sp.from] == '>' || plainOutput.MatchString(sp.body):
+		case line[sp.from] == '<' || line[sp.from] == '>' || printsPlainly(sp.body):
 			b.WriteString(plainWord)
 		case l.kind[sp.from] == lexInner:
 			b.WriteString(anyWord)
@@ -1561,7 +1514,8 @@ func safeSegment(seg string, depth int) bool {
 	if writesRedirect(seg) || connects(seg) {
 		return false
 	}
-	return safeWords(Words(seg), depth)
+	words, ok := commandArgs(seg)
+	return ok && safeWords(words, depth)
 }
 
 // openEnded reports a word that can turn out to be an option, or several

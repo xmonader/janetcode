@@ -79,7 +79,7 @@ func HeredocRunsCode(line string) bool {
 // is rm. `sh -c '…'` is not unwrapped here — its argument is a command
 // line of its own; Argvs follows it.
 func ArgvOf(seg string) []string {
-	toks := Words(strings.TrimSpace(seg))
+	toks, _ := commandArgs(strings.TrimSpace(seg))
 	for depth := 0; depth <= MaxWrapperDepth; depth++ {
 		toks = commandWords(toks)
 		if len(toks) == 0 {

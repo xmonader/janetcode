@@ -77,9 +77,13 @@ type lexer struct {
 	work     int  // bytes scanned to tell $((...)) from $( (...) )
 }
 
-// plainOutput matches the commands whose output is known to be a number,
-// a revision or an absolute path: it cannot be an option of the command it
+// printsPlainly reports a command whose output is known to be a number, a
+// revision or an absolute path: it cannot be an option of the command it
 // is handed to, nor a subscript that runs something.
+func printsPlainly(command string) bool {
+	return len(command) <= 256 && plainOutput.MatchString(command)
+}
+
 var plainOutput = regexp.MustCompile(`^\s*(?:` +
 	`pwd|date \+%s|wc -[clmw]+ *< *[\w./-]+` +
 	`|(?:which|command -v) [\w.+-]+` +
@@ -399,7 +403,7 @@ func (l *lexer) subst(from, body int, closer byte) int {
 }
 
 func (l *lexer) record(from, to int, body string) {
-	if !plainOutput.MatchString(body) {
+	if !printsPlainly(body) {
 		l.unknown++
 	}
 	if !l.inner {
