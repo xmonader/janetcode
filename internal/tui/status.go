@@ -145,9 +145,9 @@ func (m *model) footerNotice() string {
 		// the part clipped to make room for it.
 		if n := len(m.turn.queued); n > 0 {
 			tail := m.styles.faint.Render(" · " + strings.TrimSuffix(i18n.Tf("queued %d · ", n), " · "))
-			return fitLine(m.permissionNotice(), room-lipgloss.Width(tail)) + tail
+			return m.permissionNotice(room-lipgloss.Width(tail)) + tail
 		}
-		return m.permissionNotice()
+		return m.permissionNotice(room)
 	case len(m.turn.steering) > 0 && len(m.turn.queued) > 0:
 		return fitLine("  "+m.styles.warn.Render(fmt.Sprintf("steering %d", len(m.turn.steering)))+m.styles.faint.Render(fmt.Sprintf(" · queued %d · ", len(m.turn.queued)))+m.styles.dim.Render(textfmt.OneLine(m.turn.queued[len(m.turn.queued)-1])), room)
 	case len(m.turn.steering) > 0:

@@ -502,20 +502,27 @@ func (m *model) suggestedRule(rule string) string {
 
 // permissionNotice is the reserved row during a permission prompt: the
 // tool, a warning if any, fitted on one line so a warning never grows
-// the footer.
-func (m *model) permissionNotice() string {
+// the footer. The warning is given its room first and the call what is
+// left: the call is written out in the transcript above, the warning
+// nowhere else, and it is the long commands that carry one. A warning
+// that would take more than half the row is cut to that.
+func (m *model) permissionNotice(room int) string {
 	if m.pending == nil {
 		return ""
 	}
 	c := m.pending.call
-	room := m.width - 4
 	// Everything here came from the model or the repository; none of it
 	// may carry control characters into the terminal.
-	line := m.styles.warn.Bold(true).Render("allow ") + m.styles.tool.Bold(true).Render(sanitize(c.Name)) + " " + m.styles.dim.Render(sanitize(present.ToolSummary(c.Name, string(c.Input), m.width-len(c.Name)-16, m.opts.Cwd)))
-	if c.Warning != "" {
-		line += m.styles.err.Bold(true).Render(" · ⚠ " + sanitize(c.Warning))
+	head := "  " + m.styles.warn.Bold(true).Render("allow ") + m.styles.tool.Bold(true).Render(sanitize(c.Name)) + " "
+	sum := sanitize(present.ToolSummary(c.Name, string(c.Input), m.width-len(c.Name)-16, m.opts.Cwd))
+	if c.Warning == "" {
+		return fitLine(head+m.styles.dim.Render(sum), room)
 	}
-	return fitLine("  "+line, room)
+	warning := " · ⚠ " + sanitize(c.Warning)
+	left := room - lipgloss.Width(head)
+	warning = fitLine(warning, max(left/2, left-lipgloss.Width(sum)))
+	sum = fitLine(sum, left-lipgloss.Width(warning))
+	return fitLine(head+m.styles.dim.Render(sum)+m.styles.err.Bold(true).Render(warning), room)
 }
 
 // permissionWhyRows is the plain text of the "Asked because …; to stop: …"
