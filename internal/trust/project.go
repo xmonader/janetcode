@@ -4,7 +4,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -139,27 +141,82 @@ func Capabilities(dir string) []Capability {
 const (
 	maxFingerprintFiles = 400
 	maxFingerprintBytes = 8 << 20
+	// maxLinkedEntries bounds the walk through linked directories, which
+	// can lead anywhere: a link to / should not cost a walk of the disk.
+	maxLinkedEntries = 10000
 )
 
+// listFiles returns the files under root, and the symbolic links with what
+// they lead to: the loaders open a linked recipe or skill directory like
+// any other. Links are followed after root's own files are listed, so what
+// they lead to cannot crowd those out of the bound.
 func listFiles(root string) []string {
-	var out []string
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
+	var out, linked []string
+	walk := func(dir string, left *int) {
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if *left--; len(out) >= maxFingerprintFiles || *left < 0 {
+				return filepath.SkipAll
+			}
+			switch {
+			case d.Type().IsRegular():
+				out = append(out, p)
+			case d.Type()&fs.ModeSymlink != 0:
+				if p != dir {
+					out = append(out, p)
+				}
+				if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+					linked = append(linked, p)
+				}
+			}
 			return nil
+		})
+	}
+	own := math.MaxInt
+	walk(root, &own)
+	seen := map[string]bool{}
+	for left := maxLinkedEntries; len(linked) > 0 && left > 0 && len(out) < maxFingerprintFiles; {
+		link := linked[0]
+		linked = linked[1:]
+		real, err := filepath.EvalSymlinks(link)
+		if err != nil || seen[real] {
+			continue // a link back up the tree would go round for ever
 		}
-		if len(out) >= maxFingerprintFiles {
-			return filepath.SkipAll
+		seen[real] = true
+		entries, _ := os.ReadDir(link)
+		for _, e := range entries {
+			walkFrom := filepath.Join(link, e.Name())
+			if e.Type()&fs.ModeSymlink != 0 {
+				out = append(out, walkFrom)
+			}
+			walk(walkFrom, &left)
 		}
-		if d.Type().IsRegular() {
-			out = append(out, p)
-		}
-		return nil
-	})
+	}
 	return out
 }
 
+// hashFile adds a file's contents to h and returns their size. Only a
+// regular file is read: a link can lead to a pipe or a device, whose read
+// never ends.
+func hashFile(h io.Writer, path string) (int64, error) {
+	if fi, err := os.Stat(path); err != nil {
+		return 0, err
+	} else if !fi.Mode().IsRegular() {
+		return 0, fmt.Errorf("%s is not a regular file", path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	return io.Copy(h, f)
+}
+
 // Fingerprint hashes every capability file in the project at dir: names
-// and contents. "" when the project ships none, which is also what makes
+// and contents, and for a symbolic link where it points and what is there,
+// inside the project or not. "" when the project ships none, which is also what makes
 // a level recorded for an empty project never match anything.
 func Fingerprint(dir string) string {
 	caps := Capabilities(dir)
@@ -177,19 +234,21 @@ func Fingerprint(dir string) string {
 	}
 	sort.Strings(files)
 	h := sha256.New()
-	read := 0
+	read := int64(0)
 	for _, f := range files {
 		rel, _ := filepath.Rel(dir, f)
 		fmt.Fprintf(h, "%s\x00", filepath.ToSlash(rel))
+		if to, err := os.Readlink(f); err == nil {
+			fmt.Fprintf(h, "link\x00%s\x00", to)
+		}
 		if read >= maxFingerprintBytes {
 			continue
 		}
-		data, err := os.ReadFile(f)
+		n, err := hashFile(h, f)
+		read += n
 		if err != nil {
 			continue
 		}
-		read += len(data)
-		h.Write(data)
 		h.Write([]byte{0})
 	}
 	return hex.EncodeToString(h.Sum(nil))
