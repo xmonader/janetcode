@@ -433,6 +433,10 @@ func (s *Session) Prompt(ctx context.Context, text string, images ...Image) (*Re
 func (s *Session) PromptWith(ctx context.Context, text string, onEvent func(Event), images ...Image) (*Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if ctx.Err() != nil {
+		// Over already, or over while an earlier prompt had the session.
+		return &Result{SessionID: s.ID, StopReason: "cancelled"}, nil
+	}
 	c := s.c
 	st := &turnState{tools: map[string]*ToolCall{}, onEvent: onEvent}
 	c.mu.Lock()
@@ -463,12 +467,24 @@ func (s *Session) PromptWith(ctx context.Context, text string, onEvent func(Even
 		} `json:"_meta"`
 	}
 	// The turn is cancelled over the protocol, not by abandoning the
-	// call: the agent then stops cleanly and answers "cancelled".
+	// call: the agent then stops cleanly and answers "cancelled". A cancel
+	// ends the prompts sent before it, so it is armed once this one has
+	// been: one that went out first cancelled nothing and the turn ran.
+	wait, err := c.start("session/prompt", map[string]any{"sessionId": s.ID, "prompt": blocks})
+	if err != nil {
+		return nil, err
+	}
+	cancelSent := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
+		defer close(cancelSent)
 		_ = c.notify("session/cancel", map[string]any{"sessionId": s.ID})
 	})
-	defer stop()
-	err := c.call(context.WithoutCancel(ctx), "session/prompt", map[string]any{"sessionId": s.ID, "prompt": blocks}, &res)
+	err = wait(context.WithoutCancel(ctx), &res)
+	if !stop() {
+		// It is on its way: let it out before the session is free, or it
+		// could land behind the next prompt and cancel that.
+		<-cancelSent
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -513,39 +529,51 @@ func (c *Client) send(m rpcMsg) error {
 }
 
 func (c *Client) call(ctx context.Context, method string, params, out any) error {
-	raw, err := json.Marshal(params)
+	wait, err := c.start(method, params)
 	if err != nil {
 		return err
+	}
+	return wait(ctx, out)
+}
+
+// start sends a request and returns the wait for its answer, for a caller
+// with something to do in between.
+func (c *Client) start(method string, params any) (wait func(ctx context.Context, out any) error, err error) {
+	raw, err := json.Marshal(params)
+	if err != nil {
+		return nil, err
 	}
 	id := c.nextID.Add(1)
 	ch := make(chan rpcMsg, 1)
 	c.mu.Lock()
 	if c.pending == nil {
 		c.mu.Unlock()
-		return c.exitErr()
+		return nil, c.exitErr()
 	}
 	c.pending[id] = ch
 	c.mu.Unlock()
 	if err := c.send(rpcMsg{ID: json.RawMessage(fmt.Sprint(id)), Method: method, Params: raw}); err != nil {
 		c.drop(id)
-		return fmt.Errorf("sdk: %s: %w", method, err)
+		return nil, fmt.Errorf("sdk: %s: %w", method, err)
 	}
-	select {
-	case m, ok := <-ch:
-		if !ok {
-			return c.exitErr()
+	return func(ctx context.Context, out any) error {
+		select {
+		case m, ok := <-ch:
+			if !ok {
+				return c.exitErr()
+			}
+			if m.Error != nil {
+				return m.Error
+			}
+			if out != nil && len(m.Result) > 0 {
+				return json.Unmarshal(m.Result, out)
+			}
+			return nil
+		case <-ctx.Done():
+			c.drop(id)
+			return ctx.Err()
 		}
-		if m.Error != nil {
-			return m.Error
-		}
-		if out != nil && len(m.Result) > 0 {
-			return json.Unmarshal(m.Result, out)
-		}
-		return nil
-	case <-ctx.Done():
-		c.drop(id)
-		return ctx.Err()
-	}
+	}, nil
 }
 
 func (c *Client) notify(method string, params any) error {
