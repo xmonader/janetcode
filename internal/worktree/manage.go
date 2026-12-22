@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/gitx"
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // Info is one managed worktree: a checkout janetcode made under the
@@ -19,6 +21,9 @@ type Info struct {
 	Dirty   bool
 	Commits int // commits on the branch that the repository's own HEAD lacks
 	Missing bool
+	// Head is the commit checked out. With no Branch (a detached HEAD, a
+	// rebase in progress) it may be all that holds the work.
+	Head string
 }
 
 // root is the directory managed worktrees live in.
@@ -58,6 +63,8 @@ func List(ctx context.Context, repo string) ([]Info, error) {
 			if strings.HasPrefix(resolve(p), base+string(filepath.Separator)) {
 				cur = &Info{Path: p}
 			}
+		case cur != nil && strings.HasPrefix(line, "HEAD "):
+			cur.Head = strings.TrimPrefix(line, "HEAD ")
 		case cur != nil && strings.HasPrefix(line, "branch "):
 			cur.Branch = strings.TrimPrefix(strings.TrimPrefix(line, "branch "), "refs/heads/")
 		case cur != nil && line == "prunable" || cur != nil && strings.HasPrefix(line, "prunable "):
@@ -85,9 +92,24 @@ func List(ctx context.Context, repo string) ([]Info, error) {
 	return infos, nil
 }
 
+// unbranched counts the commits of a detached worktree that no branch or
+// tag holds: removing it leaves nothing pointing at them. janetcode's own
+// snapshot refs do not count, since they are dropped with their turn.
+func unbranched(ctx context.Context, repo string, in Info) (int, error) {
+	if in.Branch != "" || in.Head == "" || strings.Trim(in.Head, "0") == "" {
+		return 0, nil
+	}
+	out, err := gitx.Run(ctx, repo, nil, "rev-list", "--count", in.Head, "--not", "--branches", "--tags", "--remotes")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(out))
+}
+
 // Remove deletes the managed worktree for name (a branch or its directory
-// name). A checkout with uncommitted changes is refused unless force is
-// set; the branch itself is always kept, so committed work is never lost.
+// name). A checkout with uncommitted changes, or with commits on no
+// branch, is refused unless force is set; the branch itself is always
+// kept, so committed work is not lost by accident.
 // keepPath, when set, is the session's own working directory, which is
 // never removed from under it.
 func Remove(ctx context.Context, repo, name, keepPath string, force bool) (Info, error) {
@@ -111,6 +133,15 @@ func Remove(ctx context.Context, repo, name, keepPath string, force bool) (Info,
 	}
 	if hit.Dirty && !force {
 		return *hit, fmt.Errorf("worktree: %s has uncommitted changes that removing would lose · rerun with --force to discard them", hit.Branch)
+	}
+	if !force {
+		n, err := unbranched(ctx, repo, *hit)
+		if err != nil {
+			return *hit, gitx.Wrapf(err, "worktree: cannot tell whether %s has commits that are on no branch", hit.Path)
+		}
+		if n > 0 {
+			return *hit, fmt.Errorf("worktree: %s has %s on no branch (HEAD is detached at %s) that removing would lose · keep them with git branch <name> %s, or rerun with --force to discard them", hit.Path, textfmt.Plural(n, "commit"), gitx.Short(hit.Head), gitx.Short(hit.Head))
+		}
 	}
 	args := []string{"worktree", "remove"}
 	if force || hit.Missing {
@@ -176,6 +207,9 @@ func Command(ctx context.Context, cwd, arg string) Result {
 		if err != nil {
 			return Result{Err: err}
 		}
+		if in.Branch == "" {
+			return Result{Text: "worktree: removed " + in.Path}
+		}
 		return Result{Text: fmt.Sprintf("worktree: removed %s · branch %s is kept (git branch -d %s when merged)", in.Path, in.Branch, in.Branch)}
 	}
 	return Result{Err: fmt.Errorf("usage: /worktree new <name> | list | remove <name> [--force]")}
@@ -205,7 +239,11 @@ func Format(infos []Info, cwd string) string {
 		if len(notes) == 0 {
 			notes = append(notes, "clean")
 		}
-		fmt.Fprintf(&sb, "%s %-24s %s · %s\n", mark, in.Branch, strings.Join(notes, ", "), in.Path)
+		name := in.Branch
+		if name == "" {
+			name = "(detached at " + gitx.Short(in.Head) + ")"
+		}
+		fmt.Fprintf(&sb, "%s %-24s %s · %s\n", mark, name, strings.Join(notes, ", "), in.Path)
 	}
 	return strings.TrimRight(sb.String(), "\n")
 }

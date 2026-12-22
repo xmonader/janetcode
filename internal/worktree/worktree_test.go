@@ -239,3 +239,50 @@ func TestManageListRemove(t *testing.T) {
 		t.Fatalf("clean remove: %+v", r)
 	}
 }
+
+// A commit made on a detached HEAD is on no branch, so the branch that is
+// kept does not hold it: removing the worktree orphaned it, unasked.
+func TestRemoveRefusesCommitsOnNoBranch(t *testing.T) {
+	for _, gone := range []bool{false, true} {
+		ctx := context.Background()
+		repo := initRepo(t)
+		wt, err := Open(ctx, repo, "feat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command("git", "-C", wt.Path, "checkout", "-q", "--detach").CombinedOutput(); err != nil {
+			t.Fatalf("detach: %v: %s", err, out)
+		}
+		if err := os.WriteFile(filepath.Join(wt.Path, "work.txt"), []byte("work\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		commit(t, wt.Path, "work")
+		if gone { // the directory deleted by hand: its registration still holds the commit
+			if err := os.RemoveAll(wt.Path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if r := Command(ctx, repo, "remove feat"); r.Err == nil || !strings.Contains(r.Err.Error(), "1 commit on no branch") {
+			t.Fatalf("gone=%v: remove = %+v, want a refusal naming the commit", gone, r)
+		}
+		if r := Command(ctx, repo, "list"); !strings.Contains(r.Text, "(detached at ") {
+			t.Fatalf("gone=%v: list = %q", gone, r.Text)
+		}
+		if r := Command(ctx, repo, "remove feat --force"); r.Err != nil || strings.Contains(r.Text, "is kept") {
+			t.Fatalf("gone=%v: force remove = %+v", gone, r)
+		}
+	}
+	// Detached at a commit a branch holds: nothing to lose.
+	ctx := context.Background()
+	repo := initRepo(t)
+	wt, err := Open(ctx, repo, "feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", wt.Path, "checkout", "-q", "--detach").CombinedOutput(); err != nil {
+		t.Fatalf("detach: %v: %s", err, out)
+	}
+	if r := Command(ctx, repo, "remove feat"); r.Err != nil {
+		t.Fatalf("remove = %+v", r)
+	}
+}
