@@ -43,3 +43,28 @@ func TestAWildcardDoesNotCoverAnUnreadableLine(t *testing.T) {
 		}
 	}
 }
+
+// A substitution bash reads and the rules did not was allowed with the
+// command around it.
+func TestRulesSeeEverySubstitution(t *testing.T) {
+	f := File{Allow: []string{"bash(go test *)", "bash(echo *)"}}
+	for _, cmd := range []string{
+		"go test ./... $((rm -rf src); ls)",
+		"echo `echo \\`rm -rf src\\``",
+		"go test $\\\n(rm -rf src)",
+		"echo hi; find . $(printf %s%s -del ete)",
+	} {
+		if v := decide(t, f, cmd); v != Ask {
+			t.Errorf("%q: verdict %v, want ask", cmd, v)
+		}
+	}
+	f.Deny = []string{"bash(rm *)"}
+	if v := decide(t, f, "go test ./... $((rm -rf src); ls)"); v != Denied {
+		t.Errorf("verdict %v, want denied", v)
+	}
+	for _, cmd := range []string{"go test -run X$((1+2)) ./...", "go test $(ls -d ./internal/*/)", "echo a 2>&1 | head"} {
+		if v := decide(t, f, cmd); v != Allowed {
+			t.Errorf("%q: verdict %v, want allowed", cmd, v)
+		}
+	}
+}

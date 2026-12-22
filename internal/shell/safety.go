@@ -574,6 +574,13 @@ func classifyPaths(toks []string, seg, root string, cwd string, cwdKnown bool, d
 			return r, why
 		}
 	}
+	if evaluatesWords(toks) {
+		for _, body := range substitutions(strings.Join(toks[1:], "\n")) {
+			if r, why := classifyAt(body, root, cwd, cwdKnown, depth+1); r != RiskOrdinary {
+				return r, why
+			}
+		}
+	}
 	if mutators[toks[0]] {
 		for _, tk := range mutatorTargets(toks) {
 			if root != "" && !cwdKnown && !isAbsoluteWord(tk) {
@@ -628,6 +635,18 @@ func classifyPaths(toks []string, seg, root string, cwd string, cwdKnown bool, d
 		}
 	}
 	return redirectRisk(seg, root, cwd, cwdKnown)
+}
+
+// evaluatesWords reports a builtin that evaluates the array subscripts in
+// its words, quoted or not, running any $(...) they hold.
+func evaluatesWords(toks []string) bool {
+	switch toks[0] {
+	case "let", "unset":
+		return true
+	case "printf", "test", "[", "[[":
+		return slices.ContainsFunc(toks[1:], func(w string) bool { return strings.HasPrefix(w, "-v") })
+	}
+	return false
 }
 
 // findCommand splits a find invocation into its starting points and the
@@ -1415,26 +1434,81 @@ func nullDevice(tk string) bool {
 func SafeRead(command string) bool { return safeRead(command, 0) }
 
 func safeRead(command string, depth int) bool {
-	if strings.TrimSpace(command) == "" || depth > MaxWrapperDepth || !Understood(command) {
+	if strings.TrimSpace(command) == "" || depth > MaxWrapperDepth {
 		return false
 	}
 	if risk, _ := classify(command, "", depth); risk != RiskOrdinary {
 		return false
 	}
-	for _, seg := range Segments(command) {
-		if !safeSegment(seg, depth) {
+	cmds, bodies, ok := lineCommands(command, depth)
+	if !ok {
+		return false
+	}
+	for _, c := range cmds {
+		if !c.SafeRead {
 			return false
 		}
 	}
 	// `echo $(rm -rf x)` is an echo whose argument is worked out by
 	// running rm: a line is a safe read only if everything it
 	// substitutes is one too.
-	for _, body := range substitutions(command) {
+	for _, body := range bodies {
 		if !safeRead(body, depth+1) {
 			return false
 		}
 	}
 	return true
+}
+
+// LineCommand is one command of a line, without the lines it substitutes.
+type LineCommand struct {
+	// Text is the command with each substitution standing as the word _.
+	Text string
+	// SafeRead is whether the command is a known-safe read whatever its
+	// substitutions print. What those run is judged on its own.
+	SafeRead bool
+}
+
+// LineCommands splits a line into its commands and the lines they
+// substitute. ok is false when the line was not understood (see
+// Understood), and then neither list can be relied on to be complete.
+func LineCommands(line string) (cmds []LineCommand, bodies []string, ok bool) {
+	return lineCommands(line, 0)
+}
+
+// What stands in for a substitution while a command is judged. A command
+// can print anything, and so also an option of the command it is part of:
+// `find . $(printf %s%s -del ete)` deletes.
+const (
+	anyWord   = "\x01" // a quoted substitution: one word, any text
+	anyWords  = "\x02" // an unquoted one: any number of words
+	plainWord = "\x03" // one that prints a number, a revision or a path
+)
+
+func lineCommands(line string, depth int) (cmds []LineCommand, bodies []string, ok bool) {
+	l := lexLine(line)
+	ok = l.ok && !strings.ContainsAny(line, anyWord+anyWords+plainWord)
+	var b strings.Builder
+	last := 0
+	for _, sp := range l.spans {
+		b.WriteString(line[last:sp.from])
+		switch {
+		case line[sp.from] == '<' || line[sp.from] == '>' || plainOutput.MatchString(sp.body):
+			b.WriteString(plainWord)
+		case l.kind[sp.from] == lexInner:
+			b.WriteString(anyWord)
+		default:
+			b.WriteString(anyWords)
+		}
+		last = sp.to
+		bodies = append(bodies, sp.body)
+	}
+	b.WriteString(line[last:])
+	name := strings.NewReplacer(anyWord, "_", anyWords, "_", plainWord, "_")
+	for _, seg := range Segments(b.String()) {
+		cmds = append(cmds, LineCommand{Text: name.Replace(seg), SafeRead: safeSegment(seg, depth)})
+	}
+	return cmds, bodies, ok
 }
 
 func safeSegment(seg string, depth int) bool {
@@ -1450,6 +1524,31 @@ func safeSegment(seg string, depth int) bool {
 	}
 	return safeWords(Words(seg), depth)
 }
+
+// openEnded reports a word that can turn out to be an option, or several
+// words, once the shell has expanded it: one that starts with a
+// substitution or with a ${...} that supplies text, or an option completed
+// by one.
+func openEnded(w string) bool {
+	if w == "" {
+		return false
+	}
+	if w[0] != '-' {
+		return strings.HasPrefix(w, anyWord) || strings.Contains(w, anyWords) ||
+			suppliesText.MatchString(w) && !plainDefault.MatchString(w)
+	}
+	if name, _, ok := strings.Cut(w, "="); ok && strings.HasPrefix(w, "--") && !strings.Contains(w, anyWords) {
+		w = name // --since="$(...)" stays the value of --since
+	}
+	return strings.ContainsAny(w, anyWord+anyWords) || strings.Contains(w, "${")
+}
+
+// suppliesText matches a leading ${x:-text} and its relatives, and
+// plainDefault the ones whose text is an ordinary path or name.
+var (
+	suppliesText = regexp.MustCompile(`^\$\{[^}]*[^\w}]`)
+	plainDefault = regexp.MustCompile(`^\$\{\w+:?-[\w./][\w./-]*\}`)
+)
 
 func writesRedirect(seg string) bool {
 	for _, raw := range redirectTargets(seg) {
@@ -1474,7 +1573,11 @@ func safeWords(toks []string, depth int) bool {
 		if toks[0] == "time" && slices.ContainsFunc(toks, func(t string) bool { return t == "-o" || strings.HasPrefix(t, "--output") }) {
 			return false // GNU time -o writes its report to a file
 		}
-		return safeWords(wrapped(toks), depth+1)
+		inner := wrapped(toks)
+		if slices.ContainsFunc(toks[:len(toks)-len(inner)], openEnded) {
+			return false // where the command starts is not known
+		}
+		return safeWords(inner, depth+1)
 	case "env":
 		// A variable changes what the command does — BASH_ENV runs a
 		// file before `bash -c`, GIT_EXTERNAL_DIFF runs a program from
@@ -1482,7 +1585,7 @@ func safeWords(toks []string, depth int) bool {
 		// command env changes the environment of is not a known read,
 		// whatever it is.
 		inner, chdir, changes := envWrapped(toks)
-		if changes || chdir != "" {
+		if changes || chdir != "" || slices.ContainsFunc(toks[:len(toks)-len(inner)], openEnded) {
 			return false
 		}
 		return safeWords(inner, depth+1)
@@ -1495,8 +1598,11 @@ func safeWords(toks []string, depth int) bool {
 		}
 		return false
 	case "git":
-		return safeGit(toks[1:])
+		return !slices.ContainsFunc(toks[1:], openEnded) && safeGit(toks[1:])
 	case "find":
+		if slices.ContainsFunc(toks[1:], openEnded) {
+			return false
+		}
 		for _, t := range toks[1:] {
 			switch t {
 			case "-delete", "-exec", "-execdir", "-ok", "-okdir",
@@ -1535,6 +1641,25 @@ func writesOrRuns(toks []string) bool {
 		return false
 	}
 	switch toks[0] {
+	case "printf":
+		// -v names a variable to set, and bash evaluates its subscript:
+		// `printf -v 'a[$(rm x)]' y` runs the rm.
+		return len(args) > 0 && (openEnded(args[0]) || strings.HasPrefix(args[0], "-") && args[0] != "--")
+	case "test", "[":
+		return testEvaluates(args)
+	case "sort", "uniq", "rg", "ag", "file", "hostname":
+		if slices.ContainsFunc(args, openEnded) {
+			return true
+		}
+	case "date":
+		for i, a := range args {
+			// The word after -d is a date, whatever it holds.
+			if openEnded(a) && !(i > 0 && args[i-1] == "-d" && !strings.Contains(a, anyWords)) {
+				return true
+			}
+		}
+	}
+	switch toks[0] {
 	case "sort":
 		return has("--output", 'o') || has("--compress-program", 0)
 	case "uniq":
@@ -1566,6 +1691,39 @@ func writesOrRuns(toks []string) bool {
 	case "hostname":
 		return slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") }) ||
 			has("--file", 'F') || has("--boot", 'b')
+	}
+	return false
+}
+
+// testOperators are the operators of test that have an operand after
+// them, and binary those that have one before them too.
+var testOperators = map[string]bool{
+	"=": true, "==": true, "!=": true, "<": true, ">": true, "-eq": true, "-ne": true, "-lt": true, "-le": true,
+	"-gt": true, "-ge": true, "-nt": true, "-ot": true, "-ef": true,
+	"-n": false, "-z": false, "-e": false, "-f": false, "-d": false, "-r": false, "-w": false, "-x": false, "-s": false, "-L": false, "-h": false,
+}
+
+// testEvaluates reports whether a test command can be asking about a
+// variable (-v), whose subscript bash evaluates. A substitution is only an
+// operand when an operator stands beside it.
+func testEvaluates(args []string) bool {
+	for i, a := range args {
+		if a == "-v" || strings.Contains(a, anyWords) {
+			return true
+		}
+		if !openEnded(a) {
+			continue
+		}
+		before, after := false, false
+		if i > 0 {
+			_, before = testOperators[args[i-1]]
+		}
+		if i+1 < len(args) {
+			after = testOperators[args[i+1]]
+		}
+		if !before && !after {
+			return true
+		}
 	}
 	return false
 }

@@ -300,17 +300,13 @@ var dupRedirect = regexp.MustCompile(`[0-9]*>&[0-9-]+`)
 // something no splitter saw: only a rule that spells it out, or one for
 // every command, allows it.
 func (rs Rules) allows(c Call) (Rule, bool) {
-	var segs []string
+	var cmds []shell.LineCommand
 	var bodies []string
 	understood := true
 	if c.Tool == "bash" {
-		line := shell.StripHeredocs(c.Subject)
-		understood = shell.Understood(line)
-		var outer string
-		outer, bodies = shell.SplitSubstitutions(line)
-		segs = shell.Segments(dupRedirect.ReplaceAllString(outer, " "))
+		cmds, bodies, understood = shell.LineCommands(shell.StripHeredocs(c.Subject))
 	}
-	if understood && len(segs) < 2 && len(bodies) == 0 {
+	if understood && len(cmds) < 2 && len(bodies) == 0 {
 		for _, r := range rs.Allow {
 			if r.matchesCall(c) {
 				return r, true
@@ -331,7 +327,7 @@ func (rs Rules) allows(c Call) (Rule, bool) {
 		}
 		return Rule{}, false
 	}
-	return rs.lineAllowed(c, segs, bodies, 0)
+	return rs.lineAllowed(c, cmds, bodies, 0)
 }
 
 // maxSubstDepth bounds how deeply nested substitutions are followed; a
@@ -339,17 +335,18 @@ func (rs Rules) allows(c Call) (Rule, bool) {
 const maxSubstDepth = 8
 
 // lineAllowed is allows for one command line already split into its
-// commands (segs) and the lines it substitutes (bodies): every command
+// commands (cmds) and the lines it substitutes (bodies): every command
 // must be allowed by a rule or be a safe read, every body must pass the
 // same test, and the first rule that matched anything is returned.
-func (rs Rules) lineAllowed(c Call, segs, bodies []string, depth int) (Rule, bool) {
+func (rs Rules) lineAllowed(c Call, cmds []shell.LineCommand, bodies []string, depth int) (Rule, bool) {
 	if depth > maxSubstDepth {
 		return Rule{}, false
 	}
 	var first Rule
 	matched := false
-	for _, s := range segs {
-		if s = strings.TrimSpace(s); s == "" {
+	for _, cmd := range cmds {
+		s := strings.TrimSpace(dupRedirect.ReplaceAllString(cmd.Text, " "))
+		if s == "" {
 			continue
 		}
 		sc := Call{Tool: c.Tool, Subject: s, Input: withCommand(c.Input, s), Root: c.Root}
@@ -363,13 +360,16 @@ func (rs Rules) lineAllowed(c Call, segs, bodies []string, depth int) (Rule, boo
 				break
 			}
 		}
-		if !found && !shell.SafeRead(s) {
+		if !found && !cmd.SafeRead {
 			return Rule{}, false
 		}
 	}
 	for _, b := range bodies {
-		outer, inner := shell.SplitSubstitutions(b)
-		r, ok := rs.lineAllowed(c, shell.Segments(dupRedirect.ReplaceAllString(outer, " ")), inner, depth+1)
+		inner, innerBodies, ok := shell.LineCommands(b)
+		if !ok {
+			return Rule{}, false
+		}
+		r, ok := rs.lineAllowed(c, inner, innerBodies, depth+1)
 		if !ok {
 			// Either something in it is not allowed, or nothing in it was
 			// matched by a rule — which is fine when all of it is a safe

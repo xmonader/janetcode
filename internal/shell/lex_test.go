@@ -1,11 +1,16 @@
 package shell
 
 import (
+	"context"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
 // writesPwned runs a line with bash in an empty directory and reports
@@ -43,7 +48,7 @@ func TestCommentsDoNotHideTheLinesAfterThem(t *testing.T) {
 		"echo \"$(case x in x) touch pwned;; esac)\"",
 	} {
 		if !writesPwned(t, cmd) {
-			t.Errorf("%q wrote nothing: the case tests nothing", cmd)
+			t.Logf("this bash does not run the command hidden in %q", cmd)
 		}
 		if SafeRead(cmd) {
 			t.Errorf("SafeRead(%q) = true, but it writes a file", cmd)
@@ -103,59 +108,122 @@ func TestUnreadableLinesAreNotSafeReads(t *testing.T) {
 	}
 }
 
+// Every spelling of a substitution runs what it holds, and so does an array
+// subscript that bash evaluates. These were read as arithmetic, as text, or
+// as nothing at all.
+func TestEverySubstitutionIsSeen(t *testing.T) {
+	posixOnly(t)
+	for _, cmd := range []string{
+		"echo $((touch pwned); ls)",
+		"echo `echo \\`touch pwned\\``",
+		"echo \"`echo \\\"\\`touch pwned\\`\\\"`\"",
+		"echo $\\\n(touch pwned)",
+		"echo ${x:-<(touch pwned)}",
+		"printf -v 'a[$(touch pwned)]' x",
+		"test -v 'a[$(touch pwned)]'",
+		"[ -v 'a[$(touch pwned)]' ]",
+		"test $(echo -v) 'a[$(touch pwned)]'",
+		"echo ${a['$(touch pwned)']}",
+		"echo ${x:=a[\\$(touch pwned)]} $((x))",
+		"echo $(( $(printf 'a[\\x24(touch pwned)]') ))",
+		"echo $[ $(printf 'a[\\x24(touch pwned)]') ]",
+		// What a command prints can be an option of the one it is part of.
+		"sort $(printf %s%s -o pwned) f",
+		"sort \"$(printf %s%s -o pwned)\" f",
+		"sort --key=$(printf '%s %s' 1 --output=pwned) f",
+		"sort ${x:--opwned} f",
+	} {
+		if !writesPwned(t, cmd) {
+			t.Logf("this bash does not run the command hidden in %q", cmd)
+		}
+		if SafeRead(cmd) {
+			t.Errorf("SafeRead(%q) = true, but it writes a file", cmd)
+		}
+	}
+	// Only bash 5.3 runs these, so they are not run here.
+	for _, cmd := range []string{`echo "${ touch pwned; }"`, `echo "${| touch pwned; }"`, "find . $(printf %s%s -del ete)", `find . "$(cat f)"`} {
+		if SafeRead(cmd) {
+			t.Errorf("SafeRead(%q) = true", cmd)
+		}
+	}
+	for _, cmd := range []string{
+		"echo $((rm -rf /); ls)",
+		"echo `echo \\`rm -rf /\\``",
+		"echo $\\\n(rm -rf /)",
+		"printf -v 'a[$(rm -rf /)]' x",
+		`echo "${ rm -rf /; }"`,
+	} {
+		if risk, why := Classify(cmd, "/work/repo"); risk != RiskCatastrophic {
+			t.Errorf("Classify(%q) = %v %q, want catastrophic", cmd, risk, why)
+		}
+	}
+}
+
 // Commands people run all day, with the classification they had before
 // the lexer was shared. safe is what AUTO mode runs without asking.
 func TestEverydayCommandsKeepTheirClassification(t *testing.T) {
 	posixOnly(t)
 	root := "/work/repo"
 	for cmd, safe := range map[string]bool{
-		"ls -la":                                               true,
-		"pwd && ls":                                            true,
-		"cat go.mod | head -5":                                 true,
-		"echo $((1+2))":                                        true,
-		"echo $(( (3 + 4) * 2 ))":                              true,
-		"echo \"$((10 / 2))%\"":                                true,
-		"grep -rn 'it''s' . 2>/dev/null":                       true,
-		"grep -rn \"don't\" src | wc -l":                       true,
-		"rg -n 'func (.*) Run' internal":                       true,
-		"cat a.txt 2>&1 | tail -20":                            true,
-		"ls missing >/dev/null 2>&1 || echo no":                true,
-		"echo \"branch: $(git branch --show-current)\"":        true,
-		"git status --short && git diff --stat":                true,
-		"git log --oneline -20 | cat":                          true,
-		"git show HEAD~1:go.mod":                               true,
-		"git branch -avv":                                      true,
-		"git diff $(git rev-parse HEAD~3)..HEAD":               true,
-		"diff <(sort a) <(sort b)":                             true,
-		"[ -f go.mod ] && echo yes":                            true,
-		"test -d .git || echo 'not a repo'":                    true,
-		"printf '%s\\n' a b":                                   true,
-		"find . -name '*.go' -not -path './vendor/*'":          true,
-		"sort -u names.txt | uniq -c":                          true,
-		"date +%Y-%m-%d":                                       true,
-		"echo ${HOME}/bin ${PATH%%:*}":                         true,
-		"sort -t: -k2,2n f":                                    true,
-		"cat <<'EOF'\nhello\nEOF":                              false,
-		"go build ./... && go vet ./...":                       false,
-		"go test ./... -run 'TestA|TestB' 2>&1 | tail -30":     false,
-		"go test ./... # don't cache":                          false,
-		"npm ci && npm run build":                              false,
-		"pytest -q tests/ -k 'not slow'":                       false,
-		"python -m pytest -x 2>&1 | tail -40":                  false,
-		"make build && make test":                              false,
-		"cargo test --workspace":                               false,
-		"git commit -m \"fix: don't panic\"":                   false,
-		"git commit -F - <<'EOF'\nfix: don't panic\n\nEOF":     false,
-		"git add a.go && git commit -m 'x (y)'":                false,
-		"cat > main.go <<'EOF'\npackage main // don't\nEOF":    false,
-		"for f in *.go; do gofmt -l \"$f\"; done":              false,
-		"if [ -f x ]; then echo y; fi":                         false,
-		"x=$(git rev-parse HEAD); echo \"$x\"":                 false,
-		"curl -s -o /dev/null -w '%{http_code}' localhost":     false,
-		"sed -n '1,20p' main.go":                               false,
-		"awk '{print $1}' f | sort -u":                         false,
-		"case $1 in a) go test ./...;; *) go vet ./...;; esac": false,
-		"docker ps --format '{{.Names}}'":                      false,
+		"ls -la":                                                    true,
+		"pwd && ls":                                                 true,
+		"cat go.mod | head -5":                                      true,
+		"echo $((1+2))":                                             true,
+		"echo $(( (3 + 4) * 2 ))":                                   true,
+		"echo \"$((10 / 2))%\"":                                     true,
+		"grep -rn 'it''s' . 2>/dev/null":                            true,
+		"grep -rn \"don't\" src | wc -l":                            true,
+		"rg -n 'func (.*) Run' internal":                            true,
+		"cat a.txt 2>&1 | tail -20":                                 true,
+		"ls missing >/dev/null 2>&1 || echo no":                     true,
+		"echo \"branch: $(git branch --show-current)\"":             true,
+		"git status --short && git diff --stat":                     true,
+		"git log --oneline -20 | cat":                               true,
+		"git show HEAD~1:go.mod":                                    true,
+		"git branch -avv":                                           true,
+		"git diff $(git rev-parse HEAD~3)..HEAD":                    true,
+		"git log $(git describe --tags --abbrev=0)..HEAD --oneline": true,
+		"git show $(git rev-list -n 1 v1.0)":                        true,
+		"git log --since=\"$(date -d yesterday +%F)\"":              true,
+		"find ${DIR:-.} -name x":                                    true,
+		"file $(which go)":                                          true,
+		"echo $(( $(date +%s) - 5 ))":                               true,
+		"echo $(( $(wc -l < f) + 1 ))":                              true,
+		"[ \"$(git rev-parse HEAD)\" = \"$(cat f)\" ] && ls":        true,
+		"[ $(ls | wc -l) -gt 3 ] && echo many":                      true,
+		"[ -z \"$(git status --porcelain)\" ] && echo clean":        true,
+		"date -d \"$(git log -1 --format=%cI)\" +%s":                true,
+		"find \"$(git rev-parse --show-toplevel)\" -name x":         true,
+		"diff <(sort a) <(sort b)":                                  true,
+		"[ -f go.mod ] && echo yes":                                 true,
+		"test -d .git || echo 'not a repo'":                         true,
+		"printf '%s\\n' a b":                                        true,
+		"find . -name '*.go' -not -path './vendor/*'":               true,
+		"sort -u names.txt | uniq -c":                               true,
+		"date +%Y-%m-%d":                                            true,
+		"echo ${HOME}/bin ${PATH%%:*}":                              true,
+		"sort -t: -k2,2n f":                                         true,
+		"cat <<'EOF'\nhello\nEOF":                                   false,
+		"go build ./... && go vet ./...":                            false,
+		"go test ./... -run 'TestA|TestB' 2>&1 | tail -30":          false,
+		"go test ./... # don't cache":                               false,
+		"npm ci && npm run build":                                   false,
+		"pytest -q tests/ -k 'not slow'":                            false,
+		"python -m pytest -x 2>&1 | tail -40":                       false,
+		"make build && make test":                                   false,
+		"cargo test --workspace":                                    false,
+		"git commit -m \"fix: don't panic\"":                        false,
+		"git commit -F - <<'EOF'\nfix: don't panic\n\nEOF":          false,
+		"git add a.go && git commit -m 'x (y)'":                     false,
+		"cat > main.go <<'EOF'\npackage main // don't\nEOF":         false,
+		"for f in *.go; do gofmt -l \"$f\"; done":                   false,
+		"if [ -f x ]; then echo y; fi":                              false,
+		"x=$(git rev-parse HEAD); echo \"$x\"":                      false,
+		"curl -s -o /dev/null -w '%{http_code}' localhost":          false,
+		"sed -n '1,20p' main.go":                                    false,
+		"awk '{print $1}' f | sort -u":                              false,
+		"case $1 in a) go test ./...;; *) go vet ./...;; esac":      false,
+		"docker ps --format '{{.Names}}'":                           false,
 	} {
 		if risk, why := Classify(cmd, root); risk != RiskOrdinary {
 			t.Errorf("Classify(%q) = %v %q, want ordinary", cmd, risk, why)
@@ -204,4 +272,65 @@ func FuzzLexers(f *testing.F) {
 			t.Fatalf("a safe read that was not understood: %q", s)
 		}
 	})
+}
+
+// saferTokens are what the generated lines below are made of: shell syntax
+// that quotes, nests and separates, commands that only print, and one that
+// creates a file. Nothing here can do worse than write into the empty
+// directory a line is run in.
+var saferTokens = []string{
+	" ", " ", " ", " ", "\n", "\n", ";", " | ", " && ", "'", "'", `"`, `"`, `\`, "\\\n", "`", "`", "\\`", "$(", "$(", ")", ")", "$((", "))",
+	"(", "{ ", "; }", "${", "${x:-", "${x#", "${a[", "]", "}", "$'", `\'`, " #", "# ", "<(", "$[",
+	"echo ", "echo ", "ls ", "cat ", "cat f", "printf ", "test ", "sort ", "-v ", "-o ", "x", "a[", "1", "+", "x=",
+	"case x in x) ", ";; esac", "if true; then ", "; fi",
+	"touch pwned", "touch pwned", "touch pwned", "\ntouch pwned\n",
+}
+
+// What SafeRead calls a read is run, by the shell it is judged for, and has
+// to leave the directory as it was. The lines come from a fixed seed.
+// JANETCODE_LEX_LINES raises their number for a longer search.
+func TestGeneratedSafeReadsWriteNothing(t *testing.T) {
+	posixOnly(t)
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not installed")
+	}
+	lines := 20000
+	if n, err := strconv.Atoi(os.Getenv("JANETCODE_LEX_LINES")); err == nil {
+		lines = n
+	}
+	rng := rand.New(rand.NewPCG(uint64(lines), 7))
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "f"), []byte("b\na\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ran := 0
+	for range lines {
+		line := []string{"echo ", "ls ", "cat f", "printf ", "test ", "sort f "}[rng.IntN(6)]
+		for range 3 + rng.IntN(10) {
+			line += saferTokens[rng.IntN(len(saferTokens))]
+		}
+		// Only a line that names the file can write it.
+		if !strings.Contains(line, "pwned") || !SafeRead(line) {
+			continue
+		}
+		ran++
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cmd := exec.CommandContext(ctx, bash, "-c", line)
+		cmd.Dir = dir
+		_ = cmd.Run() // most lines are syntax errors; the directory is the answer
+		cancel()
+		if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+			t.Errorf("SafeRead(%q) = true, but it wrote a file", line)
+			for _, e := range entries {
+				if e.Name() != "f" {
+					os.RemoveAll(filepath.Join(dir, e.Name()))
+				}
+			}
+		}
+	}
+	if ran == 0 {
+		t.Fatal("no generated line was a safe read: the test tests nothing")
+	}
+	t.Logf("ran %d of %d lines", ran, lines)
 }
