@@ -14,8 +14,8 @@ import "strings"
 // It is conservative: when anything on the line is outside what it reads
 // with certainty it returns s unchanged, and the line is judged line by
 // line as before. That is the case for arithmetic ((…)), whose << is a
-// shift; parameter expansions ${…} and backticks; a comment, whose << is
-// not an operator; parentheses or quotes that do not balance (a `case`
+// shift; parameter expansions ${…} and backticks; parentheses or quotes
+// that do not balance (a `case`
 // pattern's lone ")" among them); a delimiter that is empty or holds a
 // $; a body that never meets its terminator; and an unquoted delimiter
 // whose body holds $( or a backtick, which the shell would run.
@@ -91,7 +91,12 @@ func StripHeredocs(s string) string {
 			*q = c
 			b.WriteByte(c)
 		case c == '#' && start:
-			return s
+			// A comment: its << and its quotes are only text.
+			for ; i < len(s) && s[i] != '\n'; i++ {
+				b.WriteByte(s[i])
+			}
+			i--
+			wordStart = true
 		case c == '(':
 			quotes = append(quotes, 0)
 			b.WriteByte(c)

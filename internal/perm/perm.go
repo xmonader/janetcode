@@ -295,15 +295,22 @@ var dupRedirect = regexp.MustCompile(`[0-9]*>&[0-9-]+`)
 // the command's stdin, and split at its newlines it read as commands no
 // rule names, so bash(git commit *) stopped allowing a commit whose
 // message came from `<<'EOF'`.
+//
+// A line that cannot be read to its end (shell.Understood) may run
+// something no splitter saw: only a rule that spells it out, or one for
+// every command, allows it.
 func (rs Rules) allows(c Call) (Rule, bool) {
 	var segs []string
 	var bodies []string
+	understood := true
 	if c.Tool == "bash" {
+		line := shell.StripHeredocs(c.Subject)
+		understood = shell.Understood(line)
 		var outer string
-		outer, bodies = shell.SplitSubstitutions(shell.StripHeredocs(c.Subject))
+		outer, bodies = shell.SplitSubstitutions(line)
 		segs = shell.Segments(dupRedirect.ReplaceAllString(outer, " "))
 	}
-	if len(segs) < 2 && len(bodies) == 0 {
+	if understood && len(segs) < 2 && len(bodies) == 0 {
 		for _, r := range rs.Allow {
 			if r.matchesCall(c) {
 				return r, true
@@ -315,6 +322,14 @@ func (rs Rules) allows(c Call) (Rule, bool) {
 		if r.Pattern != "" && !strings.ContainsAny(r.Pattern, "*?") && !r.compile().paramRule && r.matchesCall(c) {
 			return r, true
 		}
+	}
+	if !understood {
+		for _, r := range rs.Allow {
+			if (r.Pattern == "" || r.Pattern == "*") && r.matchesCall(c) {
+				return r, true // every command, so also this one
+			}
+		}
+		return Rule{}, false
 	}
 	return rs.lineAllowed(c, segs, bodies, 0)
 }

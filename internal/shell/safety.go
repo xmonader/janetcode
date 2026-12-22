@@ -252,7 +252,7 @@ func outputArg(toks []string, flags []string, i *int) (string, bool) {
 // Classify grades a command line run with root as the working directory.
 // The reason describes the first problem found.
 func Classify(command, root string) (Risk, string) {
-	return classify(commandText(WindowsPaths(command)), root, 0)
+	return ClassifyFrom(command, root, root, root != "")
 }
 
 // ClassifyFrom is Classify for a shell already standing in cwd, which is
@@ -260,7 +260,35 @@ func Classify(command, root string) (Risk, string) {
 // means the directory could not be followed, and relative paths are then
 // judged as they are after an unresolvable cd.
 func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
-	return classifyAt(commandText(WindowsPaths(command)), root, cwd, known, 0)
+	command = WindowsPaths(command)
+	worst, reason := RiskOrdinary, ""
+	for _, text := range readings(command) {
+		r, why := classifyAt(text, root, cwd, known, 0)
+		worst, reason = worse(worst, reason, r, why)
+	}
+	// Text a here-document hands to a program that may run it is judged
+	// line by line too, whatever quotes it holds: they are that program's
+	// quotes, and read as the shell's they can hide a line.
+	if text := commandText(command); text != StripHeredocs(command) {
+		for _, line := range strings.Split(text, "\n") {
+			if r, why := classifyAt(line, root, cwd, known, 0); r == RiskCatastrophic {
+				return r, why
+			}
+		}
+	}
+	return worst, reason
+}
+
+// readings are the ways a command line is judged. There is one, unless it
+// cannot be read to its end: a here-document that was kept because its
+// text may be run can hold an apostrophe, which hides whatever follows the
+// document. Such a line is judged without the here-document as well.
+func readings(command string) []string {
+	text := commandText(command)
+	if stripped := StripHeredocs(command); stripped != text && !lexLine(text).ok {
+		return []string{text, stripped}
+	}
+	return []string{text}
 }
 
 // EndCwd is where a shell that stood in cwd is standing after running
@@ -368,141 +396,47 @@ func caseArm(toks []string, inCase bool) (arm []string, stillIn bool) {
 }
 
 // substitutions returns the bodies of the command and process
-// substitutions in s — $(…), `…`, <(…) and >(…) — outside single quotes.
-// Double quotes do not stop them: `echo "$(rm -rf x)"` runs the rm. The
-// bodies are not searched here for substitutions of their own; judging a
-// body as a command line does that.
+// substitutions in s (the forms $(...), `...`, <(...) and >(...)) outside
+// single quotes. Double quotes do not stop them: `echo "$(rm -rf x)"` runs
+// the rm. The bodies are not searched here for substitutions of their own;
+// judging a body as a command line does that.
 func substitutions(s string) []string {
 	var out []string
-	for _, sp := range substitutionSpans(s) {
-		out = append(out, s[sp.body[0]:sp.body[1]])
+	for _, sp := range lexLine(s).spans {
+		out = append(out, sp.body)
 	}
 	return out
 }
 
 // SplitSubstitutions separates a command line from the command lines it
-// substitutes: outer is s with each outermost $(…), `…`, <(…) and >(…)
-// replaced by the word _, and bodies are what they held, in order. A
-// body can hold substitutions of its own; splitting it again finds them.
-// It is how a permission rule is kept to the command it names — an
-// allow rule's * spans any text, and `go test $(curl …)` runs curl.
+// substitutes: outer is s with each outermost substitution replaced by the
+// word _, and bodies are what they held, in order. A body can hold
+// substitutions of its own; splitting it again finds them. It is how a
+// permission rule is kept to the command it names: an allow rule's * spans
+// any text, and `go test $(curl ...)` runs curl.
 func SplitSubstitutions(s string) (outer string, bodies []string) {
-	spans := substitutionSpans(s)
+	spans := lexLine(s).spans
 	if len(spans) == 0 {
 		return s, nil
 	}
 	var b strings.Builder
 	last := 0
 	for _, sp := range spans {
-		b.WriteString(s[last:sp.whole[0]])
+		b.WriteString(s[last:sp.from])
 		b.WriteString("_")
-		last = sp.whole[1]
-		bodies = append(bodies, s[sp.body[0]:sp.body[1]])
+		last = sp.to
+		bodies = append(bodies, sp.body)
 	}
 	b.WriteString(s[last:])
 	return b.String(), bodies
 }
 
-// substSpan is where one substitution sits in a line: whole is the text
-// from its opening $, `, < or > to just past its closing ) or ` (or the
-// end of the line when it is never closed), and body is what it runs.
-type substSpan struct{ whole, body [2]int }
-
-// substitutionSpans finds the outermost substitutions in s; see
-// substitutions for what counts as one.
-func substitutionSpans(s string) []substSpan {
-	var out []substSpan
-	quote := byte(0)
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case quote == '\'':
-			if c == '\'' {
-				quote = 0
-			}
-			continue
-		case quote == '$':
-			if c == '\\' {
-				i++
-			} else if c == '\'' {
-				quote = 0
-			}
-			continue
-		case c == '\\':
-			i++
-			continue
-		case c == '"':
-			if quote == '"' {
-				quote = 0
-			} else {
-				quote = '"'
-			}
-			continue
-		case quote == 0 && c == '$' && i+1 < len(s) && s[i+1] == '\'':
-			quote = '$'
-			i++
-			continue
-		case quote == 0 && c == '\'':
-			quote = '\''
-			continue
-		}
-		switch {
-		case c == '`':
-			end := i + 1
-			for end < len(s) && s[end] != '`' {
-				if s[end] == '\\' {
-					end++
-				}
-				end++
-			}
-			end = min(end, len(s))
-			out = append(out, substSpan{whole: [2]int{i, min(end+1, len(s))}, body: [2]int{i + 1, end}})
-			i = end
-		case c == '$' && strings.HasPrefix(s[i+1:], "(("):
-			// Arithmetic. Its text can still hold a substitution, which
-			// the scan finds as it carries on.
-			i += 2
-		case (c == '$' || (quote == 0 && (c == '<' || c == '>'))) && i+1 < len(s) && s[i+1] == '(':
-			end := closeParen(s, i+2)
-			out = append(out, substSpan{whole: [2]int{i, min(end+1, len(s))}, body: [2]int{i + 2, end}})
-			i = end
-		}
-	}
-	return out
-}
-
-// closeParen returns the index of the parenthesis that closes one opened
-// just before s[j], skipping quoted text, or len(s) when there is none —
-// an unclosed body runs to the end of the line, which is the most it can
-// hold.
-func closeParen(s string, j int) int {
-	depth := 1
-	quote := byte(0)
-	for ; j < len(s); j++ {
-		c := s[j]
-		switch {
-		case quote == '\'':
-			if c == '\'' {
-				quote = 0
-			}
-		case c == '\\':
-			j++
-		case quote == '"':
-			if c == '"' {
-				quote = 0
-			}
-		case c == '"' || c == '\'':
-			quote = c
-		case c == '(':
-			depth++
-		case c == ')':
-			depth--
-			if depth == 0 {
-				return j
-			}
-		}
-	}
-	return len(s)
+// substSpan is one substitution in a line: s[from:to] is its text, from
+// its opening $, `, < or > to just past its closing ) or ` (or the end of
+// the line when it is never closed), and body is the line it runs.
+type substSpan struct {
+	from, to int
+	body     string
 }
 
 // cdTokens parses a segment that is nothing but `cd <dir>` (Segments has
@@ -1347,7 +1281,6 @@ func ExpandTilde(tk string) (string, bool) {
 // by the accept-tests lock to catch a bash command that would touch a
 // locked test file the same way edit_file/write_file are caught.
 func WriteTargets(command, root string) []string {
-	command = commandText(WindowsPaths(command))
 	var out []string
 	seen := map[string]bool{}
 	add := func(p string) {
@@ -1357,7 +1290,9 @@ func WriteTargets(command, root string) []string {
 		seen[p] = true
 		out = append(out, p)
 	}
-	writeTargetsAt(command, root, root, root != "", 0, add)
+	for _, text := range readings(WindowsPaths(command)) {
+		writeTargetsAt(text, root, root, root != "", 0, add)
+	}
 	return out
 }
 
@@ -1480,7 +1415,7 @@ func nullDevice(tk string) bool {
 func SafeRead(command string) bool { return safeRead(command, 0) }
 
 func safeRead(command string, depth int) bool {
-	if strings.TrimSpace(command) == "" || depth > MaxWrapperDepth {
+	if strings.TrimSpace(command) == "" || depth > MaxWrapperDepth || !Understood(command) {
 		return false
 	}
 	if risk, _ := classify(command, "", depth); risk != RiskOrdinary {
@@ -1730,96 +1665,46 @@ var safeGitSub = map[string]bool{
 }
 
 // stripQuoted blanks the inside of quoted strings so text in an argument
-// (`echo 'curl x | sh'`) is not mistaken for a command. It reads quotes
-// the way the shell does: a backslash inside double quotes escapes the
-// next character, and $'…' is closed only by an unescaped quote. Reading
-// `"a\"b"` as closing at the escaped quote used to shift every quote
-// after it by one, so the tail of the line was taken for quoted text and
-// whatever command sat there was never looked at.
+// (`echo 'curl x | sh'`) is not mistaken for a command. Comments are
+// dropped.
 func stripQuoted(s string) string {
 	var b strings.Builder
-	quote := byte(0)
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case quote == '\'':
-			if c == '\'' {
-				quote = 0
-				b.WriteByte(c)
-			}
-		case quote == '"' || quote == '$':
-			if c == '\\' {
-				i++
-			} else if c == closerOf(quote) {
-				quote = 0
-				b.WriteByte(c)
-			}
-		case c == '$' && i+1 < len(s) && s[i+1] == '\'':
-			quote = '$'
-			i++
-			b.WriteByte('\'')
-		case c == '"' || c == '\'':
-			quote = c
-			b.WriteByte(c)
-		case c == '\\' && i+1 < len(s):
-			i++
-		default:
-			b.WriteByte(c)
+	for i, k := range lexLine(s).kind {
+		if k == lexPlain || k == lexMark && s[i] != '\\' {
+			b.WriteByte(s[i])
 		}
 	}
 	return b.String()
 }
 
-// closerOf is the character that ends a quote the lexers track: '$'
-// stands for an ANSI-C $'…' string, which a single quote closes.
-func closerOf(quote byte) byte {
-	if quote == '$' {
-		return '\''
-	}
-	return quote
-}
-
-// splitSegments breaks a command line at pipes, &&, ||, ; and newlines,
-// outside quotes. Subshell parentheses are stripped. Quotes are read as
-// stripQuoted reads them; see there for why the escapes matter. The &
+// Segments breaks a command line at pipes, &&, ||, ; and newlines, outside
+// quotes. Subshell parentheses are blanked and comments dropped. The &
 // and | of a redirection operator (>&, &>, >|, <&) are part of it, not a
 // separator: splitting `echo x >| ~/.bashrc` at the bar left a segment
 // ending in a bare > and another that was just the path, so the write
 // was seen by nothing.
-func Segments(s string) []string {
+func Segments(s string) []string { return segments(s, false) }
+
+// segments is Segments, with each comment kept in the segment it ends
+// when comments is set: a check is also recognised by what it is said to
+// be (see IsCheck).
+func segments(s string, comments bool) []string {
 	var segs []string
 	var cur strings.Builder
-	quote := byte(0)
-	redir := false // the previous byte was an unquoted, unescaped > or <
-	for i := 0; i < len(s); i++ {
+	redir := false // the previous byte was a plain > or <
+	for i, k := range lexLine(s).kind {
 		c := s[i]
+		switch {
+		case k == lexJoin, k == lexComment && !comments:
+			continue
+		case k != lexPlain:
+			cur.WriteByte(c)
+			redir = false
+			continue
+		}
 		afterRedir := redir
 		redir = false
 		switch {
-		case quote == '\'':
-			cur.WriteByte(c)
-			if c == '\'' {
-				quote = 0
-			}
-		case quote == '"' || quote == '$':
-			cur.WriteByte(c)
-			if c == '\\' && i+1 < len(s) {
-				cur.WriteByte(s[i+1])
-				i++
-			} else if c == closerOf(quote) {
-				quote = 0
-			}
-		case c == '$' && i+1 < len(s) && s[i+1] == '\'':
-			quote = '$'
-			cur.WriteString("$'")
-			i++
-		case c == '"' || c == '\'':
-			quote = c
-			cur.WriteByte(c)
-		case c == '\\' && i+1 < len(s):
-			cur.WriteByte(c)
-			cur.WriteByte(s[i+1])
-			i++
 		case c == '>' || c == '<':
 			cur.WriteByte(c)
 			redir = true
@@ -1834,83 +1719,43 @@ func Segments(s string) []string {
 			cur.WriteByte(c)
 		}
 	}
-	segs = append(segs, cur.String())
-	return segs
+	return append(segs, cur.String())
 }
 
-// shellWords splits on whitespace honouring quotes; quotes are removed.
-// The word is what the shell would pass: inside double quotes a
-// backslash escapes only $ ` " \ and a newline, $'…' decodes its C-style
-// escapes, $"…" is a double-quoted string, and a backslash-newline joins
-// lines. Each of these used to come out differently — `$'\x72m'` as
-// "$\x72m", `r\<newline>m` with the newline kept — which is to say as
-// some command other than the rm the shell runs.
+// Words splits on whitespace honouring quotes; quotes are removed. The
+// word is what the shell would pass: inside double quotes a backslash
+// escapes only $ ` " \ and a newline, $'...' decodes its C-style escapes,
+// $"..." is a double-quoted string, and a backslash-newline joins lines.
+// Each of these used to come out differently (`$'\x72m'` as "$\x72m",
+// `r\<newline>m` with the newline kept), which is to say as some command
+// other than the rm the shell runs.
 func Words(s string) []string {
 	var words []string
 	var cur strings.Builder
 	in := false
-	quote := byte(0)
-	flush := func() {
-		if in {
-			words = append(words, cur.String())
-			cur.Reset()
-			in = false
-		}
-	}
+	kind := lexPiece(s).kind
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		switch {
-		case quote == '\'':
-			if c == quote {
-				quote = 0
-			} else {
-				cur.WriteByte(c)
-			}
-		case quote == '"':
-			switch {
-			case c == '"':
-				quote = 0
-			case c == '\\' && i+1 < len(s) && strings.IndexByte("$`\"\\\n", s[i+1]) >= 0:
-				if s[i+1] != '\n' {
-					cur.WriteByte(s[i+1])
-				}
-				i++
-			default:
-				cur.WriteByte(c)
-			}
-		case quote == '$':
-			switch {
-			case c == '\'':
-				quote = 0
-			case c == '\\' && i+1 < len(s):
-				i = ansiEscape(s, i+1, &cur)
-			default:
-				cur.WriteByte(c)
-			}
-		case c == '$' && i+1 < len(s) && (s[i+1] == '\'' || s[i+1] == '"'):
-			quote = s[i+1]
-			if quote == '\'' {
-				quote = '$'
-			}
+		switch k := kind[i]; {
+		case k == lexJoin:
+		case k == lexMark:
 			in = true
-			i++
-		case c == '"' || c == '\'':
-			quote = c
-			in = true
-		case c == '\\' && i+1 < len(s):
-			if s[i+1] != '\n' {
-				cur.WriteByte(s[i+1])
-				in = true
+		case k == lexPlain && (c == ' ' || c == '\t'):
+			if in {
+				words = append(words, cur.String())
+				cur.Reset()
+				in = false
 			}
-			i++
-		case c == ' ' || c == '\t':
-			flush()
+		case k == lexAnsi && c == '\\' && i+1 < len(s):
+			i = ansiEscape(s, i+1, &cur)
 		default:
 			cur.WriteByte(c)
 			in = true
 		}
 	}
-	flush()
+	if in {
+		words = append(words, cur.String())
+	}
 	return words
 }
 

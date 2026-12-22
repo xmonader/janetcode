@@ -26,7 +26,7 @@ func IsCheck(cmd string) bool {
 	if cmd == "" {
 		return false
 	}
-	for _, seg := range Segments(cmd) {
+	for _, seg := range segments(cmd, true) {
 		if segmentChecks(seg) {
 			return true
 		}
