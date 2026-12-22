@@ -33,7 +33,9 @@ type Wire interface {
 	Send(ctx context.Context, req llm.Request, key string) (*http.Response, error)
 	// Read assembles the streamed body into a response, ticking wd for
 	// every frame. A body that ends before the protocol's terminal frame
-	// is an llm.Truncate error, so the call is retried whole.
+	// is an llm.Truncate error, so the call is retried whole. An error
+	// frame the server sent is an *APIError marked with llm.InStream, so
+	// one that may pass is retried too.
 	Read(body io.Reader, wd *llm.Watchdog, emit func(llm.Event)) (*llm.Response, error)
 	// Learn reads a refusal (a 400) for a parameter the server does not
 	// take and reports whether Send will now leave it out, so the request
@@ -188,9 +190,10 @@ func (c *Client) Stream(ctx context.Context, req llm.Request, emit func(llm.Even
 		if parent.Err() != nil || llm.LifetimeStalled(wd.Err()) {
 			return nil, wd.Wrap(err)
 		}
-		if llm.Truncated(err) || stalled {
-			// The stream never answered: its deltas are void, and the
-			// request is sent again whole over the intact history.
+		if llm.Truncated(err) || stalled || (llm.MidStream(err) && llm.Retryable(err)) {
+			// The stream never answered, or the server gave out while
+			// answering: its deltas are void, and the request is sent
+			// again whole over the intact history.
 			emit(llm.Event{Type: llm.EventStreamDiscard})
 			if werr := rt.Wait(parent, err); werr != nil {
 				return nil, wd.Wrap(werr)

@@ -207,9 +207,9 @@ func (s *stream) add(name string, data []byte) (bool, error) {
 		if ae == nil {
 			ae = &apiError{Message: "the response failed"}
 		}
-		return false, streamError(ae)
+		return false, llm.InStream(streamError(ae))
 	case "error":
-		return false, streamError(&apiError{Code: e.Code, Message: e.Message})
+		return false, llm.InStream(streamError(&apiError{Code: e.Code, Message: e.Message}))
 	}
 	return false, nil
 }

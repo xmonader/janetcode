@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/llm/httpstream"
 )
 
 type chunk struct {
@@ -72,7 +73,12 @@ func (s *stream) add(data []byte) error {
 		return llm.Truncate(fmt.Errorf("gemini: bad stream frame: %w", err))
 	}
 	if c.Error != nil {
-		return fmt.Errorf("gemini: %s (code %d)", llm.BoundErrorMessage(c.Error.Message), c.Error.Code)
+		// The code is the HTTP status the error would have had up front.
+		return llm.InStream(&httpstream.APIError{
+			Status:  c.Error.Code,
+			Message: "gemini: " + llm.BoundErrorMessage(c.Error.Message),
+			Detail:  llm.SafeErrorDetail(c.Error.Code, c.Error.Message),
+		})
 	}
 	s.frames++
 	if c.ModelVersion != "" {
