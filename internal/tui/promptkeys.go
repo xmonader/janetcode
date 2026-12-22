@@ -219,7 +219,7 @@ func (m *model) editorDone(msg editorDoneMsg) {
 	// saves CRLF would come back double-spaced: the textarea makes \r and
 	// \n each a line break.
 	text := strings.ReplaceAll(strings.TrimRight(string(data), "\r\n"), "\r\n", "\n")
-	m.setInput(text)
+	m.setMessage(text)
 	m.status = "edited in " + editorCommand(os.Getenv)[0] + " · enter sends it"
 	m.refresh(false)
 }

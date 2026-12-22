@@ -143,6 +143,50 @@ func (m *model) showPermission(msg permissionMsg) {
 	m.refresh(false)
 }
 
+// message is the text the user is writing to the model: what is in the
+// composer, or the draft set aside by whatever has taken the composer over.
+func (m *model) message() string {
+	switch {
+	case m.pending != nil:
+		return m.pending.draft
+	case m.secreting != nil:
+		return m.secreting.draft
+	case m.asking != nil:
+		return m.asking.draft
+	}
+	return m.input.Value()
+}
+
+// setMessage replaces that text where it is. Text put in the composer
+// under a prompt is hidden by it, and lost when the prompt clears the
+// composer for its own use.
+func (m *model) setMessage(text string) {
+	switch {
+	case m.pending != nil:
+		m.pending.draft = text
+	case m.secreting != nil:
+		m.secreting.draft = text
+	case m.asking != nil:
+		m.asking.draft = text
+	default:
+		m.setInput(text)
+		return
+	}
+	m.layout()
+}
+
+// returnDraft gives back what a question or a secret set aside when it
+// opened. One that opened over a half-written denial took the reason.
+func (m *model) returnDraft(draft string) {
+	m.setInput("")
+	switch {
+	case m.denying:
+		m.setInput(draft)
+	case draft != "":
+		m.setMessage(draft)
+	}
+}
+
 // typingPause is how long the keys must rest, after a prompt has come up
 // in the middle of a message, before they answer it.
 const typingPause = 700 * time.Millisecond
@@ -269,7 +313,7 @@ func (m *model) closePending() {
 	m.pendingClosedAt = time.Now()
 	switch {
 	case draft != "":
-		m.setInput(draft) // lays out too
+		m.setMessage(draft) // lays out too
 	case hadImpact || wasDenying:
 		m.layout() // give the impact row, and the reason's rows, back
 	}

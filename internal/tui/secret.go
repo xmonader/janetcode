@@ -81,7 +81,7 @@ func (m *model) finishSecret(value string, declined bool) {
 	}
 	s.field.SetValue("")
 	m.secreting = nil
-	m.setInput(s.draft)
+	m.returnDraft(s.draft)
 	m.input.Focus()
 	m.turn.setPhase("")
 	select {

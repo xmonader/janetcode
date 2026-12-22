@@ -24,9 +24,8 @@ func (m *model) handleGitflow(msg gitflowMsg) {
 		m.opts.Agent.AddContext(msg.Shared)
 	}
 	if msg.Compose != "" {
-		if strings.TrimSpace(m.input.Value()) == "" {
-			m.input.SetValue(msg.Compose)
-			m.input.CursorEnd()
+		if strings.TrimSpace(m.message()) == "" {
+			m.setMessage(msg.Compose)
 		} else {
 			m.transcript.info("draft (your input box was not empty, so it is here instead):\n" + msg.Compose)
 		}

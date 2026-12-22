@@ -68,11 +68,15 @@ func (m *model) finishVoice(msg voiceDoneMsg) {
 		m.note(i18n.T("nothing was heard"))
 		return
 	}
-	if cur := strings.TrimRight(m.input.Value(), " "); cur != "" {
+	// A denial's reason and a question's own answer are typed in the
+	// composer, and are what is being dictated while one is open.
+	read, write := m.message, m.setMessage
+	if m.denying || m.asking != nil {
+		read, write = m.input.Value, m.setInput
+	}
+	if cur := strings.TrimRight(read(), " "); cur != "" {
 		text = cur + " " + text
 	}
-	m.input.SetValue(text)
-	m.input.CursorEnd()
-	m.layout()
+	write(text)
 	m.note(i18n.T("transcript is in the input; enter sends it"))
 }

@@ -149,7 +149,7 @@ func (m *model) finishAsk() {
 	}
 	m.asking = nil
 	m.input.Reset()
-	m.setInput(s.draft)
+	m.returnDraft(s.draft)
 	m.input.Focus()
 	m.turn.setPhase("")
 	select {
