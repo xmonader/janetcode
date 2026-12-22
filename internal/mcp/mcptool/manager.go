@@ -41,7 +41,7 @@ type Manager struct {
 	mu       sync.Mutex
 	clients  map[string]*mcp.Client
 	errs     map[string]error
-	starting map[string]bool
+	starting map[string]context.CancelFunc // ends the start in flight
 	closed   bool
 
 	// Notify, when set, is told when a server that was up goes down and
@@ -124,6 +124,10 @@ func DefaultBackoff(attempt int) time.Duration {
 // gone, so the server it started has been stopped again.
 var ErrClosed = errors.New("mcp: the manager was closed while the server was starting")
 
+// ErrStopped is why a start reports no server when Stop, or a Reconnect,
+// came before it had finished.
+var ErrStopped = errors.New("mcp: the server was stopped while it was starting")
+
 // DefaultDeferAbove is the per-server tool count above which MCP tools are
 // deferred; a handful of tools are cheaper to list than to search for.
 const DefaultDeferAbove = 6
@@ -190,7 +194,7 @@ func (m *Manager) Client(name string) (*mcp.Client, bool) {
 func (m *Manager) Start(ctx context.Context, name string, cfg mcp.ServerConfig, onDone func(name string, c *mcp.Client, err error)) bool {
 	m.mu.Lock()
 	m.init()
-	if m.closed || m.starting[name] || m.clients[name] != nil {
+	if m.closed || m.starting[name] != nil || m.clients[name] != nil {
 		m.mu.Unlock()
 		return false
 	}
@@ -207,7 +211,7 @@ func (m *Manager) init() {
 		m.errs = map[string]error{}
 	}
 	if m.starting == nil {
-		m.starting = map[string]bool{}
+		m.starting = map[string]context.CancelFunc{}
 	}
 	if m.launch == nil {
 		m.launch = map[string]launchSpec{}
@@ -225,7 +229,7 @@ func (m *Manager) init() {
 func (m *Manager) begin(name string, gen int, onDone func(name string, c *mcp.Client, err error)) bool {
 	m.mu.Lock()
 	spec, ok := m.launch[name]
-	if m.closed || !ok || m.starting[name] || m.clients[name] != nil || (gen >= 0 && m.gen[name] != gen) {
+	if m.closed || !ok || m.starting[name] != nil || m.clients[name] != nil || (gen >= 0 && m.gen[name] != gen) {
 		m.mu.Unlock()
 		return false
 	}
@@ -249,28 +253,37 @@ func (m *Manager) begin(name string, gen int, onDone func(name string, c *mcp.Cl
 			return true
 		}
 	}
-	m.starting[name] = true
-	delete(m.errs, name)
-	gen = m.gen[name]
-	m.mu.Unlock()
-	opts := m.Options
-	opts.OnToolsChanged = m.toolsChanged
 	ctx := spec.ctx
 	if ctx == nil || ctx.Err() != nil {
 		// The context the server was first started under may have been a
 		// command's, long finished; the manager's own lifetime is Close.
 		ctx = context.Background()
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	m.starting[name] = cancel
+	delete(m.errs, name)
+	gen = m.gen[name]
+	m.mu.Unlock()
+	opts := m.Options
+	opts.OnToolsChanged = m.toolsChanged
 	go func() {
+		defer cancel()
 		c, err := mcp.Start(ctx, name, spec.cfg, opts)
 		m.mu.Lock()
+		if m.gen[name] != gen {
+			// Stopped while it was starting: nobody wants it any more, and
+			// what the maps hold by now belongs to a later start.
+			m.mu.Unlock()
+			if c != nil {
+				c.Close()
+			}
+			if onDone != nil {
+				onDone(name, nil, fmt.Errorf("%w: %s", ErrStopped, name))
+			}
+			return
+		}
 		delete(m.starting, name)
 		switch {
-		case err == nil && m.gen[name] != gen && !m.closed:
-			// Stopped while it was starting: nobody wants it any more.
-			m.mu.Unlock()
-			c.Close()
-			return
 		case err != nil:
 			m.errs[name] = err
 			if st := m.down[name]; st != nil {
@@ -460,6 +473,12 @@ func (m *Manager) Stop(name string) {
 	c := m.clients[name]
 	delete(m.clients, name)
 	delete(m.errs, name)
+	if cancel := m.starting[name]; cancel != nil {
+		// The start in flight cleans up after itself; it no longer stands
+		// in the way of the next one.
+		cancel()
+		delete(m.starting, name)
+	}
 	m.gen[name]++
 	var stale *mcp.Client
 	if st := m.down[name]; st != nil {
@@ -518,7 +537,7 @@ func (m *Manager) Status() []ServerStatus {
 			continue
 		}
 		seen[name] = true
-		row := ServerStatus{Name: name, Err: m.errs[name], Down: true, Attempts: st.attempts, GaveUp: st.gaveUp, Starting: m.starting[name]}
+		row := ServerStatus{Name: name, Err: m.errs[name], Down: true, Attempts: st.attempts, GaveUp: st.gaveUp, Starting: m.starting[name] != nil}
 		if !st.gaveUp {
 			row.NextRetry = st.next
 		}
