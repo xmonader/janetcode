@@ -24,6 +24,9 @@ const (
 	// codeSessionLeased: the session is run by another janetcode process
 	// (an implementation-defined server error, in -32000..-32099).
 	codeSessionLeased = -32010
+	// codeSessionBusy: session/load of a session this connection has a
+	// turn running or queued in.
+	codeSessionBusy = -32011
 )
 
 // message is one JSON-RPC frame in either direction. A request has Method

@@ -322,3 +322,61 @@ func (r *cancelAwareRunner) RunBlocks(ctx context.Context, _ []llm.Block, _ func
 }
 func (r *cancelAwareRunner) MessagesSnapshot() []llm.Message { return nil }
 func (r *cancelAwareRunner) SetApprover(a agent.Approver)    { r.approver = a }
+
+// Loading a session again while its turn ran replaced it with a second
+// one that had its own turn slot: the next prompt ran beside the first in
+// one session file, and session/cancel no longer reached the first.
+func TestLoadOfASessionWithATurnRunningIsRefused(t *testing.T) {
+	g := &gatedRunner{started: make(chan struct{}, 4), release: make(chan struct{})}
+	o := gatedOptions(t, g)
+	create := o.NewAgent
+	var sess *session.Session
+	o.NewAgent = func(cwd, resume string) (TurnRunner, *session.Session, error) {
+		if resume != "" {
+			return g, sess, nil
+		}
+		ag, s, err := create(cwd, resume)
+		sess = s
+		return ag, s, err
+	}
+	c, stop := newClient(t, o)
+	defer stop()
+	id := newSessionID(t, c)
+	started := func() {
+		t.Helper()
+		select {
+		case <-g.started:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the prompt never started")
+		}
+	}
+	prompt := promptParams{SessionID: id, Prompt: []contentBlock{{Type: "text", Text: "go"}}}
+	load := loadSessionParams{SessionID: id, Cwd: t.TempDir()}
+	c.call("session/prompt", prompt)
+	started()
+
+	c.call("session/load", load)
+	m, _ := c.readUntil(isResponse)
+	if m.Error == nil {
+		c.call("session/prompt", prompt)
+		started()
+		n := g.peak()
+		close(g.release)
+		t.Fatalf("the load was accepted, and %d turns ran at once in one session", n)
+	}
+	raw, _ := json.Marshal(m.Error.Data)
+	var data struct{ Code, Session string }
+	if err := json.Unmarshal(raw, &data); err != nil || m.Error.Code != codeSessionBusy || data.Code != "session_busy" || data.Session != id {
+		t.Fatalf("refusal = %+v %s", m.Error, raw)
+	}
+
+	// Once the turn has ended the same load goes through.
+	g.release <- struct{}{}
+	if m, _ := c.readUntil(isResponse); m.Error != nil {
+		t.Fatalf("prompt: %v", m.Error)
+	}
+	c.call("session/load", load)
+	if m, _ := c.readUntil(isResponse); m.Error != nil {
+		t.Fatalf("load after the turn: %v", m.Error)
+	}
+}

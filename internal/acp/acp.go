@@ -284,6 +284,16 @@ func (s *Server) open(cwd, resume string, servers map[string]mcp.ServerConfig) (
 	if s.opts.NewAgent == nil {
 		return nil, errors.New("no agent factory configured")
 	}
+	if resume != "" {
+		// Asked before building anything; register asks again, for a
+		// prompt that arrives while the agent is being built.
+		s.mu.Lock()
+		err := s.busyLocked(resume)
+		s.mu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+	}
 	s.openMu.Lock()
 	ag, sess, err := s.opts.NewAgent(cwd, resume)
 	if err == nil && s.opts.StartMCP != nil {
@@ -299,13 +309,49 @@ func (s *Server) open(cwd, resume string, servers map[string]mcp.ServerConfig) (
 	}
 	as := &acpSession{id: id, cwd: cwd, agent: ag, sess: sess, turn: make(chan struct{}, 1), cancelled: make(chan struct{})}
 	ag.SetApprover(&approver{s: s, as: as})
-	s.mu.Lock()
-	s.nextSeq++
-	as.seq = s.nextSeq
-	s.sessions[id] = as
-	s.mu.Unlock()
+	if err := s.register(as); err != nil {
+		if sess != nil {
+			sess.Release()
+		}
+		return nil, err
+	}
 	s.logf("session %s in %s", id, cwd)
 	return as, nil
+}
+
+// register makes as the session its id names, in place of an earlier one
+// with nothing left to run.
+func (s *Server) register(as *acpSession) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.busyLocked(as.id); err != nil {
+		return err
+	}
+	s.nextSeq++
+	as.seq = s.nextSeq
+	s.sessions[as.id] = as
+	return nil
+}
+
+// busyLocked refuses to replace session id while a prompt is running or
+// waiting in it. The replacement has an agent and a turn slot of its own,
+// so its prompts ran beside the old turn on one session file, and
+// session/cancel, which finds a session by its id, no longer reached the
+// old turn. Called with s.mu held.
+func (s *Server) busyLocked(id string) error {
+	as := s.sessions[id]
+	if as == nil {
+		return nil
+	}
+	as.mu.Lock()
+	defer as.mu.Unlock()
+	// A prompt takes the turn before it leaves the queue, so one of the
+	// two always shows it.
+	if len(as.queue) == 0 && len(as.turn) == 0 {
+		return nil
+	}
+	return &rpcError{Code: codeSessionBusy, Message: "session " + id + " has a turn running; cancel it or wait for it to end, then load it",
+		Data: map[string]any{"protocol": sessionproto.Version, "code": "session_busy", "session": id}}
 }
 
 // leaseConflict turns the refusal to open a session another janetcode
@@ -353,7 +399,11 @@ func (s *Server) reserve(m message) {
 	if json.Unmarshal(m.Params, &p) != nil {
 		return
 	}
-	if as, err := s.session(p.SessionID); err == nil {
+	// Under s.mu, so a load finds the prompt queued or the prompt finds
+	// the session the load registered (see busyLocked).
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if as := s.sessions[p.SessionID]; as != nil {
 		as.enqueue(m.seq)
 	}
 }

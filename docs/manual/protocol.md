@@ -224,7 +224,12 @@ controller. It adds:
 - `session/new` and `session/load` of a session another janetcode runs fail
   with JSON-RPC code `-32010` and
   `data: {"protocol":1,"code":"session_leased","session":"<id>","holder":{"pid":...,"host":"...","holder":"the terminal interface","since":"..."},"options":["fork","follow"]}`,
-  so an editor can offer a copy or `--follow` without parsing the message.
+  so an editor can offer a copy or `--follow` without parsing the message;
+- `session/load` of a session this connection has a turn running or queued
+  in fails with code `-32011` and
+  `data: {"protocol":1,"code":"session_busy","session":"<id>"}`: cancel the
+  turn or wait for its answer, then load. Loading an idle session again is
+  allowed.
 
 ## Following a session from another process: `--follow`
 
