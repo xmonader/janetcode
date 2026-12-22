@@ -219,7 +219,8 @@ The `message` and `control_request` shapes are Claude Code's, so a driver
 written for it works unchanged. An interrupt cancels the running turn —
 its result line has `is_error` true and exit code 130 — and the session
 carries on with the next message; it is answered by a `control_response`
-line carrying the `request_id`. Messages sent while a turn runs queue
+line carrying the `request_id`. One that arrives right behind a message,
+before its turn has started, cancels that turn. Messages sent while a turn runs queue
 behind it. A line that does not parse, or that carries a non-text block,
 is reported as an `input_error` line and skipped. The counters in each
 result (usage, cost, tool calls) are the session's so far, not the

@@ -144,10 +144,10 @@ func contentText(raw json.RawMessage) (string, error) {
 }
 
 // readInput turns stdin into messages until EOF or ctx ends. Prompts go
-// to prompts, in order; an interrupt calls interrupt at once, even while
-// a turn is running, which is the point of reading on a goroutine of its
-// own. A bad line is reported on the stream and skipped.
-func readInput(ctx context.Context, in io.Reader, rec *recorder, prompts chan<- inputMsg, interrupt func(inputMsg)) {
+// to prompts, in order, each after a call to queued; an interrupt calls
+// interrupt at once, even while a turn is running, which is the point of
+// reading on a goroutine of its own. A bad line is reported on the stream and skipped.
+func readInput(ctx context.Context, in io.Reader, rec *recorder, prompts chan<- inputMsg, queued func(), interrupt func(inputMsg)) {
 	defer close(prompts)
 	br := bufio.NewReaderSize(in, 64<<10)
 	for n := 1; ; n++ {
@@ -162,6 +162,7 @@ func readInput(ctx context.Context, in io.Reader, rec *recorder, prompts chan<- 
 			case ok && msg.interrupt:
 				interrupt(msg)
 			case ok:
+				queued()
 				select {
 				case prompts <- msg:
 				case <-ctx.Done():
@@ -220,26 +221,41 @@ func runStream(ctx context.Context, opts Options, rec *recorder) error {
 	var (
 		mu         sync.Mutex
 		cancelTurn context.CancelFunc
-		interrupts int // interrupts that landed on the running turn
+		interrupts int  // interrupts that landed on the running turn
+		waiting    int  // messages read whose turn has not started
+		inTurn     bool // from a turn's start until its result is written
+		cancelNext bool // an interrupt is owed to the next turn to start
 	)
-	interrupt := func(m inputMsg) {
+	if opts.Prompt != "" {
+		waiting = 1
+	}
+	queued := func() {
 		mu.Lock()
-		running := cancelTurn != nil
-		if running {
+		waiting++
+		mu.Unlock()
+	}
+	interrupt := func(m inputMsg) {
+		ack := "no turn was running"
+		mu.Lock()
+		switch {
+		case cancelTurn != nil:
 			interrupts++
 			cancelTurn()
+			ack = "interrupted the running turn"
+		case !inTurn && waiting > 0:
+			// The line before this one was a message whose turn is about
+			// to start on the other goroutine. Dropping the interrupt let
+			// that turn run to its end.
+			cancelNext = true
+			ack = "interrupted the turn about to start"
 		}
 		mu.Unlock()
-		ack := "no turn was running"
-		if running {
-			ack = "interrupted the running turn"
-		}
 		rec.emitLocked(streamEvent{Type: "control_response", ID: m.requestID, Text: ack})
 	}
 	prompts := make(chan inputMsg, 64)
 	readCtx, stopReading := context.WithCancel(ctx)
 	defer stopReading()
-	go readInput(readCtx, opts.Input, rec, prompts, interrupt)
+	go readInput(readCtx, opts.Input, rec, prompts, queued, interrupt)
 
 	first := opts.Prompt
 	var last error
@@ -267,7 +283,12 @@ func runStream(ctx context.Context, opts Options, rec *recorder) error {
 		handled = true
 		turnCtx, cancel := context.WithCancel(ctx)
 		mu.Lock()
-		cancelTurn, interrupts = cancel, 0
+		waiting--
+		cancelTurn, interrupts, inTurn = cancel, 0, true
+		if cancelNext {
+			cancelNext, interrupts = false, 1
+			cancel()
+		}
 		mu.Unlock()
 		rec.beginTurn()
 		err := turn(turnCtx, opts, rec, []llm.Block{{Type: llm.BlockText, Text: text}})
@@ -286,6 +307,9 @@ func runStream(ctx context.Context, opts Options, rec *recorder) error {
 		}
 		last = err
 		rec.writeResult(ag, err)
+		mu.Lock()
+		inTurn = false
+		mu.Unlock()
 		if errors.Is(err, ErrBudget) || errors.Is(err, ErrToolLimit) {
 			// Every later message would be refused on its first call.
 			rec.perTurn = true

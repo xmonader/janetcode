@@ -143,6 +143,90 @@ func TestStreamInputInterruptCancelsOnlyTheTurn(t *testing.T) {
 	}
 }
 
+// The reader handles an interrupt at once, while the message before it may
+// still be waiting for its turn to start. The interrupt found no turn, was
+// dropped, and the turn it was sent for ran to its end.
+func TestStreamInputInterruptRightBehindAMessageCancelsIt(t *testing.T) {
+	interrupt := `{"type":"control_request","request_id":"r1","request":{"subtype":"interrupt"}}`
+	for name, c := range map[string]struct {
+		prompt string
+		lines  []string
+	}{
+		"message": {"", []string{`{"type":"user","text":"slow"}`, interrupt, `{"type":"user","text":"next"}`}},
+		"-p":      {"slow", []string{interrupt, `{"type":"user","text":"next"}`}},
+	} {
+		// All lines are there from the start, so which goroutine is first
+		// varies: it is the race, and every order must end the same.
+		for range 20 {
+			p := &interruptible{}
+			ag := &agent.Agent{Provider: p, Tools: tool.NewRegistry(), Model: "m"}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			var out, errOut syncBuffer
+			err := Run(ctx, Options{Agent: ag, Prompt: c.prompt, Stdout: &out, Stderr: &errOut, Format: FormatStreamJSON, Input: strings.NewReader(strings.Join(c.lines, "\n"))})
+			timedOut := ctx.Err() != nil
+			cancel()
+			xs := streamLines(t, out.String())
+			if timedOut {
+				t.Fatalf("%s: the interrupted turn was still running after 5 s; ack %v", name, ofType(xs, "control_response"))
+			}
+			results := ofType(xs, "result")
+			if err != nil || len(results) != 2 {
+				t.Fatalf("%s: err %v, results %v", name, err, results)
+			}
+			if results[0]["exit_code"].(float64) != ExitCancelled || results[1]["result"] != "answer to next" {
+				t.Fatalf("%s: results = %v", name, results)
+			}
+		}
+	}
+}
+
+// interruptible never answers "slow", and answers anything else.
+type interruptible struct{}
+
+func (interruptible) Name() string { return "interruptible" }
+func (interruptible) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
+	last := req.Messages[len(req.Messages)-1]
+	text := last.Blocks[len(last.Blocks)-1].Text
+	if text == "slow" {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	emit(llm.Event{Type: llm.EventTextDelta, Text: "answer to next"})
+	return endTurn("answer to next"), nil
+}
+
+// Behind an answered message there is nothing to interrupt, and the
+// interrupt is not kept for a message that comes later.
+func TestStreamInputInterruptBetweenTurnsIsNotKept(t *testing.T) {
+	ag := &agent.Agent{Provider: &fake{responses: []*llm.Response{endTurn("one"), endTurn("two")}}, Tools: tool.NewRegistry(), Model: "m"}
+	pr, pw := io.Pipe()
+	var out, errOut syncBuffer
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(context.Background(), Options{Agent: ag, Stdout: &out, Stderr: &errOut, Format: FormatStreamJSON, Input: pr})
+	}()
+	wait := func(what string) {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); !strings.Contains(out.String(), what); time.Sleep(2 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("no %s in %s", what, out.String())
+			}
+		}
+	}
+	io.WriteString(pw, `{"type":"user","text":"a"}`+"\n")
+	wait(`"type":"result"`)
+	io.WriteString(pw, `{"type":"control","subtype":"interrupt"}`+"\n")
+	wait("no turn was running")
+	io.WriteString(pw, `{"type":"user","text":"b"}`+"\n")
+	pw.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if rs := ofType(streamLines(t, out.String()), "result"); len(rs) != 2 || rs[1]["result"] != "two" || rs[1]["is_error"] != false {
+		t.Fatalf("results = %v", rs)
+	}
+}
+
 func TestStreamInputEmptyStillEndsWithAResult(t *testing.T) {
 	ag := &agent.Agent{Provider: &fake{}, Tools: tool.NewRegistry(), Model: "m"}
 	var out, errOut bytes.Buffer
