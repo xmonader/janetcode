@@ -138,27 +138,36 @@ func (a *Agent) taintGate(t tool.Tool, u llm.Block) (why string, hosts []string)
 	root := a.displayRoot()
 	switch cmd, isShell := shellLine(u); {
 	case isShell:
-		if needles, ok := taint.EgressCommand(cmd); ok {
-			// The hosts the command spells out are remembered on approval
-			// (taintApprove) and not asked about again this session, so a
-			// tainted turn does not prompt once per curl to the same
-			// host. A command that names no host — gh api, an ssh alias —
-			// has nothing to cache and keeps asking each time.
-			var fresh []string
+		sensitive := ""
+		for _, target := range shell.WriteTargets(cmd, root) {
+			if what := a.sensitivePath(root, target); what != "" {
+				sensitive = "writes " + what + " (" + a.relPath(root, target) + ")"
+				break
+			}
+		}
+		// The hosts the command spells out are remembered on approval
+		// (taintApprove) and not asked about again this session, so a
+		// tainted turn does not prompt once per curl to the same host. A
+		// network command that names no host (git push, gh api, an ssh
+		// alias) has nothing to cache and asks each time, also when it
+		// stands beside one whose host is approved.
+		var fresh []string
+		needles, reaches := taint.EgressCommand(cmd)
+		if reaches {
 			for _, h := range shellEgressHosts(cmd) {
 				if !a.EgressPolicy.Listed(h) && !a.taintAllowed(h) {
 					fresh = append(fresh, h)
 				}
 			}
-			if len(fresh) == 0 {
-				return "", nil
-			}
-			return tr.Explain("a command that can reach the network", needles), fresh
+			reaches = len(fresh) > 0 || unnamedEgress(cmd)
 		}
-		for _, target := range shell.WriteTargets(cmd, root) {
-			if what := a.sensitivePath(root, target); what != "" {
-				return tr.Explain("a command that writes "+what+" ("+a.relPath(root, target)+")", taint.Needles(cmd)), nil
-			}
+		switch {
+		case reaches && sensitive != "":
+			return tr.Explain("a command that can reach the network and "+sensitive, needles), fresh
+		case reaches:
+			return tr.Explain("a command that can reach the network", needles), fresh
+		case sensitive != "":
+			return tr.Explain("a command that "+sensitive, taint.Needles(cmd)), nil
 		}
 	case editTool(u.Name):
 		var in struct {
@@ -212,6 +221,23 @@ func shellLine(u llm.Block) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// unnamedEgress reports whether a line runs a network command that does
+// not spell the host it reaches. Each command is judged alone: a host named
+// by one says nothing about where the next one goes.
+func unnamedEgress(cmd string) bool {
+	for _, argv := range shell.Argvs(cmd) {
+		words := make([]string, len(argv))
+		for i, w := range argv {
+			words[i] = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
+		}
+		one := strings.Join(words, " ")
+		if _, ok := taint.EgressCommand(one); ok && len(shellEgressHosts(strings.Join(argv, " "))) == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // shellEgressHosts are the non-loopback hosts a shell command line spells
