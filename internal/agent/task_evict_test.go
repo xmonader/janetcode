@@ -2,8 +2,14 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/xmonader/janetcode/internal/llm"
 )
 
 // task is not a mutating tool, so several calls run in parallel and a
@@ -58,5 +64,55 @@ func TestEvictionKeepsEveryoneWhenNobodyHasFinished(t *testing.T) {
 	}
 	if n := len(tk.ChildIDs()); n != maxChildren+2 {
 		t.Fatalf("kept %d children, want all %d: none of them has finished", n, maxChildren+2)
+	}
+}
+
+// An editing subagent is done before its changes have been read out of its
+// worktree. Evicted in between, while it waited for another merge, its
+// worktree was removed and the edit was neither merged nor returned.
+func TestEvictionWaitsForAFinishedEditToBeCollected(t *testing.T) {
+	prov := &occScript{step: func(n int, _ bool) *llm.Response {
+		if n == 0 {
+			return editCall("c1", "a.go", `return "a"`, `return "A"`)
+		}
+		return occSay("REPORT: A now says A")
+	}}
+	root, _, task := occSetup(t, map[string]string{"a.go": occGo}, prov)
+	task.mergeMu.Lock() // another subagent's merge is in progress
+	out := make(chan string, 1)
+	go func() {
+		report, err := task.Run(context.Background(), json.RawMessage(`{"description":"change A","prompt":"change A","edit":true}`))
+		out <- fmt.Sprint(report, err)
+	}()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		kids := task.Children()
+		if len(kids) == 1 && kids[0].Done {
+			break
+		}
+		if time.Now().After(deadline) {
+			task.mergeMu.Unlock()
+			t.Fatal("the subagent never finished")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	for i := 0; i < maxChildren; i++ {
+		task.remember(context.Background(), fmt.Sprintf("other-%d", i), &subagent{agent: &Agent{}})
+	}
+	again, err := task.Run(context.Background(), json.RawMessage(`{"prompt":"more","continue":"task-1"}`))
+	if err != nil || !strings.Contains(again, "still running") {
+		t.Errorf("continue while collecting = %q, %v; want it told to wait", again, err)
+	}
+	task.mergeMu.Unlock()
+	report := <-out
+	if got := readFile(t, filepath.Join(root, "a.go")); !strings.Contains(got, `return "A"`) {
+		t.Fatalf("the finished edit was lost:\n%s", report)
+	}
+	// Collected, it can be evicted like any other finished subagent.
+	task.remember(context.Background(), "one-more", &subagent{agent: &Agent{}})
+	for _, id := range task.ChildIDs() {
+		if id == "task-1" {
+			t.Fatalf("children = %v, want the collected task-1 evicted", task.ChildIDs())
+		}
 	}
 }

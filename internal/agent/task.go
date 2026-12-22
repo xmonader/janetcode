@@ -80,6 +80,10 @@ type subagent struct {
 	desc    string
 	started time.Time
 	done    bool
+	// collecting is set while the tool call that ran the child still reads
+	// its result: the report, the merge-back, the worktree's patch. The
+	// child is done by then, but it may not be evicted or run again yet.
+	collecting bool
 	// last is the most recent thing the child was seen doing, kept so a
 	// UI can answer "what is it up to" without waiting for the report.
 	last string
@@ -421,7 +425,7 @@ func (t *Task) remember(ctx context.Context, id string, c *subagent) {
 			kid := t.children[old]
 			// A finished fork whose report the parent has not collected
 			// yet is kept too: FinishedForks reads it from here.
-			if kid == nil || (kid.done && kid.report == "") {
+			if kid == nil || (kid.done && !kid.collecting && kid.report == "") {
 				t.order = append(t.order[:i:i], t.order[i+1:]...)
 				evicted = kid
 				delete(t.children, old)
@@ -540,7 +544,7 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	if in.Continue != "" {
 		t.mu.Lock()
 		kid = t.children[in.Continue]
-		running := kid != nil && !kid.done
+		running := kid != nil && (!kid.done || kid.collecting)
 		last := ""
 		if kid != nil {
 			last = kid.last
@@ -709,8 +713,13 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	err = child.Run(runCtx, in.Prompt, emit)
 	t.Parent.subagentStopHook(childID, kind, child)
 	t.mu.Lock()
-	kid.done = true
+	kid.done, kid.collecting = true, true
 	t.mu.Unlock()
+	defer func() {
+		t.mu.Lock()
+		kid.collecting = false
+		t.mu.Unlock()
+	}()
 	defer func() { t.Parent.Attempts.Finish(attemptID, attemptOutcome(err, ctx, runCtx), errText(err)) }()
 	if err != nil && ctx.Err() == nil && runCtx.Err() != nil {
 		t.mu.Lock()
