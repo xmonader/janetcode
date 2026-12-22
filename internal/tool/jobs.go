@@ -593,7 +593,13 @@ func (job Job) Summary() string {
 }
 
 // JobTool lets the model inspect, wait for and stop background jobs.
-type JobTool struct{ Jobs *Jobs }
+type JobTool struct {
+	Jobs *Jobs
+	// Root and WS are the session's directory: what is typed into a job
+	// is judged against it (see Guard).
+	Root string
+	WS   *Workspace
+}
 
 func (JobTool) Name() string { return "job" }
 func (JobTool) Description() string {
@@ -620,6 +626,41 @@ func (JobTool) MutatesCall(input json.RawMessage) bool {
 	}
 	return true
 }
+
+// stdinText is what a stdin call types, or "" for any other call.
+func (JobTool) stdinText(input json.RawMessage) string {
+	var in struct {
+		Action string `json:"action"`
+		Text   string `json:"text"`
+	}
+	if json.Unmarshal(input, &in) != nil || in.Action != "stdin" {
+		return ""
+	}
+	return in.Text
+}
+
+// Guard implements Guard with bash's rules for what is typed: a job is
+// often a shell, and a command that writes outside the workspace asks
+// under auto-approve whichever way it reaches one. Which directory the job
+// stands in is not followed, so a write to a relative path asks too. An
+// answer to an installer's question is no such command and passes.
+func (t JobTool) Guard(input json.RawMessage) (bool, string) {
+	text := t.stdinText(input)
+	if text == "" {
+		return false, ""
+	}
+	return Bash{Root: t.Root, WS: t.WS}.guardFrom(text, rootOf(t.Root, t.WS), "", false)
+}
+
+// Warn implements Warner with bash's warnings, for the same reason.
+func (t JobTool) Warn(input json.RawMessage) string {
+	text := t.stdinText(input)
+	if text == "" {
+		return ""
+	}
+	return Bash{Root: t.Root, WS: t.WS}.warnFrom(text, rootOf(t.Root, t.WS), "", false)
+}
+
 func (JobTool) Schema() json.RawMessage {
 	return json.RawMessage(`{"type":"object","properties":{
 "action":{"type":"string","enum":["list","output","wait","kill","stdin"]},
