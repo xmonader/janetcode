@@ -87,12 +87,19 @@ func isMostlyPrintable(b []byte) bool {
 	return ok*4 >= len(b)*3
 }
 
+// maxSlideXML is how much unpacked slide XML is read from one deck. The file
+// says nothing trustworthy about its unpacked size, and a few hundred
+// kilobytes can hold gigabytes.
+const maxSlideXML = 16 << 20
+
 func extractPPTX(data []byte) (string, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return "", err
 	}
 	var slides []string
+	left := int64(maxSlideXML)
+	cut := false
 	for _, f := range zr.File {
 		if !strings.HasPrefix(f.Name, "ppt/slides/slide") || !strings.HasSuffix(f.Name, ".xml") {
 			continue
@@ -101,14 +108,25 @@ func extractPPTX(data []byte) (string, error) {
 		if err != nil {
 			continue
 		}
-		body, _ := io.ReadAll(rc)
+		body, _ := io.ReadAll(io.LimitReader(rc, left+1))
 		rc.Close()
+		if cut = int64(len(body)) > left; cut {
+			body = body[:left]
+		}
+		left -= int64(len(body))
 		slides = append(slides, stripXMLText(body))
+		if cut {
+			break
+		}
 	}
 	if len(slides) == 0 {
 		return "", fmt.Errorf("no slides")
 	}
-	return textfmt.TruncateTo(strings.Join(slides, "\n\n"), 32_000), nil
+	text := textfmt.TruncateTo(strings.Join(slides, "\n\n"), 32_000)
+	if cut {
+		text += fmt.Sprintf("\n[the slides unpack to more than %d MiB; the rest was not read]", maxSlideXML>>20)
+	}
+	return text, nil
 }
 
 func stripXMLText(raw []byte) string {
