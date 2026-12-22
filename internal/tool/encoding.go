@@ -1,6 +1,8 @@
 package tool
 
 import (
+	"bytes"
+	"fmt"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -77,11 +79,25 @@ func decodeText(data []byte) (string, form) {
 	// too — the whole file rewritten by a one-line edit. A file with mixed
 	// endings is left as it is: its \r stays in the text, where it
 	// round-trips byte for byte, and whole-line matching already ignores it.
-	if n := strings.Count(s, "\r\n"); n > 0 && n == strings.Count(s, "\n") {
+	// So is one with \r\r\n in it, which would come back a \r short.
+	if n := strings.Count(s, "\r\n"); n > 0 && n == strings.Count(s, "\n") && !strings.Contains(s, "\r\r\n") {
 		f.CRLF = true
 		s = strings.ReplaceAll(s, "\r\n", "\n")
 	}
 	return s, f
+}
+
+// decodeForEdit is decodeText for a tool that changes part of the file and
+// writes the rest back. A file that does not survive the round trip is
+// refused: UTF-16 with half a surrogate pair, or an odd byte at its end,
+// has no spelling as text, and an edit anywhere in it would destroy those
+// bytes.
+func decodeForEdit(data []byte, display string) (string, form, error) {
+	s, f := decodeText(data)
+	if !bytes.Equal(encodeText(s, f), data) {
+		return "", f, fmt.Errorf("%s is malformed %s: it holds bytes that are not text, and an edit would lose them. Nothing was changed; edit it with a bash command that works on bytes", display, f.Charset)
+	}
+	return s, f, nil
 }
 
 // encodeText is decodeText's inverse: the model's UTF-8 LF text written

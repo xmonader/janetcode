@@ -396,7 +396,10 @@ func (t EditFile) plan(ctx context.Context, input json.RawMessage) (*editPlan, e
 	if isBinary(data) {
 		return nil, &ErrPriorRead{Path: displayPath(rootOf(t.Root, t.WS), in.Path), Verb: "edit", Cause: CauseBinary}
 	}
-	before, shape := decodeText(data)
+	before, shape, err := decodeForEdit(data, displayPath(rootOf(t.Root, t.WS), in.Path))
+	if err != nil {
+		return nil, err
+	}
 	edits = settleLocators(before, edits, t.NoLines)
 	lines := 0
 	for _, e := range edits {
@@ -814,7 +817,10 @@ func (t EditFile) planWhole(ctx context.Context, input json.RawMessage) (*editPl
 	if isBinary(data) {
 		return nil, &ErrPriorRead{Path: display, Verb: "edit", Cause: CauseBinary}
 	}
-	before, shape := decodeText(data)
+	before, shape, err := decodeForEdit(data, display)
+	if err != nil {
+		return nil, err
+	}
 	if err := checkContentHash(in.Sum, before, display); err != nil {
 		return nil, err
 	}

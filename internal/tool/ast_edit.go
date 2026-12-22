@@ -213,7 +213,10 @@ func (t AstEdit) plan(ctx context.Context, input json.RawMessage) (*editPlan, er
 	if isBinary(data) {
 		return nil, &ErrPriorRead{Path: display, Verb: "edit", Cause: CauseBinary}
 	}
-	before, shape := decodeText(data)
+	before, shape, err := decodeForEdit(data, display)
+	if err != nil {
+		return nil, err
+	}
 	errsBefore, ok := astErrors(p, []byte(before))
 	if !ok {
 		return nil, fmt.Errorf("ast_edit cannot parse %s (too large or no grammar); use edit_file", display)

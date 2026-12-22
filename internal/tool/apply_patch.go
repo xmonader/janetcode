@@ -377,6 +377,11 @@ func (t ApplyPatch) plan(ctx context.Context, input json.RawMessage) (*patchPlan
 			if f.existed {
 				pl.seen = append(pl.seen, f.path)
 			}
+			if f.existed && !created[f] {
+				if _, _, err := decodeForEdit(f.origData, f.display); err != nil {
+					return nil, err
+				}
+			}
 			after, notes, err := applyHunks(f.after, op.hunks, f.display, t.NoReindent)
 			if err != nil {
 				return nil, err

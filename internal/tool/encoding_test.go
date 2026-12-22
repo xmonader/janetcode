@@ -202,3 +202,62 @@ func TestEditKeepsMixedLineEndings(t *testing.T) {
 func asPriorRead(err error, out **ErrPriorRead) bool {
 	return errors.As(err, out)
 }
+
+// Half a surrogate pair became U+FFFD and an odd last byte vanished, on
+// lines the edit never touched. No tool that rewrites part of a file may
+// take one it cannot write back.
+func TestEditRefusesMalformedUTF16(t *testing.T) {
+	for name, orig := range map[string]string{
+		"lone surrogate":     "\xff\xfea\x00\n\x00\x00\xd8b\x00\n\x00",
+		"odd last byte":      "\xff\xfea\x00\n\x00Z",
+		"lone surrogate, be": "\xfe\xff\x00a\x00\n\xdc\x00",
+	} {
+		root := t.TempDir()
+		for _, n := range []string{"a.txt", "a.go"} {
+			if err := os.WriteFile(filepath.Join(root, n), []byte(orig), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ctx := context.Background()
+		text, _ := decodeText([]byte(orig))
+		whole, _ := json.Marshal(map[string]string{"path": "a.txt", "content": "c\n", ExpectedSHA256Key: ContentHash(text)})
+		for tool, run := range map[string]func() (string, error){
+			"edit_file": func() (string, error) { return EditFile{Root: root}.Run(ctx, editIn("a.txt", "a", "c")) },
+			"edit_file by line": func() (string, error) {
+				return EditFile{Root: root}.Run(ctx, raw(`{"path":"a.txt","from_line":1,"to_line":1,"new_string":"c"}`))
+			},
+			"edit_file, reviewed": func() (string, error) { return EditFile{Root: root}.Run(ctx, whole) },
+			"apply_patch": func() (string, error) {
+				return runPatch(t, root, "*** Begin Patch\n*** Update File: a.txt\n@@\n-a\n+c\n*** End Patch")
+			},
+			"ast_edit": func() (string, error) {
+				return AstEdit{Root: root}.Run(ctx, raw(`{"path":"a.go","symbol":"a","new_source":"c"}`))
+			},
+		} {
+			if _, err := run(); err == nil || !strings.Contains(err.Error(), "malformed utf-16") {
+				t.Errorf("%s, %s: err = %v, want a refusal", name, tool, err)
+			}
+		}
+		for _, n := range []string{"a.txt", "a.go"} {
+			if got := read(t, root, n); got != orig {
+				t.Fatalf("%s: %s = %q, want it untouched", name, n, got)
+			}
+		}
+		// Replacing or deleting the file whole loses nothing by surprise.
+		if _, err := runPatch(t, root, "*** Begin Patch\n*** Delete File: a.txt\n*** End Patch"); err != nil {
+			t.Errorf("%s: delete: %v", name, err)
+		}
+	}
+}
+
+// A stray \r before a CRLF is kept, not folded into the line ending.
+func TestEditKeepsADoubledCarriageReturn(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a.txt", "one\r\r\ntwo\r\n")
+	if _, err := (EditFile{Root: root}).Run(context.Background(), editIn("a.txt", "two", "2")); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, root, "a.txt"); got != "one\r\r\n2\r\n" {
+		t.Fatalf("file = %q", got)
+	}
+}
