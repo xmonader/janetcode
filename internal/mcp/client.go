@@ -714,20 +714,32 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	}
 	select {
 	case r := <-ch:
-		switch {
-		case r.err != nil:
-			return nil, r.err
-		case r.msg.Error != nil:
-			return nil, r.msg.Error
-		}
-		return r.msg.Result, nil
+		return r.result()
 	case <-ctx.Done():
 		c.dropPending(id)
 		return nil, ctx.Err()
 	case <-c.done:
 		c.dropPending(id)
+		select {
+		case r := <-ch:
+			// The reply came before the connection ended, and select
+			// picks among ready cases at random.
+			return r.result()
+		default:
+		}
 		return nil, c.exitError()
 	}
+}
+
+// result is what a waiting call returns for r.
+func (r rpcReply) result() (json.RawMessage, error) {
+	switch {
+	case r.err != nil:
+		return nil, r.err
+	case r.msg.Error != nil:
+		return nil, r.msg.Error
+	}
+	return r.msg.Result, nil
 }
 
 func (c *Client) notify(ctx context.Context, method string, params any) error {

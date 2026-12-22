@@ -36,6 +36,10 @@ func TestMain(m *testing.M) {
 		mcptest.EnvServer()
 		os.Exit(0)
 	}
+	if os.Getenv("MCP_FAKE_SERVER") == "lastword" {
+		mcptest.LastWordServer()
+		os.Exit(0)
+	}
 	if os.Getenv("MCP_FAKE_SERVER") == "sticky" {
 		mcptest.StickyServer()
 		os.Exit(0)

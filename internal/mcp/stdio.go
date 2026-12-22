@@ -47,10 +47,11 @@ func newStdioTransport(c *Client, cfg ServerConfig, root string) (*stdioTranspor
 	if err != nil {
 		return nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
+	// Not StdoutPipe: Wait closes that one the moment the process exits,
+	// with the server's last reply still unread in it. Given a writer,
+	// Wait first copies out what the process left behind.
+	stdout, stdoutW := io.Pipe()
+	cmd.Stdout = stdoutW
 	t := &stdioTransport{c: c, cmd: cmd, stdin: stdin, stderr: &ringBuffer{max: 4096}, done: make(chan struct{})}
 	cmd.Stderr = t.stderr
 	// Servers are usually launched through a wrapper (npx, uvx, a shell
@@ -67,10 +68,17 @@ func newStdioTransport(c *Client, cfg ServerConfig, root string) (*stdioTranspor
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %q: %w", cfg.Command, err)
 	}
-	go t.readLoop(stdout)
+	read := make(chan struct{})
+	go func() {
+		defer close(read)
+		t.readLoop(stdout)
+		stdout.Close() // a loop that gave up must not leave Wait copying
+	}()
 	go func() {
 		err := cmd.Wait()
 		close(t.done)
+		stdoutW.Close()
+		<-read // every reply is with its caller before the calls are failed
 		c.exited(err)
 	}()
 	return t, nil
