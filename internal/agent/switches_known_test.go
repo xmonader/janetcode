@@ -16,6 +16,11 @@ func TestEverySwitchReadIsKnown(t *testing.T) {
 	re := regexp.MustCompile(`\b[Oo]ff\["([a-z0-9]+)"\]`)
 	root := filepath.Join("..", "..")
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		// Other checkouts of this repository live there and come and go
+		// while the tests run; they are not this tree's code.
+		if err == nil && d.IsDir() && d.Name() == ".claude" {
+			return filepath.SkipDir
+		}
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
 		}
