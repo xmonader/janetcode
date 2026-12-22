@@ -65,3 +65,42 @@ func waitForChildPid(t *testing.T, pidfile string) int {
 func processAlive(pid int) bool {
 	return syscall.Kill(pid, 0) == nil
 }
+
+// A server that writes something other than LSP to stdout breaks its stream
+// and runs on. Replaced by the next query, it was dropped without being
+// stopped, and nothing remembered it any more.
+func TestAServerDroppedForABrokenStreamIsStopped(t *testing.T) {
+	root := t.TempDir()
+	m := New(root, fakeConfig(t, "--garbage-after-open"))
+	m.RestartBackoff = time.Hour // no replacement: only the first server matters
+	defer m.Close()
+	if err := os.WriteFile(filepath.Join(root, "a.foo"), []byte("fine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := m.clientFor(context.Background(), "a.foo")
+	if err != nil || c == nil {
+		t.Fatalf("client = %v, err = %v", c, err)
+	}
+	pid := c.cmd.Process.Pid
+	defer func() {
+		if processAlive(pid) {
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+		}
+	}()
+	_, _ = m.Hover(context.Background(), "a.foo", Point{Line: 1}) // opens the file, which breaks the stream
+	select {
+	case <-c.done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the stream never broke")
+	}
+	if !processAlive(pid) {
+		t.Fatal("the server exited by itself; the test needs one that runs on")
+	}
+	if again, err := m.clientFor(context.Background(), "a.foo"); again != nil || err != nil {
+		t.Fatalf("the dead client was handed out again: %v, %v", again, err)
+	}
+	m.Close()
+	if processAlive(pid) {
+		t.Fatalf("the dropped server (pid %d) outlived Close", pid)
+	}
+}

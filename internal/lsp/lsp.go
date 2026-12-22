@@ -99,6 +99,9 @@ type Manager struct {
 	life   context.Context
 	stop   context.CancelFunc
 	closed bool
+	// closing counts the dropped servers still being stopped, so that
+	// Close does not return, and the process exit, before they are.
+	closing sync.WaitGroup
 }
 
 // pending is one handshake in flight. ready is closed once c and err are
@@ -248,6 +251,7 @@ func (m *Manager) Close() {
 	for _, c := range clients {
 		c.close()
 	}
+	m.closing.Wait()
 }
 
 func (m *Manager) abs(path string) string {
@@ -356,8 +360,14 @@ func (m *Manager) clientFor(ctx context.Context, path string) (*client, error) {
 		why := "exited"
 		if c.alive() {
 			why = "stopped answering"
-			go c.close()
 		}
+		// Closed either way: a client is also dead when its stream broke,
+		// and that server's process may well be running.
+		m.closing.Add(1)
+		go func() {
+			defer m.closing.Done()
+			c.close()
+		}()
 		delete(m.clients, name)
 		m.replay[name] = c.openFiles()
 		m.restarts[name]++
