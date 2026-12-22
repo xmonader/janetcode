@@ -88,7 +88,8 @@ func TestRetryAfterFromOnlyWhereItMeansComeBack(t *testing.T) {
 func TestRetrierSpendsItsBudgetAndReportsIt(t *testing.T) {
 	emit, got := eventsOf(t)
 	rt := NewRetrier(2, emit, nil)
-	err := status(429, "slow down")
+	fakeClock(rt)
+	err := status(408, "slow down")
 	for i := 0; i < 2; i++ {
 		if werr := rt.Wait(context.Background(), err); werr != nil {
 			t.Fatalf("attempt %d: %v", i, werr)
@@ -105,7 +106,7 @@ func TestRetrierSpendsItsBudgetAndReportsIt(t *testing.T) {
 			statuses++
 		case EventRetried:
 			retried++
-			if e.Retry == nil || e.Retry.Attempts != 2 || e.Retry.Reason != "rate limited" || e.Retry.Wait <= 0 {
+			if e.Retry == nil || e.Retry.Attempts != 2 || e.Retry.Reason != "http 408" || e.Retry.Wait <= 0 {
 				t.Errorf("retried event = %+v", e.Retry)
 			}
 		}
@@ -243,12 +244,12 @@ func TestRetrierCountsOtherFailuresByMax(t *testing.T) {
 	rt := NewRetrier(2, nil, nil)
 	fakeClock(rt)
 	for i := 0; i < 2; i++ {
-		if err := rt.Wait(context.Background(), status(429, "slow")); err != nil {
+		if err := rt.Wait(context.Background(), status(408, "slow")); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := rt.Wait(context.Background(), status(429, "slow")); err == nil {
-		t.Fatal("third 429 retried")
+	if err := rt.Wait(context.Background(), status(408, "slow")); err == nil {
+		t.Fatal("third 408 retried")
 	}
 }
 
@@ -282,26 +283,43 @@ func TestRetrierBudgetedWaitAbortsOnCancel(t *testing.T) {
 	}
 }
 
-// A rate limit that says when to come back rides out the window on the
-// time budget, past the two counted retries; one that does not say keeps
-// the count.
-func TestRetrierWaitsOutAHintedRateLimitWindow(t *testing.T) {
+// A rate limit rides out its window on the time budget, whether or not it
+// says when to come back: Z.ai's coding plan sends no Retry-After, and a
+// run that met it with three others going ended two seconds later in the
+// middle of its edits.
+func TestRetrierWaitsOutARateLimit(t *testing.T) {
+	for name, err := range map[string]error{
+		"hinted":   hinted(429, 30*time.Second),
+		"unhinted": status(429, "Rate limit reached for requests"),
+	} {
+		rt := NewRetrier(2, nil, nil)
+		now := fakeClock(rt)
+		for *now < 90*time.Second {
+			if err := rt.Wait(context.Background(), err); err != nil {
+				t.Fatalf("%s: gave up at %v: %v", name, *now, err)
+			}
+		}
+		for range 100 {
+			if rt.Wait(context.Background(), err) != nil {
+				break
+			}
+		}
+		if *now != RetryBudget {
+			t.Errorf("%s: waited %v in all, want the budget %v", name, *now, RetryBudget)
+		}
+	}
+	// With another model configured to take over, a limit that names no
+	// end goes there after the counted retries.
 	rt := NewRetrier(2, nil, nil)
 	now := fakeClock(rt)
-	for i := 0; i < 5; i++ {
-		if err := rt.Wait(context.Background(), hinted(429, 30*time.Second)); err != nil {
-			t.Fatalf("attempt %d gave up at %v: %v", i+1, *now, err)
+	ctx := WithAlternative(context.Background())
+	for i := range 2 {
+		if err := rt.Wait(ctx, status(429, "slow down")); err != nil {
+			t.Fatalf("attempt %d: %v", i+1, err)
 		}
 	}
-	bare := NewRetrier(2, nil, nil)
-	fakeClock(bare)
-	for i := 0; i < 2; i++ {
-		if err := bare.Wait(context.Background(), status(429, "slow down")); err != nil {
-			t.Fatalf("bare attempt %d: %v", i+1, err)
-		}
-	}
-	if err := bare.Wait(context.Background(), status(429, "slow down")); err == nil {
-		t.Fatal("an unhinted 429 retried past its count")
+	if err := rt.Wait(ctx, status(429, "slow down")); err == nil {
+		t.Fatalf("kept waiting past %v with another model ready", *now)
 	}
 }
 

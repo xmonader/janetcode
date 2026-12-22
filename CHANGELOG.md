@@ -38,6 +38,11 @@ and measurements behind each round are in `docs/notes/history.md`.
   is removed after a minute when the command never arrives (a dropped
   connection, a cancelled turn). It used to stay on the remote disk. It is
   kept in memory where the remote has `/dev/shm`.
+- A rate limit that does not say how long it lasts is waited out for up to
+  three minutes, as one that does already was. It used to end the run after
+  two quick tries, about a second, in the middle of its edits: Z.ai's coding
+  plan answers that way as soon as a few sessions run at once. With
+  `fallback_models` set, the next model still takes over at once.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.

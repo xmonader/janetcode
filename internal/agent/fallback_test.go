@@ -265,3 +265,42 @@ func TestFallbackTakesTheWindowOfTheModelItMovedTo(t *testing.T) {
 		t.Fatalf("window after the fallback = %d, want the fallback's 32000", got)
 	}
 }
+
+// ctxProvider records whether each call was marked as having a stand-in.
+type ctxProvider struct {
+	marked []bool
+	fail   int
+}
+
+func (p *ctxProvider) Name() string { return "ctx" }
+func (p *ctxProvider) Stream(ctx context.Context, _ llm.Request, _ func(llm.Event)) (*llm.Response, error) {
+	p.marked = append(p.marked, llm.HasAlternative(ctx))
+	if len(p.marked) <= p.fail {
+		return nil, errors.New("HTTP 429: rate limit")
+	}
+	return &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "ok")}, nil
+}
+
+// Only a call another model would take over is told so: the last of the
+// chain, and a session without one, wait a rate limit out.
+func TestCallsAreMarkedWhileAnotherModelIsLeft(t *testing.T) {
+	for _, c := range []struct {
+		chain []string
+		fail  int
+		want  []bool
+	}{
+		{nil, 0, []bool{false}},
+		{[]string{"b", "c"}, 2, []bool{true, true, false}},
+	} {
+		p := &ctxProvider{fail: c.fail}
+		a, _ := newAgent(t, &fake{}, nil)
+		a.UpdateSettings(func(s *Settings) { s.Provider = p })
+		a.Fallbacks = c.chain
+		if _, err := a.call(context.Background(), func(Event) {}); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(p.marked, c.want) {
+			t.Errorf("chain %v: marked %v, want %v", c.chain, p.marked, c.want)
+		}
+	}
+}

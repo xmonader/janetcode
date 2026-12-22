@@ -1100,7 +1100,7 @@ func TestRetryAnnouncesItself(t *testing.T) {
 	if len(status) != 2 {
 		t.Fatalf("status events = %v", status)
 	}
-	if !strings.HasPrefix(status[0], "retrying 1/") || !strings.Contains(status[0], "rate limited") || !strings.Contains(status[0], " in ") {
+	if !strings.HasPrefix(status[0], "retrying · ") || !strings.Contains(status[0], "rate limited") || !strings.Contains(status[0], " in ") {
 		t.Fatalf("status[0] = %q", status[0])
 	}
 }

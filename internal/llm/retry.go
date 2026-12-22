@@ -254,9 +254,11 @@ const (
 // and calls Landed when one finally answers.
 //
 // Two budgets apply. Failures that say the gateway is down (502, 503, 504,
-// 529 and a connection that never opened) spend a time budget, RetryBudget,
-// and are retried as often as it allows. Every other retryable failure
-// (a 429, a stalled or cut stream, an error frame) spends a count, max. A
+// 529 and a connection that never opened) or closed for a while (429)
+// spend a time budget, RetryBudget, and are retried as often as it allows;
+// a 429 that does not say for how long spends it only when no other model
+// would take the call over (WithAlternative). Every other retryable failure
+// (a stalled or cut stream, an error frame) spends a count, max. A
 // max of zero turns retrying off altogether.
 //
 // An attempt only counts when Wait is asked about it, so a provider that
@@ -277,6 +279,16 @@ type Retrier struct {
 	waited time.Duration // waits of the budgeted kind
 	sum    Retry
 }
+
+type alternativeKey struct{}
+
+// WithAlternative marks a call another model takes over if it fails.
+func WithAlternative(ctx context.Context) context.Context {
+	return context.WithValue(ctx, alternativeKey{}, true)
+}
+
+// HasAlternative reports whether WithAlternative marked ctx.
+func HasAlternative(ctx context.Context) bool { return ctx.Value(alternativeKey{}) != nil }
 
 // NewRetrier makes a Retrier for one call. emit may be nil; wd may be nil.
 func NewRetrier(max int, emit func(Event), wd *Watchdog) *Retrier {
@@ -310,12 +322,12 @@ func gatewayDown(err error) bool {
 		case 502, 503, 504, 529:
 			return !MidStream(err)
 		case 429:
-			// A rate limit that names when to come back is a window that
-			// reopens, like an outage: a broker whose keys are all cooling
-			// says "soonest available in 30s", and two such waits once
-			// ended a quarter of a campaign's runs. An exhausted account
-			// never gets here (Retryable refuses it).
-			return se.RetryHint() > 0
+			// A rate limit is a window that reopens, like an outage: a
+			// broker whose keys are all cooling says "soonest available in
+			// 30s", and two such waits once ended a quarter of a
+			// campaign's runs. An exhausted account never gets here
+			// (Retryable refuses it).
+			return !MidStream(err)
 		}
 		return false
 	}
@@ -356,6 +368,11 @@ func (r *Retrier) Wait(ctx context.Context, err error) error {
 		return err
 	}
 	timed := gatewayDown(err)
+	var limit StatusError
+	if errors.As(err, &limit) && limit.HTTPStatus() == 429 && limit.RetryHint() <= 0 && HasAlternative(ctx) {
+		// Nothing says how long, and another model is ready now.
+		timed = false
+	}
 	if !timed && r.spent >= r.max {
 		return err
 	}

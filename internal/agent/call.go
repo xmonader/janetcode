@@ -38,7 +38,7 @@ func (a *Agent) call(ctx context.Context, emit func(Event)) (*llm.Response, erro
 	if prov, model, ok := a.escalateStep(emit); ok {
 		why, _ := a.escalated()
 		streamed, track := streamedAny(emit)
-		resp, err := a.callOn(ctx, prov, model, callRoute{slot: "strong", kind: "escalate", why: why}, track)
+		resp, err := a.callOn(llm.WithAlternative(ctx), prov, model, callRoute{slot: "strong", kind: "escalate", why: why}, track)
 		if err == nil {
 			return resp, nil
 		}
@@ -55,7 +55,7 @@ func (a *Agent) call(ctx context.Context, emit func(Event)) (*llm.Response, erro
 		emit(Event{Kind: EvNotice, Text: "escalated call to " + model + " failed (" + textfmt.FirstLine(err.Error(), 70) + "); this step goes to " + s.Model})
 	} else if prov, model, why, ok := a.routeStep(emit); ok {
 		streamed, track := streamedAny(emit)
-		resp, err := a.callOn(ctx, prov, model, callRoute{slot: "cheap", kind: "route", why: why}, track)
+		resp, err := a.callOn(llm.WithAlternative(ctx), prov, model, callRoute{slot: "cheap", kind: "route", why: why}, track)
 		if err == nil {
 			// Apply the same restriction to gateways that return tools as
 			// prose, and to providers that ignore the advertised tool list.
@@ -81,7 +81,11 @@ func (a *Agent) call(ctx context.Context, emit func(Event)) (*llm.Response, erro
 		emit(Event{Kind: EvNotice, Text: "routed call to " + model + " failed (" + textfmt.FirstLine(err.Error(), 70) + "); this step goes to " + s.Model})
 		a.stepRoute.taint("a routed call failed")
 	}
-	resp, err := a.callOn(ctx, s.Provider, s.Model, callRoute{slot: "main"}, emit)
+	mainCtx := ctx
+	if len(FallbackChain(a.Fallbacks, s.Model)) > 0 {
+		mainCtx = llm.WithAlternative(ctx)
+	}
+	resp, err := a.callOn(mainCtx, s.Provider, s.Model, callRoute{slot: "main"}, emit)
 	if err == nil {
 		return resp, nil
 	}
