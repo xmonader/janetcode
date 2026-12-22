@@ -290,6 +290,7 @@ func TestSSHCommandReceivesSessionSecrets(t *testing.T) {
 	argLog := filepath.Join(t.TempDir(), "args")
 	t.Setenv("FAKE_ARGLOG", argLog)
 	tmp := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", tmp) // where the file is staged
 	t.Setenv("TMPDIR", tmp)
 	const value = "p@ss'w\"o rd$(echo x > pwned)\nline2"
 	shell.ClearSessionSecrets()

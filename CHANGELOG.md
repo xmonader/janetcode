@@ -34,6 +34,10 @@ and measurements behind each round are in `docs/notes/history.md`.
   results of the package's own structs. It stays narrow: 12 of this
   repository's last 52 refactor and fix commits have a function it can
   call.
+- On an ssh host, the private file that hands session secrets to a command
+  is removed after a minute when the command never arrives (a dropped
+  connection, a cancelled turn). It used to stay on the remote disk. It is
+  kept in memory where the remote has `/dev/shm`.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.

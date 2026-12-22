@@ -250,8 +250,8 @@ func (h *remoteHost) Command(ctx context.Context, command string) (*exec.Cmd, er
 				return nil, err
 			}
 			// The file is read and removed before the command starts, so
-			// the values sit on the remote disk (mode 600) only between
-			// the two ssh calls.
+			// the values sit on the remote (mode 600) only between the
+			// two ssh calls, and for a minute if the second never comes.
 			script = "cd " + shQuote(h.root) + " && { . " + shQuote(file) + "; rm -f " + shQuote(file) + "; true; } && " + command
 		}
 		cmd = exec.CommandContext(ctx, "ssh", append(sshArgs(h.target), h.remoteWords([]string{"bash", "-lc", script})...)...)
@@ -259,6 +259,29 @@ func (h *remoteHost) Command(ctx context.Context, command string) (*exec.Cmd, er
 	cmd.Env = shell.ScrubEnv(os.Environ())
 	shell.SetProcessGroup(cmd)
 	return cmd, nil
+}
+
+// stagedSecretLife is how long a staged secrets file may wait, in seconds,
+// for the command that reads and removes it.
+const stagedSecretLife = 60
+
+// stageScript writes its stdin to a private file on the remote and prints
+// the path. The command that follows removes the file, but it may never
+// come: the connection drops, the turn is cancelled, janetcode dies. So the
+// file is put in memory where the remote has such a directory, a background
+// process there removes it after life seconds, and files an earlier session
+// left (that process killed with its connection) are removed first.
+func stageScript(life int) string {
+	return fmt.Sprintf(`umask 077
+for d in "$XDG_RUNTIME_DIR" /dev/shm "${TMPDIR:-/tmp}"; do
+  [ -n "$d" ] && [ -d "$d" ] && f=$(mktemp "$d/janetcode-secrets.XXXXXX" 2>/dev/null) && break
+  f=
+done
+[ -n "$f" ] || exit 1
+find "$d" -maxdepth 1 -name 'janetcode-secrets.*' -user "$(id -u)" -mmin +%d -exec rm -f {} + 2>/dev/null
+cat > "$f" || { rm -f "$f"; exit 1; }
+(trap '' HUP; sleep %d; rm -f "$f") </dev/null >/dev/null 2>&1 &
+printf %%s "$f"`, life/60+1, life)
 }
 
 // stageSecrets writes the session secrets to a private file on the remote
@@ -273,7 +296,7 @@ func (h *remoteHost) stageSecrets(ctx context.Context, secrets []string) (string
 		name, value, _ := strings.Cut(kv, "=")
 		sb.WriteString("export " + name + "=" + shQuote(value) + "\n")
 	}
-	out, err := h.argv(ctx, strings.NewReader(sb.String()), "sh", "-c", `umask 077; f=$(mktemp) || exit 1; cat > "$f" || { rm -f "$f"; exit 1; }; printf %s "$f"`)
+	out, err := h.argv(ctx, strings.NewReader(sb.String()), "sh", "-c", stageScript(stagedSecretLife))
 	reply := strings.TrimSpace(string(out))
 	if err != nil || reply == "" || strings.ContainsAny(reply, "\n\r") {
 		reply, _ = secret.Redact(reply)

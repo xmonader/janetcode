@@ -75,8 +75,8 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   (docs/notes/github-live.md). The Action on a hosted runner is not: the
   account's Actions jobs do not start (billing) and the repo has no secret.
 - t3code round gaps: secrets are memory-only (lost on resume); ssh remote
-  secrets sit on the remote disk (0600) between two ssh calls, and an
-  abandoned staging file is not swept; codex delegate cost is unknown
+  secrets sit in a private file on the remote (0600, in memory where it has
+  /dev/shm) between two ssh calls, a minute at most; codex delegate cost is unknown
   (tokens only); op:// values cached 5 min; --bg runs get no deep link.
 - Landlock egress is by port (a remote host on the proxy's port is reachable);
   only used when bwrap (netns + unix-socket bridge) and docker (isolated net +
