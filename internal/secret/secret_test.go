@@ -71,6 +71,8 @@ func TestRedactSecretsCatchesGenericKeyShapes(t *testing.T) {
 func TestRedactSecretsLeavesLookalikesAlone(t *testing.T) {
 	cases := []string{
 		"see task-123456789012345678901234 in the tracker",
+		"redis://:password@localhost:6379/0",
+		"http://:8080/@scope/pkg2",
 		"the prefix is sk- and then the key",
 		"KEY=short",
 		"MONKEY=bananabanana",
@@ -141,6 +143,7 @@ func TestRedactSecretsCatchesCommonPlacements(t *testing.T) {
 		{`{"x-api-key": "9f3a2b7c1d4e5f60"}`, `{"x-api-key": "[redacted]"}`},
 		{"origin\thttps://deploy:S3cretPassw0rd@git.example.org/o/r.git (fetch)", "origin\thttps://deploy:[redacted]@git.example.org/o/r.git (fetch)"},
 		{"postgres://app:hunter2hunter2@db:5432/app", "postgres://app:[redacted]@db:5432/app"},
+		{"REDIS_URL=redis://:S3cretPassw0rd99@cache:6379/0", "REDIS_URL=redis://:[redacted]@cache:6379/0"},
 		{"aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYzzzzzzzKEY", "aws_secret_access_key = [redacted]"},
 		{"//registry.npmjs.org/:_authToken=npm_" + strings.Repeat("aB3d", 9), "//registry.npmjs.org/:_authToken=[redacted]"},
 		{"password = pypi-AgEIcHlwaS5vcmc" + strings.Repeat("aB3d", 12), "password = [redacted]"},

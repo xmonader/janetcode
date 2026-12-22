@@ -87,9 +87,10 @@ var apiKeyHeader = regexp.MustCompile(`(?i)\b(?:x-api-key|x-auth-token|x-access-
 
 // urlPassword is the password in a URL's userinfo — a git remote with a
 // token in it, a DATABASE_URL — which `git remote -v` and `env` print.
-// The user name stays; ok keeps the documented local database
+// The user name stays, and may be empty as in redis://:password@host; ok
+// keeps the documented local database
 // (postgres:postgres) and anything else without a digit in it readable.
-var urlPassword = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9+.\-]*://([^\s:/@]+):([^\s:/@]+)@`)
+var urlPassword = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9+.\-]*://([^\s:/@]*):([^\s:/@]+)@`)
 
 func urlPasswordOK(m []string) bool {
 	user, pw := m[1], m[2]
