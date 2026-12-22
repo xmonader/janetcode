@@ -60,6 +60,36 @@ func TestExtractLeavesOtherNumbersAlone(t *testing.T) {
 	}
 }
 
+// A design answer full of budgets and rough sizes states no measurement.
+// These are the shapes that produced eight false notices in recorded
+// sessions.
+func TestExtractLeavesBudgetsAndEstimatesAlone(t *testing.T) {
+	for _, s := range []string{
+		"| Idle memory | < 150 MB |",
+		"| Keystroke latency (p95, 100k-line file) | < 16 ms |",
+		"| Startup latency | ≤ 400 ms |",
+		"Perf numbers: keystroke p95 < 16 ms, open 10 MB < 250 ms, cold start <= 400 ms",
+		"**Budgets to hold:** cold start 400 ms, idle RSS 120 MB.",
+		"| Medium (~20 MB binary, ~2 s builds) | High |",
+		"A Qt app is 40–80 MB RSS and 200–400 ms cold start, fast enough.",
+	} {
+		if got := Extract(s); len(got) != 0 {
+			t.Errorf("%q: %+v, want no claim", s, got)
+		}
+	}
+	// A change against the old code stays a claim however it is rounded,
+	// and so does a plain level beside a bound.
+	for s, want := range map[string]string{
+		"The parser is now ~40% faster.":              "40%",
+		"It runs ≈2x faster than before.":             "2x",
+		"Parsing takes 12 ms, under the < 16 ms bar.": "12 ms",
+	} {
+		if got := Extract(s); len(got) != 1 || got[0].Text != want {
+			t.Errorf("%q: %+v, want one claim %q", s, got, want)
+		}
+	}
+}
+
 func TestExtractDecimalIsNotASentenceEnd(t *testing.T) {
 	got := Extract("Now 1.5x faster. Coverage 91.2% overall.")
 	if strings.Join(texts(got), ",") != "speed:1.5x,coverage:91.2%" {

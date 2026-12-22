@@ -113,7 +113,12 @@ var (
 	wordRe = regexp.MustCompile(`(?i)\b(halved|doubled|tripled|quadrupled|twice as (?:fast|quick)|half (?:the|as many)|cut in half)\b`)
 	// hedgeRe marks a sentence about what could be, was asked for, or is
 	// hoped for: not a statement of what was measured.
-	hedgeRe = regexp.MustCompile(`(?i)\b(could|might|may|would|should|expect\w*|estimat\w*|target\w*|goal|aim\w*|up to|potentially|theoretical\w*|if|require\w*|must|needs? to|at least|threshold)\b`)
+	hedgeRe = regexp.MustCompile(`(?i)\b(could|might|may|would|should|expect\w*|estimat\w*|target\w*|goal|aim\w*|up to|potentially|theoretical\w*|budget\w*|if|require\w*|must|needs? to|at least|threshold)\b`)
+	// looseLevelRe ends the text before a level that is a bound ("< 16 ms"),
+	// a rough size ("~20 MB") or the top of a range ("200–400 ms"): a
+	// budget or an estimate, which no run is said to have printed. A change
+	// ("~40% faster") is a claim however it is rounded.
+	looseLevelRe = regexp.MustCompile(`(?:[<>≤≥~≈]=?|\d\s?[–—])\s*$`)
 	// comparativeRe makes a percentage a change rather than a level.
 	comparativeRe   = regexp.MustCompile(`(?i)\b(faster|slower|quicker|speed-?ups?|fewer|less|more|reduc\w*|improv\w*|increas\w*|decreas\w*|drop\w*|cut|sav\w*|shav\w*|smaller|larger|bigger|lower|higher|gain\w*|better|worse|regress\w*)\b`)
 	coverageWordRe  = regexp.MustCompile(`(?i)\b(coverage|covered)\b`)
@@ -170,9 +175,11 @@ func fromSentence(s string) []Claim {
 		if m[1] < len(s) && s[m[1]] >= '0' && s[m[1]] <= '9' {
 			continue // a product or a size: 8×366, 1080x720
 		}
-		if c, ok := claimOf(s, s[m[0]:m[1]], sign, num, unit); ok {
-			out = append(out, c)
+		c, ok := claimOf(s, s[m[0]:m[1]], sign, num, unit)
+		if !ok || !c.Relative && looseLevelRe.MatchString(s[:m[0]]) {
+			continue
 		}
+		out = append(out, c)
 	}
 	for _, m := range wordRe.FindAllString(s, -1) {
 		c := Claim{Text: m, Relative: true}
