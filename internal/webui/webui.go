@@ -5,6 +5,7 @@ package webui
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -247,8 +249,10 @@ type server struct {
 	// tickets are the one-time logins notification links carry.
 	tickets *tickets
 
-	mu      sync.Mutex
-	seq     int
+	mu  sync.Mutex
+	seq int
+	// run names this server's event numbering in the ids /events writes.
+	run     string
 	log     []envelope
 	subs    map[chan envelope]struct{}
 	entries []*entry
@@ -388,7 +392,10 @@ func (s *server) setCwd(dir string) {
 }
 
 type envelope struct {
-	Seq       int              `json:"seq"`
+	Seq int `json:"seq"`
+	// first is the seq the event's entry was first logged under, which is
+	// its place in the thread (see logLocked). 0 outside the log.
+	first     int
 	Type      string           `json:"type"`
 	Entry     *entry           `json:"entry,omitempty"`
 	Status    *statusPayload   `json:"status,omitempty"`
@@ -505,6 +512,7 @@ func newServer(life context.Context, opts Options) *server {
 		opts:     opts,
 		life:     life,
 		tickets:  newTickets(),
+		run:      rand.Text(),
 		dir:      opts.Cwd,
 		subs:     map[chan envelope]struct{}{},
 		openedAt: time.Now(),
@@ -719,18 +727,16 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 		}
 		since = n
 	}
+	// An EventSource that reconnects names the last event it got. Its URL
+	// still says what it said at first, so the later of the two counts.
+	since = max(since, s.lastEventID(r))
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	ch := make(chan envelope, 64)
 	s.mu.Lock()
 	s.subs[ch] = struct{}{}
-	var replay []envelope
-	for _, e := range s.log {
-		if e.Seq > since {
-			replay = append(replay, e)
-		}
-	}
+	replay := s.replayLocked(since)
 	h := s.hello()
 	busy, queued := s.running, len(s.queued)
 	s.mu.Unlock()
@@ -740,7 +746,7 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 	writeSSE(w, hello)
 	fl.Flush()
 	for _, e := range replay {
-		writeSSE(w, e)
+		s.writeEvent(w, e)
 	}
 	fl.Flush()
 
@@ -766,7 +772,7 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return // fell behind; the browser reconnects and replays
 			}
-			writeSSE(w, e)
+			s.writeEvent(w, e)
 			fl.Flush()
 		case <-tick.C:
 			// An open stream is the controller's heartbeat.
@@ -811,10 +817,7 @@ func (s *server) emit(e envelope) {
 	// "compose" likewise: a replayed draft would overwrite what the user
 	// has typed since.
 	if e.Type != "connect" && e.Type != "compose" {
-		s.log = append(s.log, e)
-		if len(s.log) > 2000 {
-			s.log = s.log[len(s.log)-1500:]
-		}
+		s.logLocked(e)
 	}
 	for ch := range s.subs {
 		select {
@@ -829,6 +832,73 @@ func (s *server) emit(e envelope) {
 		}
 	}
 	s.mu.Unlock()
+}
+
+// logLocked keeps e for the pages that connect later. An entry is sent
+// whole each time it changes, once per streamed delta, so its newest event
+// takes the place of the one before: with all of them kept, a 70 KB answer
+// was a replay of over 100 MB, which a page could not take in before the
+// live events behind it overflowed its queue and it was dropped to start
+// again. Called with mu held.
+func (s *server) logLocked(e envelope) {
+	e.first = e.Seq
+	if e.Entry != nil {
+		// Nearly always the last few: the open entry is what changes.
+		for i := len(s.log) - 1; i >= 0; i-- {
+			if old := s.log[i]; old.Entry != nil && old.Entry.ID == e.Entry.ID {
+				e.first = old.first
+				s.log[i] = e
+				return
+			}
+		}
+	}
+	s.log = append(s.log, e)
+	if len(s.log) > 2000 {
+		s.log = append([]envelope(nil), s.log[len(s.log)-1500:]...)
+	}
+}
+
+// replayLocked is what a client that has every event up to since is
+// missing. Entries come in the order of the thread, which is the order a
+// page appends them in. An event goes out under its place's seq, or under
+// its own when the client already has the place, so the numbers only rise
+// and a client cut off partway resumes from the last one without a gap; it
+// may get an entry's newest state twice, which changes nothing. Called
+// with mu held.
+func (s *server) replayLocked(since int) []envelope {
+	var out []envelope
+	for _, e := range s.log {
+		if e.Seq <= since {
+			continue
+		}
+		if e.first > since {
+			e.Seq = e.first
+		}
+		out = append(out, e)
+	}
+	slices.SortFunc(out, func(a, b envelope) int { return a.Seq - b.Seq })
+	return out
+}
+
+// lastEventID is the seq in the request's Last-Event-ID, 0 when it has
+// none or one from another run of the server: the numbers start again with
+// the process, and a page that outlived it has seen none of these events.
+func (s *server) lastEventID(r *http.Request) int {
+	run, seq, _ := strings.Cut(r.Header.Get("Last-Event-ID"), ".")
+	n, err := strconv.Atoi(seq)
+	if run != s.run || err != nil || n < 0 {
+		return 0
+	}
+	return n
+}
+
+// writeEvent sends a session event with the id a reconnecting EventSource
+// gives back (see lastEventID).
+func (s *server) writeEvent(w http.ResponseWriter, e envelope) {
+	if e.Seq > 0 {
+		fmt.Fprintf(w, "id: %s.%d\n", s.run, e.Seq)
+	}
+	writeSSE(w, e)
 }
 
 func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
@@ -1283,9 +1353,6 @@ func (s *server) statusSet(v string) {
 }
 
 func writeSSE(w http.ResponseWriter, e envelope) {
-	if e.Seq > 0 {
-		fmt.Fprintf(w, "id: %d\n", e.Seq)
-	}
 	b, _ := json.Marshal(e)
 	fmt.Fprintf(w, "data: %s\n\n", b)
 }

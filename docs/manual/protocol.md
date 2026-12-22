@@ -156,8 +156,14 @@ dying frees the process lease through the kernel, as above.
 `{"seq": n, "type": "...", ...}`. `?role=observer` attaches it read-only;
 `?client=<id>` names the client; `?since=<seq>` skips the replay of events
 the client already has (the default replays the whole log, up to the last
-1500 to 2000 events, which is how a reconnecting page catches up). The
-stream sends:
+1500 to 2000 events). A reconnecting `EventSource` sends the last event's
+`id:` line back as `Last-Event-ID`, which does the same; an id from an
+earlier run of the server is ignored, and the whole log is replayed.
+
+An `entry` event carries the whole entry, so the replay has each entry
+once, as it stands now, in the order of the thread. The `seq` numbers of a
+replay rise but skip the superseded events. After a disconnect a client
+can receive an entry's newest state again. The stream sends:
 
 - `hello` first, with the session's identity and the `control` snapshot;
 - the logged events after it, in order (`entry`, `status`, `permission`,
