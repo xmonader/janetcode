@@ -7,8 +7,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -301,37 +303,55 @@ func TestGeneratedSafeReadsWriteNothing(t *testing.T) {
 		lines = n
 	}
 	rng := rand.New(rand.NewPCG(uint64(lines), 7))
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "f"), []byte("b\na\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	ran := 0
+	var safe []string
 	for range lines {
 		line := []string{"echo ", "ls ", "cat f", "printf ", "test ", "sort f "}[rng.IntN(6)]
 		for range 3 + rng.IntN(10) {
 			line += saferTokens[rng.IntN(len(saferTokens))]
 		}
 		// Only a line that names the file can write it.
-		if !strings.Contains(line, "pwned") || !SafeRead(line) {
-			continue
-		}
-		ran++
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		cmd := exec.CommandContext(ctx, bash, "-c", line)
-		cmd.Dir = dir
-		_ = cmd.Run() // most lines are syntax errors; the directory is the answer
-		cancel()
-		if entries, _ := os.ReadDir(dir); len(entries) != 1 {
-			t.Errorf("SafeRead(%q) = true, but it wrote a file", line)
-			for _, e := range entries {
-				if e.Name() != "f" {
-					os.RemoveAll(filepath.Join(dir, e.Name()))
-				}
-			}
+		if strings.Contains(line, "pwned") && SafeRead(line) {
+			safe = append(safe, line)
 		}
 	}
-	if ran == 0 {
+	if len(safe) == 0 {
 		t.Fatal("no generated line was a safe read: the test tests nothing")
 	}
-	t.Logf("ran %d of %d lines", ran, lines)
+	// Starting bash is what takes the time, so the lines are shared out, each
+	// worker with a directory of its own.
+	workers := min(runtime.GOMAXPROCS(0), 8)
+	var wg sync.WaitGroup
+	for w := range workers {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "f"), []byte("b\na\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		wg.Go(func() {
+			for i := w; i < len(safe); i += workers {
+				runSafeRead(t, bash, dir, safe[i])
+			}
+		})
+	}
+	wg.Wait()
+	t.Logf("ran %d of %d lines", len(safe), lines)
+}
+
+// runSafeRead runs one line in dir, which holds the file f, and reports it
+// if anything else is there afterwards.
+func runSafeRead(t *testing.T, bash, dir, line string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bash, "-c", line)
+	cmd.Dir = dir
+	_ = cmd.Run() // most lines are syntax errors; the directory is the answer
+	entries, _ := os.ReadDir(dir)
+	if len(entries) == 1 {
+		return
+	}
+	t.Errorf("SafeRead(%q) = true, but it wrote a file", line)
+	for _, e := range entries {
+		if e.Name() != "f" {
+			os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
 }
