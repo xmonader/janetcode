@@ -788,8 +788,13 @@ func (c *Client) update(raw json.RawMessage) {
 		if len(u.RawInput) > 0 {
 			tc.Input = u.RawInput
 		}
-		for _, l := range u.Locations {
-			tc.Paths = append(tc.Paths, l.Path)
+		if len(u.Locations) > 0 {
+			// Each update carries the whole list, in place of the last. A
+			// new slice: the caller has the old one from earlier events.
+			tc.Paths = make([]string, 0, len(u.Locations))
+			for _, l := range u.Locations {
+				tc.Paths = append(tc.Paths, l.Path)
+			}
 		}
 		var content []toolContent
 		if json.Unmarshal(u.Content, &content) == nil {

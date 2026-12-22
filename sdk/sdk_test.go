@@ -360,3 +360,30 @@ func TestCallCutWhileThinkingKeepsTheEarlierText(t *testing.T) {
 		t.Fatalf("text = %q, want both messages", res.Text)
 	}
 }
+
+// Every update of a tool call repeats the files it touches, and each
+// repeat was added to the list: one write listed its file twice.
+func TestToolCallListsEachPathOnce(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	updates := 0
+	res, err := sdk.Run(ctx, sdk.Options{Binary: janetcode(t), Dir: t.TempDir(), Env: isolatedEnv(t, fakeModel(t).URL), Provider: "openai", Model: "test-model", Mode: sdk.ModeYolo,
+		OnEvent: func(e sdk.Event) {
+			if e.Tool == nil || len(e.Tool.Paths) == 0 {
+				return
+			}
+			updates++
+			if len(e.Tool.Paths) != 1 {
+				t.Errorf("%s update: paths = %q", e.Tool.Status, e.Tool.Paths)
+			}
+		}}, "write hi to out.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updates < 2 {
+		t.Fatalf("%d updates named a path; the test needs a repeat", updates)
+	}
+	if len(res.ToolCalls) != 1 || len(res.ToolCalls[0].Paths) != 1 || filepath.Base(res.ToolCalls[0].Paths[0]) != "out.txt" {
+		t.Fatalf("tool calls = %+v, want out.txt once", res.ToolCalls)
+	}
+}
