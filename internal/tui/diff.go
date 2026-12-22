@@ -191,16 +191,28 @@ func (h diffHunk) changePair() (int, int, bool) {
 	return del, add, true
 }
 
-// renderDiff draws the hunks with a gutter, elisions between them and the
-// changed tokens picked out where a single line was replaced.
-func renderDiff(sty *styles, hunks []diffHunk, width, maxLines int, expandable bool) string {
-	// The gutter holds the largest number it will print: a removed line
-	// is numbered in the old file, which can run far past the new one.
-	last := 0
+// diffGutter is how many digits a diff's line numbers take: the gutter
+// holds the largest number it will print, and a removed line is numbered in
+// the old file, which can run far past the new one.
+func diffGutter(hunks []diffHunk) int {
+	last := 1
 	for _, h := range hunks {
 		last = max(last, h.newStart+len(h.lines), h.oldStart+len(h.lines))
 	}
-	gw := len(strconv.Itoa(max(last, 1)))
+	return len(strconv.Itoa(last))
+}
+
+// diffTextWidth is what is left of a row for a line's text: the indent and
+// gutter, the +/- mark, and the two columns fitLine keeps free.
+func diffTextWidth(width, gutter int) int { return width - 2 - (2 + gutter + 3) - 1 }
+
+// renderDiff draws the hunks with a gutter, elisions between them and the
+// changed tokens picked out where a single line was replaced. A line wider
+// than the row is cut, except when maxLines is showWhole: then it is left
+// whole for the caller to break (see fitWidth).
+func renderDiff(sty *styles, hunks []diffHunk, width, maxLines int, expandable bool) string {
+	gw := diffGutter(hunks)
+	whole := maxLines == showWhole
 	var out []string
 	prevEnd := 0
 	for i, raw := range hunks {
@@ -244,9 +256,10 @@ func renderDiff(sty *styles, hunks []diffHunk, width, maxLines int, expandable b
 				hi = style.Reverse(true)
 			}
 			text := l.text
-			// What is left of the row for the line's text: the indent and
-			// gutter, the +/- mark, and the two columns fitLine keeps free.
-			avail := width - 2 - (2 + gw + 3) - 1
+			avail := diffTextWidth(width, gw)
+			if whole {
+				avail = 0 // nothing is skipped to bring a change into view
+			}
 			switch j {
 			case hiDel:
 				text = highlightChanged(l.text, h.lines[hiAdd].text, style, hi, avail)
@@ -256,7 +269,10 @@ func renderDiff(sty *styles, hunks []diffHunk, width, maxLines int, expandable b
 				text = style.Render(text)
 			}
 			gutter := sty.faint.Render(fmt.Sprintf("  %*d │ ", gw, n))
-			line := fitLine(gutter+style.Render(string(l.kind))+text, width-2)
+			line := gutter + style.Render(string(l.kind)) + text
+			if !whole {
+				line = fitLine(line, width-2)
+			}
 			if tinted && l.kind != ' ' {
 				// The tint runs to the edge, so a change reads as a band.
 				if pad := width - 2 - lipgloss.Width(line); pad > 0 {

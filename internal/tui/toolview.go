@@ -156,6 +156,11 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 		}
 		if o.pending.call.Preview != "" {
 			sb.WriteString("\n" + renderPreview(t.styles, o.pending.call.Preview, width, previewMax, !o.expand(e)))
+			// Said here as the key line has no room for it in most
+			// windows. A preview clipped by lines already says it.
+			if !o.expand(e) && !pendingExpandable(o.pending.call) && previewCut(o.pending.call.Preview, width) {
+				sb.WriteString("\n" + t.styles.faint.Render("  … long lines are cut, ctrl+o to expand"))
+			}
 		}
 		full := ""
 		switch {
@@ -371,8 +376,35 @@ func summaryRoom(name string, width int) int { return width - len(name) - 14 }
 // pendingClipped reports whether the prompt on screen shows less of the
 // call than ctrl+o would.
 func (m *model) pendingClipped(c agent.ToolCall) bool {
-	return pendingExpandable(c) ||
-		len(commandRows(c, m.contentWidth(), m.opts.Cwd)) >= pendingInputLines+clipSlack
+	width := m.contentWidth()
+	return pendingExpandable(c) || previewCut(c.Preview, width) ||
+		len(commandRows(c, width, m.opts.Cwd)) >= pendingInputLines+clipSlack
+}
+
+// previewCut reports whether renderPreview cuts a line of preview at width.
+func previewCut(preview string, width int) bool {
+	if preview == "" {
+		return false
+	}
+	preview = strings.ReplaceAll(textfmt.Reveal(preview), "\t", tabStop)
+	hunks, ok := parseUnifiedDiff(preview)
+	if !ok {
+		for _, l := range previewBody(preview) {
+			if ansi.StringWidth(l) > width-4 {
+				return true
+			}
+		}
+		return false
+	}
+	room := diffTextWidth(width, diffGutter(hunks))
+	for _, h := range hunks {
+		for _, l := range h.trimContext().lines {
+			if ansi.StringWidth(l.text) > room {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // pendingExpandable reports whether ctrl+o would actually show more of a
@@ -434,7 +466,9 @@ func renderPreview(sty *styles, preview string, width, maxLines int, expandable 
 	for _, l := range lines {
 		// Column-aware: a byte slice here cut multi-byte runes in half and
 		// printed the halves as replacement characters.
-		l = fitLine(l, width-4)
+		if maxLines != showWhole {
+			l = fitLine(l, width-4)
+		}
 		switch {
 		case strings.HasPrefix(l, "+"):
 			out = append(out, "  "+sty.diffAdd.Render(l))
