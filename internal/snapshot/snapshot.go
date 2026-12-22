@@ -89,6 +89,10 @@ type Snap struct {
 	// restored the first one's tree over the second. "" in a snapshot
 	// recorded before this field existed.
 	Root string `json:"root,omitempty"`
+	// Private holds the mode of every file others could not read, which a
+	// git tree does not record. nil means that is not known: the snapshot
+	// predates the field, or there were too many to list.
+	Private map[string]os.FileMode `json:"private"`
 }
 
 // Take records the current work tree (tracked, modified and untracked
@@ -130,7 +134,31 @@ func (r *Repo) Take(ctx context.Context, label string) (Snap, error) {
 	if _, err := r.run(ctx, "", "update-ref", RefPrefix+commit, commit); err != nil {
 		return Snap{}, err
 	}
-	return Snap{Commit: commit, Head: head, Root: r.Root}, nil
+	return Snap{Commit: commit, Head: head, Root: r.Root, Private: r.private(ctx, idx)}, nil
+}
+
+// maxPrivate bounds Snap.Private: under a umask of 077 it would name every
+// file of the tree.
+const maxPrivate = 2000
+
+// private lists the files in idx that only their owner can read.
+func (r *Repo) private(ctx context.Context, idx string) map[string]os.FileMode {
+	out, err := r.run(ctx, idx, "ls-files", "-z")
+	if err != nil {
+		return nil
+	}
+	modes := map[string]os.FileMode{}
+	for _, path := range strings.Split(strings.TrimSuffix(out, "\x00"), "\x00") {
+		st, err := os.Lstat(filepath.Join(r.Root, path))
+		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0o044 != 0 {
+			continue
+		}
+		if len(modes) == maxPrivate {
+			return nil
+		}
+		modes[path] = st.Mode().Perm()
+	}
+	return modes
 }
 
 // Restore puts the work tree back to the snapshot: files changed or
@@ -277,12 +305,20 @@ func (r *Repo) apply(ctx context.Context, idx string, s Snap, items [][2]string)
 		}
 	}
 	// git writes a file 0644 or 0755 and replaces what is there to do it, so
-	// a file the user keeps private has to be made so again.
+	// a file the user keeps private has to be made so again. One that was not
+	// private in the snapshot was made so since, as mktemp and mv do, and is
+	// not kept that way.
 	modes := map[string]os.FileMode{}
 	for _, path := range restore {
-		if st, err := os.Lstat(filepath.Join(r.Root, path)); err == nil && st.Mode().IsRegular() {
-			modes[path] = st.Mode().Perm()
+		if mode, ok := s.Private[path]; ok {
+			modes[path] = mode
+			continue
 		}
+		st, err := os.Lstat(filepath.Join(r.Root, path))
+		if err != nil || !st.Mode().IsRegular() || s.Private != nil && st.Mode().Perm()&0o044 == 0 {
+			continue
+		}
+		modes[path] = st.Mode().Perm()
 	}
 	// In batches: a turn that touched tens of thousands of files would
 	// otherwise overrun the system's limit on a command line.
