@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/shell"
@@ -516,13 +517,13 @@ func (r Rule) matchesSegment(c Call) bool {
 	if r = r.compile(); r.paramRule {
 		return false
 	}
-	segs := shell.Segments(c.Subject)
-	if len(segs) >= 2 {
-		for _, s := range segs {
-			if s = strings.TrimSpace(s); s != "" && Match(r.Pattern, s) {
-				return true
-			}
-		}
+	named := func(s string) bool {
+		s = strings.TrimSpace(s)
+		return s != "" && Match(r.Pattern, s)
+	}
+	if segs := shell.Segments(c.Subject); len(segs) >= 2 && slices.ContainsFunc(segs, named) ||
+		slices.ContainsFunc(shell.InnerCommands(c.Subject), named) {
+		return true
 	}
 	// A substitution runs a command line of its own — `echo $(git push)`
 	// pushes — so a deny rule is matched against every command inside
@@ -532,10 +533,8 @@ func (r Rule) matchesSegment(c Call) bool {
 		var next []string
 		for _, b := range bodies {
 			outer, inner := shell.SplitSubstitutions(b)
-			for _, s := range shell.Segments(outer) {
-				if s = strings.TrimSpace(s); s != "" && Match(r.Pattern, s) {
-					return true
-				}
+			if slices.ContainsFunc(shell.Segments(outer), named) || slices.ContainsFunc(shell.InnerCommands(outer), named) {
+				return true
 			}
 			next = append(next, inner...)
 		}

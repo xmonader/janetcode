@@ -41,12 +41,16 @@ type lexed struct {
 	kind []lexKind
 	// spans are the outermost substitutions, in order.
 	spans []substSpan
+	// defs are where a function definition's name ends: at the ( of its ().
+	defs []int
 	// ok is false when the text is not a complete command line as read
 	// here: a quote or a substitution is never closed, or a parenthesis
 	// has no partner. It is false as well when the shell would evaluate
 	// text this reading cannot see: bash runs the $(...) it finds in an
 	// array subscript, also one that only came out of another command, as
-	// in $(( $(cat f) )). Nothing may be taken for harmless then.
+	// in $(( $(cat f) )). And it is false when the line defines a function,
+	// whose name no longer means what a safe list or an allow rule takes it
+	// for. Nothing may be taken for harmless then.
 	ok bool
 }
 
@@ -63,6 +67,7 @@ func lex(s string, comments bool) lexed {
 	l.kind = make([]lexKind, len(s))
 	l.ok = true
 	l.command(0, 0)
+	l.ok = l.ok && !l.defines
 	return l.lexed
 }
 
@@ -72,14 +77,18 @@ type lexer struct {
 	end      int // where the text being read stops
 	comments bool
 	depth    int
-	inner    bool // inside a substitution already recorded
-	unknown  int  // substitutions read whose output could be anything
-	work     int  // bytes scanned to tell $((...)) from $( (...) )
+	defines  bool      // a function is defined, see lexed.ok
+	inner    bool      // inside a substitution already recorded
+	unknown  int       // substitutions read whose output could be anything
+	work     int       // bytes scanned to tell $((...)) from $( (...) )
+	dq       bool      // inside a ${...} of a double-quoted string
+	docs     *heredocs // when here-documents are read, see StripHeredocs
 }
 
 // printsPlainly reports a command whose output is known to be a number, a
 // revision or an absolute path: it cannot be an option of the command it
-// is handed to, nor a subscript that runs something.
+// is handed to, nor a subscript that runs something. The name of a branch
+// or a tag is none of these: a clone can bring one called --output=f.
 func printsPlainly(command string) bool {
 	return len(command) <= 256 && plainOutput.MatchString(command)
 }
@@ -87,10 +96,11 @@ func printsPlainly(command string) bool {
 var plainOutput = regexp.MustCompile(`^\s*(?:` +
 	`pwd|date \+%s|wc -[clmw]+ *< *[\w./-]+` +
 	`|(?:which|command -v) [\w.+-]+` +
-	`|git describe(?: --(?:tags|always|long|dirty|abbrev=\d+))*(?: [A-Za-z@][\w@~^./-]*)?` +
+	`|stat -c ?'?%[sYXZWi]'? [\w./][\w./-]*` +
+	`|git log -1 --format=%[hH](?: [A-Za-z@][\w@~^./-]*)?` +
 	`|git merge-base(?: [A-Za-z@][\w@~^./-]*){2}` +
 	`|git rev-list (?:-n ?1|-1|--max-count=1|--count)(?: [A-Za-z@][\w@~^./-]*)` +
-	`|git rev-parse(?: --(?:short|verify|abbrev-ref|show-toplevel))*(?: [A-Za-z@][\w@~^./-]*)?` +
+	`|git rev-parse(?: --(?:short|verify|show-toplevel))*(?: [A-Za-z@][\w@~^./-]*)?` +
 	`|[^|;&\n]+(?:\|[^|;&\n]+)*\| *wc -[clmw]+` +
 	`)\s*$`)
 
@@ -121,6 +131,18 @@ func (l *lexer) at(i int) int {
 
 func (l *lexer) is(i int, c byte) bool { return i < l.end && l.s[i] == c }
 
+// blanks is the index of the first byte from i on that is no blank.
+func (l *lexer) blanks(i int) int {
+	for i = l.at(i); l.is(i, ' ') || l.is(i, '\t'); {
+		i = l.at(i + 1)
+	}
+	return i
+}
+
+// opensCommand are the words a command, or a name and then a command, can
+// follow, beside the leadingKeywords.
+var opensCommand = map[string]bool{"time": true, "coproc": true, "function": true, "for": true, "select": true}
+
 // caseState is where a case statement has been read to. The ) that ends a
 // pattern closes nothing, which is why it has to be known.
 type caseState int
@@ -143,7 +165,12 @@ func (l *lexer) command(i int, closer byte) int {
 		parens int
 		groups int // open { ... }
 		cases  []caseState
+		naming string // time, coproc, function or for, just read
+		named  bool   // the last word was a command's name
 	)
+	if l.docs != nil {
+		defer l.docs.leave(l.docs.enter())
+	}
 	endWord := func() {
 		if !inWord {
 			return
@@ -152,20 +179,31 @@ func (l *lexer) command(i int, closer byte) int {
 		if plain {
 			w = string(word)
 		}
+		after := naming
+		naming, named = "", false
 		if n := len(cases); n > 0 && cases[n-1] == caseSubject {
 			cases[n-1], head = caseIn, false
 		} else if n > 0 && cases[n-1] == caseIn {
 			cases[n-1] = casePattern
 		} else if w == "esac" && n > 0 && (head || cases[n-1] == casePattern) {
-			cases, head = cases[:n-1], false
+			cases, head = cases[:n-1], true // a keyword may follow
 		} else if w == "case" && head {
 			cases, head = append(cases, caseSubject), false
 		} else if w == "{" && head {
 			groups++
 		} else if w == "}" && head {
-			groups, head = groups-1, false
+			groups--
+		} else if w == "]]" {
+			head = true
+		} else if head && opensCommand[w] {
+			naming = w
+			l.defines = l.defines || w == "function"
+		} else if head && after == "time" && (w == "-p" || w == "--") {
+			naming = after
+		} else if head && (after == "coproc" || after == "function" || after == "for" || after == "select") {
+			named = after == "function" // its name: the command is still to come
 		} else if !leadingKeywords[w] {
-			head = false
+			named, head = head, false
 		}
 		word, inWord, plain = word[:0], false, true
 	}
@@ -178,6 +216,9 @@ func (l *lexer) command(i int, closer byte) int {
 			continue
 		}
 		if next, ok := l.quoted(i, false); ok {
+			if l.docs != nil && len(l.docs.open) > 0 && strings.Contains(l.s[i:next], "\n") {
+				l.docs.unsure = true // which newline the body follows is not certain
+			}
 			i, inWord, plain = next, true, false
 			continue
 		}
@@ -205,16 +246,33 @@ func (l *lexer) command(i int, closer byte) int {
 					i = j
 				}
 			}
-			head = true
+			head, naming, named = true, "", false
+			if c == '\n' && l.docs != nil {
+				i = l.docs.bodies(l, i+1)
+				continue
+			}
 		case '<', '>':
 			endWord()
+			if c == '<' && l.docs != nil {
+				if next, ok := l.docs.operator(l, i); ok {
+					i = next
+					continue
+				}
+			}
 			if j := l.at(i + 1); l.is(j, '(') {
 				i = l.subst(i, j+1, ')')
 				inWord, plain = true, false
 				continue
 			}
 		case '(':
+			array := len(word) > 0 && word[len(word)-1] == '='
 			endWord()
+			if array || l.is(l.at(i+1), '(') {
+				l.unsure() // no command, and in ((...)) a << is a shift
+			}
+			if named && !array && !top(casePattern) && l.is(l.blanks(i+1), ')') {
+				l.defs, l.defines = append(l.defs, i), true
+			}
 			if !top(casePattern) {
 				parens++
 			}
@@ -289,6 +347,7 @@ func (l *lexer) quoted(i int, dq bool) (next int, ok bool) {
 		case '[':
 			// The old spelling of $((...)).
 			l.ok = false
+			l.unsure()
 			return l.expansion(i, j+1, func(i int) (int, bool) { return i + 1, l.s[i] == ']' }, false), true
 		case '{':
 			// ${ cmd; } and ${| cmd; } run cmd (bash 5.3).
@@ -393,10 +452,10 @@ func (l *lexer) subst(from, body int, closer byte) int {
 		return l.end
 	}
 	defer func() { l.depth-- }()
-	outer := l.inner
-	l.inner = true
+	outer, str := l.inner, l.dq
+	l.inner, l.dq = true, false
 	e := l.command(body, closer)
-	l.inner = outer
+	l.inner, l.dq = outer, str
 	past := min(e+1, l.end)
 	l.record(from, past, l.s[body:e])
 	return past
@@ -429,10 +488,11 @@ func (l *lexer) backtick(i int, dq bool) int {
 	if e >= l.end {
 		e, l.ok = l.end, false
 	}
-	outer, end := l.inner, l.end
-	l.inner, l.end = true, e
+	l.unsure()
+	outer, end, str := l.inner, l.end, l.dq
+	l.inner, l.end, l.dq = true, e, false
 	l.command(i+1, 0)
-	l.inner, l.end = outer, end
+	l.inner, l.end, l.dq = outer, end, str
 	past := min(e+1, l.end)
 	escaped := "$`\\"
 	if dq {
@@ -493,10 +553,11 @@ func (l *lexer) arithmeticEnd(i int) int {
 // what stands between i and the )) at e. A substitution in it cannot reach
 // past that.
 func (l *lexer) arithmetic(from, i, e int) int {
-	unknown, end := l.unknown, l.end
-	l.end = e
+	l.unsure()
+	unknown, end, str := l.unknown, l.end, l.dq
+	l.end, l.dq = e, true
 	l.expansion(from, i, nil, false)
-	l.end = end
+	l.end, l.dq = end, str
 	l.evaluated(i, e, unknown)
 	past := l.at(e+1) + 1
 	l.mark(from, past, lexInner)
@@ -514,10 +575,16 @@ func (l *lexer) evaluated(from, to, unknown int) {
 
 // param reads a ${...} expansion that opens at from, from just past its
 // brace. A # in it is an operator, and it can hold strings with a } in
-// them. Inside a double-quoted string a single quote in it is only text,
-// except after the operators that take a pattern.
+// them. Inside a double-quoted string a single quote in it quotes nothing,
+// except after the operators that take a pattern (see softQuote).
 func (l *lexer) param(from, i int, dq bool) int {
+	l.unsure()
+	defer func(was bool) { l.dq = was }(l.dq)
+	l.dq = l.dq || dq
 	j := i
+	if j < l.end && strings.IndexByte("@*?-$#", l.s[j]) >= 0 {
+		j++
+	}
 	for j < l.end && (l.s[j] == '!' || l.s[j] == '_' || isAlnum(l.s[j])) {
 		j++
 	}
@@ -530,7 +597,7 @@ func (l *lexer) param(from, i int, dq bool) int {
 	}
 	unknown := l.unknown
 	next := l.expansion(from, i, func(i int) (int, bool) { return i + 1, l.s[i] == '}' },
-		dq && strings.IndexByte("#%/^,", op) < 0)
+		l.dq && strings.IndexByte("#%/^,", op) < 0)
 	switch {
 	case op == '=', arg == '=':
 		l.ok = false // it sets the variable, which a later word may evaluate
@@ -538,6 +605,28 @@ func (l *lexer) param(from, i int, dq bool) int {
 		l.evaluated(i, next, unknown) // a subscript, or an offset
 	}
 	return next
+}
+
+// softQuote reads a '...' in the text of a "${x:-...}" from just past its
+// opening quote. Bash looks for the closing quote when it reads the line,
+// so a } between the two closes nothing, and then expands what stands
+// between them all the same: "${x:-'$(cmd)'}" runs cmd. Other shells take
+// the quote for text from the start, so a line where that would make a
+// difference is not understood.
+func (l *lexer) softQuote(i int) int {
+	k := strings.IndexByte(l.s[i:l.end], '\'')
+	if k < 0 {
+		l.ok = false
+		return l.end
+	}
+	if strings.ContainsAny(l.s[i:i+k], "}\"\\") {
+		l.ok = false
+	}
+	end := l.end
+	l.end = i + k
+	l.expansion(i, i, nil, false)
+	l.end = end
+	return i + k + 1
 }
 
 func isAlnum(c byte) bool {
@@ -565,11 +654,13 @@ func (l *lexer) expansion(from, i int, closes func(i int) (int, bool), quoteIsTe
 				continue
 			}
 		}
-		if !(quoteIsText && l.s[i] == '\'') {
-			if next, ok := l.quoted(i, false); ok {
-				i = next
-				continue
-			}
+		if quoteIsText && l.s[i] == '\'' {
+			i = l.softQuote(i + 1)
+			continue
+		}
+		if next, ok := l.quoted(i, false); ok {
+			i = next
+			continue
 		}
 		i++
 	}

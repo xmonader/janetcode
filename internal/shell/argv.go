@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -97,6 +98,69 @@ func ArgvOf(seg string) []string {
 		}
 	}
 	return toks
+}
+
+// InnerCommands returns the commands of a line that stand behind the words
+// of a compound command: touch f in `{ touch f; }`, in `if x; then touch f;
+// fi` and in `case x in x) touch f;; esac`. Segments keeps those words, and
+// a rule naming the command would not match there. The words come back
+// joined by single spaces, their quotes removed.
+func InnerCommands(line string) []string {
+	var out []string
+	inCase := false
+	for _, seg := range Segments(line) {
+		toks := Words(seg)
+		inner, opened := behindKeywords(toks)
+		if len(inner) < len(toks) {
+			out = append(out, strings.Join(inner, " "))
+		}
+		if opened {
+			inCase = true
+			continue
+		}
+		var arm []string
+		if arm, inCase = caseArm(toks, inCase); len(arm) > 0 {
+			inner, _ = behindKeywords(arm)
+			out = append(out, strings.Join(arm, " "), strings.Join(inner, " "))
+		}
+	}
+	return out
+}
+
+// behindKeywords drops the words of compound commands from the front of
+// a segment's words, up to a command or a case that has no arm yet.
+// inCase is whether a case was among them.
+func behindKeywords(w []string) (rest []string, inCase bool) {
+	for len(w) > 0 {
+		switch first := w[0]; {
+		case leadingKeywords[first], first == "}", first == "esac" && len(w) > 1:
+			w = w[1:]
+		case first == "time":
+			w = wrapped(w)
+		case first == "coproc":
+			if w = w[1:]; len(w) > 1 && (leadingKeywords[w[1]] || w[1] == "case") {
+				w = w[1:] // its name
+			}
+		case first == "function" && len(w) > 2:
+			w = w[2:]
+		case first == "[[":
+			end := slices.Index(w, "]]")
+			if end < 0 || end+1 == len(w) || !leadingKeywords[w[end+1]] {
+				return w, inCase
+			}
+			w = w[end+1:]
+		case first == "case":
+			inCase = true
+			k := slices.Index(w, "in")
+			if k < 0 || k+2 >= len(w) {
+				return w, inCase
+			}
+			w = w[k+2:]
+		default:
+			return w, inCase
+		}
+	}
+	return w, inCase
 }
 
 // RawArgv is one command's words with quotes removed and nothing else

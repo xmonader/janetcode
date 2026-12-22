@@ -332,6 +332,9 @@ func classifyAt(command, root, cwd string, cwdKnown bool, depth int) (Risk, stri
 // stillIn whether the segments after this one are still arms.
 func caseArm(toks []string, inCase bool) (arm []string, stillIn bool) {
 	w := commandWords(toks)
+	for len(w) > 0 && (w[0] == "time" || w[0] == "coproc") {
+		w = commandWords(wrapped(w))
+	}
 	if len(w) > 0 && w[0] == "case" {
 		k := slices.Index(w, "in")
 		if k < 0 || k+2 > len(w) {
@@ -1069,7 +1072,7 @@ func redirections(seg string) []redirection {
 		for i < len(seg) && !plain(i, " \t\n;&|<>()") {
 			i++
 		}
-		if words := Words(seg[from:i]); len(words) > 0 {
+		if words, _ := commandArgs(seg[from:i]); len(words) > 0 {
 			out = append(out, redirection{op, words[0]})
 		}
 	}
@@ -1569,10 +1572,10 @@ func safeWords(toks []string, depth int) bool {
 	case "sudo", "doas":
 		return false
 	case "nice", "nohup", "time", "command", "builtin", "stdbuf", "unbuffer", "timeout":
-		if toks[0] == "time" && slices.ContainsFunc(toks, func(t string) bool { return t == "-o" || strings.HasPrefix(t, "--output") }) {
+		inner := wrapped(toks)
+		if toks[0] == "time" && len(outputPaths(toks[:len(toks)-len(inner)])) > 0 {
 			return false // GNU time -o writes its report to a file
 		}
-		inner := wrapped(toks)
 		if slices.ContainsFunc(toks[:len(toks)-len(inner)], openEnded) {
 			return false // where the command starts is not known
 		}
@@ -1593,7 +1596,9 @@ func safeWords(toks []string, depth int) bool {
 			return false
 		}
 		if line, ok := shellCommand(toks); ok {
-			return safeRead(line, depth+1)
+			// Words after the line are its $1, $2, ...: options it does not
+			// show, or text it evaluates.
+			return toks[len(toks)-1] == line && safeRead(line, depth+1)
 		}
 		return false
 	case "git":
@@ -1864,8 +1869,15 @@ func segments(s string, comments bool) []string {
 	var segs []string
 	var cur strings.Builder
 	redir := false // the previous byte was a plain > or <
-	for i, k := range lexLine(s).kind {
+	l := lexLine(s)
+	for i, k := range l.kind {
 		c := s[i]
+		if len(l.defs) > 0 && i == l.defs[0] {
+			// `ls() ( rm x )`: the body is no argument of ls.
+			l.defs = l.defs[1:]
+			segs = append(segs, cur.String())
+			cur.Reset()
+		}
 		switch {
 		case k == lexJoin, k == lexComment && !comments:
 			continue

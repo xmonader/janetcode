@@ -42,6 +42,8 @@ var outputFlags = map[string]outputOptions{
 	"mv":      {short: "t", takes: "S", long: []string{"--target-directory"}},
 	"ln":      {short: "t", takes: "S", long: []string{"--target-directory"}},
 	"install": {short: "t", takes: "gmoS", long: []string{"--target-directory"}},
+	"time":    {short: "o", takes: "f", long: []string{"--output"}},
+	"git":     {long: []string{"--output"}, except: []string{"--o", "--ou"}},
 	"rsync":   {long: []string{"--log-file", "--backup-dir", "--partial-dir", "--temp-dir", "--write-batch", "--only-write-batch"}},
 }
 
