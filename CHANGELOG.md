@@ -25,11 +25,12 @@ and measurements behind each round are in `docs/notes/history.md`.
   unchanged lines are between them, and keeps the standard library's
   imports in their own group. Over the 468 files both sides of this
   repository's merges changed, 205 merge instead of 133.
-- `diff_fuzz` never calls a function that can reach files, programs or the
-  network. It calls the changed functions for real with invented inputs,
-  outside the sandbox, and used to do so for one that deletes the path it
-  is given. What a function reaches is followed through the module's
-  packages; what cannot be placed is refused. It now also compares
+- `diff_fuzz` runs the compared code in a bubblewrap sandbox with no home
+  directory, no network and only its throwaway copy to write to, and does
+  not run without one. It calls the changed functions for real with
+  invented inputs, and used to do so unconfined, even for one that deletes
+  the path it is given. A function whose source is seen to reach files,
+  programs or the network is left out before that. It now also compares
   unexported functions, methods, `main` packages, and arguments and
   results of the package's own structs. It stays narrow: 12 of this
   repository's last 52 refactor and fix commits have a function it can
@@ -46,6 +47,10 @@ and measurements behind each round are in `docs/notes/history.md`.
 - `--session-ref save` counts its 1 MB as git stores a session, compressed.
   Of 77 real sessions 76 are now saved whole (it was 70) and none is
   refused (it was 4, the longest ones).
+- `localize_failures` leaves a `src` that is itself a Python package off the
+  path, and a pytest that cannot start no longer counts as tests passing.
+- `/whybroke` rebuilds a deleted script with its executable bit.
+- A number after `->` or `=>` is checked again as a measured claim.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.

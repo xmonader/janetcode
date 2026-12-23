@@ -18,7 +18,9 @@ import (
 // followed, through the package and the module's other packages, and it is
 // left out when any of that uses something outside a list of packages that
 // only compute. The walk goes by name, not by type: it may refuse a
-// function that is harmless, and what it cannot place it refuses.
+// function that is harmless, and what it cannot place it refuses. It is a
+// filter, not the containment: source has routes it does not follow, and
+// the sandbox (gosandbox.go) is what keeps those harmless.
 //
 // A package's init functions are not followed. They run on every import,
 // with no fuzzed input, exactly as under the project's own tests.
@@ -64,6 +66,9 @@ func names(list string) map[string]bool {
 func onlyComputes(imp, name string) bool {
 	if p, ok := partly[imp]; ok {
 		return p[name]
+	}
+	if imp == "crypto/tls" || imp == "mime/multipart" { // connects; spills to temporary files
+		return false
 	}
 	for _, c := range computes {
 		if imp == c || strings.HasSuffix(c, "/") && strings.HasPrefix(imp, c) {
@@ -313,7 +318,8 @@ func (w *walk) scan(imp string, d pureDecl) {
 				ast.Inspect(x.X, func(m ast.Node) bool { return w.visit(imp, d, m) })
 				return false
 			}
-			if ip, ok := d.file.imports[id.Name]; ok {
+			// A local variable may carry an import's name.
+			if ip, ok := d.file.imports[id.Name]; ok && id.Obj == nil {
 				w.use(ip, x.Sel.Name)
 				return false
 			}

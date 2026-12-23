@@ -843,15 +843,19 @@ exported one that reaches it is, and the report then asks whether a
 caller can pass that input.
 The first input they disagree on sends the turn back once, naming the
 call and both results. Functions that disagree with themselves on an
-input (time, randomness) skip it. A function whose code can reach files,
-programs or the network is never called: the inputs are invented, and one
-could be a path to delete. Arguments are strings,
+input (time, randomness) skip it. The inputs are invented, and one could
+be a path to delete, so a function whose source is seen to reach files,
+programs or the network is left out, and the test binary runs in a
+bubblewrap sandbox of its own: the system's libraries read-only, the
+throwaway copy, an empty `/tmp`, no home directory, no network. Without a
+working `bwrap` (macOS, or a system that forbids user namespaces) nothing
+is fuzzed and the skip says so. Arguments are strings,
 numbers, bools, lists of strings, and the package's own structs of those;
 a function that needs anything else (an interface, a map, a callback) and
 a generic one are not compared, which in a codebase built on such types is
 most of them. Nothing is
-written to the project, and the build runs with `GOPROXY=off`. It runs
-outside the session's sandbox, like the test ledger's replay.
+written to the project, and the build runs with `GOPROXY=off`. The
+compile step runs outside the sandbox.
 
 ```json
 { "diff_fuzz": 20, "numeric_claims_nudge": true }

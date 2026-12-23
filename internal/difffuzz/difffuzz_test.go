@@ -272,3 +272,20 @@ func TestRunReachesInsideThePackage(t *testing.T) {
 		})
 	}
 }
+
+// A generator kept beside a library, package main behind an ignore tag, is
+// no part of the package.
+func TestRunIgnoresFilesTheBuildExcludes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and fuzzes")
+	}
+	after := strings.Replace(oldSrc, "if n < 0 {", "if n <= 1 {", 1)
+	root, files := goModule(t, oldSrc, after)
+	if err := os.WriteFile(filepath.Join(root, filepath.Dir(files[0].Rel), "a_gen.go"), []byte("//go:build ignore\n\npackage main\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := Run(context.Background(), Request{Root: root, Files: files, Budget: 3 * time.Second})
+	if r.Diverged == nil {
+		t.Fatalf("no divergence: %+v", r)
+	}
+}

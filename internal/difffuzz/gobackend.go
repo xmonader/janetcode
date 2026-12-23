@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -36,8 +37,8 @@ import (
 //     be compared by value. An unexported function is compared only when no
 //     exported one that reaches it is, since only the package knows which
 //     inputs it is given;
-//  4. leaves out every one that can reach files, programs or the network
-//     (see gopure.go);
+//  4. leaves out every one seen to reach files, programs or the network
+//     (see gopure.go), and runs the rest in a sandbox (see gosandbox.go);
 //  5. writes a wrapper for each into both copies of the package (see
 //     gowrap.go) and one FuzzDiff_<Name> per function in
 //     <pkg>/janetcode_difffuzz_h, calling old and new on each input, twice
@@ -73,6 +74,14 @@ func (goBackend) Applies(files []File) bool {
 
 func goSource(rel string) bool {
 	return strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go")
+}
+
+// inBuild reports whether the build of dir's package takes the file: not a
+// generator behind an ignore tag or another system's. One that cannot be
+// read as Go counts, so that what parses it says why.
+func inBuild(dir, name string) bool {
+	ok, err := build.Default.MatchFile(dir, name)
+	return ok || err != nil
 }
 
 // goPackage is one changed package, located in its module.
@@ -193,7 +202,14 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		return Report{Skipped: "no scratch directory: " + err.Error()}
 	}
 	defer os.RemoveAll(tmp)
-	copyRoot := filepath.Join(tmp, "m")
+	contain, err := sandboxExec(ctx, tmp)
+	if err != nil {
+		return Report{Skipped: err.Error()}
+	}
+	copyRoot, buildTmp := filepath.Join(tmp, "m"), filepath.Join(tmp, "build")
+	if err := os.Mkdir(buildTmp, 0o755); err != nil {
+		return Report{Skipped: err.Error()}
+	}
 	if err := copyModule(p.modRoot, copyRoot, goCopyBudget); err != nil {
 		return Report{Skipped: "could not copy the module: " + err.Error()}
 	}
@@ -247,6 +263,7 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 	pkgArg := "./" + path.Join(p.rel, goHarnessDir)
 	env := append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local", "GOWORK=off")
 	env = append(env, req.Env...)
+	env = append(env, "GOTMPDIR="+buildTmp) // the test binary, in the sandbox's view
 	run := func(timeout time.Duration, args ...string) (string, error) {
 		c, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
@@ -271,7 +288,7 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		rep.Targets = append(rep.Targets, Target{Package: p.importPath(), Func: t.key, Why: t.why})
 	}
 	// The seeds first: one build, every function, every seed input.
-	out, err := run(goBuildTimeout, "test", "-count=1", "-run", "^FuzzDiff_", pkgArg)
+	out, err := run(goBuildTimeout, "test", "-exec", contain, "-count=1", "-run", "^FuzzDiff_", pkgArg)
 	if d := parseDivergence(out); d != nil {
 		rep.Diverged = d
 		return rep
@@ -290,7 +307,7 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		if ctx.Err() != nil {
 			break
 		}
-		out, err := run(per+goBuildTimeout, "test", "-count=1", "-run", "^$", "-fuzz", "^FuzzDiff_"+t.id+"$",
+		out, err := run(per+goBuildTimeout, "test", "-exec", contain, "-count=1", "-run", "^$", "-fuzz", "^FuzzDiff_"+t.id+"$",
 			"-fuzztime", fmt.Sprintf("%dms", per.Milliseconds()), "-parallel", "2", pkgArg)
 		if d := parseDivergence(out); d != nil {
 			rep.Diverged = d
@@ -399,7 +416,7 @@ func writeOldPackage(pkgDir string, changed []File) (map[string][]byte, error) {
 		if err := os.WriteFile(filepath.Join(oldDir, name), data, 0o644); err != nil {
 			return nil, err
 		}
-		if strings.HasSuffix(name, ".go") {
+		if strings.HasSuffix(name, ".go") && inBuild(oldDir, name) {
 			src[name] = data
 		}
 	}
@@ -422,7 +439,7 @@ func goSources(dir string) (map[string][]byte, error) {
 	}
 	src := map[string][]byte{}
 	for _, e := range entries {
-		if e.Type().IsRegular() && goSource(e.Name()) {
+		if e.Type().IsRegular() && goSource(e.Name()) && inBuild(dir, e.Name()) {
 			data, err := os.ReadFile(filepath.Join(dir, e.Name()))
 			if err != nil {
 				return nil, err
