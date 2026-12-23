@@ -161,3 +161,21 @@ func TestBwrapKillTakesChildren(t *testing.T) {
 		t.Fatal("a background child outlived the killed command")
 	}
 }
+
+// A TMPDIR reached through a link is still a place to write: bwrap cannot
+// mount on a link, and refused to start, so every command failed.
+func TestBwrapStartsWithALinkedTempDir(t *testing.T) {
+	sb := bwrapSandbox(t, "workspace")
+	root, real := t.TempDir(), t.TempDir()
+	link := filepath.Join(t.TempDir(), "tmp")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip(err)
+	}
+	t.Setenv("TMPDIR", link)
+	if o, err := runIn(t, sb, root, `echo in > "$TMPDIR/f" && cat "$TMPDIR/f"`); err != nil || strings.TrimSpace(o) != "in" {
+		t.Fatalf("write in the temporary directory: %q %v", o, err)
+	}
+	if _, err := os.Stat(filepath.Join(real, "f")); err != nil {
+		t.Error(err)
+	}
+}

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 func envrcDir(t *testing.T, body string) string {
@@ -55,7 +57,7 @@ func TestLoadEnvrcBashFallback(t *testing.T) {
 	if _, ok := env["EMPTY"]; !ok {
 		t.Errorf("an empty value is still a value: %v", env)
 	}
-	if !strings.HasPrefix(env["PATH"], filepath.Join(dir, "bin")+":") {
+	if !strings.HasPrefix(env["PATH"], filepath.Join(fsutil.RealDir(dir), "bin")+":") {
 		t.Errorf("PATH_add stub: %q", env["PATH"])
 	}
 	for _, noise := range []string{"_", "SHLVL", "PWD", "OLDPWD", "HOME"} {

@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 // Risk grades a shell command. The threat model is narrow on purpose:
@@ -1124,10 +1126,16 @@ func escapesResolved(abs, tk, root string) (string, bool) {
 	return abs, true
 }
 
-// underTemp reports whether abs is the process temp dir or inside it.
+// underTemp reports whether abs is the process temp dir or inside it, by
+// either of the names it has when it is reached through a link.
 func underTemp(abs string) bool {
 	tmp := filepath.Clean(os.TempDir())
-	return abs == tmp || strings.HasPrefix(abs, tmp+string(filepath.Separator))
+	for _, d := range []string{tmp, fsutil.RealDir(tmp)} {
+		if abs == d || strings.HasPrefix(abs, d+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 // directPath reports whether the token reaches its cleaned path without
