@@ -417,8 +417,27 @@ func pathsMatch(pattern string, paths []string, root string, mode matchMode) boo
 			}
 			return false
 		}
-		return anyPath(pattern, given) && (len(resolved) == 0 || anyPath(pattern, resolved))
+		return anyPath(pattern, given) && (len(resolved) == 0 || anyPath(pattern, resolved) || anyPath(resolveTop(pattern), resolved))
 	})
+}
+
+// resolveTop is an absolute pattern with its first directory resolved when
+// that is a link: on macOS /etc is /private/etc, and a rule for /etc/*
+// covered nothing. Only the first, which only root can replace: a link
+// further down may be one the model made, and stays out of scope.
+func resolveTop(pattern string) string {
+	if !strings.HasPrefix(pattern, "/") {
+		return pattern
+	}
+	top, rest, _ := strings.Cut(pattern[1:], "/")
+	if top == "" || strings.ContainsAny(top, "*?[") {
+		return pattern
+	}
+	real, err := filepath.EvalSymlinks("/" + top)
+	if err != nil {
+		return pattern
+	}
+	return strings.TrimSuffix(filepath.ToSlash(real)+"/"+rest, "/")
 }
 
 func anyPath(pattern string, ss []string) bool {
