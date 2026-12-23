@@ -581,6 +581,9 @@ func (r *Repo) Diff(ctx context.Context, s Snap) ([]string, error) {
 	return lines, nil
 }
 
+// Head is the commit HEAD names, or "" on an unborn branch.
+func (r *Repo) Head(ctx context.Context) (string, error) { return r.head(ctx) }
+
 // head is the commit HEAD names, or "" on an unborn branch (rev-parse -q
 // exits 1 for a missing revision). Any other failure is an error, so a
 // cancelled ctx is not mistaken for an unborn branch.

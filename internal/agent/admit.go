@@ -127,7 +127,7 @@ func (a *Agent) admitSystem() string {
 // are watched.
 type admitSnap struct {
 	repoOwner *Agent
-	before    bashAuditState
+	before    *bashAuditState
 	// shadow and snap are set instead of the two above outside a git
 	// repository: the whole tree as it was just before the call, from the
 	// store that backs /undo there.
@@ -154,20 +154,16 @@ func (a *Agent) admitBefore(ctx context.Context, u llm.Block) *admitSnap {
 	}
 	ctx, cancel := context.WithTimeout(ctx, bashAuditTimeout)
 	defer cancel()
-	paths, err := repo.Dirty(ctx)
-	if err != nil || len(paths) > bashAuditMax {
+	st := readAuditState(ctx, repo)
+	if st == nil {
 		return nil
-	}
-	st := bashAuditState{}
-	for _, p := range paths {
-		st[p] = fileDigest(p)
 	}
 	return &admitSnap{repoOwner: owner, before: st}
 }
 
 // admitAfter puts back every file the call changed that is not admitted
 // and returns the note the model reads, or "". A file that was clean
-// before is restored from the index (or removed, when the call created
+// before is restored from the commit (or removed, when the call created
 // it); one that already held uncommitted edits cannot be restored, and
 // is named.
 func (a *Agent) admitAfter(ctx context.Context, snap *admitSnap) string {
@@ -195,7 +191,7 @@ func (a *Agent) admitAfter(ctx context.Context, snap *admitSnap) string {
 			paths = append(paths, p)
 		}
 	}
-	for p := range snap.before {
+	for p := range snap.before.digests {
 		if !seen[p] {
 			seen[p] = true
 			paths = append(paths, p)
@@ -205,7 +201,7 @@ func (a *Agent) admitAfter(ctx context.Context, snap *admitSnap) string {
 	root := a.Workspace.Root()
 	var restored, stuck []string
 	for _, p := range paths {
-		prev, wasDirty := snap.before[p]
+		prev, wasDirty := snap.before.digests[p]
 		after := fileDigest(p)
 		if wasDirty && prev == after {
 			continue
@@ -220,12 +216,15 @@ func (a *Agent) admitAfter(ctx context.Context, snap *admitSnap) string {
 			}
 			continue
 		}
-		data, inIndex, err := repo.IndexContent(ctx, p)
+		data, existed, err := snap.before.cleanContent(ctx, repo, p)
 		if err != nil {
 			stuck = append(stuck, name)
 			continue
 		}
-		if inIndex {
+		if existed && contentDigest(data, true) == after {
+			continue // only its place in the index changed
+		}
+		if existed {
 			if err := writeBack(p, data); err != nil {
 				stuck = append(stuck, name)
 				continue

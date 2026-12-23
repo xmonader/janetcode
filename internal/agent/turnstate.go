@@ -77,6 +77,7 @@ type turnState struct {
 	// as if the heredoc's draft were the original (realrepo hugo-joinpath).
 	bashMu   sync.Mutex
 	bashOrig map[string]bashOrigin
+	gitMoved bool // git put other versions of files into the tree this turn
 
 	// emitNow is the current turn's event sink. A tool that dispatches
 	// further tool calls of its own — a script does — needs it to show
@@ -94,7 +95,7 @@ func (s *turnState) begin() {
 	s.proofCommits = nil
 	s.steeredThisTurn = false
 	s.bashMu.Lock()
-	s.bashOrig = nil
+	s.bashOrig, s.gitMoved = nil, false
 	s.bashMu.Unlock()
 }
 
@@ -117,6 +118,18 @@ func (s *turnState) noteBashOrigin(path string, o bashOrigin) {
 		s.bashOrig = map[string]bashOrigin{}
 	}
 	s.bashOrig[path] = o
+}
+
+func (s *turnState) noteGitMoved() {
+	s.bashMu.Lock()
+	defer s.bashMu.Unlock()
+	s.gitMoved = true
+}
+
+func (s *turnState) gitMovedFiles() bool {
+	s.bashMu.Lock()
+	defer s.bashMu.Unlock()
+	return s.gitMoved
 }
 
 // bashOrigins is a copy of what noteBashOrigin kept this turn.

@@ -2,6 +2,7 @@ package shell
 
 import (
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -67,9 +68,9 @@ func interpreterWrites(args []string) bool {
 	return false
 }
 
-// destructiveGit names what a git command discards or rewrites, or "" for
-// one that does not.
-func destructiveGit(args []string) string {
+// gitSubcommand is a git command's subcommand and the arguments after it,
+// past the options git itself takes; "" when there is none.
+func gitSubcommand(args []string) (sub string, rest []string) {
 	i := 0
 	for i < len(args) && strings.HasPrefix(args[i], "-") {
 		switch args[i] {
@@ -79,9 +80,37 @@ func destructiveGit(args []string) string {
 		i++
 	}
 	if i >= len(args) {
+		return "", nil
+	}
+	return args[i], args[i+1:]
+}
+
+// gitMovers are the git commands that put other versions of files into the
+// work tree: a branch's, a stash's, a merge's.
+var gitMovers = map[string]bool{"checkout": true, "switch": true, "restore": true, "reset": true, "stash": true, "pull": true,
+	"merge": true, "rebase": true, "cherry-pick": true, "revert": true, "am": true, "bisect": true}
+
+// GitMovesFiles reports whether a command line has git put other versions
+// of files into the work tree. What changed then is git's doing, not an
+// edit; git apply is not among them, a patch being one.
+func GitMovesFiles(line string) bool {
+	for _, seg := range Segments(line) {
+		if w := Words(seg); len(w) > 1 && filepath.Base(w[0]) == "git" {
+			if sub, _ := gitSubcommand(w[1:]); gitMovers[sub] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// destructiveGit names what a git command discards or rewrites, or "" for
+// one that does not.
+func destructiveGit(args []string) string {
+	sub, rest := gitSubcommand(args)
+	if sub == "" {
 		return ""
 	}
-	sub, rest := args[i], args[i+1:]
 	has := func(flags ...string) bool {
 		for _, a := range rest {
 			if a == "--" {

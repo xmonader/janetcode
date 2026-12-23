@@ -10,6 +10,7 @@ func TestTestRunOf(t *testing.T) {
 		{`sed -i 's/6/5/' m_test.go && go test ./...`, `go test ./...`},
 		{`git apply x.patch && go build ./... && go test ./... | tail`, `go build ./... && go test ./...`},
 		{`cd sub; export A=1; . venv/bin/activate; sed -i 's/a && b/c/' tests/x.py; pytest -q`, `cd sub && export A=1 && . venv/bin/activate && pytest -q`},
+		{`git checkout -q -- . && go test ./...`, `go test ./...`},
 		{`mv a.py b.py && python test_ini.py`, `python test_ini.py`},
 		{`A=1 B=2 && cp x y && A=3 go test ./...`, `A=1 B=2 && A=3 go test ./...`},
 		{`sed -i 's/6/5/' tests/check.sh`, ``},

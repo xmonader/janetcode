@@ -26,6 +26,9 @@ func TestRunOf(line string) (cmd string, ok bool) {
 		case seg == "":
 		case isShellSetup(seg):
 			keep = append(keep, seg)
+		case strings.HasPrefix(seg, "git "):
+			// Its "checkout" reads as a check, and the copy is no repository.
+			changes = changes || !safeSegment(seg, 0)
 		case segmentChecks(seg):
 			tests = tests || IsTestRun(seg) || checksTestFile(seg)
 			keep = append(keep, seg)

@@ -11,6 +11,8 @@ import (
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/shell"
+	"github.com/xmonader/janetcode/internal/snapshot"
 )
 
 // The audit's file/change records come from the file tools, which name
@@ -30,12 +32,16 @@ const (
 	bashAuditTimeout = 5 * time.Second
 )
 
-// bashAuditState is the dirty files' digests before a bash call.
-type bashAuditState map[string]string
+// bashAuditState is the tree before a bash call: the dirty files' digests,
+// and the commit every other file was as.
+type bashAuditState struct {
+	digests map[string]string
+	head    string
+}
 
 // bashAuditBefore reads the dirty files' digests before a bash call; nil
 // when the call is not audited this way.
-func (a *Agent) bashAuditBefore(ctx context.Context, u llm.Block) bashAuditState {
+func (a *Agent) bashAuditBefore(ctx context.Context, u llm.Block) *bashAuditState {
 	if u.Name != "bash" || a.Log == nil {
 		return nil
 	}
@@ -49,20 +55,40 @@ func (a *Agent) bashAuditBefore(ctx context.Context, u llm.Block) bashAuditState
 	}
 	ctx, cancel := context.WithTimeout(ctx, bashAuditTimeout)
 	defer cancel()
+	return readAuditState(ctx, repo)
+}
+
+// readAuditState is the tree as it is now, or nil when it cannot be read
+// or too much of it is dirty.
+func readAuditState(ctx context.Context, repo *snapshot.Repo) *bashAuditState {
 	paths, err := repo.Dirty(ctx)
 	if err != nil || len(paths) > bashAuditMax {
 		return nil
 	}
-	st := bashAuditState{}
+	head, err := repo.Head(ctx)
+	if err != nil {
+		return nil
+	}
+	st := &bashAuditState{digests: map[string]string{}, head: head}
 	for _, p := range paths {
-		st[p] = fileDigest(p)
+		st.digests[p] = fileDigest(p)
 	}
 	return st
 }
 
+// cleanContent is what a file that was not dirty held then: what the
+// commit checked out had. The index is no answer once a command has run,
+// which may have staged its own change or dropped the file from it.
+func (st *bashAuditState) cleanContent(ctx context.Context, repo *snapshot.Repo, p string) (data []byte, existed bool, err error) {
+	if st.head == "" {
+		return nil, false, nil // no commit yet: every file is dirty
+	}
+	return repo.ContentAt(ctx, snapshot.Snap{Commit: st.head}, p)
+}
+
 // bashAuditAfter records a file/change event for every file whose
 // content differs from before the call, and returns how many there were.
-func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAuditState) int {
+func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before *bashAuditState) int {
 	if before == nil {
 		return 0
 	}
@@ -80,7 +106,13 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 	if err != nil || len(now) > bashAuditMax {
 		return 0
 	}
-	seen := map[string]bool{}
+	// What git itself moved (a branch switch, a stash, a merge) is no edit
+	// of the turn's, and leaves its first snapshot out of date.
+	moved := shell.GitMovesFiles(shell.CommandOf(string(u.Input)))
+	if moved {
+		a.noteGitMoved()
+	}
+	seen := map[string]bool{} // dirty now
 	var paths []string
 	for _, p := range now {
 		if !seen[p] {
@@ -88,9 +120,8 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 			paths = append(paths, p)
 		}
 	}
-	for p := range before {
+	for p := range before.digests {
 		if !seen[p] {
-			seen[p] = true
 			paths = append(paths, p)
 		}
 	}
@@ -98,22 +129,21 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 	changed := 0
 	for _, p := range paths {
 		after := fileDigest(p)
-		prev, ok := before[p]
+		prev, ok := before.digests[p]
 		var orig *bashOrigin
 		switch {
 		case !ok:
-			// Clean before the call: its content was the index's.
-			data, inIndex, err := repo.IndexContent(ctx, p)
+			data, existed, err := before.cleanContent(ctx, repo, p)
 			if err != nil {
 				continue
 			}
-			prev = contentDigest(data, inIndex)
-			orig = &bashOrigin{existed: inIndex, before: data}
+			prev = contentDigest(data, existed)
+			orig = &bashOrigin{existed: existed, before: data}
 		case prev == "absent":
 			orig = &bashOrigin{}
 		}
 		if prev != after {
-			if orig == nil {
+			if orig == nil && !a.gitMovedFiles() {
 				// Changed since the last commit already: the snapshot
 				// taken before the turn's first change has it.
 				if snap := owner.cp.turnSnap(); snap != nil {
@@ -122,7 +152,9 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 					}
 				}
 			}
-			if orig != nil {
+			// Clean now, it is as its commit has it: put back, or
+			// brought by one.
+			if orig != nil && !moved && seen[p] {
 				a.noteBashOrigin(p, *orig)
 			}
 			a.logEvent(session.Event{Type: session.TypeFileChange, CallID: u.ID, Name: p, Arguments: prev + "->" + after})

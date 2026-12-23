@@ -839,7 +839,7 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	start := time.Now()
 	var pend []pending
 	var tamperedBefore string
-	var shellBefore bashAuditState
+	var shellBefore *bashAuditState
 	var admitSnapBefore *admitSnap
 	if tool.MutatingCall(t, u.Input) && !a.DryRunOn() {
 		// A locked file changed outside any tool call is put back before

@@ -488,3 +488,27 @@ func TestExplicitModeOpaqueBashChangesArePutBackOutsideGit(t *testing.T) {
 		}
 	}
 }
+
+// What is put back is the file as it was before the command, whatever the
+// command did to git's index: staging the change does not make it the
+// original, and unstaging a file is no reason to delete it.
+func TestExplicitModePutsBackWhatTheCommandStagedOrUnstaged(t *testing.T) {
+	f := &fake{responses: []*llm.Response{
+		toolCall("c1", "bash", `{"command":"sh gen.sh"}`),
+		text("done"),
+	}}
+	a, _, root := admitAgent(t, f, map[string]string{
+		"gen.sh":     "echo changed > staged.txt\ngit add staged.txt\ngit rm -q --cached kept.txt\n",
+		"staged.txt": "original\n",
+		"kept.txt":   "kept\n",
+	}, "out/")
+	if err := a.Run(context.Background(), "go", nil); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "staged.txt")); string(b) != "original\n" {
+		t.Errorf("staged.txt = %q, want the original put back\n%s", b, toolResults(a)[0])
+	}
+	if b, err := os.ReadFile(filepath.Join(root, "kept.txt")); err != nil || string(b) != "kept\n" {
+		t.Errorf("kept.txt = %q, %v: the harness removed a file the command only unstaged", b, err)
+	}
+}

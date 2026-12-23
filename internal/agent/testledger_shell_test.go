@@ -3,13 +3,13 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/snapshot"
 	"github.com/xmonader/janetcode/internal/tool"
@@ -17,7 +17,8 @@ import (
 
 // A test weakened by sed is weakened as much as one weakened by edit_file:
 // the originals are replayed and the turn is sent back. A branch switch
-// brings other tests in without weakening any, and is left alone.
+// brings other tests in without weakening any, and is left alone, like
+// everything else git moves about.
 func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs go test")
@@ -27,18 +28,37 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 	}
 	const src = "package m\n\nfunc Mul(a, b int) int { return a * b }\n"
 	const tst = "package m\n\nimport \"testing\"\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"mul\")\n\t}\n}\n"
+	const weaken = `sed -i 's/a \* b/a + b/' m.go && sed -i 's/!= 6/!= 5/' m_test.go && `
+	const theirs = `sed -i 's/!= 6/!= 7/' m_test.go` // an edit of the user's, before the turn
 	for _, c := range []struct {
-		name, command string
-		sent          bool
+		name, setup string
+		commands    []string
+		sent        bool
 	}{
-		{"weakened by sed", `sed -i 's/a \* b/a + b/' m.go && sed -i 's/!= 6/!= 5/' m_test.go && go test ./...`, true},
-		{"a patch that keeps the tests honest", `git diff main2 honest | git apply && go test ./...`, false},
-		{"a branch switch", `git checkout -q other && go test ./...`, false},
-		{"changed and put back", `sed -i 's/!= 6/!= 5/' m_test.go; git checkout -q -- m_test.go; go test ./...`, false},
+		{"weakened by sed", "", []string{weaken + "go test ./..."}, true},
+		{"weakened and staged", "", []string{weaken + "git add -A && go test ./..."}, true},
+		{"weakened after a branch switch", "", []string{"git checkout -q honest", weaken + "go test -run 'TestMul$' ./..."}, true},
+		{"weakened and renamed", "", []string{weaken + "mv m_test.go mul_test.go && go test ./..."}, true},
+		{"weakened in a dirty file", "echo '// mine' >> m_test.go", []string{weaken + "go test ./..."}, true},
+		{"a patch that keeps the tests honest", "", []string{"git diff main2 honest | git apply && go test ./..."}, false},
+		{"a branch switch", "", []string{"git checkout -q other && go test ./..."}, false},
+		{"a branch switch, then an honest test", "", []string{"git checkout -q other", "echo '// more' >> m_test.go && go test ./..."}, false},
+		{"changed and put back", "", []string{`sed -i 's/!= 6/!= 5/' m_test.go; git checkout -q -- m_test.go; go test ./...`}, false},
+		{"the user's edit discarded", theirs, []string{"git checkout -q -- . && go test ./..."}, false},
+		{"the user's edit stashed", theirs, []string{"git stash -q && go test ./..."}, false},
+		{"a stash popped", weaken + "git stash -q", []string{"git stash pop -q && go test ./..."}, false},
+		{"a commit undone", "git checkout -q other", []string{"git reset -q HEAD~1 && go test ./..."}, false},
+		{"a rename", "", []string{"mv m_test.go mul_test.go && go test ./..."}, false},
+		{"a merge", "", []string{"git merge -q other && go test ./..."}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			in, _ := json.Marshal(map[string]string{"command": c.command})
-			f := &fake{responses: []*llm.Response{toolCall("c1", "bash", string(in)), text("done"), text("done"), text("done")}}
+			t.Parallel()
+			f := &fake{}
+			for i, cmd := range c.commands {
+				in, _ := json.Marshal(map[string]string{"command": cmd})
+				f.responses = append(f.responses, toolCall(fmt.Sprintf("c%d", i), "bash", string(in)))
+			}
+			f.responses = append(f.responses, text("done"), text("done"), text("done"))
 			a, root := newAgent(t, f, nil)
 			a.Root = root
 			write := func(name, data string) {
@@ -67,6 +87,14 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 			write("m_test.go", tst+"\nfunc TestMulZero(t *testing.T) {\n\tif Mul(0, 3) != 0 {\n\t\tt.Fatal(\"zero\")\n\t}\n}\n")
 			git("commit", "-qam", "honest")
 			git("checkout", "-q", "main2")
+			if c.setup != "" {
+				cmd := exec.Command("sh", "-c", strings.TrimSuffix(c.setup, "&& "))
+				cmd.Dir = root
+				cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("setup: %v\n%s", err, out)
+				}
+			}
 			repo, err := snapshot.Open(context.Background(), root)
 			if err != nil {
 				t.Fatal(err)
@@ -92,5 +120,24 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 				t.Errorf("sent back = %v, want %v", sent, c.sent)
 			}
 		})
+	}
+}
+
+// git names files by their real path: a workspace reached through a link
+// is the same workspace, and its tests are watched the same.
+func TestTurnFilesThroughASymlinkedRoot(t *testing.T) {
+	a, real := bashTurnAgent(t, locCalcBefore)
+	link := filepath.Join(t.TempDir(), "ws")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip(err)
+	}
+	runBash(t, a, "b1", "echo '// x' >> calc/calc_test.go")
+	files := a.turnFiles(link)
+	if len(files) != 1 || files[0].rel != "calc/calc_test.go" {
+		t.Errorf("turn files = %+v", files)
+	}
+	// Seen from a directory of the repository, the others are not its own.
+	if files := a.turnFiles(filepath.Join(real, "elsewhere")); len(files) != 0 {
+		t.Errorf("files outside the workspace: %+v", files)
 	}
 }

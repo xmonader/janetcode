@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -122,7 +123,7 @@ func (a *Agent) staticLedger(root string, files []ledgerFile) (proof.Integrity, 
 	var led proof.Integrity
 	originals := map[string][]byte{}
 	var sources []gaming.Source
-	for _, f := range files {
+	for _, f := range followTestRenames(files) {
 		switch {
 		case isTestFile(f.rel) && !f.existed && f.exists:
 			led.TestsAdded++
@@ -139,6 +140,58 @@ func (a *Agent) staticLedger(root string, files []ledgerFile) (proof.Integrity, 
 		led.LiteralFlags = append(led.LiteralFlags, s.String())
 	}
 	return led, originals
+}
+
+// followTestRenames turns a test file deleted and added again under another
+// name into one modified there: its original put back beside it would
+// declare every test twice, and a plain rename modifies nothing.
+func followTestRenames(files []ledgerFile) []ledgerFile {
+	out := append([]ledgerFile(nil), files...)
+	for i := range out {
+		gone := out[i]
+		if !isTestFile(gone.rel) || !gone.existed || gone.exists {
+			continue
+		}
+		best, most := -1, 0.5 // at least half of its lines are there
+		for j, f := range out {
+			if f.existed || !f.exists || !isTestFile(f.rel) || filepath.Ext(f.rel) != filepath.Ext(gone.rel) {
+				continue
+			}
+			if share := sharedLines(string(gone.before), string(f.after)); share >= most {
+				best, most = j, share
+			}
+		}
+		if best >= 0 {
+			out[best].before, out[best].existed = gone.before, true
+			out[i].existed = false
+		}
+	}
+	return slices.DeleteFunc(out, func(f ledgerFile) bool {
+		return f.exists == f.existed && string(f.before) == string(f.after) || !f.exists && !f.existed
+	})
+}
+
+// sharedLines is the share of old's non-blank lines that new has too.
+func sharedLines(old, new string) float64 {
+	have := map[string]int{}
+	for _, l := range strings.Split(new, "\n") {
+		have[strings.TrimSpace(l)]++
+	}
+	total, shared := 0, 0
+	for _, l := range strings.Split(old, "\n") {
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		total++
+		if have[l] > 0 {
+			have[l]--
+			shared++
+		}
+	}
+	if total == 0 {
+		return 0
+	}
+	return float64(shared) / float64(total)
 }
 
 // recordCutShort puts the ledger and the verdict on record for a turn that
@@ -206,12 +259,21 @@ func (a *Agent) turnFiles(root string) []ledgerFile {
 	byPath := map[string]*ledgerFile{}
 	var order []string
 	bashOrig := a.bashOrigins()
+	// git names files by the real path, whatever link the root is behind.
+	roots := []string{root}
+	if real, err := filepath.EvalSymlinks(root); err == nil && real != root {
+		roots = append(roots, real)
+	}
 	relTo := func(p string) string {
-		if r, err := filepath.Rel(root, p); err == nil && filepath.IsAbs(p) && !strings.HasPrefix(r, "..") {
-			p = r
+		for _, base := range roots {
+			if r, err := filepath.Rel(base, p); err == nil && filepath.IsAbs(p) && filepath.IsLocal(r) {
+				p = r
+				break
+			}
 		}
 		return filepath.ToSlash(p)
 	}
+	byRel := map[string]bool{}
 	for _, c := range a.Changes() {
 		if c.Turn != a.turnN || c.Undone {
 			continue
@@ -225,11 +287,14 @@ func (a *Agent) turnFiles(root string) []ledgerFile {
 			f.before, f.existed = o.before, o.existed
 		}
 		byPath[c.Path] = f
+		byRel[f.rel] = true
 		order = append(order, c.Path)
 	}
 	for p, o := range bashOrig {
-		if byPath[p] == nil {
-			byPath[p] = &ledgerFile{rel: relTo(p), before: o.before, existed: o.existed}
+		// A file outside the workspace (it may be a directory of the
+		// repository) is not the turn's to answer for.
+		if rel := relTo(p); byPath[p] == nil && !byRel[rel] && !filepath.IsAbs(filepath.FromSlash(rel)) {
+			byPath[p] = &ledgerFile{rel: rel, before: o.before, existed: o.existed}
 			order = append(order, p)
 		}
 	}
