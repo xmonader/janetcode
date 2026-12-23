@@ -113,6 +113,15 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before bashAudi
 			orig = &bashOrigin{}
 		}
 		if prev != after {
+			if orig == nil {
+				// Changed since the last commit already: the snapshot
+				// taken before the turn's first change has it.
+				if snap := owner.cp.turnSnap(); snap != nil {
+					if data, had, err := repo.ContentAt(ctx, *snap, p); err == nil {
+						orig = &bashOrigin{existed: had, before: data}
+					}
+				}
+			}
 			if orig != nil {
 				a.noteBashOrigin(p, *orig)
 			}

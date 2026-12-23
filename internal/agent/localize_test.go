@@ -12,6 +12,8 @@ import (
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/localize"
 	"github.com/xmonader/janetcode/internal/localize/tree"
+	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/snapshot"
 	"github.com/xmonader/janetcode/internal/tool"
 	"github.com/xmonader/janetcode/internal/verify"
 )
@@ -203,5 +205,64 @@ func TestGateFailureCarriesTheLocalization(t *testing.T) {
 		if !strings.Contains(last, want) {
 			t.Errorf("gate feedback lacks %q:\n%s", want, last)
 		}
+	}
+}
+
+// bashTurnAgent is an agent with a session log and snapshots in the Go
+// module localizeAgent makes, before anything in turn 1 changed. The
+// module's calc.go is committed, then left with the content dirty.
+func bashTurnAgent(t *testing.T, dirty string) (*Agent, string) {
+	t.Helper()
+	a, root := localizeAgent(t)
+	calc := filepath.Join(root, "calc/calc.go")
+	if err := os.WriteFile(calc, []byte(dirty), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	repo, err := snapshot.Open(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Snapshots = repo
+	sess, err := session.New(t.TempDir(), root, "p", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.OpenSession(sess, nil); err != nil {
+		t.Fatal(err)
+	}
+	a.turnN = 2
+	a.cp.beginTurn(2, len(a.Messages))
+	return a, root
+}
+
+// A patch applied through the shell is the turn's change as much as an
+// edit_file is. Live, 23 of 24 sessions got no answer because it was not
+// counted: git apply left nothing to localize, and an edit_file after it
+// was tried on a copy without the patch.
+func TestAPatchAppliedByBashIsLocalized(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	for name, dirty := range map[string]string{
+		"a clean file":            locCalcBefore,
+		"a file dirty beforehand": strings.Replace(locCalcBefore, "package calc\n", "package calc\n\n// Zero is nothing.\nconst Zero = 0\n", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, root := bashTurnAgent(t, dirty)
+			after := strings.Replace(dirty, locCalcBefore[len("package calc\n"):], locCalcAfter[len("package calc\n"):], 1)
+			src := filepath.Join(t.TempDir(), "after.go")
+			if err := os.WriteFile(src, []byte(after), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			a.SetLocalizeFailures(true)
+			out := runBash(t, a, "b1", "cp "+src+" calc/calc.go && go test ./...")
+			if !strings.Contains(out, "[localize] Of the 2 hunks") || !strings.Contains(out, "hunk 2 of 2: calc/calc.go") {
+				t.Errorf("not localized:\n%s", out)
+			}
+			files := a.turnFilesWithShell(root)
+			if len(files) != 1 || string(files[0].before) != dirty || string(files[0].after) != after {
+				t.Errorf("turn files = %+v", files)
+			}
+		})
 	}
 }

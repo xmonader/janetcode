@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -100,38 +99,17 @@ func (a *Agent) localizeFailure(ctx context.Context, output string, emit func(Ev
 	return "\n\n" + rep.Text(0)
 }
 
-// turnEdits is every file this turn's tool calls changed, as the turn
-// found it and as it is on disk now, paths relative to the root. A change
-// since undone counts for nothing; a file outside the root is left out,
-// since the throwaway worktree holds only the repository.
+// turnEdits is every file this turn changed, by a file tool or a shell
+// command, as the turn found it and as it is on disk now, paths relative
+// to the root. A file outside the root is left out, since the throwaway
+// worktree holds only the repository.
 func (a *Agent) turnEdits() []localize.Edit {
-	root := a.RootDir()
-	byPath := map[string]*localize.Edit{}
-	var order []string
-	for _, c := range a.Changes() {
-		if c.Turn != a.turnN || c.Undone {
-			continue
-		}
-		if _, ok := byPath[c.Path]; ok {
-			continue
-		}
-		rel, err := filepath.Rel(root, c.Path)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-			continue
-		}
-		byPath[c.Path] = &localize.Edit{Path: filepath.ToSlash(rel), Existed: c.Existed, Before: c.Before}
-		order = append(order, c.Path)
-	}
 	var out []localize.Edit
-	for _, p := range order {
-		e := byPath[p]
-		if data, err := os.ReadFile(p); err == nil {
-			e.After, e.Exists = data, true
-		}
-		if e.Exists == e.Existed && string(e.After) == string(e.Before) {
+	for _, f := range a.turnFilesWithShell(a.RootDir()) {
+		if filepath.IsAbs(f.rel) || !filepath.IsLocal(f.rel) {
 			continue
 		}
-		out = append(out, *e)
+		out = append(out, localize.Edit{Path: f.rel, Existed: f.existed, Exists: f.exists, Before: f.before, After: f.after})
 	}
 	return out
 }

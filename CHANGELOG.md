@@ -55,6 +55,10 @@ and measurements behind each round are in `docs/notes/history.md`.
 - `read_blame` notes a single changed line too. In 128 live sessions asked
   to simplify a module, an earlier fix survived in 46 of 64 with the notes
   and 34 of 64 without (docs/notes/feature-evaluation.md).
+- `localize_failures` and `diff_fuzz` count what a shell command changed
+  (`git apply`, `sed`, a formatter) as the turn's edits. They saw only the
+  file tools' changes: in 24 live sessions that applied a patch and met a
+  red test, localization answered in one.
 - The notice on unmeasured numbers leaves budgets ("< 16 ms"), rough sizes
   ("~20 MB") and ranges ("200–400 ms") alone. All eight notices in 77
   recorded sessions were on numbers like these.

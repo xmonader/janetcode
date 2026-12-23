@@ -63,7 +63,7 @@ func (a *Agent) diffFuzzGate(ctx context.Context, g *difffuzzGateState, emit fun
 		return false
 	}
 	var files []difffuzz.File
-	for _, f := range a.turnFiles(root) {
+	for _, f := range a.turnFilesWithShell(root) {
 		files = append(files, difffuzz.File{Rel: f.rel, Before: f.before, After: f.after, Existed: f.existed, Exists: f.exists})
 	}
 	if len(files) == 0 {

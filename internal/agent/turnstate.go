@@ -70,8 +70,8 @@ type turnState struct {
 	steer   []string // notes for the running turn (see Steer)
 	harness []string // harness text for the running turn (path rules)
 
-	// bashOrig is each file a bash call of this turn created or changed
-	// while it was clean, as it was before: the file tools record their
+	// bashOrig is each file a bash call of this turn created or changed,
+	// as it was before: the file tools record their
 	// own changes, a shell command records none, and without this a test
 	// file a heredoc wrote and edit_file then touched looked to the ledger
 	// as if the heredoc's draft were the original (realrepo hugo-joinpath).
