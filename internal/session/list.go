@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/fsutil"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -54,7 +55,14 @@ func inCwd(cwd string) func(Meta) bool {
 	if cwd == "" {
 		return nil
 	}
-	return func(m Meta) bool { return m.Cwd == cwd }
+	return func(m Meta) bool { return sameDir(m.Cwd, cwd) }
+}
+
+// sameDir reports whether a recorded directory is cwd, or a link to it: a
+// session begun through a link before the program resolved it has the
+// link's name on record.
+func sameDir(recorded, cwd string) bool {
+	return recorded == cwd || recorded != "" && fsutil.RealDir(recorded) == cwd
 }
 
 // Latest returns the most recent session ID recorded for cwd, or "" if none.

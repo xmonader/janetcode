@@ -62,6 +62,16 @@ and measurements behind each round are in `docs/notes/history.md`.
 - `read_blame` notes a single changed line too. In 128 live sessions asked
   to simplify a module, an earlier fix survived in 46 of 64 with the notes
   and 34 of 64 without (docs/notes/feature-evaluation.md).
+- Started in a directory reached through a symlink, janetcode works on the
+  real path. Git names files by it, so explicit file mode put nothing back
+  there, `/undo` missed files, and proof notes were not written; on macOS
+  any project under `/tmp` or `/var` was one. Sessions recorded under the
+  link are still found by `--continue`.
+- With a `TMPDIR` that is a symlink, the bubblewrap sandbox starts; every
+  sandboxed command failed.
+- An allow rule for a directory that is a system symlink (`/bin/*` on most
+  Linux systems, `/etc/*` on macOS) covers the files in it. It covered none.
+- The web page's TODO suggestion works on macOS.
 - Explicit file mode puts a file back as it was before the command. It read
   git's index after the command had run: a change the command staged was
   kept as "put back", and a file it only unstaged (`git rm --cached`) was
@@ -70,7 +80,7 @@ and measurements behind each round are in `docs/notes/history.md`.
   weakened with `sed` used to pass without a word; it is now replayed as it
   was and the turn sent back, like one weakened with a file tool. The replay
   runs only the test part of the turn's command, so it no longer repeats the
-  `sed` or a `git apply` in front of it. What git itself moves (a branch
+  `sed`, script or `git apply` in front of it. What git itself moves (a branch
   switch, a stash, a merge, a discarded edit) is not taken for an edit, and
   a renamed test file is compared with itself under the old name. A
   fork's shell commands count too. A change

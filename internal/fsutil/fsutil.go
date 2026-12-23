@@ -107,6 +107,16 @@ func FollowLink(p string) string {
 	return p
 }
 
+// RealDir is the directory p with every link on the way to it resolved,
+// which is the name git gives the files in it; p itself when it cannot be
+// resolved.
+func RealDir(p string) string {
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		return real
+	}
+	return p
+}
+
 // AtomicWriteMode is AtomicWrite with the mode a new file is created
 // with. An existing file still keeps the mode it has: tightening a file
 // the user has deliberately opened up, or loosening one they have

@@ -21,6 +21,7 @@ import (
 	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/cua"
 	"github.com/xmonader/janetcode/internal/feature"
+	"github.com/xmonader/janetcode/internal/fsutil"
 	"github.com/xmonader/janetcode/internal/headless"
 	"github.com/xmonader/janetcode/internal/hints"
 	"github.com/xmonader/janetcode/internal/llm"
@@ -198,7 +199,7 @@ func (r *root) acpMode() error {
 			root := cwd
 			if sessionCwd != "" {
 				if abs, err := filepath.Abs(sessionCwd); err == nil {
-					root = abs
+					root = fsutil.RealDir(abs)
 				}
 			}
 			s, hist := sess, history
@@ -213,7 +214,7 @@ func (r *root) acpMode() error {
 					return nil, nil, err
 				}
 				if s.Meta.Cwd != "" {
-					root = s.Meta.Cwd
+					root = fsutil.RealDir(s.Meta.Cwd)
 				}
 			} else if used || root != cwd {
 				var err error

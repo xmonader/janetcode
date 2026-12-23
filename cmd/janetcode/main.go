@@ -17,6 +17,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/xmonader/janetcode/internal/config"
+	"github.com/xmonader/janetcode/internal/fsutil"
 	"github.com/xmonader/janetcode/internal/headless"
 	"github.com/xmonader/janetcode/internal/i18n"
 	"github.com/xmonader/janetcode/internal/llm"
@@ -242,6 +243,9 @@ var startupStages = []startupStage{
 }
 
 func run(args []string) error {
+	if err := enterRealWorkDir(); err != nil {
+		return err
+	}
 	// Extra certificate authorities from the environment go in first,
 	// before anything (--update included) builds an HTTP client; the
 	// config's ca_file is added by config.Load.
@@ -257,6 +261,22 @@ func run(args []string) error {
 		}
 	}
 	return s.root.dispatch()
+}
+
+// enterRealWorkDir has the process, and what it starts, name its working
+// directory by the real path. os.Getwd answers with $PWD, which in a
+// directory reached through a link is the link; git names the same files
+// by the real path, and explicit file mode, /undo and the proof notes,
+// which compare the two, then recognised none of them.
+func enterRealWorkDir() error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil // the stage that needs it says so
+	}
+	if real := fsutil.RealDir(cwd); real != cwd && os.Getenv("PWD") == cwd {
+		return os.Setenv("PWD", real)
+	}
+	return nil
 }
 
 var (

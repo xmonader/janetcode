@@ -44,7 +44,7 @@ func Search(dir, cwd, query string, limit int) ([]Hit, error) {
 			continue
 		}
 		s, msgs, err := Open(dir, strings.TrimSuffix(e.Name(), ".jsonl"))
-		if err != nil || (cwd != "" && s.Meta.Cwd != cwd) {
+		if err != nil || (cwd != "" && !sameDir(s.Meta.Cwd, cwd)) {
 			continue
 		}
 		var best Hit
