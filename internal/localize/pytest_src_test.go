@@ -41,3 +41,21 @@ func TestPytestThatCrashesJudgesNothing(t *testing.T) {
 		t.Fatalf("judged by a crash:\n%s", o.Output)
 	}
 }
+
+// With nothing to shadow, a src that is a package still goes on the path:
+// an editable install would otherwise have the rerun test the real tree.
+func TestPytestPrefersTheCopyOverAnEditableInstall(t *testing.T) {
+	if err := exec.Command("python3", "-c", "import pytest").Run(); err != nil {
+		t.Skip("no pytest")
+	}
+	installed, root := t.TempDir(), t.TempDir()
+	write(t, installed, "vermod.py", "V = 1\n")
+	write(t, root, "src/__init__.py", "")
+	write(t, root, "src/vermod.py", "V = 2\n")
+	write(t, root, "test_v.py", "from vermod import V\n\ndef test_v():\n    assert V == 2\n")
+	t.Setenv("PYTHONPATH", installed)
+	o := Pytest{}.Run(context.Background(), Tree{Root: root, Dir: root}, Failures("FAILED test_v.py::test_v - assert 1 == 2\n"))
+	if !o.Judged || len(o.Failed) != 0 {
+		t.Fatalf("judged %v, failed %v:\n%s", o.Judged, o.Failed, o.Output)
+	}
+}

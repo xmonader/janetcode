@@ -189,10 +189,7 @@ func pytestCmd(ctx context.Context, t Tree, env []string, args ...string) (strin
 	// An editable install of the project points at the real tree. The
 	// copy goes first on the path, or every rerun would test that.
 	path := []string{t.Dir}
-	// A src with an __init__.py is a package itself, imported as src.x: its
-	// modules on the path would stand in for the standard library's.
-	src := filepath.Join(t.Dir, "src")
-	if _, err := os.Stat(filepath.Join(src, "__init__.py")); err != nil && isDir(src) {
+	if src := filepath.Join(t.Dir, "src"); isDir(src) && !shadowsStdlib(ctx, pythonFor(t.Root), src) {
 		path = []string{src, t.Dir}
 	}
 	base := shell.ScrubEnv(os.Environ())
@@ -224,6 +221,17 @@ func pytestCmd(ctx context.Context, t Tree, env []string, args ...string) (strin
 		return string(out), exit.ExitCode()
 	}
 	return string(out), -1
+}
+
+// shadowsStdlib reports whether a directory on the path would stand in for
+// a module of the standard library: a src that is a package itself, with
+// a logging.py imported as src.logging, keeps pytest from starting.
+func shadowsStdlib(ctx context.Context, python, dir string) bool {
+	const script = "import os, sys\n" +
+		"names = {os.path.splitext(n)[0] for n in os.listdir(sys.argv[1])}\n" +
+		"sys.exit(bool(names & set(getattr(sys, 'stdlib_module_names', ()))))"
+	var exit *exec.ExitError
+	return errors.As(exec.CommandContext(ctx, python, "-I", "-c", script, dir).Run(), &exit)
 }
 
 // dropBytecode removes the project's cached bytecode from the copy. A
