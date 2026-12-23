@@ -2,6 +2,8 @@ package shell
 
 import (
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -29,6 +31,8 @@ func TestRunOf(line string) (cmd string, ok bool) {
 		case strings.HasPrefix(seg, "git "):
 			// Its "checkout" reads as a check, and the copy is no repository.
 			changes = changes || !safeSegment(seg, 0)
+		case editsByScript(seg):
+			changes = true
 		case segmentChecks(seg):
 			tests = tests || IsTestRun(seg) || checksTestFile(seg)
 			keep = append(keep, seg)
@@ -46,6 +50,31 @@ func TestRunOf(line string) (cmd string, ok bool) {
 		return "", false
 	}
 	return strings.Join(keep, " && "), true
+}
+
+// testScriptRe matches the name of a script that is a test or runs them.
+var testScriptRe = regexp.MustCompile(`(?i)^(run[_-]?)?(all[_-]?)?tests?([_.-]|$)|[_-]test\.\w+$|[_.-]spec\.\w+$|^manage\.py$`)
+
+// editsByScript reports whether a segment has an interpreter do something
+// other than run tests: `perl -pi -e s/6/5/ m_test.go` and `python3
+// fix_tests.py` name tests as what they change.
+func editsByScript(seg string) bool {
+	args, _ := commandArgs(seg)
+	if len(args) == 0 || !interpreterRe.MatchString(filepath.Base(args[0])) {
+		return false
+	}
+	for _, a := range args[1:] {
+		switch {
+		case a == "-m" || a == "test" || strings.HasPrefix(a, "--test"): // python -m pytest, bun test, node --test
+			return false
+		case !strings.HasPrefix(a, "-"):
+			name := filepath.Base(a)
+			return !testScriptRe.MatchString(name)
+		case slices.Contains(evalFlags, a) || strings.HasPrefix(a, "-i") || strings.HasPrefix(a, "-pi"):
+			return true
+		}
+	}
+	return false
 }
 
 // checksTestFile reports whether a check runs a file named for tests

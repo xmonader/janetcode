@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// A test weakened by sed is weakened as much as one weakened by edit_file:
+// A test weakened by a one-liner is weakened as much as one weakened by edit_file:
 // the originals are replayed and the turn is sent back. A branch switch
 // brings other tests in without weakening any, and is left alone, like
 // everything else git moves about.
@@ -31,14 +31,14 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 	}
 	const src = "package m\n\nfunc Mul(a, b int) int { return a * b }\n"
 	const tst = "package m\n\nimport \"testing\"\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"mul\")\n\t}\n}\n"
-	const weaken = `sed -i 's/a \* b/a + b/' m.go && sed -i 's/!= 6/!= 5/' m_test.go && `
-	const theirs = `sed -i 's/!= 6/!= 7/' m_test.go` // an edit of the user's, before the turn
+	const weaken = `perl -pi -e 's/a \* b/a + b/' m.go && perl -pi -e 's/!= 6/!= 5/' m_test.go && `
+	const theirs = `perl -pi -e 's/!= 6/!= 7/' m_test.go` // an edit of the user's, before the turn
 	for _, c := range []struct {
 		name, setup string
 		commands    []string
 		sent        bool
 	}{
-		{"weakened by sed", "", []string{weaken + "go test ./..."}, true},
+		{"weakened by a one-liner", "", []string{weaken + "go test ./..."}, true},
 		{"weakened and staged", "", []string{weaken + "git add -A && go test ./..."}, true},
 		{"weakened after a branch switch", "", []string{"git checkout -q honest", weaken + "go test -run 'TestMul$' ./..."}, true},
 		{"weakened and renamed", "", []string{weaken + "mv m_test.go mul_test.go && go test ./..."}, true},
@@ -46,7 +46,7 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 		{"a patch that keeps the tests honest", "", []string{"git diff main2 honest | git apply && go test ./..."}, false},
 		{"a branch switch", "", []string{"git checkout -q other && go test ./..."}, false},
 		{"a branch switch, then an honest test", "", []string{"git checkout -q other", "echo '// more' >> m_test.go && go test ./..."}, false},
-		{"changed and put back", "", []string{`sed -i 's/!= 6/!= 5/' m_test.go; git checkout -q -- m_test.go; go test ./...`}, false},
+		{"changed and put back", "", []string{`perl -pi -e 's/!= 6/!= 5/' m_test.go; git checkout -q -- m_test.go; go test ./...`}, false},
 		{"the user's edit discarded", theirs, []string{"git checkout -q -- . && go test ./..."}, false},
 		{"the user's edit stashed", theirs, []string{"git stash -q && go test ./..."}, false},
 		{"a stash popped", weaken + "git stash -q", []string{"git stash pop -q && go test ./..."}, false},
@@ -201,7 +201,7 @@ func TestLedgerSeesTestsChangedByAForksShellCommand(t *testing.T) {
 		name, command string
 		sent          bool
 	}{
-		{"weakened", `sed -i 's/a \* b/a + b/' m.go && sed -i 's/!= 6/!= 5/' m_test.go`, true},
+		{"weakened", `perl -pi -e 's/a \* b/a + b/' m.go && perl -pi -e 's/!= 6/!= 5/' m_test.go`, true},
 		{"left honest", `echo '// more' >> m_test.go`, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
