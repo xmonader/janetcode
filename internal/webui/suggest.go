@@ -109,7 +109,7 @@ func suggestReview(ctx context.Context, dir string) (suggestion, bool) {
 // suggestTodo offers the first TODO or FIXME in the tracked source, written
 // as a marker (TODO: or TODO(who):) in a comment, not the word in prose.
 func suggestTodo(ctx context.Context, dir string) (suggestion, bool) {
-	out, ok := gitOut(ctx, dir, "grep", "-n", "-I", "-m", "1", "-E", `(//|#|--|/\*)\s*(TODO|FIXME)(\([^)]*\))?:`,
+	out, ok := gitOut(ctx, dir, "grep", "-n", "-I", "-m", "1", "-E", `(//|#|--|/\*)[[:space:]]*(TODO|FIXME)(\([^)]*\))?:`,
 		"--", ".", ":!vendor", ":!node_modules", ":!*.min.js", ":!third_party")
 	if !ok {
 		return suggestion{}, false
