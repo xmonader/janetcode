@@ -117,8 +117,9 @@ var (
 	// looseLevelRe ends the text before a level that is a bound ("< 16 ms"),
 	// a rough size ("~20 MB") or the top of a range ("200–400 ms"): a
 	// budget or an estimate, which no run is said to have printed. A change
-	// ("~40% faster") is a claim however it is rounded.
-	looseLevelRe = regexp.MustCompile(`(?:[<>≤≥~≈]=?|\d\s?[–—])\s*$`)
+	// ("~40% faster") is a claim however it is rounded, and the > of an
+	// arrow ("->", "=>") is no bound.
+	looseLevelRe = regexp.MustCompile(`(?:(?:^|[^-=])>=?|[<≤≥~≈]=?|\d\s?[–—])\s*$`)
 	// comparativeRe makes a percentage a change rather than a level.
 	comparativeRe   = regexp.MustCompile(`(?i)\b(faster|slower|quicker|speed-?ups?|fewer|less|more|reduc\w*|improv\w*|increas\w*|decreas\w*|drop\w*|cut|sav\w*|shav\w*|smaller|larger|bigger|lower|higher|gain\w*|better|worse|regress\w*)\b`)
 	coverageWordRe  = regexp.MustCompile(`(?i)\b(coverage|covered)\b`)
