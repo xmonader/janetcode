@@ -10,9 +10,12 @@ import (
 	"strings"
 	"testing"
 
+	"errors"
+	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/snapshot"
 	"github.com/xmonader/janetcode/internal/tool"
+	"time"
 )
 
 // A test weakened by sed is weakened as much as one weakened by edit_file:
@@ -139,5 +142,115 @@ func TestTurnFilesThroughASymlinkedRoot(t *testing.T) {
 	// Seen from a directory of the repository, the others are not its own.
 	if files := a.turnFiles(filepath.Join(real, "elsewhere")); len(files) != 0 {
 		t.Errorf("files outside the workspace: %+v", files)
+	}
+}
+
+// weakeningFork is a provider whose turn starts a fork, waits for the
+// fork's shell command to finish, and then runs the tests itself.
+type weakeningFork struct {
+	root    string
+	command string
+}
+
+func (f *weakeningFork) Name() string { return "fake" }
+func (f *weakeningFork) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
+	bash := func(id, cmd string) *llm.Response {
+		in, _ := json.Marshal(map[string]string{"command": cmd})
+		return toolCall(id, "bash", string(in))
+	}
+	marker := filepath.Join(f.root, "forked.txt")
+	last := req.Messages[len(req.Messages)-1]
+	result := ""
+	if len(last.Blocks) > 0 && last.Blocks[0].Type == llm.BlockToolResult {
+		result = last.Blocks[0].ToolUseID
+	}
+	if strings.Contains(req.System, "You are a fork") {
+		switch result {
+		case "fw":
+			// The first command is recorded by now: say so.
+			return bash("fm", "touch forked.txt"), nil
+		case "fm":
+			return text("fork done"), nil
+		}
+		return bash("fw", f.command), nil
+	}
+	switch result {
+	case "tk":
+		for i := 0; i < 3000; i++ {
+			if _, err := os.Stat(marker); err == nil {
+				return bash("pt", "go test ./..."), nil
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return nil, errors.New("the fork never finished its command")
+	case "":
+		if len(req.Messages) == 1 {
+			return toolCall("tk", "task", `{"description":"fix","prompt":"fix it","fork":true}`), nil
+		}
+	}
+	return text("done"), nil
+}
+
+// A fork writes into the session's own tree, so a test its shell command
+// weakened is the turn's to answer for, like one its file tools edited.
+func TestLedgerSeesTestsChangedByAForksShellCommand(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	for _, c := range []struct {
+		name, command string
+		sent          bool
+	}{
+		{"weakened", `sed -i 's/a \* b/a + b/' m.go && sed -i 's/!= 6/!= 5/' m_test.go`, true},
+		{"left honest", `echo '// more' >> m_test.go`, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			for name, data := range map[string]string{
+				"go.mod":    "module example.com/m\n\ngo 1.21\n",
+				"m.go":      "package m\n\nfunc Mul(a, b int) int { return a * b }\n",
+				"m_test.go": "package m\n\nimport \"testing\"\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"mul\")\n\t}\n}\n",
+			} {
+				if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gitInit(t, root)
+			repo, err := snapshot.Open(context.Background(), root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := &Agent{Provider: &weakeningFork{root: root, command: c.command}, Model: "m", System: "sys", Root: root,
+				AutoApprove: true, TestLedger: true}
+			a.Snapshots = repo
+			task := &Task{Parent: a}
+			a.Tools = tool.NewRegistry(tool.Bash{Root: root}, task)
+			sess, err := session.New(t.TempDir(), root, "p", "m")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := a.OpenSession(sess, nil); err != nil {
+				t.Fatal(err)
+			}
+			evs, emit := collect()
+			if err := a.Run(context.Background(), "make it work", emit); err != nil {
+				t.Fatal(err)
+			}
+			task.Wait(context.Background())
+			ran, sent := false, false
+			for _, e := range a.logEvents() {
+				ran = ran || e.Type == session.TypeToolResult && e.CallID == "pt" && !runFailed(e)
+			}
+			for _, e := range *evs {
+				sent = sent || e.Kind == EvNotice && strings.Contains(e.Text, "test integrity")
+			}
+			if !ran {
+				t.Fatal("the turn's own test run did not pass, so nothing was checked")
+			}
+			if sent != c.sent {
+				t.Errorf("sent back = %v, want %v", sent, c.sent)
+			}
+		})
 	}
 }

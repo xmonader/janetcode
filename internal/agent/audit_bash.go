@@ -42,12 +42,13 @@ type bashAuditState struct {
 // bashAuditBefore reads the dirty files' digests before a bash call; nil
 // when the call is not audited this way.
 func (a *Agent) bashAuditBefore(ctx context.Context, u llm.Block) *bashAuditState {
-	if u.Name != "bash" || a.Log == nil {
-		return nil
-	}
 	owner := a
 	if a.UndoOwner != nil {
 		owner = a.UndoOwner
+	}
+	// A fork keeps no log; its changes are still its owner's to know of.
+	if u.Name != "bash" || owner.Log == nil {
+		return nil
 	}
 	repo := owner.userRepo()
 	if repo == nil {
@@ -110,7 +111,7 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before *bashAud
 	// of the turn's, and leaves its first snapshot out of date.
 	moved := shell.GitMovesFiles(shell.CommandOf(string(u.Input)))
 	if moved {
-		a.noteGitMoved()
+		owner.noteGitMoved()
 	}
 	seen := map[string]bool{} // dirty now
 	var paths []string
@@ -143,7 +144,7 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before *bashAud
 			orig = &bashOrigin{}
 		}
 		if prev != after {
-			if orig == nil && !a.gitMovedFiles() {
+			if orig == nil && !owner.gitMovedFiles() {
 				// Changed since the last commit already: the snapshot
 				// taken before the turn's first change has it.
 				if snap := owner.cp.turnSnap(); snap != nil {
@@ -155,7 +156,8 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before *bashAud
 			// Clean now, it is as its commit has it: put back, or
 			// brought by one.
 			if orig != nil && !moved && seen[p] {
-				a.noteBashOrigin(p, *orig)
+				// On the owner: a fork's changes are its parent's turn's.
+				owner.noteBashOrigin(p, *orig)
 			}
 			a.logEvent(session.Event{Type: session.TypeFileChange, CallID: u.ID, Name: p, Arguments: prev + "->" + after})
 			changed++
