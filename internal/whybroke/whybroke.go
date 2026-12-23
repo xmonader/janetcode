@@ -318,10 +318,14 @@ func materialize(root, dir string, changes []change.Change, k int) error {
 		exists bool
 	}
 	want := map[string]at{}
+	modes := map[string]os.FileMode{} // of files that existed, for one deleted since
 	for i, c := range changes {
 		p := relTo(root, c.Path)
 		if strings.HasPrefix(p, "..") || filepath.IsAbs(p) {
 			continue // outside the repository: not in the export either
+		}
+		if c.Existed && c.Mode != 0 {
+			modes[p] = c.Mode.Perm()
 		}
 		if i < k {
 			want[p] = at{c.After, !c.Gone}
@@ -346,7 +350,11 @@ func materialize(root, dir string, changes []change.Change, k int) error {
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(full, w.data, 0o644); err != nil {
+		mode := modes[p]
+		if mode == 0 {
+			mode = 0o644
+		}
+		if err := os.WriteFile(full, w.data, mode); err != nil { // a file still there keeps its own
 			return err
 		}
 	}
