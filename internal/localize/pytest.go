@@ -98,8 +98,10 @@ func (Pytest) Run(ctx context.Context, t Tree, tests []Test) Outcome {
 		out, code = pytestCmd(ctx, t, nil, files...)
 	}
 	o.Output = out
-	o.Judged = ctx.Err() == nil && (code == pytestOK || code == pytestFailed)
 	o.Why = pytestReasons(out)
+	// Python exits 1 too when pytest itself cannot start: a failure counts
+	// only when one is named.
+	o.Judged = ctx.Err() == nil && (code == pytestOK || code == pytestFailed && len(o.Why) > 0)
 	for f := range o.Why {
 		if want[f] {
 			o.Failed[f] = true
@@ -187,7 +189,10 @@ func pytestCmd(ctx context.Context, t Tree, env []string, args ...string) (strin
 	// An editable install of the project points at the real tree. The
 	// copy goes first on the path, or every rerun would test that.
 	path := []string{t.Dir}
-	if src := filepath.Join(t.Dir, "src"); isDir(src) {
+	// A src with an __init__.py is a package itself, imported as src.x: its
+	// modules on the path would stand in for the standard library's.
+	src := filepath.Join(t.Dir, "src")
+	if _, err := os.Stat(filepath.Join(src, "__init__.py")); err != nil && isDir(src) {
 		path = []string{src, t.Dir}
 	}
 	base := shell.ScrubEnv(os.Environ())
