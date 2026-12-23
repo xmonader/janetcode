@@ -259,7 +259,7 @@ func TestAPatchAppliedByBashIsLocalized(t *testing.T) {
 			if !strings.Contains(out, "[localize] Of the 2 hunks") || !strings.Contains(out, "hunk 2 of 2: calc/calc.go") {
 				t.Errorf("not localized:\n%s", out)
 			}
-			files := a.turnFilesWithShell(root)
+			files := a.turnFiles(root)
 			if len(files) != 1 || string(files[0].before) != dirty || string(files[0].after) != after {
 				t.Errorf("turn files = %+v", files)
 			}

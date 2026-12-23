@@ -105,7 +105,7 @@ func (a *Agent) localizeFailure(ctx context.Context, output string, emit func(Ev
 // worktree holds only the repository.
 func (a *Agent) turnEdits() []localize.Edit {
 	var out []localize.Edit
-	for _, f := range a.turnFilesWithShell(a.RootDir()) {
+	for _, f := range a.turnFiles(a.RootDir()) {
 		if filepath.IsAbs(f.rel) || !filepath.IsLocal(f.rel) {
 			continue
 		}

@@ -197,16 +197,12 @@ func insertOnly(files []ledgerFile, originals map[string][]byte) bool {
 	return true
 }
 
-// turnFiles are the files this turn changed, from the provenance record:
-// each as it was before the turn's first change to it and as it is on
-// disk now. A file put back the way it was is left out.
-func (a *Agent) turnFiles(root string) []ledgerFile { return a.collectTurnFiles(root, false) }
-
-// turnFilesWithShell is turnFiles and the files only a shell command
-// changed: a patch git apply put in, a sed, a formatter.
-func (a *Agent) turnFilesWithShell(root string) []ledgerFile { return a.collectTurnFiles(root, true) }
-
-func (a *Agent) collectTurnFiles(root string, shell bool) []ledgerFile {
+// turnFiles are the files this turn changed, by a file tool (from the
+// provenance record) or by a shell command alone (a sed, a patch git apply
+// put in, a formatter): each as it was before the turn's first change to it
+// and as it is on disk now. A file put back the way it was is left out, and
+// so is one a branch switch brought: it is as its commit has it.
+func (a *Agent) turnFiles(root string) []ledgerFile {
 	byPath := map[string]*ledgerFile{}
 	var order []string
 	bashOrig := a.bashOrigins()
@@ -231,12 +227,10 @@ func (a *Agent) collectTurnFiles(root string, shell bool) []ledgerFile {
 		byPath[c.Path] = f
 		order = append(order, c.Path)
 	}
-	if shell {
-		for p, o := range bashOrig {
-			if byPath[p] == nil {
-				byPath[p] = &ledgerFile{rel: relTo(p), before: o.before, existed: o.existed}
-				order = append(order, p)
-			}
+	for p, o := range bashOrig {
+		if byPath[p] == nil {
+			byPath[p] = &ledgerFile{rel: relTo(p), before: o.before, existed: o.existed}
+			order = append(order, p)
 		}
 	}
 	var out []ledgerFile
@@ -337,8 +331,13 @@ func (a *Agent) replayCommands(root string) ([]string, int) {
 			continue
 		}
 		cmd := shell.TrimWorkspaceCd(shell.CommandOf(e.Arguments), root)
-		if shell.IsTestRun(cmd) && !runFailed(e) && !neverRan(e) {
-			last = cmd
+		if !shell.IsTestRun(cmd) || runFailed(e) || neverRan(e) {
+			continue
+		}
+		// The tree already has what the rest of the line changed, the
+		// tests it edited among it.
+		if run, ok := shell.TestRunOf(cmd); ok {
+			last = run
 		}
 	}
 	if last == "" {

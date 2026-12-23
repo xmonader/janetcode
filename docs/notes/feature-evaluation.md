@@ -30,6 +30,29 @@ because a small repository is inlined whole into the first message and the
 model reads no file. The runs above have `JANETCODE_OFF=inline` in both
 arms.
 
+## localize_failures
+
+Eight bugs: the model refactored four small Go packages, then one operator
+in a changed line was flipped so that a test failed. A fresh session applied
+the patch with `git apply` and had to get the tests passing. Three runs per
+bug and arm.
+
+| | off | on |
+|---|---|---|
+| repaired | 24 of 24 | 24 of 24 |
+| sessions that got an answer | | 24 of 24 |
+| median time | 103 s | 106 s |
+| median output tokens | 7,362 | 6,973 |
+
+Mean time was lower with it on four of the eight bugs and higher on the
+other four. It helped most on the two slowest (342 s to 223 s, 235 s to
+135 s) and hurt most on one of the quickest (67 s to 172 s); three runs a
+bug do not settle either. No gain shown on small packages: off by default.
+
+A first round of the same 48 sessions got an answer in 1 of 24, because
+edits made by a shell command were not counted. The offline check, right in
+65 of 65, had been handed complete edits and could not show it.
+
 ## The others
 
 | feature | measured | result |

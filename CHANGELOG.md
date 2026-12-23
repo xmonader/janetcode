@@ -55,6 +55,12 @@ and measurements behind each round are in `docs/notes/history.md`.
 - `read_blame` notes a single changed line too. In 128 live sessions asked
   to simplify a module, an earlier fix survived in 46 of 64 with the notes
   and 34 of 64 without (docs/notes/feature-evaluation.md).
+- The test integrity check sees tests a shell command changed. A test
+  weakened with `sed` used to pass without a word; it is now replayed as it
+  was and the turn sent back, like one weakened with a file tool. The replay
+  runs only the test part of the turn's command, so it no longer repeats the
+  `sed` or a `git apply` in front of it. A change
+  made and committed within one shell command is still not seen.
 - `localize_failures` and `diff_fuzz` count what a shell command changed
   (`git apply`, `sed`, a formatter) as the turn's edits. They saw only the
   file tools' changes: in 24 live sessions that applied a patch and met a

@@ -1,0 +1,29 @@
+package shell
+
+import "testing"
+
+func TestTestRunOf(t *testing.T) {
+	for _, c := range []struct{ line, want string }{
+		{`go test ./...`, `go test ./...`},
+		{`cd sub && go test ./... 2>&1 | tail -20; echo done`, `cd sub && go test ./... 2>&1 | tail -20; echo done`},
+		{`(cd a && pytest) && (cd b && pytest)`, `(cd a && pytest) && (cd b && pytest)`},
+		{`sed -i 's/6/5/' m_test.go && go test ./...`, `go test ./...`},
+		{`git apply x.patch && go build ./... && go test ./... | tail`, `go build ./... && go test ./...`},
+		{`cd sub; export A=1; . venv/bin/activate; sed -i 's/a && b/c/' tests/x.py; pytest -q`, `cd sub && export A=1 && . venv/bin/activate && pytest -q`},
+		{`mv a.py b.py && python test_ini.py`, `python test_ini.py`},
+		{`A=1 B=2 && cp x y && A=3 go test ./...`, `A=1 B=2 && A=3 go test ./...`},
+		{`sed -i 's/6/5/' tests/check.sh`, ``},
+		{`cp a tests/b && ls tests`, ``},
+		{`rm x || go test ./...`, ``},
+		{`(rm x; go test ./...)`, ``},
+		{`for f in a b; do rm $f; done; go test ./...`, ``},
+		{"cat > m_test.go <<'E'\npackage m\nE\ngo test ./...", ``},
+		{`echo hi`, ``},
+		{``, ``},
+	} {
+		got, ok := TestRunOf(c.line)
+		if got != c.want || ok != (c.want != "") {
+			t.Errorf("TestRunOf(%q) = %q, %v; want %q", c.line, got, ok, c.want)
+		}
+	}
+}
