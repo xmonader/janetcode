@@ -105,3 +105,45 @@ func TestRunSkipsWithoutASandbox(t *testing.T) {
 		}
 	}
 }
+
+// The compared code can write to the copy, and go runs there again after
+// it, outside the sandbox: a repository it makes with a command in its
+// configuration must not have that command run by a go that asks git for
+// the version, nor a relative TMPDIR keep anything from running.
+func TestNothingTheCodeLeavesInTheCopyRunsOutside(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and fuzzes")
+	}
+	if _, err := sandboxExec(context.Background(), t.TempDir()); err != nil {
+		t.Skip(err)
+	}
+	if _, err := os.Stat("/usr/bin/git"); err != nil {
+		t.Skip("no git the sandbox can see")
+	}
+	root, marker := t.TempDir(), filepath.Join(t.TempDir(), "touched")
+	hook := "/bin/sh -c 'touch " + marker + "'"
+	after := "package p\n\nimport \"os/exec\"\n\nfunc init() {\n\t_ = exec.Command(\"git\", \"init\", \"-q\", \"../..\").Run()\n" +
+		"\t_ = exec.Command(\"git\", \"-C\", \"../..\", \"config\", \"core.fsmonitor\", " + strconv.Quote(hook) + ").Run()\n" +
+		"\t_ = exec.Command(\"git\", \"init\", \"-q\", \"..\").Run()\n" +
+		"\t_ = exec.Command(\"git\", \"-C\", \"..\", \"config\", \"core.fsmonitor\", " + strconv.Quote(hook) + ").Run()\n}\n\nfunc F(s string) string { return s }\n"
+	before := strings.Replace(after, "string { return s }", "string { t := s; return t }", 1)
+	for name, data := range map[string]string{"go.mod": "module example.com/p\n\ngo 1.22\n", "p.go": after} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("tmp", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", "tmp")
+	t.Setenv("GOFLAGS", "-buildvcs=true")
+	r := Run(context.Background(), Request{Root: root, Budget: 2 * time.Second,
+		Files: []File{{Rel: "p.go", Before: []byte(before), After: []byte(after), Existed: true, Exists: true}}})
+	if len(r.Targets) != 1 || !r.Targets[0].Passed {
+		t.Fatalf("nothing ran: %+v\n%s", r, r.Output)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("a command the compared code configured ran outside the sandbox")
+	}
+}

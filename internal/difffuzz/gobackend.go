@@ -202,6 +202,9 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		return Report{Skipped: "no scratch directory: " + err.Error()}
 	}
 	defer os.RemoveAll(tmp)
+	if tmp, err = filepath.Abs(tmp); err != nil { // a relative TMPDIR
+		return Report{Skipped: err.Error()}
+	}
 	contain, err := sandboxExec(ctx, tmp)
 	if err != nil {
 		return Report{Skipped: err.Error()}
@@ -263,7 +266,10 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 	pkgArg := "./" + path.Join(p.rel, goHarnessDir)
 	env := append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local", "GOWORK=off")
 	env = append(env, req.Env...)
-	env = append(env, "GOTMPDIR="+buildTmp) // the test binary, in the sandbox's view
+	// No git runs in the copy, which the compared code can write to
+	// (-buildvcs=false below), and no C compiler, whose assembler can put
+	// any file of the machine into the binary.
+	env = append(env, "CGO_ENABLED=0", "GOTMPDIR="+buildTmp) // the test binary, in the sandbox's view
 	run := func(timeout time.Duration, args ...string) (string, error) {
 		c, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
@@ -288,7 +294,7 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		rep.Targets = append(rep.Targets, Target{Package: p.importPath(), Func: t.key, Why: t.why})
 	}
 	// The seeds first: one build, every function, every seed input.
-	out, err := run(goBuildTimeout, "test", "-exec", contain, "-count=1", "-run", "^FuzzDiff_", pkgArg)
+	out, err := run(goBuildTimeout, "test", "-exec", contain, "-buildvcs=false", "-count=1", "-run", "^FuzzDiff_", pkgArg)
 	if d := parseDivergence(out); d != nil {
 		rep.Diverged = d
 		return rep
@@ -307,7 +313,7 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		if ctx.Err() != nil {
 			break
 		}
-		out, err := run(per+goBuildTimeout, "test", "-exec", contain, "-count=1", "-run", "^$", "-fuzz", "^FuzzDiff_"+t.id+"$",
+		out, err := run(per+goBuildTimeout, "test", "-exec", contain, "-buildvcs=false", "-count=1", "-run", "^$", "-fuzz", "^FuzzDiff_"+t.id+"$",
 			"-fuzztime", fmt.Sprintf("%dms", per.Milliseconds()), "-parallel", "2", pkgArg)
 		if d := parseDivergence(out); d != nil {
 			rep.Diverged = d
