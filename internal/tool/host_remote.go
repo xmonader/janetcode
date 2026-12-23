@@ -252,7 +252,8 @@ func (h *remoteHost) Command(ctx context.Context, command string) (*exec.Cmd, er
 			// The file is read and removed before the command starts, so
 			// the values sit on the remote (mode 600) only between the
 			// two ssh calls, and for a minute if the second never comes.
-			script = "cd " + shQuote(h.root) + " && { . " + shQuote(file) + "; rm -f " + shQuote(file) + "; true; } && " + command
+			script = "cd " + shQuote(h.root) + " && { [ -r " + shQuote(file) + " ] || { echo 'janetcode: the session secrets expired before this command reached the host; run it again' >&2; exit 1; }; . " +
+				shQuote(file) + "; rm -f " + shQuote(file) + "; } && " + command
 		}
 		cmd = exec.CommandContext(ctx, "ssh", append(sshArgs(h.target), h.remoteWords([]string{"bash", "-lc", script})...)...)
 	}

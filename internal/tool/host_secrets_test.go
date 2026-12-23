@@ -1,12 +1,15 @@
 package tool
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/xmonader/janetcode/internal/shell"
 )
 
 // A staged secrets file whose command never comes removes itself, one an
@@ -71,5 +74,39 @@ func TestStagedSecretsDoNotOutliveAnAbandonedCommand(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A command that comes after its secrets are gone says so and does not
+// run: without them it would fail for a reason nobody could see, or worse,
+// half succeed.
+func TestSSHCommandRefusesToRunWithoutItsSecrets(t *testing.T) {
+	fs := installFakeSSH(t)
+	tmp := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", tmp)
+	shell.ClearSessionSecrets()
+	t.Cleanup(shell.ClearSessionSecrets)
+	shell.SetSessionSecret("JANETCODE_SECRET_TOK", "v")
+	h, err := DialSSH("user@host")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := h.Command(context.Background(), "touch ran")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, _ := filepath.Glob(filepath.Join(tmp, "janetcode-secrets.*"))
+	if len(staged) != 1 {
+		t.Fatalf("staged files: %v", staged)
+	}
+	if err := os.Remove(staged[0]); err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "session secrets expired") {
+		t.Errorf("err %v, output %q", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(fs, "ran")); err == nil {
+		t.Error("the command ran without its secrets")
 	}
 }

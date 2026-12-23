@@ -37,7 +37,8 @@ and measurements behind each round are in `docs/notes/history.md`.
   call.
 - On an ssh host, the private file that hands session secrets to a command
   is removed after a minute when the command never arrives (a dropped
-  connection, a cancelled turn). It used to stay on the remote disk. It is
+  connection, a cancelled turn). A command that arrives later than that says so and
+  does not run. It used to stay on the remote disk. It is
   kept in memory where the remote has `/dev/shm`.
 - A rate limit that does not say how long it lasts is waited out for up to
   three minutes, as one that does already was. It used to end the run after
