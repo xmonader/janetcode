@@ -803,7 +803,7 @@ lines shown include a range an earlier agent turn wrote for a stated
 reason: `L12–19 turn 2 (#5, 2026-10-01): guard a non-positive page size ·
 checked by go test ./...` for this session's own changes, `L12–19 commit
 1a2b3c4 (verified): …` for lines a committed session wrote (from its proof
-note). Only ranges of two lines or more with an intent are noted, never
+note). Only ranges with an intent are noted, never
 the running turn's own, never an undone change or a file edited outside
 the session since; at most four ranges and 480 bytes a read. It changes
 what the model reads, so it is opt-in; `JANETCODE_OFF=readblame` turns it

@@ -32,7 +32,7 @@ func TestReadBlameShown(t *testing.T) {
 
 // Only ranges an earlier turn wrote with an intent are noted: not the
 // running turn's own, not an undone change, not an undo, not a change
-// with no intent, not a single line.
+// with no intent. A single line is noted: that is what a fix often is.
 func TestReadBlameSessionSpans(t *testing.T) {
 	when := time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC)
 	by := map[int]Change{
@@ -45,18 +45,24 @@ func TestReadBlameSessionSpans(t *testing.T) {
 	}
 	owners := []int{0, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 1, 1}
 	got := readBlameSessionSpans(owners, by, 3, 1, len(owners), map[int]string{1: "go test ./..."})
-	if len(got) != 2 {
+	if len(got) != 3 {
 		t.Fatalf("spans = %+v", got)
 	}
 	if got[0].from != 2 || got[0].to != 4 || got[0].label != "turn 1 (#1, 2026-10-01): fix the off-by-one in paging · checked by go test ./..." {
 		t.Fatalf("first span = %+v", got[0])
 	}
-	if got[1].from != 14 || got[1].to != 15 {
+	if got[1].from != 13 || got[1].to != 13 || !strings.HasSuffix(got[1].label, "one line") {
 		t.Fatalf("second span = %+v", got[1])
 	}
+	if got[2].from != 14 || got[2].to != 15 {
+		t.Fatalf("third span = %+v", got[2])
+	}
+	if note := readBlameFormat(got); !strings.Contains(note, "\nL13 turn 2 (#6): one line\n") {
+		t.Errorf("note = %s", note)
+	}
 	// Only the shown window is attributed.
-	if got := readBlameSessionSpans(owners, by, 3, 3, 3, nil); len(got) != 0 {
-		t.Fatalf("a one-line window of a range was noted: %+v", got)
+	if got := readBlameSessionSpans(owners, by, 3, 3, 3, nil); len(got) != 1 || got[0].from != 3 || got[0].to != 3 {
+		t.Fatalf("one-line window spans = %+v", got)
 	}
 	if got := readBlameSessionSpans(owners, by, 3, 3, 4, nil); len(got) != 1 || got[0].from != 3 || got[0].to != 4 {
 		t.Fatalf("window spans = %+v", got)
@@ -77,7 +83,7 @@ func TestReadBlameCommittedSpans(t *testing.T) {
 		{Commit: c1, Intent: "guard empty pages"},
 	}
 	got := readBlameCommittedSpans(lines, 1, 7)
-	if len(got) != 1 || got[0].from != 1 || got[0].to != 2 || got[0].label != "commit "+proof.Short(c1)+" (verified): guard empty pages" {
+	if len(got) != 2 || got[1].from != 7 || got[1].to != 7 || got[0].from != 1 || got[0].to != 2 || got[0].label != "commit "+proof.Short(c1)+" (verified): guard empty pages" {
 		t.Fatalf("spans = %+v", got)
 	}
 }

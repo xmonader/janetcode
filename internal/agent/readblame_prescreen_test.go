@@ -16,7 +16,7 @@ import (
 // TestReadBlamePrescreen is the offline pre-screen for blame notes on
 // reads: over recorded sessions (a session's .jsonl beside its .undo.json,
 // which holds every change with its content and intent), how many
-// successful read_file results show at least readBlameMinLines lines an
+// successful read_file results show lines an
 // earlier turn wrote with a stated intent — the reads that would have
 // carried a note. It also counts the looser rule (an earlier call of the
 // same turn), which the feature does not use, to show what that would
@@ -109,7 +109,7 @@ func TestReadBlamePrescreen(t *testing.T) {
 		return nil
 	})
 	t.Logf("%d sessions with an undo record (%d with more than one turn); %d successful reads, %d of a file the session had already changed", sessions, multiTurn, reads, readsAfterChange)
-	t.Logf("reads that would carry a note (an earlier turn wrote >=%d shown lines with an intent): %d (%.1f%% of reads)", readBlameMinLines, hitEarlierTurn, readBlamePct(hitEarlierTurn, reads))
+	t.Logf("reads that would carry a note (an earlier turn wrote shown lines with an intent): %d (%.1f%% of reads)", hitEarlierTurn, readBlamePct(hitEarlierTurn, reads))
 	t.Logf("looser rule, any earlier call including the same turn: %d (%.1f%% of reads)", hitSameTurn, readBlamePct(hitSameTurn, reads))
 	if notes > 0 {
 		t.Logf("mean note size %d bytes", noteBytes/notes)

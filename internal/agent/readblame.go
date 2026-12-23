@@ -37,15 +37,14 @@ import (
 // ranges a read.
 //
 // It is opt-in (config read_blame): it changes what the model reads, and
-// nothing on effbench has measured it yet. JANETCODE_OFF=readblame turns
-// it off again.
+// the evidence for it is one model on small modules (see
+// docs/notes/feature-evaluation.md). A single line counts: three of the
+// four fixes measured there are one line long. JANETCODE_OFF=readblame
+// turns it off again.
 
 const (
 	readBlameBudget   = 480
 	readBlameMaxSpans = 4
-	// readBlameMinLines leaves out a range shorter than this: a one-line
-	// rename is not a decision worth a line of context.
-	readBlameMinLines = 2
 	readBlameTimeout  = 3 * time.Second
 )
 
@@ -162,7 +161,7 @@ func readBlameSessionSpans(owners []int, bySeq map[int]Change, turn, lo, hi int,
 			j++
 		}
 		c, ok := bySeq[seq]
-		if ok && seq > 0 && c.Turn < turn && c.Tool != "undo" && !c.Undone && strings.TrimSpace(c.Intent) != "" && j-i+1 >= readBlameMinLines {
+		if ok && seq > 0 && c.Turn < turn && c.Tool != "undo" && !c.Undone && strings.TrimSpace(c.Intent) != "" {
 			label := fmt.Sprintf("turn %d (#%d", c.Turn, c.Seq)
 			if !c.When.IsZero() {
 				label += ", " + c.When.Format("2006-01-02")
@@ -266,7 +265,7 @@ func readBlameCommittedSpans(lines []proof.Line, lo, hi int) []readBlameSpan {
 			}
 			j++
 		}
-		if l.Intent != "" && !readBlameUncommitted(l.Commit) && j-i+1 >= readBlameMinLines {
+		if l.Intent != "" && !readBlameUncommitted(l.Commit) {
 			label := "commit " + proof.Short(l.Commit)
 			if l.Verdict != "" {
 				label += " (" + l.Verdict + ")"
@@ -312,7 +311,11 @@ func readBlameFormat(spans []readBlameSpan) string {
 	var b strings.Builder
 	b.WriteString("\n[blame: lines an earlier agent turn wrote on purpose]")
 	for _, s := range spans {
-		line := fmt.Sprintf("\nL%d–%d %s", s.from, s.to, s.label)
+		lines := fmt.Sprintf("L%d–%d", s.from, s.to)
+		if s.from == s.to {
+			lines = fmt.Sprintf("L%d", s.from)
+		}
+		line := "\n" + lines + " " + s.label
 		if b.Len()+len(line) > readBlameBudget {
 			line = textfmt.ClipBytes(line, readBlameBudget-b.Len())
 			if len(line) < 24 {

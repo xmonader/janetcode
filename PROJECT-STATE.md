@@ -32,6 +32,8 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   Needs Go 1.26.12; `make vuln` is a gate. Known limits: a missing cache-write rate still
   prices as $0; a login in one process during a token refresh in another can
   still be overwritten.
+- Off-by-default features run on real cases (2026-12-23), with the numbers:
+  docs/notes/feature-evaluation.md. `diff_fuzz` needs a working `bwrap`.
 
 ## Next
 - crush/freebuff round (2026-12-18, CHANGELOG Unreleased): numbered secret
