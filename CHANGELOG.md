@@ -5,6 +5,13 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Removed
+
+- `--off-peak-by`, `--off-peak-estimate` and `offpeak.json`. The only
+  built-in discount window, DeepSeek's, was withdrawn in September 2025, so
+  the flag never found one to wait for. `sleep`, `at` or cron start a run
+  at a chosen hour.
+
 ### Features measured on real cases (2026-12-22)
 
 - `--why-broke` works on a session that began outside a git repository or

@@ -64,7 +64,7 @@ edits made by a shell command were not counted. The offline check, right in
 | `preresolve` | 45 commit messages, 35 session prompts | resolved something in 5 and 0 |
 | `probe_memory` | four first sessions | kept a probe in 1: the others printed a result and asserted nothing |
 | `fingerprint` | one session | took a reference; telling two models apart was not tried |
-| `offpeak` | the built-in table | its only window was withdrawn in September 2025 |
+| `offpeak` | the built-in table | its only window was withdrawn in September 2025; removed |
 
 Not run live: Jev and `effort_control` (no key here for either),
 `escalate_after`, `delegates`.
