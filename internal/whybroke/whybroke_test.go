@@ -57,6 +57,12 @@ func newWhyFixture(t *testing.T, files map[string]string) *whyFixture {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
 	}
+	// The notes the code under test writes need a name to write them as,
+	// which a CI machine has not configured.
+	for _, who := range []string{"AUTHOR", "COMMITTER"} {
+		t.Setenv("GIT_"+who+"_NAME", "t")
+		t.Setenv("GIT_"+who+"_EMAIL", "t@example.com")
+	}
 	root := t.TempDir()
 	whyGit(t, root, "init", "-q")
 	for rel, body := range files {

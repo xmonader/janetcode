@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"os"
+	"time"
 )
 
 // StickyServer answers the handshake (initialize, tools/list) and then
@@ -46,7 +47,11 @@ func StickyServer() {
 		if servedList {
 			// Handshake complete: from here the server never drains
 			// stdin again.
-			select {}
+			// Asleep, not in an empty select: with no other goroutine the
+			// runtime calls that a deadlock and ends the process.
+			for {
+				time.Sleep(time.Hour)
+			}
 		}
 	}
 }

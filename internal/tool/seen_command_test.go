@@ -28,7 +28,7 @@ func TestCommandChangeIsShownAndThenWritable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := bash.Run(ctx, json.RawMessage(`{"command":"sed -i 's/^x=1/x = 1/' api.py"}`))
+	out, err := bash.Run(ctx, json.RawMessage(`{"command":"perl -pi -e 's/^x=1/x = 1/' api.py"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestLargeCommandChangeStaysRefusedButNamesCommand(t *testing.T) {
 	if _, err := read.Run(ctx, json.RawMessage(`{"path":"big.py"}`)); err != nil {
 		t.Fatal(err)
 	}
-	out, err := bash.Run(ctx, json.RawMessage(`{"command":"sed -i 's/line/LINE/' big.py"}`))
+	out, err := bash.Run(ctx, json.RawMessage(`{"command":"perl -pi -e 's/line/LINE/' big.py"}`))
 	if err != nil || !strings.Contains(out, "big.py: changed, too large to show") {
 		t.Fatalf("bash result: %q, %v", out, err)
 	}
@@ -71,7 +71,7 @@ func TestLargeCommandChangeStaysRefusedButNamesCommand(t *testing.T) {
 	if !errors.As(err, &pr) || pr.Cause != CauseChanged {
 		t.Fatalf("write err = %v", err)
 	}
-	if !strings.Contains(err.Error(), "your own command `sed -i 's/line/LINE/' big.py`") {
+	if !strings.Contains(err.Error(), "your own command `perl -pi -e 's/line/LINE/' big.py`") {
 		t.Fatalf("refusal does not name the command: %v", err)
 	}
 	if data, _ := os.ReadFile(p); !strings.HasPrefix(string(data), "LINE") {
@@ -117,7 +117,7 @@ func TestCommandChangeListIsBounded(t *testing.T) {
 		}
 	}
 	os.WriteFile(filepath.Join(root, "unread.txt"), []byte("old\n"), 0o644)
-	out, err := (Bash{Root: root, Seen: seen}).Run(ctx, json.RawMessage(`{"command":"sed -i s/old/new/ f*.txt unread.txt; rm f11.txt"}`))
+	out, err := (Bash{Root: root, Seen: seen}).Run(ctx, json.RawMessage(`{"command":"perl -pi -e s/old/new/ f*.txt unread.txt; rm f11.txt"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

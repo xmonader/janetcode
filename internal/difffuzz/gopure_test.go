@@ -17,6 +17,7 @@ import (
 // here ignores its argument and touches one marker file, so that a
 // regression is harmless too.
 func TestRunNeverCallsWhatWritesOrRuns(t *testing.T) {
+	needSandbox(t)
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("no go toolchain")
 	}

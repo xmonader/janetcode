@@ -24,6 +24,7 @@ import (
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/flavor"
+	"github.com/xmonader/janetcode/internal/fsutil"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/perm"
 	"github.com/xmonader/janetcode/internal/present"
@@ -1439,7 +1440,7 @@ func TestTerminalBridgeRunsAShellInTheSessionDirectory(t *testing.T) {
 			buf += m.Data
 		}
 	}
-	if !strings.Contains(buf, root) {
+	if !strings.Contains(buf, fsutil.RealDir(root)) && !strings.Contains(buf, root) {
 		t.Fatalf("the shell is not in the session directory; got %q", buf)
 	}
 }

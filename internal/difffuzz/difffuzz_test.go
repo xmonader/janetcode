@@ -150,6 +150,7 @@ func goModule(t *testing.T, before, after string) (string, []File) {
 }
 
 func TestRunFindsSubtleChange(t *testing.T) {
+	needSandbox(t)
 	if testing.Short() {
 		t.Skip("builds and fuzzes")
 	}
@@ -171,6 +172,7 @@ func TestRunFindsSubtleChange(t *testing.T) {
 }
 
 func TestRunPassesARealRefactor(t *testing.T) {
+	needSandbox(t)
 	if testing.Short() {
 		t.Skip("builds and fuzzes")
 	}
@@ -189,6 +191,7 @@ func TestRunPassesARealRefactor(t *testing.T) {
 // and never stopped) must not outlive the run: cancelling it has to kill
 // the test binary and what it started, not go test alone.
 func TestRunKillsALeakedChildOnCancel(t *testing.T) {
+	needSandbox(t)
 	if testing.Short() {
 		t.Skip("builds and fuzzes")
 	}
@@ -222,6 +225,7 @@ func init() {
 // Each function holds a seeded change its inputs reach, in a shape a
 // harness outside the package could not call: the report names it.
 func TestRunReachesInsideThePackage(t *testing.T) {
+	needSandbox(t)
 	if testing.Short() {
 		t.Skip("builds and fuzzes")
 	}
@@ -276,6 +280,7 @@ func TestRunReachesInsideThePackage(t *testing.T) {
 // A generator kept beside a library, package main behind an ignore tag, is
 // no part of the package.
 func TestRunIgnoresFilesTheBuildExcludes(t *testing.T) {
+	needSandbox(t)
 	if testing.Short() {
 		t.Skip("builds and fuzzes")
 	}

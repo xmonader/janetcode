@@ -7,10 +7,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 func TestBashRunsInRoot(t *testing.T) {
-	root := t.TempDir()
+	root := fsutil.RealDir(t.TempDir()) // what pwd answers
 	b := Bash{Root: root}
 	out, err := b.Run(context.Background(), raw(`{"command":"pwd; echo hi >&2; echo done"}`))
 	if err != nil {

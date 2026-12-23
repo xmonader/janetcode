@@ -98,6 +98,7 @@ func TestCtrlClickURLOpenerFails(t *testing.T) {
 // symlink out of it, or a plain word opens nothing.
 func TestCtrlClickOpensFileInEditor(t *testing.T) {
 	h := newHarness(t)
+	h.update(tea.WindowSizeMsg{Width: 300, Height: 30}) // a temporary path is long on macOS
 	root := h.m.opts.Cwd
 	if err := os.MkdirAll(filepath.Join(root, "sub"), 0o755); err != nil {
 		t.Fatal(err)

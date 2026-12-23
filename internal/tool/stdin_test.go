@@ -44,15 +44,15 @@ func TestBashStdinIsFedToTheCommand(t *testing.T) {
 
 // A model-run command must not share janetcode's terminal: one that
 // opened /dev/tty to ask for a password used to stop on SIGTTIN and sit
-// there until the timeout.
+// there until the timeout. (macOS's ps knows no session, only the group.)
 func TestBashCommandsHaveNoControllingTerminal(t *testing.T) {
-	out := bashRun(t, Bash{Root: t.TempDir()}, map[string]any{"command": `test "$(ps -o sid= -p $$ | tr -d ' ')" = "$$" && echo own-session; (exec </dev/tty) 2>/dev/null || echo no-tty`})
+	out := bashRun(t, Bash{Root: t.TempDir()}, map[string]any{"command": `test "$( (ps -o sid= -p $$ 2>/dev/null || ps -o pgid= -p $$) | tr -d ' ')" = "$$" && echo own-session; (exec </dev/tty) 2>/dev/null || echo no-tty`})
 	if !strings.Contains(out, "own-session") || !strings.Contains(out, "no-tty") {
 		t.Fatalf("command shares a session or has a terminal: %q", out)
 	}
 	jobs := &Jobs{Dir: t.TempDir()}
 	defer jobs.KillAll()
-	job, err := jobs.Start(t.TempDir(), `test "$(ps -o sid= -p $$ | tr -d ' ')" = "$$" && echo own-session`)
+	job, err := jobs.Start(t.TempDir(), `test "$( (ps -o sid= -p $$ 2>/dev/null || ps -o pgid= -p $$) | tr -d ' ')" = "$$" && echo own-session`)
 	if err != nil {
 		t.Fatal(err)
 	}

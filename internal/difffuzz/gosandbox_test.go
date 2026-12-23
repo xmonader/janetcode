@@ -147,3 +147,12 @@ func TestNothingTheCodeLeavesInTheCopyRunsOutside(t *testing.T) {
 		t.Error("a command the compared code configured ran outside the sandbox")
 	}
 }
+
+// needSandbox skips a test that runs the compared code where nothing can
+// contain it: there the package refuses to.
+func needSandbox(t *testing.T) {
+	t.Helper()
+	if _, err := sandboxExec(context.Background(), t.TempDir()); err != nil {
+		t.Skip(err)
+	}
+}
