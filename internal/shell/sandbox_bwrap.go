@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
-
-	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 // bwrap builds the bubblewrap command that carries the profile on Linux:
@@ -79,7 +77,7 @@ func bwrapArgs(p Profile, root string, extra []string, tempDir, command string, 
 	for i := range roots {
 		// Nothing can be mounted on a link, or below one, and a TMPDIR may
 		// be one; inside, the link still leads to the directory bound.
-		roots[i] = fsutil.RealDir(roots[i])
+		roots[i] = PinRoot(roots[i])
 	}
 	for _, r := range roots {
 		// A root that is gone (an /add-dir removed since) cannot be

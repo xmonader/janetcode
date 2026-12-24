@@ -29,7 +29,11 @@ func seatbeltPolicy(p Profile, root string, extra []string, proxyPort int) strin
 	b.WriteString("(version 1)\n(deny default)\n(allow file-read*)\n")
 	roots := p.WritableRoots(root, extra, os.TempDir())
 	for _, r := range roots {
-		for _, rr := range seatbeltPaths(r) {
+		allow := []string{r}
+		if real := PinRoot(r); real != r {
+			allow = append(allow, real)
+		}
+		for _, rr := range allow {
 			b.WriteString(`(allow file-write* (subpath ` + sbString(rr) + `))` + "\n")
 		}
 	}

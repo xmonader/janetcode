@@ -73,7 +73,7 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 	}
 	for _, d := range append([]string{root}, extra...) {
 		d = filepath.Clean(d)
-		mount := d + ":" + d
+		mount := PinRoot(d) + ":" + d
 		if !writable[d] {
 			mount += ":ro"
 		}
@@ -93,7 +93,7 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 			if _, err := os.Stat(path); err != nil {
 				continue
 			}
-			args = append(args, "-v", path+":"+path+":ro")
+			args = append(args, "-v", filepath.Join(PinRoot(r), head)+":"+path+":ro")
 		}
 	}
 	if writable[filepath.Clean(os.TempDir())] {

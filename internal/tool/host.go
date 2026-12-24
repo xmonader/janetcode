@@ -194,6 +194,7 @@ func (w *Workspace) AddDir(dir string) error {
 			return nil
 		}
 	}
+	shell.PinRoot(abs)
 	w.extra = append(w.extra, abs)
 	return nil
 }

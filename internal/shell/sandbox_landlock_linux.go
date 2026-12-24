@@ -264,7 +264,11 @@ func (s *Sandbox) landlock(ctx context.Context, p Profile, root string, extra []
 	sh := Default()
 	argv := append([]string{landlockSentinel, sh.Path}, sh.Args...)
 	argv = append(argv, command)
-	spec := landlockSpec{Write: p.WritableRoots(root, extra, os.TempDir()), Net: p.Network}
+	roots := p.WritableRoots(root, extra, os.TempDir())
+	for i := range roots {
+		roots[i] = PinRoot(roots[i])
+	}
+	spec := landlockSpec{Write: roots, Net: p.Network}
 	env := ScrubEnv(os.Environ())
 	if port := s.proxyPort(p); port > 0 {
 		if abi < 4 {

@@ -30,7 +30,12 @@ func bwrapSandbox(t *testing.T, profile string) *Sandbox {
 
 func runIn(t *testing.T, sb *Sandbox, root, command string) (string, error) {
 	t.Helper()
-	cmd, err := sb.Command(context.Background(), root, command)
+	return runExtra(t, sb, root, nil, command)
+}
+
+func runExtra(t *testing.T, sb *Sandbox, root string, extra []string, command string) (string, error) {
+	t.Helper()
+	cmd, err := sb.CommandIn(context.Background(), root, extra, command)
 	if err != nil {
 		return "", err
 	}
@@ -177,5 +182,29 @@ func TestBwrapStartsWithALinkedTempDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(real, "f")); err != nil {
 		t.Error(err)
+	}
+}
+
+// A command that repoints a granted link does not choose what the next
+// one may write.
+func TestBwrapRootStaysWhereItWasGranted(t *testing.T) {
+	sb := bwrapSandbox(t, "workspace")
+	root, granted, out := t.TempDir(), outsideDir(t), outsideDir(t)
+	link := filepath.Join(root, "shared")
+	if err := os.Symlink(granted, link); err != nil {
+		t.Skip(err)
+	}
+	run := func(cmd string) (string, error) { return runExtra(t, sb, root, []string{link}, cmd) }
+	if o, err := run("echo in > shared/ok"); err != nil {
+		t.Fatalf("write in the granted directory: %q %v", o, err)
+	}
+	if o, err := run("rm shared && ln -s " + out + " shared"); err != nil {
+		t.Fatalf("%q %v", o, err)
+	}
+	if o, err := run("echo pwned > shared/f"); err == nil {
+		t.Errorf("the write through the repointed link succeeded: %q", o)
+	}
+	if _, err := os.Stat(filepath.Join(out, "f")); err == nil {
+		t.Error("a file was written outside the granted directory")
 	}
 }
