@@ -169,6 +169,8 @@ type model struct {
 	statsBusy      bool // a /stats history run is in flight
 	// sline is the user's status line command's output (see statusline.go).
 	sline statusLine
+	// quota is the current provider's plan or balance (see quota.go).
+	quota quotaState
 	// gutterOff is the hysteresis latch for the transcript margin: it
 	// turns off below gutterCollapseWidth and stays off until the
 	// terminal is at least gutterRestoreWidth, so resizing around 88

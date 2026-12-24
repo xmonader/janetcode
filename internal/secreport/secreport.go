@@ -551,6 +551,7 @@ func (b *builder) privacy() {
 	}
 	b.add("privacy", "model requests", Info, "your prompts, file contents the model reads and tool results go to the selected provider's endpoint above, and to any fallback or routed model's provider")
 	b.add("privacy", "update check", Info, on(cfg.UpdateCheckEnabled())+": asks github.com for the latest release tag at most once a day in the TUI (\"update_check\": false stops it)")
+	b.add("privacy", "plan and balance", Info, on(cfg.QuotaStatusEnabled())+" on the TUI status line: asks a Z.ai, Kimi, DeepSeek or OpenRouter provider you configured what is left, with its own key (\"quota_status\": false stops it; /usage asks either way; JANETCODE_OFFLINE stops both)")
 	b.add("privacy", "price table", Info, "on, not configurable: fetches LiteLLM's public price table from raw.githubusercontent.com at most daily (a plain GET; nothing about you is sent beyond the request itself)")
 	hints := cfg.Hints == nil || *cfg.Hints
 	b.add("privacy", "hints", Info, on(hints)+": local notes about unused features, kept in the config directory")

@@ -307,6 +307,30 @@ Claude Code or Qwen Code settings file. Qwen Code's preset status lines
 (`type: "preset"`) are refused when the config loads. The status line is
 drawn by the terminal interface; `--web` does not show it.
 
+### What is left of your plan or balance
+
+`/usage` also asks each configured provider it knows how to ask what is
+left, and when it resets:
+
+| base URL host | what is shown |
+| --- | --- |
+| `api.z.ai`, `open.bigmodel.cn` | the Coding Plan's 5-hour, weekly and monthly web-tool windows |
+| `api.kimi.com`, `api.kimi.ai` | the 5-hour, weekly and monthly windows, and bought extra usage |
+| `api.deepseek.com` | the prepaid balance |
+| `openrouter.ai` | the key's limit, the account's credits where the key may read them, and the key's spend |
+
+No other provider is asked, a key is sent only to the host in that
+provider's own `base_url` (https, and no redirect is followed), and with
+several keys the first is the one asked about. `JANETCODE_OFFLINE=1`
+stops these requests.
+
+The terminal status line shows the current provider's fullest window
+(`5h 12% used`) or its balance, and a warning is written once per window
+when 80% and then 95% of it is used. It asks when the session starts and
+then at most every five minutes, only after the session has spent tokens
+or a window has reset. A lookup that fails shows nothing there; `/usage`
+says why. `"quota_status": false` leaves all of this to `/usage`.
+
 ### Mermaid diagrams are drawn, not printed
 
 When the model answers with a ```mermaid block, janetcode draws it with
@@ -727,7 +751,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /cua [on|off|doctor]  (start Cua Driver as an MCP desktop server)
 /context-window [size|default]  (this session's context window: 200k, 1m; compaction runs at three quarters of it)
 /effort [tier|up|down]  (how hard the model thinks: low, medium, high, xhigh, max)
-/usage     /stats (turns, model calls, tool calls per tool, tokens, cost, what the harness had to recover); /stats history [all] totals the saved sessions of this folder (or every folder) per day for two weeks and per month: sessions, turns, prompts, tokens and cost, marked est. when priced from the rate table and unpriced when unknown
+/usage (tokens, cost, and what is left of your plan or balance)   /stats (turns, model calls, tool calls per tool, tokens, cost, what the harness had to recover); /stats history [all] totals the saved sessions of this folder (or every folder) per day for two weeks and per month: sessions, turns, prompts, tokens and cost, marked est. when priced from the rate table and unpriced when unknown
 /perf      (where the wall clock went: the model, the tools, waiting on you, the harness itself)
 /resume (searchable list of earlier sessions; /resume <n or id> reopens one directly)   /verbose   /settle (list it last)
 /undo [preview | turn <n> | about <description> | apply]  /redo  /find [X]  /cost  /mcp [trust | auth <server> | logout <server>]

@@ -30,6 +30,7 @@ janetcode --init     # writes ~/.config/janetcode/config.json
   "hints": true,
   "proof_notes": true,
   "update_check": true,
+  "quota_status": true,
   "sandbox": "off",
   "theme": "auto",
   "providers": {
@@ -668,6 +669,12 @@ been said is a small JSON file under the config directory, keyed by
 project — never in the project itself. `/hints off` silences them for one
 session, `/hints on` brings them back, and `/hints` alone says how many
 have been given.
+
+### Plan and balance on the status line
+
+`"quota_status": false` stops the TUI asking the current provider what is
+left of your plan or balance; `/usage` still asks when you run it. See
+[interface.md](interface.md#what-is-left-of-your-plan-or-balance).
 
 ### Release notice
 

@@ -205,6 +205,7 @@ var configWhen = map[string][2]string{
 	"stream_max_duration":          {"longest one streamed call may take", "a call that streams steadily for ever"},
 	"memory":                       {"extract project memory automatically after turns that changed something", "you would rather decide yourself what is remembered (/remember always works)"},
 	"hints":                        {"one-time hints about features you have not used", "you know the harness and want the transcript quiet"},
+	"quota_status":                 {"show what is left of the current provider's plan or balance on the status line, warning at 80% and 95%", "you would rather nothing but /usage asked the provider about your plan"},
 	"update_check":                 {"say in the TUI when a newer release is out, asking GitHub at most once a day", "you would rather the TUI made no network call of its own, or you update through a package manager"},
 	"proof_notes":                  {"attach evidence of this session's changes to a commit it makes, as a git note", "you review commits without the session that made them, or want the write skipped"},
 	"sandbox":                      {"the sandbox profile a session in this project starts under: off, workspace, read-only or strict", "this project's commands should always be confined, not only when you remember to type /sandbox"},

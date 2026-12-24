@@ -378,6 +378,11 @@ type Config struct {
 	// asking at most once a day. Nil means on; a build that is not a
 	// release never asks.
 	UpdateCheck *bool `json:"update_check,omitempty"`
+	// QuotaStatus shows what is left of the current provider's plan or
+	// balance on the TUI status line and warns at 80% and 95%, asking the
+	// provider at most every five minutes. Default true; false leaves it
+	// to /usage.
+	QuotaStatus *bool `json:"quota_status,omitempty"`
 	// Sandbox names the sandbox profile a session in this project starts
 	// under: "workspace", "read-only" or "strict" (see internal/shell's
 	// profile catalogue). Empty, or "off", is the default: no sandbox,
@@ -670,6 +675,9 @@ func (c *Config) ProofNotesEnabled() bool { return c.ProofNotes == nil || *c.Pro
 // ConflictExitEnabled reports whether the CONFLICT: exit is offered:
 // unset means on.
 func (c *Config) ConflictExitEnabled() bool { return c.ConflictExit == nil || *c.ConflictExit }
+
+// QuotaStatusEnabled reports whether the status line follows the plan.
+func (c *Config) QuotaStatusEnabled() bool { return c.QuotaStatus == nil || *c.QuotaStatus }
 
 // UpdateCheckEnabled reports whether the TUI says when a release is out.
 func (c *Config) UpdateCheckEnabled() bool { return c.UpdateCheck == nil || *c.UpdateCheck }

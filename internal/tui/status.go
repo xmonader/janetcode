@@ -409,6 +409,16 @@ func (m *model) statusView() string {
 			usage = strings.TrimSpace(cost + "  " + u)
 		}
 	}
+	// The plan figure stands with the spend once it is running out, and
+	// with the token counts until then.
+	if q, high := m.quotaPart(); q != "" {
+		if high {
+			cost = strings.TrimSpace(q + "  " + cost)
+		}
+		if !m.tight() {
+			usage = strings.TrimSpace(q + "  " + usage)
+		}
+	}
 	gauges := m.contextGauges()
 	build := func(c, u, g string) []string {
 		p := append([]string{}, parts...)

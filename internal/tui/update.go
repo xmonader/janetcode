@@ -200,7 +200,15 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		} else if expired {
 			m.refresh(false)
 		}
-		return tea.Batch(tick(), m.runStatusLine()), true
+		return tea.Batch(tick(), m.runStatusLine(), m.pollQuota()), true
+
+	case quotaMsg:
+		m.showQuota(msg)
+		return nil, true
+
+	case quotaTextMsg:
+		m.showQuotaText(msg)
+		return nil, true
 
 	case statusLineMsg:
 		m.showStatusLine(msg)

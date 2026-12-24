@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"github.com/xmonader/janetcode/internal/quota"
 	"github.com/xmonader/janetcode/internal/statusline"
 	"io"
 	"os"
@@ -122,6 +123,9 @@ type Options struct {
 	// StatusLine, when set, is the user's status line command, whose
 	// output is drawn under the input.
 	StatusLine *statusline.Config
+	// Quota asks providers what is left of a plan or balance, for /usage
+	// and the status line. Nil asks nothing.
+	Quota *quota.Client
 	// Theme is "auto"/"" (detect), "dark", "light", or the name of a
 	// builtin or user theme.
 	Theme string

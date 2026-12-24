@@ -30,6 +30,7 @@ import (
 	"github.com/xmonader/janetcode/internal/memory"
 	"github.com/xmonader/janetcode/internal/perm"
 	"github.com/xmonader/janetcode/internal/prompt"
+	"github.com/xmonader/janetcode/internal/quota"
 	"github.com/xmonader/janetcode/internal/recipe"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/tui"
@@ -405,6 +406,7 @@ func (r *root) tuiMode() error {
 		},
 		Agent: ag, Session: sess, Provider: cfg.Provider, Cwd: cwd, ConfigDir: cfgDir,
 		StatusLine: cfg.StatusLine,
+		Quota:      &quota.Client{},
 		Workspace:  built.ws,
 		CD:         built.cd,
 		Memory:     mem, AutoMemory: cfg.AutoMemory(),

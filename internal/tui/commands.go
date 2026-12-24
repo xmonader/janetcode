@@ -1027,7 +1027,8 @@ func (m *model) cmdUsage(text string, fields []string) (tea.Cmd, bool) {
 		line += "\n" + s
 	}
 	m.transcript.info(line)
-	return nil, false
+	cmd := m.usageQuota()
+	return cmd, cmd != nil
 }
 
 func (m *model) cmdFeatures(text string, fields []string) (tea.Cmd, bool) {
