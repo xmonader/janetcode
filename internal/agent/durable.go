@@ -33,6 +33,7 @@ var ErrNothingToContinue = errors.New("the last turn ended; there is nothing to 
 type resumeState struct {
 	turn  int
 	calls []session.PendingCall
+	note  string // the orphan notice, not yet in the history
 }
 
 // Interrupted is the turn this session died in, or nil.
@@ -86,11 +87,15 @@ func (a *Agent) ContinueInterrupted(ctx context.Context, emit func(Event)) error
 	if it == nil {
 		return ErrNothingToContinue
 	}
-	if o := a.OrphanNotice(); o != "" {
-		a.AddHarnessContext(o)
-		a.orphans = nil
+	note := a.OrphanNotice()
+	a.orphans = nil
+	// With calls still to answer the notice goes after their results (see
+	// recoverCalls): added now, it would separate them from their calls.
+	if note != "" && len(it.Calls) == 0 {
+		a.AddHarnessContext(note)
+		note = ""
 	}
-	a.resume = &resumeState{turn: it.Turn, calls: it.Calls}
+	a.resume = &resumeState{turn: it.Turn, calls: it.Calls, note: note}
 	return a.RunBlocks(ctx, nil, emit)
 }
 
@@ -99,7 +104,7 @@ func (a *Agent) ContinueInterrupted(ctx context.Context, emit func(Event)) error
 // answers are worked out and appended by recoverCalls once openTurn has
 // the turn's event sink. Here it only remembers what to recover.
 func (a *Agent) logResumedResults(r *resumeState) {
-	a.resumeCalls, a.resumeOf = r.calls, r.turn
+	a.resumeCalls, a.resumeOf, a.resumeNote = r.calls, r.turn, r.note
 }
 
 // recoverCalls answers the dead step's calls and puts the answers where
@@ -128,6 +133,10 @@ func (a *Agent) recoverCalls(ctx context.Context, emit func(Event)) {
 		blocks = append(blocks, llm.ToolResult(c.ReplyID, out, isErr))
 	}
 	msg := llm.ToolResultMessage(blocks...)
+	if a.resumeNote != "" {
+		msg.Blocks = append(msg.Blocks, llm.Block{Type: llm.BlockText, Text: a.resumeNote, Synthetic: true})
+		a.resumeNote = ""
+	}
 	a.appendMessage(msg)
 	a.logEvent(session.Event{Type: session.TypeToolResult, Turn: a.turnN, Surface: true, Message: &msg,
 		Reason: "recovered from an interrupted turn"})

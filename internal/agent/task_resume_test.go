@@ -206,7 +206,10 @@ func TestResumeRefusesBadFiles(t *testing.T) {
 
 // rewrite changes the saved task-1 as if it had been saved that way.
 func (f *resumeFixture) rewrite(change func(*savedChild)) {
-	path := session.SubagentPath(f.sess.Path(), "task-1")
+	f.rewriteFile(session.SubagentPath(f.sess.Path(), "task-1"), change)
+}
+
+func (f *resumeFixture) rewriteFile(path string, change func(*savedChild)) {
 	var s savedChild
 	data, err := os.ReadFile(path)
 	if err == nil {
@@ -394,5 +397,91 @@ func TestResumeDropsAStaleCopy(t *testing.T) {
 	task.settle(kid, llm.Usage{}, false)
 	if got := f.saved(); len(got) != 0 {
 		t.Fatalf("saved = %v", got)
+	}
+}
+
+// recoverProvider asks for two subagents with one description at once.
+// Each reads a file, then either hangs (hung is told) or reports the
+// brief it was given.
+type recoverProvider struct {
+	mu     sync.Mutex
+	hung   chan struct{} // nil: nothing hangs
+	briefs []llm.Request // the subagents' requests
+}
+
+func (p *recoverProvider) Name() string { return "fake" }
+func (p *recoverProvider) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
+	first := req.Messages[0].Text()
+	if !strings.HasPrefix(first, "explore") {
+		if len(req.Messages) > 1 {
+			return text("parent done"), nil
+		}
+		r := toolCall("p1", "task", `{"description":"map","prompt":"explore one"}`)
+		r.Message.Blocks = append(r.Message.Blocks, llm.Block{Type: llm.BlockToolUse, ID: "p2", Name: "task", Input: json.RawMessage(`{"description":"map","prompt":"explore two"}`)})
+		return r, nil
+	}
+	p.mu.Lock()
+	p.briefs = append(p.briefs, req)
+	p.mu.Unlock()
+	if len(req.Messages) == 1 {
+		return toolCall("c1", "read_file", `{"path":"a.txt"}`), nil
+	}
+	if p.hung != nil {
+		p.hung <- struct{}{}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return text("REPORT of " + first), nil
+}
+
+// crashed runs a turn that asks for two subagents and leaves both hanging.
+func (f *resumeFixture) crashed() {
+	p := &recoverProvider{hung: make(chan struct{}, 2)}
+	parent, _ := f.process(p)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = parent.Run(ctx, "go", func(Event) {})
+	}()
+	f.t.Cleanup(func() { cancel(); <-done })
+	<-p.hung
+	<-p.hung
+}
+
+// recover reopens the fixture's session and carries the dead turn on,
+// returning the text of each tool result by call id.
+func (f *resumeFixture) recover(p *recoverProvider) map[string][]string {
+	s, msgs, err := session.Open(filepath.Dir(f.sess.Path()), f.sess.Meta.ID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.sess = s
+	parent, _ := f.process(p)
+	parent.setMessages(msgs)
+	if err := parent.ContinueInterrupted(context.Background(), func(Event) {}); err != nil {
+		f.t.Fatal(err)
+	}
+	results := map[string][]string{}
+	for _, m := range parent.Messages {
+		for _, b := range m.Blocks {
+			if b.Type == llm.BlockToolResult {
+				results[b.ToolUseID] = append(results[b.ToolUseID], b.Text)
+			}
+		}
+	}
+	return results
+}
+
+// The orphan notice goes with the recovered results, so each call is
+// answered once.
+func TestRecoverAnswersEachCallOnce(t *testing.T) {
+	f := newResumeFixture(t)
+	f.crashed()
+	results := f.recover(&recoverProvider{})
+	for _, id := range []string{"p1", "p2"} {
+		if got := results[id]; len(got) != 1 {
+			t.Errorf("%s results = %q", id, got)
+		}
 	}
 }

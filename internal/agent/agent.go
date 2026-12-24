@@ -629,6 +629,7 @@ type Agent struct {
 	// and its number, between beginTurn and openTurn's recoverCalls.
 	resumeCalls []session.PendingCall
 	resumeOf    int
+	resumeNote  string
 	// sessHooks tracks session_start and session_end for this session.
 	sessHooks sessionHooks
 	// vision is the vision_model slot and the image descriptions it made
