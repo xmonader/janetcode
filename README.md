@@ -258,6 +258,9 @@ running — the model reads it before its next step. `↑` with an empty prompt
 takes the last queued message back to edit, and cancelling a turn hands all
 queued text back to the input, joined by blank lines.
 
+Typing `/` lists the 25 everyday commands, and a letter searches them all;
+`/help` prints the same 25 and `/help all` every one. Some of them:
+
 ```
 @path            attach a file, an image (png/jpg/gif/webp), or a directory listing; tab completes
 ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, pngpaste on macOS)

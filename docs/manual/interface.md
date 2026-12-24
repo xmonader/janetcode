@@ -369,7 +369,8 @@ one row (`Made 2 edits · Ran 1 command`). Click it to open the calls.
 A turn that changed files shows a card with the line counts. A long
 answer clips behind Continue. Enter while a turn is running queues the
 next prompt; Ctrl+Enter steers the one in flight. `/` in the composer
-opens the command menu, `@` mentions a file, and `+` attaches one.
+opens the command menu (the everyday commands until you type a letter),
+`@` mentions a file, and `+` attaches one.
 The header shows the git branch and the session's `+N −M`. Settings
 (the gear in the rail) sets Moon bright, Moon dark or System, the font
 size, and a sound when a turn finishes in a background tab.
@@ -3044,8 +3045,22 @@ and the tool's description says so.
 
 ### Asking janetcode about janetcode
 
-`/help` alone is a one-screen sheet of the everyday keys and commands,
-and `/help all` the full one. `/help <topic>` is a
+Typing `/` alone lists the everyday commands, and your own commands and
+skills after them:
+
+```
+/model /plan /undo /diff /review /commit /jobs /clear /resume /compact
+/context /usage /fork /copy /auto /yolo /permissions /connect /effort
+/settings /mcp /theme /init /help /quit
+```
+
+A line under the menu counts the rest. Type a letter and every command is
+searched, an everyday one ahead of a rare one that matches as well, and a
+name typed in full first. Every command runs when typed, listed or not.
+The browser's menu does the same with the commands it has.
+
+`/help` alone is a short sheet of the everyday keys and those commands,
+and `/help all` every key and command, grouped. `/help <topic>` is a
 search: it ranks janetcode's whole feature catalogue — every slash
 command, key, command-line flag, tool, configuration key, and everything
 the harness does on its own — against the words you typed, and then
