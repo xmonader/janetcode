@@ -72,6 +72,13 @@ func TestTheStatusLineShowsThePlanAndWarnsOnce(t *testing.T) {
 	if got := strings.Count(ansi.Strip(h.m.View()), "warning: kimi: 83% of the 5-hour limit is used"); got != 1 {
 		t.Fatalf("%d warnings:\n%s", got, ansi.Strip(h.m.View()))
 	}
+	// Running out outlives a short window, where other counts yield.
+	tall := h.m.height
+	h.m.height = 12
+	if got := ansi.Strip(h.m.statusView()); strings.Count(got, "5h 83% used") != 1 {
+		t.Fatalf("short window: %q", got)
+	}
+	h.m.height = tall
 	// A failure drops the figure and says nothing.
 	used = ""
 	h.m.quota.at, h.m.quota.spent = time.Now().Add(-quotaEvery), -1

@@ -415,7 +415,7 @@ func (m *model) statusView() string {
 		if high {
 			cost = strings.TrimSpace(q + "  " + cost)
 		}
-		if !m.tight() {
+		if high || !m.tight() {
 			usage = strings.TrimSpace(q + "  " + usage)
 		}
 	}
