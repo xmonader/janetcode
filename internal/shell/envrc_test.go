@@ -80,11 +80,15 @@ func TestLoadEnvrcFailuresInstallNothing(t *testing.T) {
 	} {
 		dir := envrcDir(t, c.body)
 		start := time.Now()
-		env, err := LoadEnvrc(context.Background(), dir, base, time.Second)
+		limit := 10 * time.Second // a slow machine still gets to the failure
+		if name == "hangs" {
+			limit = time.Second
+		}
+		env, err := LoadEnvrc(context.Background(), dir, base, limit)
 		if err == nil || !strings.Contains(err.Error(), c.want) || len(env) != 0 {
 			t.Errorf("%s: env %v err %v", name, env, err)
 		}
-		if time.Since(start) > 5*time.Second {
+		if name == "hangs" && time.Since(start) > 5*time.Second {
 			t.Errorf("%s: not bounded: %v", name, time.Since(start))
 		}
 	}

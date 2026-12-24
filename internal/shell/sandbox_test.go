@@ -105,8 +105,8 @@ func TestDockerArgvPerProfile(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no sandbox on windows")
 	}
-	root := t.TempDir()
-	extra := t.TempDir()
+	// By their real paths: what is mounted is the directory a root led to.
+	root, extra := PinRoot(t.TempDir()), PinRoot(t.TempDir())
 	gitDir := filepath.Join(root, ".git")
 	if err := os.MkdirAll(gitDir, 0o755); err != nil {
 		t.Fatal(err)

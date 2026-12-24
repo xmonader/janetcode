@@ -100,8 +100,18 @@ func testApp(t *testing.T, responses ...*llm.Response) (*httptest.Server, *agent
 		Log:      sess,
 		Root:     root,
 	}
-	h := testHandler(Options{Agent: ag, Session: sess, Provider: "fake", Cwd: root, Version: "test"})
-	return httptest.NewServer(h), ag
+	srv := newServer(context.Background(), Options{Agent: ag, Session: sess, Provider: "fake", Cwd: root, Version: "test"})
+	// The reply a test waits for is shown before its turn has written the
+	// end of the session, into a directory about to be removed.
+	t.Cleanup(func() {
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			if busy, _ := srv.busyQueued(); !busy {
+				return
+			}
+		}
+		t.Error("a turn was still running 10 s after the test")
+	})
+	return httptest.NewServer(srv.handler()), ag
 }
 
 func TestWorkspaceIsStructured(t *testing.T) {
