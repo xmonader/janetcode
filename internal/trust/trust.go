@@ -96,6 +96,27 @@ func (t Store) Trust(cwd, hash string) error {
 	return t.writeMap(m)
 }
 
+// Adopt gives dir the approvals recorded for from, another name of the
+// same directory, except where it has its own.
+func (t Store) Adopt(from, dir string) error {
+	writeMu.Lock()
+	defer writeMu.Unlock()
+	m, err := t.load()
+	if err != nil {
+		return err
+	}
+	changed := false
+	for _, key := range []func(string) string{func(d string) string { return d }, HooksKey, VerifyKey, PermissionsKey, ProjectKey} {
+		if v, ok := m[key(from)]; ok && m[key(dir)] == "" {
+			m[key(dir)], changed = v, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return t.writeMap(m)
+}
+
 // writeMap writes the whole store; the caller holds writeMu.
 func (t Store) writeMap(m map[string]string) error {
 	data, err := json.MarshalIndent(m, "", "  ")

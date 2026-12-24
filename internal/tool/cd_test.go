@@ -6,10 +6,12 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 func TestResolveDirAgainstTheSessionNotTheProcess(t *testing.T) {
-	base := t.TempDir()
+	base := fsutil.RealDir(t.TempDir())
 	here := filepath.Join(base, "here")
 	sib := filepath.Join(base, "sibling")
 	for _, d := range []string{here, sib, filepath.Join(here, "sub")} {
@@ -86,5 +88,21 @@ func TestResolveDirRefusesUnreadableDirectory(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
 	if _, err := ResolveDir(base, "locked"); err == nil {
 		t.Fatal("a directory that cannot be opened should be refused")
+	}
+}
+
+// /cd through a link names the directory as a start in it does, by its
+// real path: sessions, trust and git all go by that name.
+func TestResolveDirThroughALink(t *testing.T) {
+	base := fsutil.RealDir(t.TempDir())
+	real, link := filepath.Join(base, "real"), filepath.Join(base, "link")
+	if err := os.Mkdir(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip(err)
+	}
+	if got, err := ResolveDir(base, "link"); err != nil || got != real {
+		t.Errorf("ResolveDir(link) = %q, %v; want %q", got, err, real)
 	}
 }

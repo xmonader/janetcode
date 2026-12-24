@@ -274,6 +274,7 @@ func enterRealWorkDir() error {
 		return nil // the stage that needs it says so
 	}
 	if real := fsutil.RealDir(cwd); real != cwd && os.Getenv("PWD") == cwd {
+		adoptLink(cwd, real)
 		return os.Setenv("PWD", real)
 	}
 	return nil

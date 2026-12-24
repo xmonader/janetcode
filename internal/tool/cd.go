@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 // ResolveDir turns a /cd argument into an absolute, existing directory.
@@ -57,5 +59,6 @@ func ResolveDir(cur, arg string) (string, error) {
 		return "", fmt.Errorf("%s: %w", p, err)
 	}
 	_ = f.Close()
-	return p, nil
+	// By its real path, as at the start: git, sessions and trust name it so.
+	return fsutil.RealDir(p), nil
 }
