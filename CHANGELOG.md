@@ -21,6 +21,9 @@ and measurements behind each round are in `docs/notes/history.md`.
   the session is resumed, with `task continue=<id>`. Only unfinished ones
   are saved, beside the session. Subagent ids are no longer reused after a
   restart, and `/resume` reports the attempts of the session it opened.
+- `/recover` continues such a subagent instead of running its call again,
+  and answers an interrupted call once when subagents were left behind; it
+  used to add a second result.
 - `read_file` takes a negative `offset` to read from the end of a file.
 - Experimental, off by default: `outline_reads` answers a whole-file read of
   a long source file with an outline of its definitions; asking again
