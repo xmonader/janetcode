@@ -666,6 +666,9 @@ type Agent struct {
 	// not yet sent (see plancmd.go). The plan itself is never held here:
 	// it lives in .janetcode/plan.md and is read back from there.
 	planComments plan.Comments
+	// diffComments are the remarks on the diff not yet sent
+	// (diffcomment.go).
+	diffComments []DiffComment
 	// Prepare, when set, may add blocks to a user turn before it is sent
 	// (skills attach themselves this way). The returned note, if any, is
 	// emitted as a notice. It is given the turn's own context: what it

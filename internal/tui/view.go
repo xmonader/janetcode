@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/gitx"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -147,13 +150,27 @@ func (m *model) showFileDiff(path string) {
 	fmt.Fprintf(&sb, "# %s  %s\n", path, textfmt.Plural(len(hunks), "hunk"))
 	for i, h := range hunks {
 		fmt.Fprintf(&sb, "@@ hunk %d/%d %s\n", i+1, len(hunks), strings.TrimPrefix(firstLineOf(h), "@@ "))
-		body := strings.SplitN(h, "\n", 2)
-		if len(body) == 2 {
-			sb.WriteString(strings.TrimRight(body[1], "\n") + "\n")
-		}
+		writeNumbered(&sb, h)
 	}
-	fmt.Fprintf(&sb, "/diff revert %s:<n> reverts one hunk", path)
+	fmt.Fprintf(&sb, "/diff comment %s:<line> <text> comments on a line · /diff revert %s:<n> reverts one hunk", path, path)
 	m.transcript.code(sb.String())
+}
+
+// writeNumbered writes a hunk's lines with the numbers /diff comment
+// takes: the new side's, so a removed line has none.
+func writeNumbered(sb *strings.Builder, hunk string) {
+	lines := agent.NumberDiff(hunk)
+	if len(lines) == 0 {
+		return
+	}
+	w := len(strconv.Itoa(lines[len(lines)-1].New))
+	for _, l := range lines {
+		n := strconv.Itoa(l.New)
+		if l.Text[0] == '-' {
+			n = ""
+		}
+		fmt.Fprintf(sb, "%c%*s  %s\n", l.Text[0], w, n, l.Text[1:])
+	}
 }
 
 // revertHunk applies one hunk of a file's diff in reverse.
@@ -282,4 +299,16 @@ func firstLineOf(s string) string {
 		return s[:i]
 	}
 	return s
+}
+
+// diffReviewCommand is the terminal's half of /diff comment, comments,
+// drop and send; the core does the rest, as for /plan.
+func (m *model) diffReviewCommand(arg string) tea.Cmd {
+	res, err := m.opts.Agent.DiffCommand(m.life, arg, m.turn.running)
+	m.showResult(res, err)
+	m.refresh(false)
+	if err == nil && res.Handover != "" {
+		return m.submit(res.Handover)
+	}
+	return nil
 }

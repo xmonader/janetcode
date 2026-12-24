@@ -65,7 +65,7 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/recover", Args: "", Help: "carry on the turn this session died in: finished tool results kept, running reads rerun, running changes described, not repeated"},
 	{Name: "/resume", Args: "[n|id] [fork]", Help: "reopen an earlier session here: alone opens a searchable list, or name one; fork continues in a copy, the way on when another janetcode has it open"},
 	{Name: "/open", Args: "<path[:line]>", Help: "show a file inline, centred on a line"},
-	{Name: "/diff", Args: "[path|revert path:n]", Help: "changes against HEAD; a file's hunks; revert one hunk"},
+	{Name: "/diff", Args: "[path|comment|send|…]", Help: "changes against HEAD; hunks; revert one; comment file:line, comments, drop, send"},
 	{Name: "/fork", Args: "[stay] [title]", Help: "copy this conversation into a new session; stay keeps this one live"},
 	{Name: "/add-dir", Args: "<path>", Help: "grant file tools another local directory for this session"},
 	{Name: "/admit", Args: "[path...|mode explicit|workspace|remove path|clear]", Help: "file admission: which files the model may edit; alone shows the mode and what is admitted, a path admits it, mode explicit refuses edits to anything else"},

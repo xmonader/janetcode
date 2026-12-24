@@ -40,7 +40,7 @@ var webArgs = map[string]string{
 	"/help":          "[topic]",
 	"/undo":          "[preview | turn <n> [--files-only] | about <description> | apply [--force]]",
 	"/accept":        "[<request> | approve | lock | unlock | command <cmd> | off]",
-	"/diff":          "[path]",
+	"/diff":          "[path | comment <file:line> <text> | comments | drop <n> | send]",
 	"/plan":          "[request | review | comment <line> <text> | changes | approve | off]",
 	"/loop":          "[duration] [prompt|off]",
 	"/jobs":          "[kill n | stdin n <text>]",
@@ -180,6 +180,10 @@ var webDispatch = map[string]webHandler{
 		return false, nil
 	},
 	"/diff": func(s *server, arg string) (bool, error) {
+		if agent.DiffCommentVerb(strings.Fields(arg)) {
+			s.diffReview(arg)
+			return false, nil
+		}
 		s.sheet("diff", s.diffText(arg))
 		return false, nil
 	},

@@ -260,6 +260,9 @@ var dispatch = map[string]cmdHandler{
 		return nil, false
 	},
 	"/diff": func(m *model, text string, fields []string) (tea.Cmd, bool) {
+		if agent.DiffCommentVerb(fields[1:]) {
+			return m.diffReviewCommand(cmdArg(text, fields)), true
+		}
 		m.diffCommand(fields[1:])
 		return nil, false
 	},

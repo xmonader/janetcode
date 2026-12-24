@@ -1008,7 +1008,7 @@ func TestOpenAndDiffCommands(t *testing.T) {
 	h.keys("/diff a.txt")
 	h.enter()
 	v = plain(h.m.View())
-	if !strings.Contains(v, "@@ hunk 1/2") || !strings.Contains(v, "@@ hunk 2/2") || !strings.Contains(v, "-line 28") || !strings.Contains(v, "+line 28 changed") {
+	if !strings.Contains(v, "@@ hunk 1/2") || !strings.Contains(v, "@@ hunk 2/2") || !strings.Contains(v, "-    line 28") || !strings.Contains(v, "+28  line 28 changed") {
 		t.Fatalf("file diff:\n%s", v)
 	}
 	h.keys("/diff revert a.txt:2")

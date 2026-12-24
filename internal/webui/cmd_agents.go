@@ -378,6 +378,19 @@ func (s *server) plan(arg string) {
 	}
 }
 
+// diffReview is /diff comment, comments, drop and send, as the terminal
+// runs them.
+func (s *server) diffReview(arg string) {
+	s.mu.Lock()
+	running := s.running
+	s.mu.Unlock()
+	res, err := s.opts.Agent.DiffCommand(s.life, arg, running)
+	s.showResult(res, err)
+	if err == nil && res.Handover != "" {
+		s.startTurn(res.Handover)
+	}
+}
+
 // recap shows the "where was I" summary as a sheet. Like /btw it is for
 // the reader only: nothing reaches the conversation.
 func (s *server) recap() {

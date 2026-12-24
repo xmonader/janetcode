@@ -2446,6 +2446,28 @@ hunks, numbered; `/diff revert path:2` puts one hunk back the way HEAD
 has it, leaving the rest of the file's changes in place. `/undo` still
 reverts a whole turn at once.
 
+The lines of `/diff path` carry their numbers, so you can comment on
+them and send every comment as one instruction, as `/plan comment` does
+for a plan:
+
+```
+/diff comment internal/x/x.go:42 this leaks the file on error
+/diff comment internal/x/x.go:60-66 fold this into the loop above
+/diff comments          the drafts, numbered
+/diff drop 2            or /diff drop all
+/diff send              one message, with the quoted diff lines
+```
+
+A line number is the new side's (the file as it is now). A range takes in
+the removed lines inside it, so to comment on a pure removal name the line
+that follows it; a deleted file takes a comment by path alone. Only lines
+the diff against HEAD shows can be named; `/tour` hunks are commented the
+same way. Drafts stay until you send or drop them. If the diff changed
+since a comment was written, the lines you read are still what is sent,
+and both you and the model are told. During a turn `/diff send` steers it.
+The web UI takes the same commands; neither front-end has a key or a
+click for commenting on a line.
+
 ### Repository map
 
 Every request starts with a map of the repository ranked for it: which
