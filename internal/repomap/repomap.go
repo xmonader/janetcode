@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -271,8 +272,16 @@ var (
 // accurate than any grammar for Go, and it is always compiled in.
 type Parser func(path string, src []byte) (defs []Symbol, refs []string, ok bool)
 
-// parse extracts definitions and identifier uses from one file.
+// parse extracts definitions and identifier uses from one file, keeping
+// the first definition of each name.
 func parse(path string, data []byte, sym Parser) *File {
+	f := parseAll(path, data, sym)
+	f.Defs = dedupe(f.Defs)
+	return f
+}
+
+// parseAll is parse with every definition kept.
+func parseAll(path string, data []byte, sym Parser) *File {
 	f := &File{Path: path, refs: map[string]int{}, size: len(data)}
 	if strings.HasSuffix(path, ".go") {
 		if parseGo(f, data) {
@@ -281,7 +290,7 @@ func parse(path string, data []byte, sym Parser) *File {
 	}
 	if sym != nil {
 		if defs, refs, ok := sym(path, data); ok {
-			f.Defs = dedupe(defs)
+			f.Defs = defs
 			for _, id := range refs {
 				if len(id) > 2 {
 					f.refs[id]++
@@ -315,7 +324,7 @@ func parse(path string, data []byte, sym Parser) *File {
 	default:
 		add(reJS, "def")
 	}
-	f.Defs = dedupe(defs)
+	f.Defs = defs
 	for _, id := range reIdent.FindAllString(src, -1) {
 		f.refs[id]++
 	}
@@ -1065,6 +1074,21 @@ func ChangedFiles(ctx context.Context, root string) []string {
 // the planned result of an edit.
 func Defs(path string, content []byte, sym Parser) []Symbol {
 	return parse(path, content, sym).Defs
+}
+
+// AllDefs is every definition of a source file in file order, one per
+// line, for an outline of it. Unlike Defs it keeps a name that repeats
+// (the same method on two classes), and it gives nothing for a file that
+// is not source, or a Go file that does not parse: the patterns that
+// would stand in do not see Go functions, so the list would mislead.
+func AllDefs(path string, content []byte, sym Parser) []Symbol {
+	ext := filepath.Ext(path)
+	if !sourceExt[ext] || ext == ".go" && !parseGo(&File{Path: path, refs: map[string]int{}}, content) {
+		return nil
+	}
+	defs := parseAll(path, content, sym).Defs
+	sort.SliceStable(defs, func(i, j int) bool { return defs[i].Line < defs[j].Line })
+	return slices.CompactFunc(defs, func(a, b Symbol) bool { return a.Line == b.Line })
 }
 
 // Parser is the grammar-backed parser this index was built with, so a
