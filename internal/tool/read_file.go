@@ -55,13 +55,13 @@ func (t ReadFile) Schema() json.RawMessage {
 	if t.Slim {
 		return json.RawMessage(`{"type":"object","properties":{
 "path":{"type":"string"},
-"offset":{"type":"integer","description":"1-based first line; negative counts from end"},
+"offset":{"type":"integer","description":"1-based; negative from end"},
 "limit":{"type":"integer"}},
 "required":["path"],"additionalProperties":false}`)
 	}
 	return json.RawMessage(`{"type":"object","properties":{
 "path":{"type":"string","description":"File path, relative to the working directory or absolute"},
-"offset":{"type":"integer","description":"1-based line to start from (default 1); negative counts from end"},
+"offset":{"type":"integer","description":"First line, 1-based; negative from end"},
 "limit":{"type":"integer","description":"Max lines to return (default 2000)"},
 "anchors":{"type":"boolean","description":"Number lines as 12:abc for edit_file from_anchor/to_anchor"}},
 "required":["path"],"additionalProperties":false}`)
