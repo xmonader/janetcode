@@ -250,7 +250,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	stopWatch := make(chan struct{})
 	defer close(stopWatch)
 	if pipe != nil {
-		go watchStdin(cmd, pipe, pipeIno, out, t.Jobs != nil, t.UserAnswers && t.Jobs == nil, waiting, stopWatch)
+		go watchStdin(func() inputState { return probeStdin(cmd.Process.Pid, pipeIno) }, pipe, out, t.Jobs != nil, t.UserAnswers && t.Jobs == nil, waiting, stopWatch)
 	}
 	// The wait runs in its own goroutine so the command can be handed to
 	// the jobs registry while it is still running: the same channel is

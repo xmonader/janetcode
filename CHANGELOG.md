@@ -72,6 +72,9 @@ and measurements behind each round are in `docs/notes/history.md`.
   sandboxed command failed.
 - An allow rule for a directory that is a system symlink (`/bin/*` on most
   Linux systems, `/etc/*` on macOS) covers the files in it. It covered none.
+- A program slow to start keeps its input until it asks for something. One
+  look at it between two states closed the input, and a prompt such as
+  `npm init`'s was answered with nothing.
 - The web page's TODO suggestion works on macOS.
 - Explicit file mode puts a file back as it was before the command. It read
   git's index after the command had run: a change the command staged was

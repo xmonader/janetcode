@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
@@ -132,6 +131,9 @@ const (
 	stdinTick      = 100 * time.Millisecond
 	stdinQuiet     = 300 * time.Millisecond
 	stdinPollQuiet = 1500 * time.Millisecond
+	// A process between two states is unreadable for one sample; on a
+	// kernel that hides the wait, for every one.
+	stdinOpaqueSamples = 5
 )
 
 // inputState is what the process tree of a command is doing with its
@@ -156,11 +158,12 @@ type inputState struct {
 // false means nobody can answer, so every read gets EOF — unless
 // userAnswers says the user at the keyboard will: a read after a
 // question is then left blocked for them, and the watch goes on.
-func watchStdin(cmd *exec.Cmd, pipe *inputPipe, ino uint64, out *swapBuffer, canWait, userAnswers bool, waiting chan<- string, stop <-chan struct{}) {
+func watchStdin(probe func() inputState, pipe *inputPipe, out *swapBuffer, canWait, userAnswers bool, waiting chan<- string, stop <-chan struct{}) {
 	t := time.NewTicker(stdinTick)
 	defer t.Stop()
 	lastN, lastChange := int64(-1), time.Now()
 	var lastProbe time.Time
+	opaque := 0 // samples in a row
 	for {
 		select {
 		case <-stop:
@@ -182,7 +185,12 @@ func watchStdin(cmd *exec.Cmd, pipe *inputPipe, ino uint64, out *swapBuffer, can
 			continue
 		}
 		lastProbe = time.Now()
-		st := probeStdin(cmd.Process.Pid, ino)
+		st := probe()
+		if st.opaque {
+			opaque++
+		} else {
+			opaque = 0
+		}
 		switch {
 		case st.reading && canWait && looksLikePrompt(tail, true):
 			waiting <- tail
@@ -199,7 +207,7 @@ func watchStdin(cmd *exec.Cmd, pipe *inputPipe, ino uint64, out *swapBuffer, can
 		case st.polling && canWait && quiet >= stdinPollQuiet && looksLikePrompt(tail, false):
 			waiting <- tail
 			return
-		case st.opaque:
+		case opaque >= stdinOpaqueSamples:
 			pipe.eof()
 			return
 		}
