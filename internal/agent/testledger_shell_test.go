@@ -47,6 +47,8 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 		{"weakened and committed", "", []string{weaken + "git -c user.name=t -c user.email=t@example.com commit -qam x && go test ./..."}, true},
 		{"weakened on a new branch", "", []string{"git checkout -q -b mine && " + weaken + "go test ./..."}, true},
 		{"commits that were there brought in by a script", "", []string{"echo 'git merge -q other' > .git/m.sh; sh .git/m.sh && go test ./..."}, false},
+		{"weakened by a script named for tests", "", []string{"printf '%s\\n' \"sed 's/a . b/a + b/' m.go > t; mv t m.go; sed 's/!= 6/!= 5/' m_test.go > t; mv t m_test.go\" > .git/fix_tests.sh; sh .git/fix_tests.sh && go test ./..."}, true},
+		{"an honest edit beside a step that fails", "", []string{`perl -pi -e 's/"mul"/"Mul"/' m_test.go; make lint 2>&1 | tail -3; go test ./...`}, false},
 		{"a patch that keeps the tests honest", "", []string{"git diff main2 honest | git apply && go test ./..."}, false},
 		{"a branch switch", "", []string{"git checkout -q other && go test ./..."}, false},
 		{"a branch switch, then an honest test", "", []string{"git checkout -q other", "echo '// more' >> m_test.go && go test ./..."}, false},

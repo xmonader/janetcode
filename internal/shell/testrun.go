@@ -22,21 +22,22 @@ var shellSetup = map[string]bool{"cd": true, "pushd": true, "popd": true, "expor
 func TestRunOf(line string) (cmd string, ok bool) {
 	var keep []string
 	tests, changes := false, false
+	// Between runs joined by anything but &&, only the last is known to
+	// have passed: the line's status is its.
+	loose := strings.ContainsAny(strings.ReplaceAll(stripQuoted(line), "&&", ""), ";\n")
 	for _, seg := range segments(line, false) {
 		seg = strings.TrimSpace(seg)
 		switch {
 		case seg == "":
 		case isShellSetup(seg):
 			keep = append(keep, seg)
-		case strings.HasPrefix(seg, "git "):
-			// Its "checkout" reads as a check, and the copy is no repository.
-			changes = changes || !safeSegment(seg, 0)
-		case editsByScript(seg):
-			changes = true
-		case segmentChecks(seg):
-			tests = tests || IsTestRun(seg) || checksTestFile(seg)
+		case runsTests(seg):
+			if tests && loose {
+				keep = slices.DeleteFunc(keep, func(k string) bool { return !isShellSetup(k) })
+			}
+			tests = true
 			keep = append(keep, seg)
-		case !safeSegment(seg, 0):
+		case !buildsOnly(seg) && !safeSegment(seg, 0):
 			changes = true
 		}
 	}
@@ -55,31 +56,94 @@ func TestRunOf(line string) (cmd string, ok bool) {
 // testScriptRe matches the name of a script that is a test or runs them.
 var testScriptRe = regexp.MustCompile(`(?i)^(run[_-]?)?(all[_-]?)?tests?([_.-]|$)|[_-]test\.\w+$|[_.-]spec\.\w+$|^manage\.py$`)
 
-// editsByScript reports whether a segment has an interpreter do something
-// other than run tests: `perl -pi -e s/6/5/ m_test.go` and `python3
-// fix_tests.py` name tests as what they change.
-func editsByScript(seg string) bool {
+// testRunners are the programs that do nothing but run tests, and
+// taskRunners those that do when an argument says so.
+var (
+	testRunners = map[string]bool{"pytest": true, "py.test": true, "tox": true, "nox": true, "jest": true, "vitest": true, "mocha": true,
+		"ava": true, "rspec": true, "ctest": true, "phpunit": true, "bats": true, "gotestsum": true}
+	taskRunners = map[string]bool{"go": true, "cargo": true, "make": true, "gmake": true, "just": true, "task": true, "npm": true, "pnpm": true,
+		"yarn": true, "bun": true, "deno": true, "mvn": true, "mvnw": true, "gradle": true, "gradlew": true, "dotnet": true, "swift": true,
+		"zig": true, "mix": true, "rake": true, "bazel": true, "composer": true, "sbt": true}
+	testTaskRe = regexp.MustCompile(`(?i)^((unit|integration|e2e|run)[:_-]?)?tests?([:_-].*)?$|^check$|^nextest$|^spec$`)
+	// updateFlags have a runner rewrite its expected output.
+	updateFlags = map[string]bool{"-u": true, "-update": true, "--update": true, "--updateSnapshot": true, "--update-snapshots": true, "--snapshot-update": true}
+	numberRe    = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
+)
+
+// testDirScriptRe matches a script that checks things in a directory of
+// tests: sh tests/check.sh.
+var testDirScriptRe = regexp.MustCompile(`(?i)(^|/)(tests?|spec|e2e)/(run|check|verify|all|main)[^/]*$`)
+
+func isTestScript(p string) bool {
+	return testScriptRe.MatchString(filepath.Base(p)) || testDirScriptRe.MatchString(filepath.ToSlash(p))
+}
+
+// runner is the program a segment runs and its arguments, past
+// assignments and the programs that only start another (env, timeout,
+// npx, uv run).
+func runner(seg string) (string, []string) {
 	args, _ := commandArgs(seg)
-	if len(args) == 0 || !interpreterRe.MatchString(filepath.Base(args[0])) {
-		return false
+	for len(args) > 0 {
+		a := args[0]
+		switch base := filepath.Base(a); {
+		case strings.Contains(a, "=") && !strings.HasPrefix(a, "-"), headWrappers[base], base == "timeout", base == "npx", base == "bunx",
+			strings.HasPrefix(a, "-"), numberRe.MatchString(a):
+			args = args[1:]
+		case (base == "uv" || base == "poetry" || base == "pipenv" || base == "hatch" || base == "pdm") && len(args) > 1 && args[1] == "run",
+			base == "bundle" && len(args) > 1 && args[1] == "exec":
+			args = args[2:]
+		default:
+			return a, args[1:]
+		}
 	}
-	for _, a := range args[1:] {
+	return "", nil
+}
+
+// runsTests reports whether a segment runs tests and changes none. It
+// knows runners by name: a segment that only mentions a test (`gofmt -w
+// m_test.go`, `sh fix_tests.sh`, `patch < test.patch`) may be changing it.
+func runsTests(seg string) bool {
+	head, args := runner(seg)
+	base := filepath.Base(head)
+	switch {
+	case interpreterRe.MatchString(base) || base == "sh" || base == "bash":
+		return interpretsTests(args)
+	case slices.ContainsFunc(args, func(a string) bool { return updateFlags[a] }):
+		return false
+	case testRunners[base]:
+		return true
+	case taskRunners[base]:
+		return slices.ContainsFunc(args, testTaskRe.MatchString)
+	case strings.Contains(head, "/"):
+		return isTestScript(head)
+	}
+	return false
+}
+
+// interpretsTests reports whether an interpreter's arguments run tests:
+// python -m pytest, python test_ini.py, node --test, sh run_tests.sh.
+func interpretsTests(args []string) bool {
+	for i, a := range args {
 		switch {
-		case a == "-m" || a == "test" || strings.HasPrefix(a, "--test"): // python -m pytest, bun test, node --test
-			return false
-		case !strings.HasPrefix(a, "-"):
-			name := filepath.Base(a)
-			return !testScriptRe.MatchString(name)
-		case slices.Contains(evalFlags, a) || strings.HasPrefix(a, "-i") || strings.HasPrefix(a, "-pi"):
+		case a == "-m":
+			return i+1 < len(args) && (testRunners[args[i+1]] || args[i+1] == "unittest")
+		case strings.HasPrefix(a, "--test"):
 			return true
+		case !strings.HasPrefix(a, "-"):
+			return isTestScript(a) && (filepath.Base(a) != "manage.py" || slices.Contains(args[i+1:], "test"))
+		case slices.Contains(evalFlags, a) || strings.HasPrefix(a, "-i") || strings.HasPrefix(a, "-pi"):
+			return false
 		}
 	}
 	return false
 }
 
-// checksTestFile reports whether a check runs a file named for tests
-// (`python test_ini.py`), which IsTestRun's whole words miss.
-func checksTestFile(seg string) bool { return strings.Contains(strings.ToLower(seg), "test") }
+// buildsOnly reports whether a segment builds, by a task runner: no edit,
+// and nothing the replay needs, the tree having been built already.
+func buildsOnly(seg string) bool {
+	head, _ := runner(seg)
+	return taskRunners[filepath.Base(head)] || filepath.Base(head) == "tsc"
+}
 
 // isShellSetup reports whether a segment only sets up the shell: one of
 // shellSetup, or assignments alone.
