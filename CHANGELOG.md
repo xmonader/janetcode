@@ -5,6 +5,27 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Ideas from Maki (2026-12-24)
+
+- Cancelling a running command or script no longer throws away what it had
+  printed: the model gets it, marked partial. A cancelled check is recorded
+  as cancelled and never counts as a pass.
+- A subfolder's `JANETCODE.md`, `AGENTS.md` or `CLAUDE.md` is sent the first
+  time a tool call touches that folder, without changing the system prompt.
+  Not from vendored or ignored folders; `--safe-mode` or
+  `JANETCODE_OFF=subinstructions` turns it off.
+- Path-scoped rules, skills and those subfolder files are sent again after
+  `/new`, `/clear`, `/resume`, a compaction or `/undo` takes them out of the
+  conversation. Before, a rule silently stopped applying.
+- A read-only subagent cut off by an exit or crash can be continued after
+  the session is resumed, with `task continue=<id>`. Only unfinished ones
+  are saved, beside the session. Subagent ids are no longer reused after a
+  restart, and `/resume` reports the attempts of the session it opened.
+- `read_file` takes a negative `offset` to read from the end of a file.
+- Experimental, off by default: `outline_reads` answers a whole-file read of
+  a long source file with an outline of its definitions; asking again
+  returns the text.
+
 ### From the other coding agents (2026-12-24)
 
 Costs and the prompt cache:
