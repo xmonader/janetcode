@@ -212,3 +212,22 @@ func TestEffortSupportPerModel(t *testing.T) {
 		}
 	}
 }
+
+func TestVendorHosts(t *testing.T) {
+	for base, want := range map[string]vendor{
+		"https://api.deepseek.com":                    vendorDeepSeek,
+		"https://api.z.ai/api/coding/paas/v4":         vendorGLM,
+		"https://open.bigmodel.cn/api/paas/v4":        vendorGLM,
+		"https://api.kimi.com/coding/v1":              vendorKimi,
+		"https://api.kimi.ai/coding/v1":               vendorKimi,
+		"https://api.moonshot.ai/v1":                  vendorKimi,
+		"https://api.kimi.com.example.org/coding/v1":  vendorNone,
+		"https://notz.ai/v1":                          vendorNone,
+		"https://openrouter.ai/api/v1":                vendorNone,
+		"http://127.0.0.1:8080/v1?x=api.deepseek.com": vendorNone,
+	} {
+		if got := vendorOf(base); got != want {
+			t.Errorf("vendorOf(%q) = %d, want %d", base, got, want)
+		}
+	}
+}

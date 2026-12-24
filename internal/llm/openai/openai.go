@@ -516,8 +516,8 @@ func (p *Provider) dialectRev() int {
 }
 
 // resendAs reports whether a refused request should be built again and
-// resent. rev is the dialect it was built under and sent what went out. Calls that share the provider go out together and
-// are refused together: once the first refusal has been learned from, the
+// resent. rev is the dialect it was built under and sent what went out.
+// Calls that share the provider go out together and are refused together: once the first refusal has been learned from, the
 // others are about a request nobody would send now, so they are resent
 // without reading them as news. The same complaint about the resent
 // request is then judged on its own, which is what ends the loop.

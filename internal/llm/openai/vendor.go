@@ -37,7 +37,7 @@ func vendorOf(base string) vendor {
 		return vendorDeepSeek
 	case under("z.ai") || under("bigmodel.cn"):
 		return vendorGLM
-	case h == "api.kimi.com" || h == "api.moonshot.ai" || h == "api.moonshot.cn":
+	case h == "api.kimi.com" || h == "api.kimi.ai" || h == "api.moonshot.ai" || h == "api.moonshot.cn":
 		return vendorKimi
 	}
 	return vendorNone
