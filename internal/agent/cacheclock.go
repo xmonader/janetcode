@@ -151,7 +151,11 @@ func (a *Agent) CacheNotice(now time.Time) string {
 	a.usageMu.Unlock()
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s: the next message re-sends about %s tokens uncached", head, textfmt.Tokens(n))
-	if usd, ok := (llm.Usage{InputTokens: n}).Cost(s.Price); ok && usd > 0 {
+	u := llm.Usage{InputTokens: n}
+	if e, ok := s.Provider.(llm.Endpointed); ok {
+		u.MarkOffPeak(e.Endpoint(), s.Model)
+	}
+	if usd, ok := u.Cost(s.Price); ok && usd > 0 {
 		fmt.Fprintf(&sb, " (~%s)", llm.FormatUSD(usd))
 	}
 	sb.WriteString(" · /compact-fast or /clear makes it smaller")

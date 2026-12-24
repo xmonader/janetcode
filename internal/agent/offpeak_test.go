@@ -107,3 +107,18 @@ func TestCostNoteSaysWhenThePeakRateApplies(t *testing.T) {
 		t.Errorf("written rate: %q", note)
 	}
 }
+
+// The warning before an uncached re-send quotes the rate of the hour too.
+func TestCacheNoticeQuotesTheRateOfTheHour(t *testing.T) {
+	for hour, want := range map[int]string{9: "$0.106)", 12: "$0.053)"} {
+		atHour(t, 24, hour)
+		a, _ := newAgent(t, &fake{}, nil)
+		a.Provider, a.Model, a.Price = dsFake{&fake{}}, "deepseek-v4-pro", proPrice(t)
+		a.Messages = []llm.Message{llm.TextMessage(llm.RoleUser, strings.Repeat("word ", 80_000))}
+		at := time.Now()
+		a.noteCacheUse(a.Provider, a.Model, "", llm.Usage{InputTokens: 10_000, CacheReadTokens: 70_000}, at)
+		if got := a.CacheNotice(at.Add(2 * time.Hour)); !strings.Contains(got, want) {
+			t.Errorf("%02d:00 UTC: %q lacks %q", hour, got, want)
+		}
+	}
+}
