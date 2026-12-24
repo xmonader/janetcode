@@ -174,8 +174,13 @@ func applyLandlock(spec landlockSpec) error {
 		return fmt.Errorf("landlock_create_ruleset: %w", errno)
 	}
 	defer unix.Close(int(fd))
-	for _, dir := range append(append([]string(nil), spec.Write...), landlockDevices...) {
-		if err := landlockAllow(int(fd), dir, handledAccess(abi)); err != nil {
+	for _, dir := range spec.Write {
+		if err := landlockAllow(int(fd), dir, handledAccess(abi), openUnlinked); err != nil {
+			return err
+		}
+	}
+	for _, dev := range landlockDevices {
+		if err := landlockAllow(int(fd), dev, handledAccess(abi), openPath); err != nil {
 			return err
 		}
 	}
@@ -216,8 +221,24 @@ type pathBeneath struct {
 	_      [4]byte
 }
 
-func landlockAllow(ruleset int, dir string, access uint64) error {
-	f, err := os.OpenFile(dir, unix.O_PATH|unix.O_CLOEXEC, 0)
+func openPath(p string) (*os.File, error) { return os.OpenFile(p, unix.O_PATH|unix.O_CLOEXEC, 0) }
+
+// openUnlinked opens a write root by its real path, and fails when there
+// is a link on the way: one that a command still running put there since
+// the root was checked.
+func openUnlinked(p string) (*os.File, error) {
+	fd, err := unix.Openat2(unix.AT_FDCWD, p, &unix.OpenHow{Flags: unix.O_PATH | unix.O_CLOEXEC, Resolve: unix.RESOLVE_NO_SYMLINKS})
+	if err == unix.ENOSYS || err == unix.EPERM { // a container's filter may not know it
+		return openPath(p)
+	}
+	if err != nil {
+		return nil, &os.PathError{Op: "openat2", Path: p, Err: err}
+	}
+	return os.NewFile(uintptr(fd), p), nil
+}
+
+func landlockAllow(ruleset int, dir string, access uint64, open func(string) (*os.File, error)) error {
+	f, err := open(dir)
 	if err != nil {
 		// A write root that is not there (an extra dir that was removed)
 		// is not a reason to run unsandboxed, or to fail: it simply
@@ -264,9 +285,9 @@ func (s *Sandbox) landlock(ctx context.Context, p Profile, root string, extra []
 	sh := Default()
 	argv := append([]string{landlockSentinel, sh.Path}, sh.Args...)
 	argv = append(argv, command)
-	roots := p.WritableRoots(root, extra, os.TempDir())
-	for i := range roots {
-		roots[i] = PinRoot(roots[i])
+	roots, err := heldRoots(p.WritableRoots(root, extra, os.TempDir()))
+	if err != nil {
+		return nil, err
 	}
 	spec := landlockSpec{Write: roots, Net: p.Network}
 	env := ScrubEnv(os.Environ())

@@ -73,11 +73,11 @@ func bwrapArgs(p Profile, root string, extra []string, tempDir, command string, 
 	if !p.Network || eg != nil {
 		args = append(args, "--unshare-net")
 	}
-	roots := p.WritableRoots(root, extra, tempDir)
-	for i := range roots {
-		// Nothing can be mounted on a link, or below one, and a TMPDIR may
-		// be one; inside, the link still leads to the directory bound.
-		roots[i] = PinRoot(roots[i])
+	// Nothing can be mounted on a link, or below one, and a TMPDIR may be
+	// one; inside, the link still leads to the directory bound.
+	roots, err := heldRoots(p.WritableRoots(root, extra, tempDir))
+	if err != nil {
+		return nil, err
 	}
 	for _, r := range roots {
 		// A root that is gone (an /add-dir removed since) cannot be
@@ -121,7 +121,6 @@ func bwrapArgs(p Profile, root string, extra []string, tempDir, command string, 
 	sh := Default()
 	argv := append(append([]string{sh.Path}, sh.Args...), command)
 	if eg != nil {
-		var err error
 		if argv, err = bridgeArgv(eg.Sock, eg.Port, argv); err != nil {
 			return nil, err
 		}

@@ -29,11 +29,7 @@ func seatbeltPolicy(p Profile, root string, extra []string, proxyPort int) strin
 	b.WriteString("(version 1)\n(deny default)\n(allow file-read*)\n")
 	roots := p.WritableRoots(root, extra, os.TempDir())
 	for _, r := range roots {
-		allow := []string{r}
-		if real := PinRoot(r); real != r {
-			allow = append(allow, real)
-		}
-		for _, rr := range allow {
+		for _, rr := range seatbeltPaths(r) {
 			b.WriteString(`(allow file-write* (subpath ` + sbString(rr) + `))` + "\n")
 		}
 	}
@@ -46,6 +42,11 @@ func seatbeltPolicy(p Profile, root string, extra []string, proxyPort int) strin
 	for _, g := range p.DenyGlobs {
 		if head := literalDenyPrefix(g); head != "" {
 			for _, r := range roots {
+				// The names the root was allowed under above. Seatbelt
+				// matches the resolved path of what a command opens, so a
+				// deny on the unresolved name alone never fires: with the
+				// project under /tmp (a link to /private/tmp), strict's deny
+				// on /tmp/proj/.git left git history writable.
 				for _, rr := range seatbeltPaths(r) {
 					b.WriteString(`(deny file-write* (subpath ` + sbString(filepath.Join(rr, head)) + `))` + "\n")
 				}
@@ -75,19 +76,13 @@ func seatbeltPolicy(p Profile, root string, extra []string, proxyPort int) strin
 	return b.String()
 }
 
-// seatbeltPaths returns the names a rule for dir has to carry: dir as
-// given and, when it differs, the path its symlinks resolve to. Seatbelt
-// matches the resolved path of what a command opens, so a rule on the
-// unresolved name alone never fires. For an allow rule that only fails
-// closed, but a deny rule did not: with the project under /tmp (a link
-// to /private/tmp, which the temp-dir rule allows), strict's deny on
-// /tmp/proj/.git matched nothing and git history was writable after all.
-func seatbeltPaths(dir string) []string {
-	out := []string{dir}
-	if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
-		out = append(out, filepath.Clean(real))
+// seatbeltPaths are the names a rule for a write root has to carry: the
+// root as given and, when it differs, the directory it was granted as.
+func seatbeltPaths(root string) []string {
+	if real := PinRoot(root); real != root {
+		return []string{root, real}
 	}
-	return out
+	return []string{root}
 }
 
 // sbString quotes a path as a seatbelt string literal. A directory name

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -71,9 +72,18 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 		// Nothing is writable, the container's own filesystem included.
 		args = append(args, "--read-only")
 	}
+	var mounted []string
 	for _, d := range append([]string{root}, extra...) {
 		d = filepath.Clean(d)
-		mount := PinRoot(d) + ":" + d
+		real, exists, err := heldRoot(d)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := os.Lstat(real); err == nil && !exists {
+			continue // a link to nothing: docker would make what it names
+		}
+		mounted = append(mounted, d)
+		mount := real + ":" + d
 		if !writable[d] {
 			mount += ":ro"
 		}
@@ -89,11 +99,19 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 			continue
 		}
 		for _, r := range roots {
-			path := filepath.Join(r, head)
-			if _, err := os.Stat(path); err != nil {
+			// Looked for where the root was granted, not where its name
+			// leads now, and covered under both names it has inside.
+			real := PinRoot(r)
+			if !exists(filepath.Join(real, head)) {
 				continue
 			}
-			args = append(args, "-v", filepath.Join(PinRoot(r), head)+":"+path+":ro")
+			names := []string{r}
+			if real != r && slices.ContainsFunc(mounted, func(d string) bool { return within(d, real) }) {
+				names = append(names, real)
+			}
+			for _, n := range names {
+				args = append(args, "-v", filepath.Join(real, head)+":"+filepath.Join(n, head)+":ro")
+			}
 		}
 	}
 	if writable[filepath.Clean(os.TempDir())] {
@@ -122,6 +140,11 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 	cmd.Env = ScrubEnv(os.Environ())
 	SetProcessGroup(cmd)
 	return cmd, nil
+}
+
+// within reports whether p is dir or beneath it.
+func within(dir, p string) bool {
+	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, string(filepath.Separator))+string(filepath.Separator))
 }
 
 func sandboxUser() string {
