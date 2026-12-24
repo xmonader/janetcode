@@ -1,14 +1,18 @@
 package tui
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/xmonader/janetcode/internal/mcp"
 	"github.com/xmonader/janetcode/internal/prompt"
 	"github.com/xmonader/janetcode/internal/skill"
+	"github.com/xmonader/janetcode/internal/slash"
 )
 
 // completions lists slash commands matching the input, or files matching
@@ -20,8 +24,24 @@ func (m *model) completions() []command {
 	m.comp.args = false
 	v := m.input.Value()
 	if strings.HasPrefix(v, "/") && !strings.ContainsAny(v, " \n") {
+		all := m.allCommands()
+		// The everyday commands go first, so each group below is led by
+		// them and a bare "/" reads in their order.
+		own := all[len(commands):]
+		if v == "/" {
+			var out []command
+			for _, c := range all[:len(commands)] {
+				if c.rank > 0 {
+					out = append(out, c)
+				}
+			}
+			sortEveryday(out)
+			// The user's own commands, skills and MCP prompts stay.
+			return append(out, own...)
+		}
+		sortEveryday(all)
 		var exact, fuzzy []command
-		for _, c := range m.allCommands() {
+		for _, c := range all {
 			switch {
 			case c.name == v:
 				// Typed in full: it leads, ahead of longer names that
@@ -47,6 +67,37 @@ func (m *model) completions() []command {
 		return mentionRows(prompt.CompletePath(m.opts.Cwd, word), quoted)
 	}
 	return nil
+}
+
+// sortEveryday puts the everyday commands first, in their order.
+func sortEveryday(cmds []command) {
+	sort.SliceStable(cmds, func(i, j int) bool { return slash.Order(cmds[i].rank) < slash.Order(cmds[j].rank) })
+}
+
+// menuArgs is the argument shape a menu row shows. An everyday command's
+// long one is left out, so its description is not pushed off the row;
+// /help all has it.
+func menuArgs(c command) string {
+	if c.short != "" && utf8.RuneCountInString(c.name+" "+c.args) > 22 {
+		return ""
+	}
+	return c.args
+}
+
+// menuFooter is the line under the menu. On a bare "/" it says how many
+// built-in commands are not listed, shortened until it fits.
+func (m *model) menuFooter(idx, n int, accept string) string {
+	at := fmt.Sprintf("  ↑↓ choose · %d of %d", idx+1, n)
+	if m.input.Value() != "/" || m.comp.args {
+		return at + " · " + accept
+	}
+	more := fmt.Sprintf("%d more: type to search, or /help all", len(commands)-len(slash.Everyday))
+	width := m.width - 1 - m.gutter()
+	line := at + " · " + more
+	if lipgloss.Width(line) > width {
+		line = "  " + more
+	}
+	return fitLine(line, width)
 }
 
 // allCommands is the built-in table followed by the user's custom commands

@@ -597,10 +597,10 @@ func (m *model) placeholder() string {
 // menuHead is a menu row's name and arguments as plain text, the part the
 // help column is aligned after.
 func menuHead(c command) string {
-	if c.args == "" {
-		return c.name
+	if args := menuArgs(c); args != "" {
+		return c.name + " " + args
 	}
-	return c.name + " " + c.args
+	return c.name
 }
 
 func (m *model) footerView() string {
@@ -640,13 +640,17 @@ func (m *model) footerView() string {
 			col = min(col, max(16, m.width/3))
 			for i := start; i < end; i++ {
 				cmd := c[i]
-				mark, name, help := "  ", m.styles.key.Render(cmd.name), m.styles.faint.Render(m.commandDesc(cmd, false))
+				desc := cmd.short
+				if desc == "" {
+					desc = m.commandDesc(cmd, false)
+				}
+				mark, name, help := "  ", m.styles.key.Render(cmd.name), m.styles.faint.Render(desc)
 				if i == idx {
-					mark, name, help = m.styles.accent.Render("▸ "), m.styles.key.Bold(true).Render(cmd.name), m.styles.dim.Render(m.commandDesc(cmd, false))
+					mark, name, help = m.styles.accent.Render("▸ "), m.styles.key.Bold(true).Render(cmd.name), m.styles.dim.Render(desc)
 				}
 				head := name
-				if cmd.args != "" {
-					head += " " + m.styles.dim.Render(cmd.args)
+				if args := menuArgs(cmd); args != "" {
+					head += " " + m.styles.dim.Render(args)
 				}
 				pad := strings.Repeat(" ", max(0, col-lipgloss.Width(menuHead(cmd))))
 				parts = append(parts, zoneMark("menu:"+strconv.Itoa(i))+fitLine(mark+head+pad+"  "+help, m.width-1-m.gutter()))
@@ -660,7 +664,7 @@ func (m *model) footerView() string {
 			if m.comp.args {
 				accept = "tab accepts · enter sends what is typed"
 			}
-			parts = append(parts, m.styles.faint.Render(fmt.Sprintf("  ↑↓ choose · %d of %d · %s", idx+1, len(c), accept)))
+			parts = append(parts, m.styles.faint.Render(m.menuFooter(idx, len(c), accept)))
 		}
 	}
 	box := m.inputBox()

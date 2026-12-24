@@ -53,7 +53,9 @@ func (m *model) openPalette() tea.Cmd {
 			name:    paletteKeys + ":" + string(d.Action),
 		})
 	}
-	for _, c := range m.allCommands() {
+	cmds := m.allCommands()
+	sortEveryday(cmds)
+	for _, c := range cmds {
 		rows = append(rows, row{
 			section: "Commands",
 			key:     c.name + " " + c.args,

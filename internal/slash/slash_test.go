@@ -43,3 +43,25 @@ func TestSharedHelpNamesNoTerminalKey(t *testing.T) {
 		}
 	}
 }
+
+// The everyday list is what a bare "/" and /help show: its names are
+// real commands, not aliases, each once, and its descriptions fit a menu
+// row on 80 columns.
+func TestEverydayCommands(t *testing.T) {
+	want := strings.Fields("/model /plan /undo /diff /review /commit /jobs /clear /resume /compact /context /usage /fork /copy /auto /yolo /permissions /connect /effort /settings /mcp /theme /init /help /quit")
+	if len(Everyday) != len(want) {
+		t.Fatalf("%d everyday commands, want %d", len(Everyday), len(want))
+	}
+	for i, e := range Everyday {
+		if e.Name != want[i] {
+			t.Errorf("Everyday[%d] = %s, want %s", i, e.Name, want[i])
+		}
+		c, ok := Lookup(e.Name)
+		if !ok || c.Rank != i+1 || c.Short != e.Short {
+			t.Errorf("%s: in the table as %+v", e.Name, c)
+		}
+		if n := len([]rune(e.Short)); n == 0 || n > 46 {
+			t.Errorf("%s: description is %d characters: %q", e.Name, n, e.Short)
+		}
+	}
+}

@@ -10,26 +10,8 @@ import (
 
 	"github.com/xmonader/janetcode/internal/i18n"
 	"github.com/xmonader/janetcode/internal/keymap"
+	"github.com/xmonader/janetcode/internal/slash"
 )
-
-// briefHelp is what plain /help lists: the commands a first week reaches
-// for. /help all prints every key and command, grouped.
-var briefHelp = []struct{ name, text string }{
-	{"/connect", "pick a provider and paste a key"},
-	{"/model", "switch the model"},
-	{"/undo", "revert what the last turn changed"},
-	{"/diff", "what changed against HEAD"},
-	{"/plan", "explore and write a plan before changing anything"},
-	{"/auto", "in-workspace edits and safe reads run without asking"},
-	{"/edits", "file edits run without asking; commands still ask"},
-	{"/compact", "summarise the conversation to free context"},
-	{"/clear", "start a new session"},
-	{"/resume", "reopen an earlier session"},
-	{"/init", "write the project's instruction file"},
-	{"/mcp", "MCP servers: list, search, add, enable, disable"},
-	{"/doctor", "check the setup"},
-	{"/quit", "exit"},
-}
 
 // briefHelpText is plain /help: the keys that matter from the first
 // prompt, the everyday commands, and where the rest are.
@@ -46,8 +28,8 @@ func (m *model) briefHelpText() string {
 	helpLine(&sb, keyed(k(keymap.ModeCycle), i18n.T("%s changes what asks first")))
 	sb.WriteString("  " + i18n.T("permission prompt: y allow · a this session · n deny · c cancel") + "\n")
 	sb.WriteString("\n" + i18n.T("commands") + "\n")
-	for _, b := range briefHelp {
-		fmt.Fprintf(&sb, "  %-10s %s\n", b.name, i18n.T(b.text))
+	for _, e := range slash.Everyday {
+		fmt.Fprintf(&sb, "  %-13s %s\n", e.Name, i18n.T(e.Short))
 	}
 	builtin := map[string]bool{}
 	for _, c := range commands {

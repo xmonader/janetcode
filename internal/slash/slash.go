@@ -15,10 +15,47 @@ type Command struct {
 	KeyHelp string `json:"-"`
 	// Idle marks a command that waits for the running turn to finish.
 	Idle bool `json:"idle,omitempty"`
+	// Rank is the command's 1-based place in Everyday, 0 for the rest.
+	Rank int `json:"rank,omitempty"`
+	// Short is an everyday command's one-line description from Everyday.
+	Short string `json:"short,omitempty"`
+}
+
+// Everyday is the commands shown before anything is typed, in the order
+// they are shown: a bare "/" menu and plain /help list these and nothing
+// else built in, and they rank first among equal matches. Short is what
+// those lists print, at most 46 characters so a menu row fits 80 columns;
+// /help all and the catalogue keep the full Help.
+var Everyday = []struct{ Name, Short string }{
+	{"/model", "switch the model"},
+	{"/plan", "write a plan before changing anything"},
+	{"/undo", "revert what the last turn changed"},
+	{"/diff", "what changed against HEAD"},
+	{"/review", "have subagents review the current diff"},
+	{"/commit", "commit the files this session changed"},
+	{"/jobs", "background jobs: watch, stop or type into them"},
+	{"/clear", "start a new session"},
+	{"/resume", "reopen an earlier session"},
+	{"/compact", "summarise the conversation to free context"},
+	{"/context", "what is filling the context window"},
+	{"/usage", "tokens and cost for this session"},
+	{"/fork", "copy this conversation into a new session"},
+	{"/copy", "copy the last reply to the clipboard"},
+	{"/auto", "edits and safe reads run without asking"},
+	{"/yolo", "every tool runs without asking"},
+	{"/permissions", "what runs without asking, and your rules"},
+	{"/connect", "pick a provider and paste a key"},
+	{"/effort", "how hard the model thinks"},
+	{"/settings", "change settings in a form"},
+	{"/mcp", "MCP servers and their tools"},
+	{"/theme", "change the colour theme"},
+	{"/init", "write the project's instruction file"},
+	{"/help", "these commands; /help all lists every one"},
+	{"/quit", "exit"},
 }
 
 // Commands is every built-in command, in the order /help lists them.
-var Commands = withIdle([]Command{
+var Commands = withEveryday(withIdle([]Command{
 	// No args here on purpose: enter on /help in the menu should print
 	// the sheet, not wait for a topic. /help <topic> still works typed.
 	{Name: "/help", Args: "", Help: "the everyday keys and commands; all lists every one; /help <topic> searches every feature and the manual"},
@@ -126,7 +163,7 @@ var Commands = withIdle([]Command{
 	{Name: "/voice", Args: "[stop]", Help: "record a prompt from the microphone and put its transcript in the input; /voice again stops and transcribes. Needs arecord, sox or ffmpeg, and an OpenAI-compatible /audio/transcriptions endpoint (the voice.* config keys)"},
 	{Name: "/share", Args: "[stop]", Help: "in the browser page: make a read-only guest link for this session that expires in 24 hours (a new one replaces the last); their messages wait for you to send or dismiss them; stop ends it now"},
 	{Name: "/quit", Args: "", Help: "exit"},
-})
+}))
 
 // idleOnly names the commands that cannot run while a turn is: they swap
 // the conversation or the backend under the turn's feet. Resolving one
@@ -147,6 +184,27 @@ func withIdle(cmds []Command) []Command {
 		cmds[i].Idle = idle[cmds[i].Name]
 	}
 	return cmds
+}
+
+// withEveryday sets Rank and Short from Everyday, as withIdle sets Idle.
+func withEveryday(cmds []Command) []Command {
+	for i := range cmds {
+		for rank, e := range Everyday {
+			if cmds[i].Name == e.Name {
+				cmds[i].Rank, cmds[i].Short = rank+1, e.Short
+			}
+		}
+	}
+	return cmds
+}
+
+// Order sorts by rank: the everyday commands in their order, then the
+// rest, which all compare equal so a stable sort leaves them as they were.
+func Order(rank int) int {
+	if rank == 0 {
+		return len(Everyday) + 1
+	}
+	return rank
 }
 
 // Lookup finds a command by its table name (aliases are not resolved).

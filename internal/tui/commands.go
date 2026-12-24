@@ -34,6 +34,9 @@ type command struct {
 	// keyHelp is the description's clause naming a terminal key; it is
 	// shown with the key the user bound (commandDesc).
 	keyHelp string
+	// rank and short are slash.Command's, for the everyday commands.
+	rank  int
+	short string
 	// argsFor lists the completions for this command's argument, when
 	// they can be enumerated.
 	argsFor func(m *model, partial string) []command
@@ -59,7 +62,7 @@ var argCompleters = map[string]func(m *model, partial string) []command{
 var commands = func() []command {
 	out := make([]command, 0, len(slash.Commands))
 	for _, c := range slash.Commands {
-		out = append(out, command{name: c.Name, args: c.Args, help: c.Help, keyHelp: c.KeyHelp, argsFor: argCompleters[c.Name]})
+		out = append(out, command{name: c.Name, args: c.Args, help: c.Help, keyHelp: c.KeyHelp, rank: c.Rank, short: c.Short, argsFor: argCompleters[c.Name]})
 	}
 	return out
 }()
