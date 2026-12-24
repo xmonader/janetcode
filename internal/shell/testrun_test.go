@@ -2,6 +2,17 @@ package shell
 
 import "testing"
 
+func TestGitMovesFiles(t *testing.T) {
+	for line, want := range map[string]bool{
+		"git checkout -q main && go test": true, "git checkout -b x origin/x": true, "git -C sub stash pop": true, "git switch main": true,
+		"git checkout -q -b mine && sed -i s/a/b/ f": false, "git switch -c mine": false, "git commit -am x": false, "git apply p": false,
+	} {
+		if got := GitMovesFiles(line); got != want {
+			t.Errorf("GitMovesFiles(%q) = %v", line, got)
+		}
+	}
+}
+
 func TestTestRunOf(t *testing.T) {
 	for _, c := range []struct{ line, want string }{
 		{`go test ./...`, `go test ./...`},

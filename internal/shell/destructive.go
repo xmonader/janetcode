@@ -96,12 +96,33 @@ var gitMovers = map[string]bool{"checkout": true, "switch": true, "restore": tru
 func GitMovesFiles(line string) bool {
 	for _, seg := range Segments(line) {
 		if w := Words(seg); len(w) > 1 && filepath.Base(w[0]) == "git" {
-			if sub, _ := gitSubcommand(w[1:]); gitMovers[sub] {
+			if sub, rest := gitSubcommand(w[1:]); gitMovers[sub] && !startsBranch(sub, rest) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// startsBranch reports whether a checkout or switch only names a new branch
+// for what is checked out already: no start point after the name.
+func startsBranch(sub string, rest []string) bool {
+	if sub != "checkout" && sub != "switch" {
+		return false
+	}
+	creates, names := false, 0
+	for _, a := range rest {
+		switch {
+		case a == "-b" || a == "-B" || a == "-c" || a == "-C" || a == "--create" || a == "--force-create":
+			creates = true
+		case a == "-q" || a == "--quiet":
+		case strings.HasPrefix(a, "-"):
+			return false
+		default:
+			names++
+		}
+	}
+	return creates && names == 1
 }
 
 // destructiveGit names what a git command discards or rewrites, or "" for

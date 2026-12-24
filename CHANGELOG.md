@@ -83,7 +83,10 @@ and measurements behind each round are in `docs/notes/history.md`.
   `sed`, script or `git apply` in front of it. What git itself moves (a branch
   switch, a stash, a merge, a discarded edit) is not taken for an edit, and
   a renamed test file is compared with itself under the old name. A
-  fork's shell commands count too. A change
+  fork's shell commands count too. So does a test that one command changes and
+  commits, or changes on a branch it starts.
+- The project's verify commands run at the end of a turn whose only changes
+  a fork made. They were skipped. A change
   made and committed within one shell command is still not seen.
 - `localize_failures` and `diff_fuzz` count what a shell command changed
   (`git apply`, `sed`, a formatter) as the turn's edits. They saw only the

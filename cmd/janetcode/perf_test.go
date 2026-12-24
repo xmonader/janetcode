@@ -1,8 +1,10 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"testing"
 	"time"
@@ -17,6 +19,10 @@ import (
 const startupBudget = 100 * time.Millisecond
 
 func TestStartupBudget(t *testing.T) {
+	if runtime.GOOS == "darwin" && os.Getenv("CI") != "" {
+		// The hosted machines are shared: five runs there took 69 to 473 ms.
+		t.Skip("a hosted macOS machine is too noisy to time")
+	}
 	if raceEnabled {
 		t.Skip("the race detector slows everything down several times over")
 	}

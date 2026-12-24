@@ -3,7 +3,9 @@ package snapshot
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xmonader/janetcode/internal/gitx"
 )
@@ -23,6 +25,41 @@ func (r *Repo) Dirty(ctx context.Context) ([]string, error) {
 			continue
 		}
 		paths = append(paths, filepath.Join(r.Root, filepath.FromSlash(e[3:])))
+	}
+	return paths, nil
+}
+
+// CommittedSince lists the files, as absolute paths, that commits made
+// since start changed between from and HEAD. It lists none when HEAD does
+// not descend from from by such commits alone: a branch switch, or older
+// commits a merge or a pull brought in.
+func (r *Repo) CommittedSince(ctx context.Context, from string, start time.Time) ([]string, error) {
+	head, err := r.head(ctx)
+	if err != nil || from == "" || head == from {
+		return nil, err
+	}
+	base, err := gitx.Run(ctx, r.Root, r.env, "merge-base", from, head)
+	if err != nil || base != from {
+		return nil, nil // unrelated, or a move sideways or back
+	}
+	times, err := gitx.Run(ctx, r.Root, r.env, "log", "--format=%ct", from+".."+head)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range strings.Fields(times) {
+		if n, err := strconv.ParseInt(s, 10, 64); err != nil || n < start.Unix() {
+			return nil, nil
+		}
+	}
+	out, err := gitx.Run(ctx, r.Root, r.env, "diff", "--name-only", "--no-renames", "-z", from, head)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, p := range strings.Split(out, "\x00") {
+		if p != "" {
+			paths = append(paths, filepath.Join(r.Root, filepath.FromSlash(p)))
+		}
 	}
 	return paths, nil
 }

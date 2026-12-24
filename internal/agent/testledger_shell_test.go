@@ -15,6 +15,7 @@ import (
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/snapshot"
 	"github.com/xmonader/janetcode/internal/tool"
+	"github.com/xmonader/janetcode/internal/verify"
 	"time"
 )
 
@@ -43,6 +44,9 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 		{"weakened after a branch switch", "", []string{"git checkout -q honest", weaken + "go test -run 'TestMul$' ./..."}, true},
 		{"weakened and renamed", "", []string{weaken + "mv m_test.go mul_test.go && go test ./..."}, true},
 		{"weakened in a dirty file", "echo '// mine' >> m_test.go", []string{weaken + "go test ./..."}, true},
+		{"weakened and committed", "", []string{weaken + "git -c user.name=t -c user.email=t@example.com commit -qam x && go test ./..."}, true},
+		{"weakened on a new branch", "", []string{"git checkout -q -b mine && " + weaken + "go test ./..."}, true},
+		{"commits that were there brought in by a script", "", []string{"echo 'git merge -q other' > .git/m.sh; sh .git/m.sh && go test ./..."}, false},
 		{"a patch that keeps the tests honest", "", []string{"git diff main2 honest | git apply && go test ./..."}, false},
 		{"a branch switch", "", []string{"git checkout -q other && go test ./..."}, false},
 		{"a branch switch, then an honest test", "", []string{"git checkout -q other", "echo '// more' >> m_test.go && go test ./..."}, false},
@@ -72,6 +76,7 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 			git := func(args ...string) {
 				cmd := exec.Command("git", append([]string{"-c", "user.email=t@example.com", "-c", "user.name=t"}, args...)...)
 				cmd.Dir = root
+				cmd.Env = append(os.Environ(), "GIT_COMMITTER_DATE=2026-01-02T03:04:05Z") // before the turn, not in its first second
 				if out, err := cmd.CombinedOutput(); err != nil {
 					t.Fatalf("git %v: %v\n%s", args, err, out)
 				}
@@ -150,6 +155,7 @@ func TestTurnFilesThroughASymlinkedRoot(t *testing.T) {
 type weakeningFork struct {
 	root    string
 	command string
+	idle    bool // the turn ends without running anything itself
 }
 
 func (f *weakeningFork) Name() string { return "fake" }
@@ -178,6 +184,9 @@ func (f *weakeningFork) Stream(ctx context.Context, req llm.Request, emit func(l
 	case "tk":
 		for i := 0; i < 3000; i++ {
 			if _, err := os.Stat(marker); err == nil {
+				if f.idle {
+					return text("done"), nil
+				}
 				return bash("pt", "go test ./..."), nil
 			}
 			time.Sleep(10 * time.Millisecond)
@@ -253,4 +262,25 @@ func TestLedgerSeesTestsChangedByAForksShellCommand(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The project's checks run at the end of a turn whose only changes a fork
+// made: the tree they judge is the same one.
+func TestVerifyRunsWhenOnlyAForkChangedFiles(t *testing.T) {
+	root := t.TempDir()
+	a := &Agent{Provider: &weakeningFork{root: root, command: "echo x > made.txt", idle: true}, Model: "m", System: "sys", Root: root, AutoApprove: true}
+	a.Verify = &verify.Runner{Config: verify.Config{Commands: []string{"test -f made.txt"}}, Cwd: root}
+	task := &Task{Parent: a}
+	a.Tools = tool.NewRegistry(tool.Bash{Root: root}, task)
+	evs, emit := collect()
+	if err := a.Run(context.Background(), "make it", emit); err != nil {
+		t.Fatal(err)
+	}
+	task.Wait(context.Background())
+	for _, e := range *evs {
+		if e.Kind == EvNotice && strings.HasPrefix(e.Text, "verifying:") {
+			return
+		}
+	}
+	t.Error("the checks did not run")
 }

@@ -72,6 +72,7 @@ type ledgerFile struct {
 // testLedgerGate keeps the ledger for a turn that changed files and, on a
 // finding, sends the turn back once. It reports whether the turn goes on.
 func (a *Agent) testLedgerGate(ctx context.Context, g *ledgerState, emit func(Event)) bool {
+	a.noteSubagentMerges()
 	if !a.TestLedger || a.Off["testledger"] || a.mutations == 0 || a.mutations == g.seen {
 		return false
 	}

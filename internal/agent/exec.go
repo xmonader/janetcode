@@ -899,6 +899,12 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	if tool.MutatingCall(t, u.Input) && !a.DryRunOn() {
 		a.mutated = true
 		a.mutations++
+		if a.UndoOwner != nil {
+			// A fork's change is its parent's to have checked.
+			if tt := a.UndoOwner.TaskTool(); tt != nil {
+				tt.merged.Store(true)
+			}
+		}
 		if isErr && !tool.ChangedNothing(err) {
 			out += "\nThe tool may have made partial changes before failing; inspect the current state before retrying."
 		}

@@ -31,6 +31,7 @@ type gateState struct {
 // continues; a pass is reported. Checks rerun only after further changes,
 // and at most verify.MaxRounds failures are sent back.
 func (a *Agent) verifyGate(ctx context.Context, g *gateState, emit func(Event)) bool {
+	a.noteSubagentMerges() // a fork may have finished since the last step
 	gate, _ := a.VerifyGate()
 	if !gate.Enabled() || a.mutations == 0 || a.mutations == g.seen {
 		return false

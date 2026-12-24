@@ -37,6 +37,7 @@ const (
 type bashAuditState struct {
 	digests map[string]string
 	head    string
+	at      time.Time
 }
 
 // bashAuditBefore reads the dirty files' digests before a bash call; nil
@@ -70,7 +71,7 @@ func readAuditState(ctx context.Context, repo *snapshot.Repo) *bashAuditState {
 	if err != nil {
 		return nil
 	}
-	st := &bashAuditState{digests: map[string]string{}, head: head}
+	st := &bashAuditState{digests: map[string]string{}, head: head, at: time.Now()}
 	for _, p := range paths {
 		st.digests[p] = fileDigest(p)
 	}
@@ -113,12 +114,26 @@ func (a *Agent) bashAuditAfter(ctx context.Context, u llm.Block, before *bashAud
 	if moved {
 		owner.noteGitMoved()
 	}
-	seen := map[string]bool{} // dirty now
+	seen := map[string]bool{} // dirty now, or committed by the command
 	var paths []string
 	for _, p := range now {
 		if !seen[p] {
 			seen[p] = true
 			paths = append(paths, p)
+		}
+	}
+	// What the command changed and committed is clean again, and its
+	// change all the same.
+	if !moved {
+		committed, err := repo.CommittedSince(ctx, before.head, before.at)
+		if err != nil {
+			a.debugf("bash audit: %v", err)
+		}
+		for _, p := range committed {
+			if !seen[p] {
+				seen[p] = true
+				paths = append(paths, p)
+			}
 		}
 	}
 	for p := range before.digests {
