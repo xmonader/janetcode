@@ -86,10 +86,10 @@ func TestEffortAwareOnlyForOpenRouter(t *testing.T) {
 		}
 		return p
 	}
-	if !llm.HonoursEffort(mk("https://openrouter.ai/api/v1")) {
+	if !llm.HonoursEffort(mk("https://openrouter.ai/api/v1"), "m") {
 		t.Error("openrouter should honour effort")
 	}
-	if llm.HonoursEffort(mk("https://api.openai.com/v1")) {
+	if llm.HonoursEffort(mk("https://api.openai.com/v1"), "m") {
 		t.Error("api.openai.com must not claim to honour effort")
 	}
 	// The tier is part of OpenRouter's cache key for some models, so the

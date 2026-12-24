@@ -77,13 +77,15 @@ type wireRequest struct {
 		IncludeUsage bool `json:"include_usage"`
 	} `json:"stream_options,omitempty"`
 	// Reasoning is OpenRouter's unified effort field, sent only when the
-	// base URL is OpenRouter (see openRouterHost). OpenAI's own
-	// reasoning_effort is deliberately not sent anywhere: its values are a
-	// shorter ladder than llm.EffortTiers, and other OpenAI-compatible
-	// servers (local runtimes, DashScope, Ollama) may reject the request
-	// for an unknown field.
-	Reasoning      *wireReasoningEffort `json:"reasoning,omitempty"`
-	ResponseFormat *wireResponseFormat  `json:"response_format,omitempty"`
+	// base URL is OpenRouter (see openRouterHost).
+	Reasoning *wireReasoningEffort `json:"reasoning,omitempty"`
+	// Thinking and ReasoningEffort go only to the DeepSeek, GLM and Kimi
+	// hosts (see vendor.go): other OpenAI-compatible servers (local
+	// runtimes, DashScope, Ollama) may reject the request for an unknown
+	// field, and OpenAI's own reasoning_effort ladder is not ours.
+	Thinking        *wireThinking       `json:"thinking,omitempty"`
+	ReasoningEffort string              `json:"reasoning_effort,omitempty"`
+	ResponseFormat  *wireResponseFormat `json:"response_format,omitempty"`
 	// PromptCacheKey routes the request to a cache shard. Without a stable
 	// key an agent loop's growing prefix can be load-balanced onto a
 	// different shard from one turn to the next and re-billed as fresh, so
@@ -92,6 +94,11 @@ type wireRequest struct {
 	// ToolStream asks DashScope to stream tool-call arguments as they are
 	// written (see dashScopeToolStream).
 	ToolStream *bool `json:"tool_stream,omitempty"`
+}
+
+// wireThinking is the vendors' "thinking" request object.
+type wireThinking struct {
+	Type string `json:"type"`
 }
 
 // wireReasoningEffort is OpenRouter's "reasoning" request object. Its effort

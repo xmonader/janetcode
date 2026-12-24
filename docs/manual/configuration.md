@@ -211,15 +211,34 @@ rather write bash than PowerShell.
 Anything else is a config error, both in the file and through `/config`.
 Anthropic, `gemini` (as the thinking level; `xhigh` and `max` ask for
 `HIGH`) and `responses` (as `reasoning.effort`; `max` asks for `xhigh`)
-providers send the tier; an OpenAI-compatible one remembers it without
-sending it, and `/effort` says so.
+providers send the tier. An `openai`-type one sends it to OpenRouter and,
+for the models in the table below, to DeepSeek, Zhipu and Kimi; anywhere
+else it remembers the tier without sending it, and `/effort` says so.
+
+These three are recognised by the host in `base_url`, and take their own
+fields. A proxy or gateway in front of them is not recognised, and gets
+neither field.
+
+| Host | Models | Tier sent as `reasoning_effort` | Thinking off |
+| --- | --- | --- | --- |
+| `api.deepseek.com` | all | `low`, `high`, `max` (`medium`, `xhigh` as `high`) | `thinking: disabled` |
+| `api.z.ai`, `open.bigmodel.cn` | GLM 4.5 to 5.1 | none: on or off only | `thinking: disabled` |
+| | GLM 5.2 | `high`, `max` (`low`, `medium` as `high`; `xhigh` as `max`) | `thinking: disabled` |
+| | GLM 5.3 | `low`, `medium`, `high`, `max` (`xhigh` as `max`) | cannot; asks for `low` |
+| | GLM 5.4 and newer | as 5.3 | `thinking: disabled` |
+| `api.kimi.com`, `api.moonshot.ai`, `api.moonshot.cn` | `kimi-for-coding`, `k3*`, `kimi-k3*` | `low`, `high`, `max` (`medium`, `xhigh` as `high`) | `thinking: disabled` |
+| | other Kimi models | none: on or off only | `thinking: disabled` |
+
+With no tier set and `thinking` not `false`, a turn's requests carry
+neither field. A model that refuses one is asked again without it, and is
+not sent it again.
 
 It is a live setting. `/effort <tier>` changes the running session from
 the next model call onward and writes nothing; `/config effort=<tier>`
 does the same **and** saves it here for the next session, the way the
 other live keys (`model`, `max_tokens`, `compact_at`, `auto_approve`) do.
-`--effort` and `JANETCODE_EFFORT` set the tier a session starts at. A
-model that refuses the tier asked for is served the one below it, and the
+`--effort` and `JANETCODE_EFFORT` set the tier a session starts at. An
+Anthropic model that refuses the tier asked for is served the one below it, and the
 session shows any tier above the default on its status line.
 
 `effort_control` (experimental, default off) lets the harness set each
@@ -233,15 +252,16 @@ reply the plan budget or the output limit cut goes straight back to
 changes the tier at most four times. It acts only where the provider
 sends a tier and its prompt cache does not key on it, which today is the
 `responses` provider: on Anthropic a change of effort invalidates the
-cached messages, Gemini's cache is not documented either way, and an
-OpenAI-compatible server is not sent a tier at all, so there the
+cached messages, and for Gemini, OpenRouter, DeepSeek, Zhipu and Kimi a
+change is not known to keep the cache, so there the
 controller says once that it is idle and every call asks for `effort`.
 The tier it chose is recorded as `effort` on each assistant event of the
 session log. `/features effort-ctl on|off` and `--set
 effort_control=true` turn it on for a session.
 
 Adaptive thinking is on for Claude 4.6+ models and off for Haiku; set
-`"thinking": false` to override.
+`"thinking": false` to override. The same `false` turns thinking off on the
+DeepSeek, Zhipu and Kimi hosts (the table under `effort` above).
 
 `keybindings` moves the terminal interface's prompt keys, action name to
 a key, a list of keys or `""` to unbind (`{"effort": "f2"}`), and

@@ -152,7 +152,7 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	plan := a.newPlanWatch()
 	burst := a.newBurstWatch()
 	think := a.newThinkWatch()
-	effort, steered := a.callEffort(prov, emit)
+	effort, steered := a.callEffort(prov, model, emit)
 	a.debugf("call effort: %q steered=%v", effort, steered)
 	callCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)

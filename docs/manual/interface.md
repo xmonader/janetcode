@@ -828,9 +828,11 @@ turn is running. It changes this session only — `/config effort=high`
 is the spelling that also writes it to the config file for the next one.
 When a model refuses the tier asked for, the one below it is used instead
 and remembered, so the refusal is paid for once; asking for another tier
-afterwards clears that and tries the new one honestly. Only Anthropic
-models take a reasoning tier today: with another provider the setting is
-remembered, `/effort` says it is not being sent, and nothing else changes.
+afterwards clears that and tries the new one honestly. Not every provider
+and model takes a tier, and some take fewer than five
+([which do](configuration.md)): `/effort` says what is sent for the model
+in use, and where nothing is, the setting is remembered and nothing else
+changes.
 A session above the default shows its tier next to the mode on the status
 line, so `max` is never a surprise at the end of the month.
 

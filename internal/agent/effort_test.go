@@ -167,3 +167,32 @@ func TestEffortSettingsRoundTrip(t *testing.T) {
 		t.Fatalf("effort = %q", got)
 	}
 }
+
+// perModel takes tiers on one model and only on or off on another.
+type perModel struct{ fake }
+
+func (*perModel) EffortSupport(model string) (bool, string) {
+	if model == "tiered" {
+		return true, "tiered sends medium as high"
+	}
+	return false, model + " has thinking on or off only, no tiers"
+}
+
+func TestEffortFollowsTheModel(t *testing.T) {
+	a := &Agent{Provider: &perModel{}, Model: "tiered"}
+	res, err := a.EffortCommand("medium")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Tips) != 1 || res.Tips[0] != "tiered sends medium as high" {
+		t.Fatalf("tips = %v", res.Tips)
+	}
+	if res, _ = a.EffortCommand(""); !strings.Contains(res.Sheet, "sends medium as high") {
+		t.Fatalf("sheet = %q", res.Sheet)
+	}
+	a.Model = "switch-only"
+	if res, _ = a.EffortCommand(""); !strings.Contains(res.Sheet, "switch-only has thinking on or off only") ||
+		!strings.Contains(res.Sheet, "not sent") || strings.Contains(res.Sheet, "asks for the tier") {
+		t.Fatalf("sheet = %q", res.Sheet)
+	}
+}

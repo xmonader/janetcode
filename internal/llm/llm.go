@@ -192,6 +192,10 @@ type Request struct {
 	// was configured with one, that). A provider whose request shape has
 	// no such field ignores it, so setting it is always safe.
 	Effort string
+	// NoThinking asks for an answer without reasoning, for a small side
+	// call whose output limit the reasoning would otherwise eat. A
+	// provider with no way to say so ignores it.
+	NoThinking bool
 	// Schema, when set, constrains the reply to JSON matching it. A
 	// provider that cannot do this ignores it and the caller parses as
 	// before, so setting it is always safe; ask for it where a malformed

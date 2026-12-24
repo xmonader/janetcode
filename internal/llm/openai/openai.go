@@ -55,6 +55,9 @@ type Config struct {
 	// session id on every call (see llm.WithSessionAffinity). Empty sends
 	// none.
 	SessionAffinityHeader string
+	// DisableThinking is the config's "thinking": false, honoured on the
+	// hosts that have a field for it (see vendor.go).
+	DisableThinking bool
 }
 
 // Provider is an OpenAI-compatible chat backend.
@@ -83,6 +86,9 @@ type dialect struct {
 	noCacheKey       bool // server rejects prompt_cache_key
 	noJSONSchema     bool // server rejects response_format json_schema
 	replayReasoning  bool // server rejects an assistant turn without its reasoning
+	// plain holds the models whose vendor reasoning fields the server
+	// refused. Per model: one host serves models that differ in this.
+	plain map[string]bool
 	// maxOut is the largest output limit the server accepts, learned from a
 	// 400 that refused a larger one; 0 until then. lastMax is the limit the
 	// refused request asked for, the fallback when the refusal names none.
@@ -174,17 +180,21 @@ func openRouterHost(base string) bool {
 	return h == "openrouter.ai" || strings.HasSuffix(h, ".openrouter.ai")
 }
 
-// SupportsEffort implements llm.EffortAware, for OpenRouter only: that is
-// the only host this provider sends a reasoning tier to.
-func (p *Provider) SupportsEffort() bool { return openRouterHost(p.cfg.BaseURL) }
+// SupportsEffort implements llm.EffortAware: this provider sends a
+// reasoning tier to OpenRouter and to some models on the DeepSeek, GLM
+// and Kimi hosts. EffortSupport answers for one model.
+func (p *Provider) SupportsEffort() bool {
+	return openRouterHost(p.cfg.BaseURL) || vendorOf(p.cfg.BaseURL) != vendorNone
+}
 
 // There is deliberately no EffortOutsideCacheKey (llm.EffortCacheNeutral).
 // OpenRouter's reasoning-tokens docs say changing request-level effort
 // between turns "changes the request prefix and invalidates the prompt
-// cache", and only some models take a mid-conversation update instead. So
-// the agent's controller, and the runaway-reasoning retry that asks for the
-// floor tier, leave the tier alone here; /effort and the configured tier
-// still go out on every call.
+// cache", and only some models take a mid-conversation update instead. For
+// DeepSeek, GLM and Kimi it is not known either way. So the agent's
+// controller leaves the tier alone here; /effort and the configured tier
+// still go out on every call. The runaway-reasoning retry does change it
+// for one turn: an uncached prompt costs less than a second loop.
 
 // Name implements llm.Provider.
 func (p *Provider) Name() string { return p.cfg.Name }
@@ -351,6 +361,9 @@ attempts:
 			if openRouterHost(p.cfg.BaseURL) && llm.EffortRank(req.Effort) >= 0 {
 				w.Reasoning = &wireReasoningEffort{Effort: req.Effort}
 			}
+			if v := vendorOf(p.cfg.BaseURL); v != vendorNone && !p.fieldsRefused(w.Model) {
+				setReasoning(&w, v, req.Effort, req.NoThinking || p.cfg.DisableThinking)
+			}
 			if dashScopeToolStream(p.cfg.BaseURL, w.Model, len(w.Tools) > 0) {
 				on := true
 				w.ToolStream = &on
@@ -395,7 +408,7 @@ attempts:
 				}
 				continue attempts
 			}
-			if p.resendAs(err, rev, max(sent.MaxTokens, sent.MaxCompletionTokens)) {
+			if p.resendAs(err, rev, sent) {
 				// A parameter the server rejects was dropped or renamed;
 				// resend immediately. Working out the dialect must not spend
 				// the budget meant for transient failures, and it does not:
@@ -503,15 +516,15 @@ func (p *Provider) dialectRev() int {
 }
 
 // resendAs reports whether a refused request should be built again and
-// resent. rev is the dialect it was built under and maxOut the output
-// limit it asked for. Calls that share the provider go out together and
+// resent. rev is the dialect it was built under and sent what went out. Calls that share the provider go out together and
 // are refused together: once the first refusal has been learned from, the
 // others are about a request nobody would send now, so they are resent
 // without reading them as news. The same complaint about the resent
 // request is then judged on its own, which is what ends the loop.
-func (p *Provider) resendAs(err error, rev, maxOut int) bool {
+func (p *Provider) resendAs(err error, rev int, sent wireRequest) bool {
 	var ae *APIError
-	if !errors.As(err, &ae) || ae.Status != 400 {
+	// DeepSeek refuses a bad field with 422.
+	if !errors.As(err, &ae) || ae.Status != 400 && ae.Status != 422 {
 		return false
 	}
 	p.dialect.mu.Lock()
@@ -519,8 +532,8 @@ func (p *Provider) resendAs(err error, rev, maxOut int) bool {
 	if p.dialect.rev != rev {
 		return true
 	}
-	p.dialect.lastMax = maxOut
-	if !p.learnDialect(err) {
+	p.dialect.lastMax = max(sent.MaxTokens, sent.MaxCompletionTokens)
+	if !p.learnDialect(err) && !p.learnRefusedFields(ae, sent) {
 		return false
 	}
 	p.dialect.rev++
@@ -578,6 +591,37 @@ func (p *Provider) learnDialect(err error) bool {
 		return true
 	}
 	return false
+}
+
+// learnRefusedFields drops the vendor reasoning fields for a model after
+// a refusal that names them, or that only says a parameter is wrong (Z.ai
+// does not say which). Called with the dialect's lock held.
+func (p *Provider) learnRefusedFields(ae *APIError, sent wireRequest) bool {
+	if sent.Thinking == nil && sent.ReasoningEffort == "" || p.dialect.plain[sent.Model] {
+		return false
+	}
+	msg := strings.ToLower(ae.Message + " " + ae.Detail)
+	if reasoningRequired(msg) {
+		return false
+	}
+	for _, w := range []string{"thinking", "reasoning_effort", "invalid api parameter", "unknown parameter", "unrecognized", "参数"} {
+		if strings.Contains(msg, w) {
+			if p.dialect.plain == nil {
+				p.dialect.plain = map[string]bool{}
+			}
+			p.dialect.plain[sent.Model] = true
+			return true
+		}
+	}
+	return false
+}
+
+// fieldsRefused reports whether model's vendor reasoning fields were
+// refused.
+func (p *Provider) fieldsRefused(model string) bool {
+	p.dialect.mu.Lock()
+	defer p.dialect.mu.Unlock()
+	return p.dialect.plain[model]
 }
 
 // mustReplay reports whether the server demanded replayed reasoning.

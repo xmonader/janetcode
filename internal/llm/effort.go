@@ -67,8 +67,20 @@ type EffortAware interface {
 	SupportsEffort() bool
 }
 
-// HonoursEffort reports whether prov asks for a reasoning tier.
-func HonoursEffort(prov Provider) bool {
+// ModelEffortAware is implemented by a provider whose answer depends on
+// the model. note says in a few words what a person should know about the
+// tiers for that model, and may be empty.
+type ModelEffortAware interface {
+	EffortSupport(model string) (sent bool, note string)
+}
+
+// HonoursEffort reports whether prov asks for a reasoning tier on a call
+// to model.
+func HonoursEffort(prov Provider, model string) bool {
+	if me, ok := prov.(ModelEffortAware); ok {
+		sent, _ := me.EffortSupport(model)
+		return sent
+	}
 	ea, ok := prov.(EffortAware)
 	return ok && ea.SupportsEffort()
 }

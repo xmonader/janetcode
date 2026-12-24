@@ -93,6 +93,7 @@ func buildProvider(cfg *config.Config) (llm.Provider, error) {
 			Limits:  cfg.StreamLimits(),
 
 			SessionAffinityHeader: p.SessionAffinityHeader,
+			DisableThinking:       !cfg.ThinkingEnabled(),
 		})
 	case config.TypeGemini:
 		return gemini.New(gemini.Config{

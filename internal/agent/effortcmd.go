@@ -47,8 +47,11 @@ func (a *Agent) setEffort(tier string) cmdresult.Result {
 	a.UpdateSettings(func(s *Settings) { s.Effort = tier })
 	note := "effort " + effortName(tier) + " · from the next model call"
 	res := cmdresult.Result{Notes: []string{note}}
-	if !a.effortHonoured() {
-		res.Tips = []string{"this provider does not take a reasoning tier, so the setting is remembered but not sent; it applies to Anthropic, native Gemini, OpenAI Responses and OpenRouter providers"}
+	switch sent, note := a.effortHonoured(); {
+	case !sent:
+		res.Tips = []string{effortUnsent(note)}
+	case note != "":
+		res.Tips = []string{note}
 	}
 	return res
 }
@@ -61,10 +64,25 @@ func effortName(tier string) string {
 	return tier
 }
 
-// effortHonoured reports whether the session's provider asks for a tier.
-func (a *Agent) effortHonoured() bool {
-	prov := a.Settings().Provider
-	return prov != nil && llm.HonoursEffort(prov)
+// effortHonoured reports whether the session's provider asks for a tier
+// on the session's model, and what it says about that model.
+func (a *Agent) effortHonoured() (bool, string) {
+	s := a.Settings()
+	if s.Provider == nil {
+		return false, ""
+	}
+	if me, ok := s.Provider.(llm.ModelEffortAware); ok {
+		return me.EffortSupport(s.Model)
+	}
+	return llm.HonoursEffort(s.Provider, s.Model), ""
+}
+
+// effortUnsent says why a tier is remembered and not sent.
+func effortUnsent(note string) string {
+	if note == "" {
+		note = "this provider does not take a reasoning tier"
+	}
+	return note + ", so the setting is remembered but not sent; tiers apply to Anthropic, native Gemini, OpenAI Responses and OpenRouter providers, and to DeepSeek, Kimi K3 and GLM 5.2+ on their own hosts"
 }
 
 func (a *Agent) effortSheet(cur Settings) string {
@@ -82,13 +100,16 @@ func (a *Agent) effortSheet(cur Settings) string {
 		}
 	}
 	sb.WriteString("\n")
+	sent, note := a.effortHonoured()
 	switch {
 	case cur.Provider == nil:
 		sb.WriteString("no provider yet: the tier will apply to whichever one you connect to, if it takes one\n")
-	case a.effortHonoured():
+	case sent && note != "":
+		fmt.Fprintf(&sb, "%s asks for the tier on every call · %s\n", cur.Provider.Name(), note)
+	case sent:
 		fmt.Fprintf(&sb, "%s asks for the tier on every call; a model that will not take this one is served the tier below it instead\n", cur.Provider.Name())
 	default:
-		fmt.Fprintf(&sb, "%s does not take a reasoning tier, so this setting is remembered but not sent; it applies to Anthropic, native Gemini, OpenAI Responses and OpenRouter providers\n", cur.Provider.Name())
+		fmt.Fprintf(&sb, "%s: %s\n", cur.Provider.Name(), effortUnsent(note))
 	}
 	sb.WriteString("/effort <tier> changes this session · /effort up and /effort down step the ladder · /config effort=<tier> also writes it to the config file")
 	return sb.String()

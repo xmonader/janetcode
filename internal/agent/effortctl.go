@@ -30,9 +30,10 @@ import (
 // ever spends less than the person asked for or the same.
 //
 // It is off unless effort_control is set, and with it set it still does
-// nothing on a provider that sends no tier (the OpenAI-compatible one,
-// MiMo's) or whose prompt cache keys on the tier (Anthropic: a change of
-// effort invalidates the cached messages). Even where a change is free of
+// nothing on a provider that sends no tier (MiMo's OpenAI-compatible
+// one) or whose prompt cache may key on the tier (Anthropic: a change of
+// effort invalidates the cached messages; DeepSeek, GLM and Kimi: not
+// known). Even where a change is free of
 // cache cost, a turn moves the tier at most maxEffortMoves times: the
 // controller is meant to set a level, not to dither around one.
 
@@ -217,16 +218,16 @@ func replyEffortSignal(resp *llm.Response, planCut bool) effortSignal {
 // effortControlled reports whether the controller sets the tier of a
 // call on prov, and says once a session why not when it is on but
 // cannot.
-func (a *Agent) effortControlled(prov llm.Provider, emit func(Event)) bool {
+func (a *Agent) effortControlled(prov llm.Provider, model string, emit func(Event)) bool {
 	if !a.EffortControlOn() || prov == nil {
 		return false
 	}
 	why := ""
 	switch {
-	case !llm.HonoursEffort(prov):
+	case !llm.HonoursEffort(prov, model):
 		why = prov.Name() + " does not send a reasoning tier"
 	case !llm.EffortChangeKeepsCache(prov):
-		why = prov.Name() + " keys its prompt cache on the tier, so moving it would re-bill the history"
+		why = prov.Name() + " may key its prompt cache on the tier, so moving it could re-bill the history"
 	}
 	if why == "" {
 		return true
@@ -241,7 +242,7 @@ func (a *Agent) effortControlled(prov llm.Provider, emit func(Event)) bool {
 // callEffort is the tier the next call on prov asks for: the
 // controller's when it applies, the session's otherwise. steered says
 // which.
-func (a *Agent) callEffort(prov llm.Provider, emit func(Event)) (tier string, steered bool) {
+func (a *Agent) callEffort(prov llm.Provider, model string, emit func(Event)) (tier string, steered bool) {
 	set := a.Settings().Effort
 	if a.thinkLowNext {
 		// The calls after a runaway-reasoning cut, to the end of the
@@ -250,11 +251,11 @@ func (a *Agent) callEffort(prov llm.Provider, emit func(Event)) (tier string, st
 		// provider keys its cache on the tier: the session's tier just
 		// produced a loop on this history, and a second loop ends the
 		// turn, which costs more than one prompt billed uncached.
-		if prov != nil && llm.HonoursEffort(prov) {
+		if prov != nil && llm.HonoursEffort(prov, model) {
 			return effortFloorTier, true
 		}
 	}
-	if !a.effortControlled(prov, emit) {
+	if !a.effortControlled(prov, model, emit) {
 		return set, false
 	}
 	a.effort.setCeil(set)
