@@ -47,7 +47,7 @@ func searchSessionsMode(w io.Writer, query string) error {
 	}
 	for _, h := range hits {
 		where := ""
-		if h.Info.Meta.Cwd != cwd {
+		if !session.SameDir(h.Info.Meta.Cwd, cwd) {
 			where = "  in " + h.Info.Meta.Cwd
 		}
 		turn := ""

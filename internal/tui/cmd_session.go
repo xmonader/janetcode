@@ -185,7 +185,7 @@ func (m *model) searchSessions(query string) {
 	var sb strings.Builder
 	for _, h := range hits {
 		where := ""
-		if h.Info.Meta.Cwd != m.opts.Cwd {
+		if !session.SameDir(h.Info.Meta.Cwd, m.opts.Cwd) {
 			where = " in " + shortPath(h.Info.Meta.Cwd)
 		}
 		turn := ""

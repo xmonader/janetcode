@@ -432,7 +432,7 @@ func (s *server) openSession(id string, fork bool) (string, int, error) {
 	if err != nil {
 		return "", http.StatusNotFound, err
 	}
-	if s.cwd() != "" && sess.Meta.Cwd != "" && sess.Meta.Cwd != s.cwd() {
+	if s.cwd() != "" && sess.Meta.Cwd != "" && !session.SameDir(sess.Meta.Cwd, s.cwd()) {
 		return "", http.StatusBadRequest, errors.New("that session belongs to a different directory")
 	}
 	if fork {

@@ -445,7 +445,7 @@ func Load(ctx context.Context, dir, cwd, cachePath string, now time.Time) (Repor
 		} else {
 			fresh[path] = agg
 		}
-		if cwd == "" || agg.Cwd == cwd {
+		if cwd == "" || session.SameDir(agg.Cwd, cwd) {
 			aggs = append(aggs, agg)
 		}
 	}

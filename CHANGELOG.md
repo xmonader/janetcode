@@ -66,7 +66,8 @@ and measurements behind each round are in `docs/notes/history.md`.
   real path. Git names files by it, so explicit file mode put nothing back
   there, `/undo` missed files, and proof notes were not written; on macOS
   any project under `/tmp` or `/var` was one. Sessions recorded under the
-  link are still found by `--continue`.
+  link are still found by `--continue`. A trust decision recorded under the
+  link is asked for once more.
 - With a `TMPDIR` that is a symlink, the bubblewrap sandbox starts; every
   sandboxed command failed.
 - An allow rule for a directory that is a system symlink (`/bin/*` on most

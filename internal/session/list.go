@@ -55,13 +55,13 @@ func inCwd(cwd string) func(Meta) bool {
 	if cwd == "" {
 		return nil
 	}
-	return func(m Meta) bool { return sameDir(m.Cwd, cwd) }
+	return func(m Meta) bool { return SameDir(m.Cwd, cwd) }
 }
 
-// sameDir reports whether a recorded directory is cwd, or a link to it: a
+// SameDir reports whether a recorded directory is cwd, or a link to it: a
 // session begun through a link before the program resolved it has the
 // link's name on record.
-func sameDir(recorded, cwd string) bool {
+func SameDir(recorded, cwd string) bool {
 	return recorded == cwd || recorded != "" && fsutil.RealDir(recorded) == cwd
 }
 
