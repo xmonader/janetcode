@@ -305,6 +305,9 @@ func (t *Table) PriceFor(model string) *llm.Price {
 				CacheRead:  e.CacheRead * 1e6,
 				CacheWrite: e.CacheWrite * 1e6,
 				Tiers:      e.Tiers,
+				// The table lists peak rates. Only a call a provider
+				// marked off-peak is charged less for it.
+				TimeOfDay: true,
 			}
 		}
 	}

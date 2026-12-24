@@ -140,6 +140,9 @@ func (p *Provider) CacheLifetime() time.Duration {
 	return 5 * time.Minute
 }
 
+// Endpoint implements llm.Endpointed.
+func (p *Provider) Endpoint() string { return p.cfg.BaseURL }
+
 // SupportsEffort implements llm.EffortAware: the Messages API takes a
 // reasoning tier on output_config, so llm.Request.Effort is sent. It
 // deliberately does not implement llm.EffortCacheNeutral: a change of
@@ -419,6 +422,7 @@ func (p *Provider) Stream(ctx context.Context, req llm.Request, emit func(llm.Ev
 		if err == nil {
 			p.ring.OK(idx)
 			rt.Landed()
+			resp.Usage.MarkOffPeak(p.cfg.BaseURL, req.Model)
 			return resp, nil
 		}
 		// p.stream never returns a response alongside an error; say so

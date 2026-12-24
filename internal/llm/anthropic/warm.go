@@ -44,5 +44,6 @@ func (p *Provider) WarmCache(ctx context.Context, req llm.Request) (llm.Usage, e
 	if err != nil {
 		return llm.Usage{}, err
 	}
+	resp.Usage.MarkOffPeak(p.cfg.BaseURL, req.Model)
 	return resp.Usage, nil
 }

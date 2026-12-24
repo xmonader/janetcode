@@ -90,12 +90,19 @@ func (p *Provider) SupportsEffort() bool { return true }
 // shape of the cache, not a measured hit rate.
 func (p *Provider) EffortOutsideCacheKey() bool { return true }
 
+// Endpoint implements llm.Endpointed.
+func (p *Provider) Endpoint() string { return p.cfg.BaseURL }
+
 // Stream implements llm.Provider.
 func (p *Provider) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
-	return p.c.Stream(ctx, req, emit)
+	resp, err := p.c.Stream(ctx, req, emit)
+	if resp != nil {
+		resp.Usage.MarkOffPeak(p.cfg.BaseURL, req.Model)
+	}
+	return resp, err
 }
 
 // ForTask implements llm.PerTask.

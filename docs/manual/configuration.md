@@ -1641,3 +1641,23 @@ name or a prefix of it; the longest match wins:
 `cached_input` is another name for `cache_read`; `cache_write` is also
 accepted. `janetcode --doctor` says which
 table is in use and how old it is.
+
+### Time-of-day rates
+
+DeepSeek's own API charges half price off-peak, and the rate table lists
+only its peak rates. A call to `api.deepseek.com` (either of its endpoints)
+for `deepseek-flash`, `deepseek-v4-flash` or `deepseek-v4-pro` is therefore
+priced by the clock: peak is 01:00-04:00 and 06:00-10:00 UTC, Monday to
+Friday, the start included and the end not; every other hour, weekends and
+Chinese public holidays are off-peak
+([DeepSeek's price page](https://api-docs.deepseek.com/quick_start/pricing),
+read 2026-12-24).
+
+- The moment the reply finished decides, and it is recorded with the call's
+  token counts, so a resumed session or `/stats history` never re-prices it.
+- A broker or OpenRouter selling the same model is not discounted, and a
+  rate you wrote under `"prices"` is charged as written at every hour.
+- Only 2026's holidays are built in. In another year a holiday is priced as
+  an ordinary day, which can overstate the cost and never understates it.
+  So can a cancelled call, whose estimate is priced at the peak rate, and
+  calls logged before janetcode recorded the rate.

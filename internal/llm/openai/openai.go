@@ -306,8 +306,20 @@ func (p *Provider) Embed(ctx context.Context, model string, texts []string) ([][
 
 // --- streaming ---
 
+// Endpoint implements llm.Endpointed.
+func (p *Provider) Endpoint() string { return p.cfg.BaseURL }
+
 // Stream implements llm.Provider.
 func (p *Provider) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
+	resp, err := p.send(ctx, req, emit)
+	if resp != nil {
+		resp.Usage.MarkOffPeak(p.cfg.BaseURL, req.Model)
+	}
+	return resp, err
+}
+
+// send is Stream before the reply is marked with the rate it was bought at.
+func (p *Provider) send(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
 	if emit == nil {
 		emit = func(llm.Event) {}
 	}

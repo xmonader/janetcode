@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/offpeak"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
@@ -244,6 +245,33 @@ type Usage struct {
 	// CostUSD is the price the provider reported for the request (OpenRouter
 	// does), or 0 when unknown.
 	CostUSD float64 `json:"cost_usd,omitempty"`
+	// OffPeak is the part of the counts above bought at an off-peak rate.
+	// It is recorded when the call is made (see MarkOffPeak), so pricing a
+	// total or a resumed session later never asks what time it is.
+	OffPeak OffPeakTokens `json:"off_peak,omitzero"`
+}
+
+// OffPeakTokens is the off-peak share of a Usage's token counts.
+type OffPeakTokens struct {
+	Input      int `json:"input,omitempty"`
+	Output     int `json:"output,omitempty"`
+	CacheRead  int `json:"cache_read,omitempty"`
+	CacheWrite int `json:"cache_write,omitempty"`
+}
+
+// Sub is what t holds beyond base, an earlier snapshot of it.
+func (t OffPeakTokens) Sub(base OffPeakTokens) OffPeakTokens {
+	return OffPeakTokens{t.Input - base.Input, t.Output - base.Output, t.CacheRead - base.CacheRead, t.CacheWrite - base.CacheWrite}
+}
+
+// MarkOffPeak records that this call, answered now by the endpoint at
+// baseURL, was bought off-peak, when that endpoint sells model at an
+// off-peak rate and it is not a peak hour. The time the reply finished
+// decides: a provider does not say which instant it bills by.
+func (u *Usage) MarkOffPeak(baseURL, model string) {
+	if offpeak.Default().Multiplier(baseURL, model, offpeak.Now()) < 1 {
+		u.OffPeak = OffPeakTokens{u.InputTokens, u.OutputTokens, u.CacheReadTokens, u.CacheWriteTokens}
+	}
 }
 
 // Add accumulates u2 into u. The fields come from a provider response —
@@ -260,6 +288,11 @@ func (u *Usage) Add(u2 Usage) {
 	u.CacheWriteTokens += max(u2.CacheWriteTokens, 0)
 	u.CacheWrite1hTokens += max(min(u2.CacheWrite1hTokens, u2.CacheWriteTokens), 0)
 	u.ReasoningTokens += max(u2.ReasoningTokens, 0)
+	o := u2.OffPeak
+	u.OffPeak.Input += max(min(o.Input, u2.InputTokens), 0)
+	u.OffPeak.Output += max(min(o.Output, u2.OutputTokens), 0)
+	u.OffPeak.CacheRead += max(min(o.CacheRead, u2.CacheReadTokens), 0)
+	u.OffPeak.CacheWrite += max(min(o.CacheWrite, u2.CacheWriteTokens), 0)
 	if u2.CostUSD >= 0 && !math.IsNaN(u2.CostUSD) && !math.IsInf(u2.CostUSD, 0) {
 		u.CostUSD += u2.CostUSD
 	}
@@ -278,6 +311,10 @@ type Price struct {
 	// view that cannot see single calls prices at; a view that can (see
 	// ForPrompt) picks the tier. Ascending by MaxPrompt.
 	Tiers []PriceTier `json:"-"`
+	// TimeOfDay says these are a rate table's peak rates, so the tokens a
+	// Usage marks off-peak cost less. A price written in the config file
+	// never has it: the user's rate is charged as written.
+	TimeOfDay bool `json:"-"`
 }
 
 // PriceTier is the rates for calls whose prompt fits in MaxPrompt tokens
@@ -288,6 +325,11 @@ type PriceTier struct {
 	Output     float64
 	CacheRead  float64
 	CacheWrite float64
+}
+
+// Endpointed is a provider that can say which base URL it calls.
+type Endpointed interface {
+	Endpoint() string
 }
 
 // ForPrompt is the flat price one call of promptTokens (input plus cache
@@ -305,7 +347,7 @@ func (p *Price) ForPrompt(promptTokens int) *Price {
 			break
 		}
 	}
-	return &Price{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite}
+	return &Price{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, TimeOfDay: p.TimeOfDay}
 }
 
 // PromptTokens is the size of the prompt a call carried: fresh input plus
@@ -370,6 +412,11 @@ func (u Usage) Cost(p *Price) (usd float64, ok bool) {
 	usd = float64(u.InputTokens)/m*p.Input + float64(u.OutputTokens)/m*p.Output +
 		float64(u.CacheReadTokens)/m*p.CacheRead + float64(u.CacheWriteTokens-w1h)/m*p.CacheWrite +
 		float64(w1h)/m*r1h
+	if p.TimeOfDay {
+		o := u.OffPeak
+		usd -= (1 - offpeak.DeepSeekMultiplier) * (float64(o.Input)/m*p.Input + float64(o.Output)/m*p.Output +
+			float64(o.CacheRead)/m*p.CacheRead + float64(o.CacheWrite)/m*p.CacheWrite)
+	}
 	return usd, true
 }
 

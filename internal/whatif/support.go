@@ -87,6 +87,7 @@ func subUsage(a, b llm.Usage) llm.Usage {
 		CacheReadTokens:  a.CacheReadTokens - b.CacheReadTokens,
 		CacheWriteTokens: a.CacheWriteTokens - b.CacheWriteTokens,
 		CostUSD:          a.CostUSD - b.CostUSD,
+		OffPeak:          a.OffPeak.Sub(b.OffPeak),
 	}
 }
 

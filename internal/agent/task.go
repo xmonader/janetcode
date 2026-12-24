@@ -970,6 +970,7 @@ func usageSince(before, now llm.Usage) llm.Usage {
 		CacheWrite1hTokens: now.CacheWrite1hTokens - before.CacheWrite1hTokens,
 		ReasoningTokens:    now.ReasoningTokens - before.ReasoningTokens,
 		CostUSD:            now.CostUSD - before.CostUSD,
+		OffPeak:            now.OffPeak.Sub(before.OffPeak),
 	}
 }
 
