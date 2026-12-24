@@ -31,6 +31,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.resize(msg)
 
 	case tea.KeyMsg:
+		// After the key, so a /model or /effort it entered is seen.
+		defer m.cacheNotice()
 		m.autoRecap(time.Now())
 		m.showAwayNotes()
 		// A word that spells a key name is text, not that key. It is

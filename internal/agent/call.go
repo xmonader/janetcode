@@ -201,6 +201,10 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	if err == nil {
 		a.noteWarmable(prov, model, req)
 	}
+	// A detour to another model leaves the session model's cache as it was.
+	if err == nil && resp != nil && rt.kind != "route" && rt.kind != "escalate" {
+		a.noteCacheUse(prov, model, a.Settings().Effort, resp.Usage, time.Now())
+	}
 	// Capture the original call's spend before a harness cut replaces its
 	// response. The synthetic reply will carry it into recordReply once.
 	u := streamedUsage(req, resp, err, !firstToken.IsZero(), streamedOut.String(), streamedThink.String())
@@ -396,11 +400,11 @@ func (a *Agent) AskOnce(ctx context.Context, question string) (string, error) {
 	// /btw is asked while a turn may be running, so the history is copied
 	// under the lock rather than read from under the turn goroutine.
 	msgs := sideQuestion(a.MessagesSnapshot(), question)
+	msgs = a.capImages(msgs, s.Model)
 	max := s.MaxTokens
 	if max <= 0 || max > 2048 {
 		max = 2048
 	}
-	msgs = a.capImages(msgs, s.Model)
 	resp, err := a.stream(ctx, s.Provider, llm.Request{
 		Model:     s.Model,
 		System:    a.systemPrompt(),

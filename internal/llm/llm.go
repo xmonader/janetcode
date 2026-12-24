@@ -584,6 +584,12 @@ type CacheWarmer interface {
 	WarmCache(ctx context.Context, req Request) (Usage, error)
 }
 
+// CacheLifetime is implemented by a provider that knows how long its
+// prompt cache keeps an entry from its last use.
+type CacheLifetime interface {
+	CacheLifetime() time.Duration
+}
+
 // PerTask is a provider that can hand out a sibling for one unit of
 // concurrent work, sharing everything worth sharing (the endpoint, the key
 // ring, whatever the server has taught us) but not the rate-limit pacing,

@@ -1091,6 +1091,9 @@ func (s *server) startTurn(text string) {
 func (s *server) runTurn(ctx context.Context, text string) {
 	s.statusSet("")
 
+	// Before the message goes: the browser sends no keystrokes to notice
+	// an expired cache by.
+	s.cacheNotice()
 	s.add(entry{Kind: "user", Text: text})
 	s.add(entry{Kind: "thinking"})
 	s.emitStatus()

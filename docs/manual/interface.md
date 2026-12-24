@@ -2328,6 +2328,18 @@ mode do change the prompt, and each change costs one cache miss. The
 footer shows the session's cache hit rate (`cache 87%`) whenever the
 provider reports cached tokens.
 
+A large conversation is expensive to send again uncached, so janetcode says
+so before it happens, in one line with the tokens (and the cost, when the
+model is priced): on the first key after the cache has expired (idle past
+`cache_ttl` on Anthropic, an hour elsewhere; also in a resumed session), and
+when `/model` or `/connect` moves to another model, or `/effort` changes on
+a provider whose cache keys on it. `/compact-fast` or `/clear` before the
+next message makes it cheaper. Nothing is said under 20k tokens, on an
+endpoint that reports no cache reads, or twice for the same loss. The web
+page has no keystrokes to notice an expiry by, so it says it as the message
+goes. `JANETCODE_OFF=cachenotice` turns it off.
+
+
 ### Old images
 
 An image stays in the history and is re-sent with every request. A request

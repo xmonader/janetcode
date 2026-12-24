@@ -464,6 +464,28 @@ func (s *server) applyQueuedSettings(next string, nextCtx context.Context) (stri
 	return next, nextCtx
 }
 
+// cacheNotice says, between turns, that the next message will re-send the
+// conversation uncached (see agent.CacheNotice).
+func (s *server) cacheNotice() {
+	if s.opts.Agent == nil {
+		return
+	}
+	if line := s.opts.Agent.CacheNotice(time.Now()); line != "" {
+		s.notice(line)
+	}
+}
+
+// commandCacheNotice is cacheNotice after a command that left the session
+// idle: a /model, /effort or /connect.
+func (s *server) commandCacheNotice() {
+	s.mu.Lock()
+	running := s.running
+	s.mu.Unlock()
+	if !running {
+		s.cacheNotice()
+	}
+}
+
 func (s *server) runCommand(text string) error {
 	fields := strings.Fields(text)
 	if len(fields) == 0 {
@@ -476,6 +498,9 @@ func (s *server) runCommand(text string) error {
 	// The idle-only check is on the canonical name: /new is /clear, and
 	// matching only the table names let every alias straight past it.
 	canon := slash.Canonical(name)
+	if canon == "/model" || canon == "/effort" || canon == "/connect" {
+		defer s.commandCacheNotice()
+	}
 	for _, c := range commandSpecs {
 		if c.Name == canon && c.Idle && running {
 			return fmt.Errorf("%s waits for the turn to finish (esc cancels it)", name)

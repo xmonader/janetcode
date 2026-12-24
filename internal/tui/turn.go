@@ -400,6 +400,19 @@ func (m *model) restoreQueued() {
 	m.refresh(false)
 }
 
+// cacheNotice says, between turns, that the next message will re-send the
+// conversation uncached (see agent.CacheNotice). It is asked on a key, so
+// an expired cache is noticed on the user's return without a timer.
+func (m *model) cacheNotice() {
+	if m.opts.Agent == nil || m.turn.running {
+		return
+	}
+	if line := m.opts.Agent.CacheNotice(time.Now()); line != "" {
+		m.transcript.info(line)
+		m.refresh(false)
+	}
+}
+
 // reportCacheWaste says when a turn paid a second time for a prefix the
 // turn before had cached. It is invisible otherwise: the turn works, the
 // answer is right, and the bill is several times larger.

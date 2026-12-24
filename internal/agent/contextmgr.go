@@ -61,6 +61,7 @@ type contextManager struct {
 	estimate atomic.Int64
 
 	cache  cacheLedger // prefix paid for twice, and why
+	clock  cacheClock  // when the prefix was last cached, for the warnings
 	prefix prefixWatch // where the cached prefix stopped matching
 	integ  integrity   // the history-shrank-under-us check
 

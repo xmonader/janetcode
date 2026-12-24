@@ -115,6 +115,7 @@ func (a *Agent) startCacheWarm(ctx context.Context) func() {
 				return
 			}
 			a.debugf("cache warm: %+v", u)
+			a.touchCache(time.Now())
 			a.addSideUsage(model, u)
 			a.chargeSpend(model, &llm.Response{Usage: u})
 			timer.Reset(a.CacheWarm)

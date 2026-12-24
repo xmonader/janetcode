@@ -132,6 +132,14 @@ func New(cfg Config) (*Provider, error) {
 // Name implements llm.Provider.
 func (p *Provider) Name() string { return "anthropic" }
 
+// CacheLifetime implements llm.CacheLifetime: the configured cache_ttl.
+func (p *Provider) CacheLifetime() time.Duration {
+	if p.cfg.CacheTTL == "1h" {
+		return time.Hour
+	}
+	return 5 * time.Minute
+}
+
 // SupportsEffort implements llm.EffortAware: the Messages API takes a
 // reasoning tier on output_config, so llm.Request.Effort is sent. It
 // deliberately does not implement llm.EffortCacheNeutral: a change of
