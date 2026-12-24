@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -407,12 +408,16 @@ type recoverProvider struct {
 	mu     sync.Mutex
 	hung   chan struct{} // nil: nothing hangs
 	briefs []llm.Request // the subagents' requests
+	parent []llm.Request
 }
 
 func (p *recoverProvider) Name() string { return "fake" }
 func (p *recoverProvider) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
 	first := req.Messages[0].Text()
 	if !strings.HasPrefix(first, "explore") {
+		p.mu.Lock()
+		p.parent = append(p.parent, req)
+		p.mu.Unlock()
 		if len(req.Messages) > 1 {
 			return text("parent done"), nil
 		}
@@ -473,6 +478,91 @@ func (f *resumeFixture) recover(p *recoverProvider) map[string][]string {
 	return results
 }
 
+func TestRecoverContinuesSavedSubagents(t *testing.T) {
+	f := newResumeFixture(t)
+	f.crashed()
+	p := &recoverProvider{}
+	results := f.recover(p)
+	for id, brief := range map[string]string{"p1": "explore one", "p2": "explore two"} {
+		if got := results[id]; len(got) != 1 || !strings.Contains(got[0], "REPORT of "+brief) {
+			t.Errorf("%s results = %q", id, got)
+		}
+	}
+	if len(p.briefs) != 2 {
+		t.Fatalf("subagent calls = %d, want one more for each", len(p.briefs))
+	}
+	for _, req := range p.briefs {
+		last := req.Messages[len(req.Messages)-1].Text()
+		if len(req.Messages) < 3 || !strings.HasPrefix(req.Messages[0].Text(), "explore") || !strings.Contains(last, "interrupted") {
+			t.Errorf("not a continuation: %d messages, first %q, last %q", len(req.Messages), req.Messages[0].Text(), last)
+		}
+	}
+	if got := f.saved(); len(got) != 0 {
+		t.Errorf("saved = %v", got)
+	}
+	// The notice the model gets does not ask it to continue them itself.
+	heard := p.parent[len(p.parent)-1].Messages
+	if last := heard[len(heard)-1]; !strings.Contains(fmt.Sprint(last.Blocks), "is being continued now") {
+		t.Errorf("notice = %v", last.Blocks)
+	}
+}
+
+// Without a copy that can be trusted to be the call's own, the call is run
+// again as before.
+func TestRecoverRunsAgainWhenTheCopyIsUnsure(t *testing.T) {
+	for name, spoil := range map[string]func(f *resumeFixture){
+		"no file": func(f *resumeFixture) {
+			for _, p := range f.saved() {
+				_ = os.Remove(p)
+			}
+		},
+		"unreadable": func(f *resumeFixture) {
+			for _, p := range f.saved() {
+				_ = os.WriteFile(p, []byte("{"), 0o600)
+			}
+		},
+		"two claim one call": func(f *resumeFixture) {
+			for _, p := range f.saved() {
+				f.rewriteFile(p, func(s *savedChild) { s.Call, s.Prompt = "p1", "explore one" })
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newResumeFixture(t)
+			f.crashed()
+			spoil(f)
+			p := &recoverProvider{}
+			results := f.recover(p)
+			for id := range map[string]bool{"p1": true, "p2": true} {
+				if got := results[id]; len(got) != 1 || !strings.Contains(got[0], "run again") {
+					t.Errorf("%s results = %q", id, got)
+				}
+			}
+		})
+	}
+}
+
+// A brief that compaction took out of the history is said again.
+func TestRecoverRestatesACompactedBrief(t *testing.T) {
+	f := newResumeFixture(t)
+	f.crashed()
+	for _, p := range f.saved() {
+		f.rewriteFile(p, func(s *savedChild) {
+			s.Messages[0] = llm.HarnessMessage(llm.RoleUser, "explore: summary of earlier work")
+		})
+	}
+	p := &recoverProvider{}
+	f.recover(p)
+	var said []string
+	for _, req := range p.briefs {
+		said = append(said, req.Messages[len(req.Messages)-1].Text())
+	}
+	all := strings.Join(said, "|")
+	if !strings.Contains(all, "original job was:\nexplore one") || !strings.Contains(all, "original job was:\nexplore two") {
+		t.Fatalf("said = %q", all)
+	}
+}
+
 // The orphan notice goes with the recovered results, so each call is
 // answered once.
 func TestRecoverAnswersEachCallOnce(t *testing.T) {
@@ -481,6 +571,37 @@ func TestRecoverAnswersEachCallOnce(t *testing.T) {
 	results := f.recover(&recoverProvider{})
 	for _, id := range []string{"p1", "p2"} {
 		if got := results[id]; len(got) != 1 {
+			t.Errorf("%s results = %q", id, got)
+		}
+	}
+}
+
+// A process killed while recovery was continuing a subagent leaves it to
+// the next recovery, which continues it again.
+func TestRecoverContinuesAfterASecondCrash(t *testing.T) {
+	f := newResumeFixture(t)
+	f.crashed()
+	s, msgs, err := session.Open(filepath.Dir(f.sess.Path()), f.sess.Meta.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.sess = s
+	hang := &recoverProvider{hung: make(chan struct{}, 2)}
+	parent, _ := f.process(hang)
+	parent.setMessages(msgs)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = parent.ContinueInterrupted(ctx, func(Event) {})
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	<-hang.hung
+
+	p := &recoverProvider{}
+	results := f.recover(p)
+	for _, id := range []string{"p1", "p2"} {
+		if got := results[id]; len(got) != 1 || !strings.Contains(got[0], "continued after the session restarted") {
 			t.Errorf("%s results = %q", id, got)
 		}
 	}

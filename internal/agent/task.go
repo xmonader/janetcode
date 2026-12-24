@@ -503,6 +503,8 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 	if t.Parent == nil {
 		return "", fmt.Errorf("task tool has no parent agent")
 	}
+	// The prompt as the call gave it, before anything is added to it.
+	given := in.Prompt
 	if in.Fork && in.Continue != "" {
 		in.Fork = false
 	}
@@ -722,7 +724,11 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 	}
 	if childID != in.Continue && kid.wt == nil && !kid.fork {
 		kid.saved = t.newSaved(childID, in.Description, kind, profile, pers)
+		if kid.saved != nil {
+			kid.saved.Brief = given
+		}
 	}
+	kid.saved.noteCall(ctx, given)
 	t.saveSteps(kid)
 	in.Prompt += t.Parent.subagentStartHook(ctx, childID, kind)
 	start := time.Now()

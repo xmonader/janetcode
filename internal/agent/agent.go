@@ -669,6 +669,7 @@ type Agent struct {
 	Attempts   *AttemptStore
 	attemptTag string
 	orphans    []Attempt
+	recovering map[string]bool // orphans ContinueInterrupted is continuing
 	// planComments are the remarks the user has left on the plan file and
 	// not yet sent (see plancmd.go). The plan itself is never held here:
 	// it lives in .janetcode/plan.md and is read back from there.

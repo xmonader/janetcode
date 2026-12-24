@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,6 +48,12 @@ type savedChild struct {
 	Tools       []string `json:"tools"`
 	Model       string   `json:"model"`
 	Effort      string   `json:"effort,omitempty"`
+	// Brief is the job it was first given. Call and Prompt are the id of
+	// the task call that last ran it and the prompt that call gave, which
+	// is how recovery knows whose an interrupted call was.
+	Brief  string `json:"brief"`
+	Call   string `json:"call,omitempty"`
+	Prompt string `json:"prompt"`
 	// Usage is cumulative over the child's life; Billed is the part of it
 	// the session has already been charged.
 	Usage    llm.Usage     `json:"usage"`
@@ -365,6 +372,72 @@ func (t *Task) noSubagent(id string) error {
 	return fmt.Errorf("no subagent %q (it may have been retired; start a new one)", id)
 }
 
+type callIDKey struct{}
+
+// withCallID gives a tool call's context the call's id.
+func withCallID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, callIDKey{}, id)
+}
+
+// noteCall records on the saved child which call is running it, and with
+// what prompt. A recovery carrying that same call on leaves the prompt the
+// call itself gave, so a second crash finds it too.
+func (s *savedChild) noteCall(ctx context.Context, prompt string) {
+	if s == nil {
+		return
+	}
+	if id, _ := ctx.Value(callIDKey{}).(string); id != s.Call {
+		s.Call, s.Prompt = id, prompt
+	}
+}
+
+const interruptedPrompt = "You were interrupted: janetcode stopped while you were working. Carry on with your original job and report."
+
+// continuation is for recovery: the input that continues the subagent an
+// interrupted task call was running, in place of running the call again.
+// ok is false unless exactly one saved conversation is that call's and it
+// can be rebuilt.
+func (t *Task) continuation(c session.PendingCall) (input json.RawMessage, id string, ok bool) {
+	var in TaskInput
+	if json.Unmarshal(c.Input, &in) != nil || in.Fork || in.Edit || in.Cancel != "" || in.Steer != "" {
+		return nil, "", false
+	}
+	path, _ := t.Parent.sessionFile()
+	if path == "" {
+		return nil, "", false
+	}
+	var found []*savedChild
+	prefix := strings.TrimSuffix(session.SubagentPath(path, ""), ".json")
+	for _, f := range session.SubagentPaths(path) {
+		s, err := t.loadSaved(strings.TrimSuffix(strings.TrimPrefix(f, prefix), ".json"))
+		if err != nil || s.Call != c.ID {
+			continue
+		}
+		// A server may hand out an id again, so the call has to ask for
+		// this one too.
+		if in.Continue == s.ID || (in.Continue == "" && in.Prompt == s.Prompt) {
+			found = append(found, s)
+		}
+	}
+	if len(found) != 1 {
+		return nil, "", false
+	}
+	s := found[0]
+	if kid, _, err := t.restore(s.ID); err != nil || kid == nil {
+		return nil, "", false
+	}
+	prompt := interruptedPrompt
+	// Compaction may have taken the job out of its history.
+	if !strings.Contains(s.Messages[0].Text(), s.Brief) {
+		prompt += "\n\nYour original job was:\n" + s.Brief
+	}
+	input, err := json.Marshal(TaskInput{Description: in.Description, Prompt: prompt, Continue: s.ID})
+	if err != nil {
+		return nil, "", false
+	}
+	return input, s.ID, true
+}
+
 // resumeHint ends an orphaned attempt's line in OrphanNotice.
 func (a *Agent) resumeHint(at Attempt) string {
 	switch {
@@ -372,6 +445,9 @@ func (a *Agent) resumeHint(at Attempt) string {
 		return " (an editing subagent: it cannot be continued)"
 	case at.Fork:
 		return " (a fork: it cannot be continued)"
+	}
+	if a.recovering[at.Child] {
+		return " (it is being continued now: its report is the result of that task call)"
 	}
 	if t := a.TaskTool(); t != nil {
 		if _, err := t.loadSaved(at.Child); err == nil {

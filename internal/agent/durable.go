@@ -87,8 +87,19 @@ func (a *Agent) ContinueInterrupted(ctx context.Context, emit func(Event)) error
 	if it == nil {
 		return ErrNothingToContinue
 	}
+	// The notice says which of them recovery itself is about to continue.
+	if t := a.TaskTool(); t != nil {
+		a.recovering = map[string]bool{}
+		for _, c := range it.Calls {
+			if c.Started && !c.Done && c.Name == t.Name() {
+				if _, id, ok := t.continuation(c); ok {
+					a.recovering[id] = true
+				}
+			}
+		}
+	}
 	note := a.OrphanNotice()
-	a.orphans = nil
+	a.orphans, a.recovering = nil, nil
 	// With calls still to answer the notice goes after their results (see
 	// recoverCalls): added now, it would separate them from their calls.
 	if note != "" && len(it.Calls) == 0 {
@@ -168,12 +179,20 @@ func (a *Agent) recoverCall(ctx context.Context, c session.PendingCall, emit fun
 	if ok && !tool.MutatingCall(t, c.Input) {
 		// A read that was running: reading again is harmless, and the
 		// model gets what it asked for instead of an unknown.
-		u := llm.Block{Type: llm.BlockToolUse, ID: c.ID, ReplyID: c.ReplyID, Name: c.Name, Input: c.Input}
+		input, said := c.Input, "(run again after the session restarted) "
+		// A subagent with a saved conversation is carried on instead:
+		// running its call again would pay for the same work twice.
+		if task, isTask := t.(*Task); isTask {
+			if in, id, ok := task.continuation(c); ok {
+				input, said = in, "(subagent "+id+" continued after the session restarted) "
+			}
+		}
+		u := llm.Block{Type: llm.BlockToolUse, ID: c.ID, ReplyID: c.ReplyID, Name: c.Name, Input: input}
 		out, _, isErr, err := a.execute(ctx, u, emit)
 		if err != nil {
 			return session.OrphanRunning, true
 		}
-		return "(run again after the session restarted) " + out, isErr
+		return said + out, isErr
 	}
 	// A change that was running is never repeated: half of it may be on
 	// disk. Say what can be known about it.

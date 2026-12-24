@@ -397,6 +397,9 @@ orphaned attempts names the id. The subagent goes on from its last completed
 step, and only the tokens the session had not yet been charged for are added
 to it.
 
+- `/recover` (`--recover`) does the same by itself: an interrupted `task` call
+  whose subagent was saved is continued, not run again from the start. Without a
+  saved copy it is run again.
 - Only unfinished subagents are kept: cut off, failed, cancelled, timed out or
   stopped at a limit. A subagent that reported normally has no file.
 - It is rebuilt as a new read-only subagent would be, under the current
