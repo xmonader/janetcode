@@ -129,6 +129,8 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetSubagentMerge(cfg.SubagentMerge)
 	case "scope_justify":
 		a.SetScopeJustify(cfg.ScopeJustify)
+	case "outline_reads":
+		a.SetOutlineReads(cfg.OutlineReads)
 	case "cold_prune":
 		a.SetColdPrune(cfg.ColdPrune)
 	case "context_meter":

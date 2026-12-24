@@ -332,6 +332,11 @@ type Config struct {
 	// 16k tokens. The originals stay readable with expand_output. Off by
 	// default: its effect on answers is unmeasured.
 	ColdPrune bool `json:"cold_prune,omitempty"`
+	// OutlineReads answers a whole-file read_file of a long source file
+	// (400+ lines) with an outline of its definitions; the model reads the
+	// parts it needs, or asks again for the text. Off by default: an
+	// experiment whose effect is unmeasured.
+	OutlineReads bool `json:"outline_reads,omitempty"`
 	// ContextMeter appends one line to every tool step's results with the
 	// context size against the window, the session's cost and the turn's
 	// elapsed time, so the model can pace itself. Off by default: it adds

@@ -428,6 +428,9 @@ type Agent struct {
 	// ColdPrune trims old tool results at the start of a turn whose prompt
 	// cache has expired (coldprune.go).
 	ColdPrune bool
+	// OutlineReads answers the model's whole-file read of a long source
+	// file with an outline of it (outlinereads.go).
+	OutlineReads bool
 	// learnedImages is a server's stated image limit, imagesOmitted how
 	// many images the last request left out, and lastSentModel its model
 	// (imagecap.go). Turn goroutine only, but /btw reads the limit, so it

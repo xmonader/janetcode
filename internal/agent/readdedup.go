@@ -132,6 +132,12 @@ func (a *Agent) dedupReads(msgs []llm.Message, uses []llm.Block, results []llm.B
 		if !ok || results[i].IsError || isStandIn(results[i].Text) {
 			continue
 		}
+		// The next identical call returns the file, and after a change to
+		// an unlisted line the outline can repeat word for word: neither
+		// may be answered "unchanged".
+		if _, outlined := tool.OutlinedLines(results[i].Text); outlined {
+			continue
+		}
 		sum := sha256.Sum256([]byte(results[i].Text))
 		old := v.byKey[key]
 		if old != nil && old.sum == sum && !old.pointed && liveResult(msgs, old.callID, results[i].Text) {

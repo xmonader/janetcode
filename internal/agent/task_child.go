@@ -66,6 +66,7 @@ func (t *Task) editingChild(wt *worktree, profile *agentprofile.Profile) (*Agent
 	}
 	child.Files = p.Files
 	inheritReasoningGuard(child, p)
+	child.OutlineReads = p.OutlineReadsOn()
 	withholdFromChild(child.Tools, profile)
 	return child, nil
 }

@@ -802,6 +802,10 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		u.Input = tool.RepairPaths(ctx, a.Workspace, a.RootDir(), u.Input)
 	}
 	call := ToolCall{ID: u.ID, Name: u.Name, Input: u.Input, Intent: intent}
+	// A script's reads (nested) get the text: it is code that parses it.
+	if u.Name == "read_file" && !nested && a.OutlineReadsOn() && !a.userNamed(u.Input) {
+		ctx = tool.WithOutline(ctx)
+	}
 	refuse := func(msg string, denied bool) (tool.Result, bool, bool, error) {
 		a.refuseCall(&call, msg, denied, emit)
 		return tool.Result{Text: msg}, true, denied, nil
@@ -1047,7 +1051,7 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		// still record edits so the syntax check runs when only coaching is off
 	} else if tool.MutatingCall(t, u.Input) { // edit coaching only touches serial (mutating) calls, so no lock is needed
 		out += a.coach.after(ctx, a.Tools, t, u.Name, u.Input, isErr)
-	} else if u.Name == "read_file" {
+	} else if _, outlined := tool.OutlinedLines(out); u.Name == "read_file" && !outlined {
 		a.coachMu.Lock()
 		a.coach.after(ctx, a.Tools, t, u.Name, u.Input, isErr)
 		a.coachMu.Unlock()

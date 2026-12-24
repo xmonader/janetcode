@@ -144,6 +144,20 @@ the recent messages alone, runs only when it reclaims about 16k tokens or
 more, and archives each result so `expand_output` reads the original. Off
 by default because its effect on answers is unmeasured.
 
+`outline_reads` (default off, `/features outline-reads on`) is an
+experiment. When the model reads a source file whole (`read_file` with no
+`offset` or `limit`) and the file has at least 400 lines and about 3000
+tokens, it gets an outline instead: the first 30 lines and each definition
+with its line number. It then reads the part it needs, or calls
+`read_file` again, which returns the text. The outline does not count as
+reading the file. It is not used for a file with fewer than five
+definitions found, when the outline would be a third of the file or more,
+for a file you named with `@path` or attached, with `anchors`, for
+notebooks and documents, or for reads made by `execute_code`, `run_code`
+and `read_many_files`. Go is always listed; other languages use built-in
+patterns that miss some definitions (Java and JavaScript methods, for
+example), or the grammars in a `treesitter` build.
+
 A gateway that pins a session to one backend by a header of its own (so the
 backend's prompt cache can hit) is served by `session_affinity_header` on
 the provider entry, for example `"session_affinity_header": "x-session-affinity"`.
