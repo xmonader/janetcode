@@ -133,6 +133,17 @@ for interactive sessions with pauses over five minutes; headless runs should
 keep `5m`. With `1h`, `cache_warming` does not run (no warm interval under an
 hour is needed). Any other value fails config load. Not live-verified.
 
+`cold_prune` (default off, `/features cold-prune on`) trims old tool
+results at the start of a turn whose prompt cache has certainly expired:
+the session sat idle past the cache lifetime, or was resumed that long
+after. The lifetime is `cache_ttl` on an `anthropic` provider (5m or 1h;
+a `cache_warming` request restarts it) and an hour on any other, which
+does not state one. Rewriting old messages then costs nothing, since
+nothing cached is left. It is the same trim compaction starts with, leaves
+the recent messages alone, runs only when it reclaims about 16k tokens or
+more, and archives each result so `expand_output` reads the original. Off
+by default because its effect on answers is unmeasured.
+
 A gateway that pins a session to one backend by a header of its own (so the
 backend's prompt cache can hit) is served by `session_affinity_header` on
 the provider entry, for example `"session_affinity_header": "x-session-affinity"`.

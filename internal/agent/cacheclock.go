@@ -14,7 +14,7 @@ import (
 // be said before the money is spent rather than after (cachestat.go): that
 // the cache has expired, or that a model or effort switch leaves nothing
 // cached, and the next message re-sends the whole conversation. The same
-// clock is there for anything else that wants to know the cache is gone.
+// clock gates the cold prune (coldprune.go).
 
 // cacheTTLUnknown is taken as the cache lifetime of a provider that does
 // not state one: automatic prefix caches keep an entry for minutes to an
@@ -136,6 +136,12 @@ func (a *Agent) CacheNotice(now time.Time) string {
 		return ""
 	}
 	n := min(c.prompt, a.EstimateTokens())
+	if _, cold := a.cacheCold(now); cold && a.ColdPruneOn() {
+		// The turn will trim before it sends.
+		if saved := a.coldPrunable(); saved >= coldPruneMinTokens {
+			n -= saved
+		}
+	}
 	if n < cacheWasteFloor {
 		// A history shrunk since (/compact, /clear) has little to lose.
 		return ""

@@ -2337,8 +2337,8 @@ a provider whose cache keys on it. `/compact-fast` or `/clear` before the
 next message makes it cheaper. Nothing is said under 20k tokens, on an
 endpoint that reports no cache reads, or twice for the same loss. The web
 page has no keystrokes to notice an expiry by, so it says it as the message
-goes. `JANETCODE_OFF=cachenotice` turns it off.
-
+goes. `JANETCODE_OFF=cachenotice` turns it off. See also `cold_prune` in
+[Configuration](configuration.md).
 
 ### Old images
 

@@ -89,6 +89,13 @@ var featureSwitches = []featureSwitch{
 		value: func(_ *config.Config, on bool) string { return onOffWord(on) },
 	},
 	{
+		name:  "cold-prune",
+		key:   "cold_prune",
+		what:  "after the prompt cache expires, the next turn trims old tool results first",
+		on:    func(cfg *config.Config) bool { return cfg.ColdPrune },
+		value: func(_ *config.Config, on bool) string { return onOffWord(on) },
+	},
+	{
 		name:  "localize",
 		key:   "localize_failures",
 		what:  "a red test run after a multi-hunk edit names the hunks that did it",

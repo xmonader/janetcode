@@ -97,5 +97,6 @@ func wireEvalGate(ag *agent.Agent, root string, cfg *config.Config, off map[stri
 	ag.DiffFuzz = cfg.DiffFuzz
 	ag.ScopeJustify = cfg.ScopeJustify
 	ag.ContextMeter = cfg.ContextMeter
+	ag.ColdPrune = cfg.ColdPrune
 	settingsapply.WireDecisions(cfg, ag, off)
 }

@@ -1001,6 +1001,7 @@ func (a *Agent) openTurn(ctx context.Context, blocks []llm.Block, emit func(Even
 	if a.resume == nil {
 		blocks = a.prepareBlocks(ctx, blocks, emit)
 		blocks = a.withTurnNote(blocks)
+		a.coldPrune(time.Now(), emit)
 	}
 	a.beginTurn(ctx, blocks...)
 	a.recoverCalls(ctx, emit)

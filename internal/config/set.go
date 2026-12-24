@@ -103,6 +103,7 @@ var setters = map[string]setter{
 	"numeric_claims_nudge":   boolKey(func(c *Config) *bool { return &c.NumericClaimsNudge }),
 	"diff_fuzz":              countKey("diff_fuzz", func(c *Config) *int { return &c.DiffFuzz }),
 	"scope_justify":          boolKey(func(c *Config) *bool { return &c.ScopeJustify }),
+	"cold_prune":             boolKey(func(c *Config) *bool { return &c.ColdPrune }),
 	"context_meter":          boolKey(func(c *Config) *bool { return &c.ContextMeter }),
 	"context_edit":           boolKey(func(c *Config) *bool { return &c.ContextEdit }),
 	"preresolve":             boolKey(func(c *Config) *bool { return &c.Preresolve }),

@@ -322,6 +322,12 @@ type Config struct {
 	// recorded as the edit's justification. Off by default: it adds a
 	// line to a tool result. The scope report itself is always kept.
 	ScopeJustify bool `json:"scope_justify,omitempty"`
+	// ColdPrune trims old tool results at the start of a turn whose prompt
+	// cache has certainly expired (idle past the cache lifetime, or a
+	// session resumed that long after), when that reclaims at least about
+	// 16k tokens. The originals stay readable with expand_output. Off by
+	// default: its effect on answers is unmeasured.
+	ColdPrune bool `json:"cold_prune,omitempty"`
 	// ContextMeter appends one line to every tool step's results with the
 	// context size against the window, the session's cost and the turn's
 	// elapsed time, so the model can pace itself. Off by default: it adds

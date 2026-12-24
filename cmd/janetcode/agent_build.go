@@ -653,6 +653,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.DiffFuzz = d.cfg.DiffFuzz
 	ag.ScopeJustify = d.cfg.ScopeJustify
 	ag.ContextMeter = d.cfg.ContextMeter
+	ag.ColdPrune = d.cfg.ColdPrune
 	if d.cfg.ContextEdit {
 		ag.Tools.Add(&agent.ContextEdit{Parent: ag})
 	}

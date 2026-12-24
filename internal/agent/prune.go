@@ -18,7 +18,11 @@ import (
 // number of bytes removed. Pruning is only done here, on the way to
 // compaction, because rewriting old messages invalidates the cached
 // request prefix.
-func (a *Agent) Prune() int {
+func (a *Agent) Prune() int { return a.prune(false) }
+
+// prune is Prune; archiveStale also archives the results a later repeat of
+// their call makes redundant, which otherwise are only dropped.
+func (a *Agent) prune(archiveStale bool) int {
 	n := len(a.Messages)
 	tail := tailStart(a.Messages)
 	// Latest occurrence of every read-only call, by tool and canonical input.
@@ -71,7 +75,22 @@ func (a *Agent) Prune() int {
 			before := len(b.Text)
 			switch {
 			case useKey[id] != "" && !keep[id] && len(b.Text) > len(superseded):
-				a.setBlockText(i, j, superseded)
+				if strings.HasPrefix(b.Text, supersededHead) {
+					break
+				}
+				stub := superseded
+				if archiveStale && a.Archive != nil {
+					saved := archiveNoteID(b.Text)
+					if saved == "" {
+						saved, _ = a.Archive.PutSubject(id, label[id][0], label[id][1], b.Text)
+					}
+					if saved != "" {
+						stub = fmt.Sprintf("%s; the original is saved as %s: expand_output {\"id\":%q}]", supersededHead, saved, saved)
+					}
+				}
+				if len(b.Text) > len(stub) {
+					a.setBlockText(i, j, stub)
+				}
 			case len(afterArchiveNote(b.Text)) > pruneKeep+pruneSlack:
 				a.setBlockText(i, j, a.trimOld(id, label[id][0], label[id][1], b.Text))
 			}
@@ -231,7 +250,7 @@ func (a *Agent) pruneTo(target int) int {
 	var cands []candidate
 	for i := 0; i < tail && i < len(a.Messages); i++ {
 		for j, b := range a.Messages[i].Blocks {
-			if b.Type != llm.BlockToolResult || strings.HasPrefix(b.Text, prunedPrefix) || b.Text == superseded {
+			if b.Type != llm.BlockToolResult || strings.HasPrefix(b.Text, prunedPrefix) || strings.HasPrefix(b.Text, supersededHead) {
 				continue
 			}
 			u, ok := calls[[2]int{i, j}]

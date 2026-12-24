@@ -112,7 +112,8 @@ const (
 	pruneKeep = 2_000
 	// superseded replaces the output of a read-only call repeated later
 	// with identical input.
-	superseded = "[output omitted: the same call was repeated later, see its newer result]"
+	superseded     = supersededHead + "]"
+	supersededHead = "[output omitted: the same call was repeated later, see its newer result"
 )
 
 // summaryCooldown is how long compaction stops asking the model for a
