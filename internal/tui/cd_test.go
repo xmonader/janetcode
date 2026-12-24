@@ -12,7 +12,12 @@ import (
 
 func cdModel(t *testing.T) (m *model, cd *agent.CD, here, sib string) {
 	t.Helper()
-	base := t.TempDir()
+	// /cd goes to a directory's real path, and macOS keeps its temporary
+	// directory behind a link.
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	here, sib = filepath.Join(base, "here"), filepath.Join(base, "sibling")
 	for _, d := range []string{here, sib} {
 		if err := os.MkdirAll(d, 0o755); err != nil {

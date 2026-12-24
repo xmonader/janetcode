@@ -16,7 +16,12 @@ import (
 // of two sibling directories, and hands back the pieces a /cd has to move.
 func cdBuild(t *testing.T) (b builtAgent, here, sib string) {
 	t.Helper()
-	base := t.TempDir()
+	// /cd goes to a directory's real path, and macOS keeps its temporary
+	// directory behind a link.
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	here, sib = filepath.Join(base, "here"), filepath.Join(base, "sibling")
 	for _, d := range []string{here, sib} {
 		if err := os.MkdirAll(filepath.Join(d, ".janetcode"), 0o755); err != nil {
