@@ -39,6 +39,10 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   Owed: DeepSeek's effort fields and off-peak price against a funded
   account; whether an effort tier changes how much GLM 5.4 and Kimi think;
   `cold_prune`'s effect on answers (off; one case in 212 sessions).
+- Ideas from Maki (2026-12-24, CHANGELOG Unreleased): partial output on
+  cancel, subfolder instruction files, subagents continued after a restart
+  (`/recover` too); all three tried live. `outline_reads` stays off, no gain
+  measured (docs/notes/feature-evaluation.md).
 - `make ui-test` dies at interact.mjs:1091 ("Failed to fetch" on the lease
   release) with chromium 2026-12, before it prints its results; with that
   line tolerated every check passes.

@@ -53,6 +53,24 @@ A first round of the same 48 sessions got an answer in 1 of 24, because
 edits made by a shell command were not counted. The offline check, right in
 65 of 65, had been handed complete edits and could not show it.
 
+## outline_reads
+
+Measured 2026-12-24 on the realrepo tasks (large Go repositories) through
+`janetcode -p`, one run per task and arm, stopped at a cost limit. Tasks both
+arms finished:
+
+| model | tasks | passes off / on | input off / on | outlines sent |
+|---|---|---|---|---|
+| deepseek-v4.1-flash | 9 | 7 / 6 | 5.18M / 4.45M | 2 |
+| inkling-2-small | 8 | 7 / 6 | 4.45M / 5.52M | 2 |
+
+It stays off. It was used in 2 tasks of 9 on each model: they search first and
+read a range, so there is seldom a whole-file read to answer. The differences
+in the table are the noise of single runs, mostly from tasks where no outline
+was sent. In 212 recorded sessions whole reads of long code files were about
+29% of the tokens sent, but 64% of that came from one session. A fair test
+needs tasks that make a model read whole files.
+
 ## The others
 
 | feature | measured | result |
