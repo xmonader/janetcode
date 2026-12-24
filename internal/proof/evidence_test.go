@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xmonader/janetcode/internal/evidence"
 	"github.com/xmonader/janetcode/internal/gitx/gitxtest"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
@@ -459,5 +460,15 @@ func TestFoldCommandsDoesNotSignAnUnfinishedOrMaskedCheckAsPassed(t *testing.T) 
 		if len(got) != 1 || got[0].Status != c.want {
 			t.Errorf("%q with output %q recorded as %+v, want status %s", c.cmd, c.out, got, c.want)
 		}
+	}
+}
+
+// A cancelled command's partial output may hold a passing exit line.
+func TestACancelledCommandIsNotRecordedAsPassed(t *testing.T) {
+	got := foldCommands([]session.Event{{Seq: 1, Type: session.TypeToolResult, Turn: 1, Name: "bash", CallID: "c1", IsError: true,
+		Arguments: `{"command":"go test ./..."}`,
+		Output:    evidence.CancelledResult + " Its output so far is partial:\nok  \tpkg 0.1s\n[exit code 0]"}}, 1, "/w", NoSandbox)
+	if len(got) != 1 || got[0].Status != string(evidence.Cancelled) || got[0].Exit != ExitUnknownFailure {
+		t.Errorf("got %+v", got)
 	}
 }

@@ -381,7 +381,8 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 			}
 			return msg + t.changedAfterCut(turnCtx, root, in.Command), nil
 		case errors.Is(ctx.Err(), context.Canceled):
-			return "", ctx.Err()
+			// What it had printed goes back with the cancel.
+			return Cancelled(textfmt.Truncate(result), ctx.Err())
 		case errors.As(err, &ee):
 			exit = ee.ExitCode()
 			if exit == -1 {

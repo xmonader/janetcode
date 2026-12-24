@@ -820,6 +820,12 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 `ctrl+c` cancels a running turn, or clears typed text; when idle it asks
 for a second press before quitting, so a stray one never closes a session.
 
+A command cancelled part way (`esc` or `ctrl+c`) keeps what it had
+printed: the model is told the call was cancelled and given that output,
+marked partial, so it need not rerun a long test run to see it. The same
+holds for what an `execute_code` script had printed. A cancelled command
+never counts as a check that passed.
+
 `/connect` walks through provider → base URL → API keys → model with
 arrow-key lists that filter as you type; `/model` alone lists models from
 all configured providers that have credentials, plus local servers. Each

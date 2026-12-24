@@ -513,6 +513,12 @@ func foldCommands(events []session.Event, turn int, root, sandbox string) []Comm
 				c.Status = string(evidence.Inconclusive)
 			}
 			c.Output, c.OutputPartial = OutputDigest(e.Output, root)
+			if e.IsError && strings.HasPrefix(e.Output, evidence.CancelledResult) {
+				// Its partial output may hold an exit line or a passing
+				// summary; neither is this run's.
+				c.Exit, c.Status = ExitUnknownFailure, string(evidence.Cancelled)
+				c.Output, c.OutputPartial = "", false
+			}
 			put(c, e.Seq)
 		}
 	}

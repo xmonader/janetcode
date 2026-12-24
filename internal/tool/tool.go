@@ -852,3 +852,24 @@ func ChangedNothing(err error) bool {
 type Warner interface {
 	Warn(input json.RawMessage) string
 }
+
+// partialOutput marks the error of a cancelled call whose result text is
+// what it had printed by then.
+type partialOutput struct{ error }
+
+func (e partialOutput) Unwrap() error { return e.error }
+
+// Cancelled is what a cancelled call returns: out, its error marked as
+// having partial output when there is any.
+func Cancelled(out string, err error) (string, error) {
+	if out != "" {
+		err = partialOutput{err}
+	}
+	return out, err
+}
+
+// IsPartialOutput reports an error from Cancelled that came with output.
+func IsPartialOutput(err error) bool {
+	var p partialOutput
+	return errors.As(err, &p)
+}

@@ -341,3 +341,14 @@ func TestLineAndTextRenderTheSameModel(t *testing.T) {
 		}
 	}
 }
+
+// What a cancelled command had printed is no result, however green.
+func TestCancelledCheckWithPartialOutput(t *testing.T) {
+	ev := []session.Event{
+		editEv(1, "/w/a.go"),
+		bash(1, "b1", "go test ./...", CancelledResult+" Its output so far is partial:\nok  \tpkg 0.1s\n[exit code 0]", true),
+	}
+	if r := FromEvents(ev, Options{}); r.Status != Cancelled || !r.Blocks {
+		t.Errorf("cancelled: %+v", r)
+	}
+}

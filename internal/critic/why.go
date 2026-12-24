@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/evidence"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -98,7 +99,8 @@ func Interventions(events []session.Event) []Intervention {
 		case session.TypeToolResult:
 			// A refusal is an intervention; every other tool error is
 			// the model's own business.
-			if !e.IsError || !refusalRe(e.Output) {
+			// A cancelled command's partial output may say "permission denied".
+			if !e.IsError || strings.HasPrefix(e.Output, evidence.CancelledResult) || !refusalRe(e.Output) {
 				continue
 			}
 			iv.Kind = IvRefused

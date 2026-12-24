@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/evidence"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -197,5 +198,13 @@ func TestNoticesAreClassifiedByWhatTheySay(t *testing.T) {
 		if got := classifyNotice(tc.text); got != tc.want {
 			t.Errorf("%q → %s, wanted %s", tc.text, got, tc.want)
 		}
+	}
+}
+
+func TestACancelledCommandIsNotARefusal(t *testing.T) {
+	ev := []session.Event{{Seq: 1, Type: session.TypeToolResult, Turn: 1, Name: "bash", CallID: "c1", IsError: true,
+		Output: evidence.CancelledResult + " Its output so far is partial:\nls: permission denied"}}
+	if ivs := Interventions(ev); len(ivs) != 0 {
+		t.Errorf("got %+v", ivs)
 	}
 }

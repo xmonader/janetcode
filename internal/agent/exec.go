@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/egress"
+	"github.com/xmonader/janetcode/internal/evidence"
 	"github.com/xmonader/janetcode/internal/hook"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/perm"
@@ -26,7 +27,11 @@ const MaxParallelTools = 8
 
 // cancelledResult is the result a call the user's cancel interrupted or
 // never reached gets, in the history and in its result event alike.
-const cancelledResult = "Cancelled by user before the tool finished."
+const cancelledResult = evidence.CancelledResult
+
+// cancelledPartialHead opens the result of a cancelled call that had
+// printed something: its output follows.
+const cancelledPartialHead = cancelledResult + " Its output so far is partial:\n"
 
 // dedupedResult is the answer a repeated read-only call in one batch
 // gets: the identical call above it already produced this output, so
@@ -283,6 +288,9 @@ func (a *Agent) runThenRun(ctx context.Context, u llm.Block, cmd, out string, ed
 	res, _, isErr, err := a.executeTool(ctx, run, emit)
 	a.stats.tool(run.Name, time.Since(start)-wait.total(), isErr || err != nil)
 	if err != nil {
+		if res != "" {
+			out += "\n\n[then_run] $ " + cmd + "\n" + res
+		}
 		return out, err
 	}
 	return out + "\n\n[then_run] $ " + cmd + "\n" + res, nil
@@ -893,10 +901,19 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	dur := time.Since(start)
 	out := res.Text
 	isErr := err != nil
+	partial := false
 	if isErr {
 		out = "Error: " + err.Error()
 		if ctx.Err() != nil {
 			out = cancelledResult
+			if partial = tool.IsPartialOutput(err); partial {
+				// Under the same inline limit as a finished call's.
+				printed := res.Text
+				if !nested {
+					printed = a.stash(u.ID, u.Name, subjectOf(u.Name, u.Input), printed)
+				}
+				out = cancelledPartialHead + printed
+			}
 		}
 	}
 	if call.UserEdited {
@@ -948,6 +965,11 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		return res, true, false, hit
 	}
 	if ctx.Err() != nil && isErr {
+		if partial {
+			// What it printed reaches the model like any other output.
+			a.noteToolEgress(context.WithoutCancel(ctx), u.Name, u.Input, out)
+			a.noteTaint(u.Name, u.Input, out, emit)
+		}
 		res.Text, res.Images, res.Data = out, nil, nil
 		emit(Event{Kind: EvToolResult, Call: &call, Output: out, IsError: true, Duration: dur})
 		a.logEvent(session.Event{Type: session.TypeToolResult, CallID: u.ID, Name: u.Name, Arguments: string(u.Input), Output: out, IsError: true, DurationMs: dur.Milliseconds()})

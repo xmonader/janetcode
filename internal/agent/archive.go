@@ -331,6 +331,8 @@ var reArchiveNoteID = regexp.MustCompile(`^\[(?:output is|failure excerpt of a) 
 // record of which entry holds this result: the tool-call id it was filed
 // under can name another session's entry too.
 func archiveNoteID(text string) string {
+	// A cancelled call's note sits under the line saying it was cancelled.
+	text = strings.TrimPrefix(text, cancelledPartialHead)
 	if m := reArchiveNoteID.FindStringSubmatch(text); m != nil {
 		return m[1]
 	}

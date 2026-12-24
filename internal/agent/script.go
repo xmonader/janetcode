@@ -349,6 +349,13 @@ func (s *Script) Run(ctx context.Context, input json.RawMessage) (string, error)
 	ln.Close()
 	srv.shutdown()
 
+	if runErr != nil && errors.Is(ctx.Err(), context.Canceled) {
+		printed := ""
+		if stdout.total > 0 {
+			printed = s.report(stdout.String(), "", nil, srv.count(), ctx.Err())
+		}
+		return tool.Cancelled(printed, ctx.Err())
+	}
 	return s.report(stdout.String(), stderr.String(), runErr, srv.count(), ctx.Err()), nil
 }
 

@@ -47,6 +47,10 @@ type Options struct {
 	Interrupted []string
 }
 
+// CancelledResult opens the result of a call the user's cancel
+// interrupted; what the command had printed may follow it.
+const CancelledResult = "Cancelled by user before the tool finished."
+
 var (
 	exitLineRe = regexp.MustCompile(`\[exit code (-?\d+)\]`)
 	notFoundRe = regexp.MustCompile(`(?im)(command not found|: not found)\s*$`)
@@ -288,7 +292,9 @@ func bashCheck(e session.Event, idx int, o Options) (Check, bool) {
 		c.Started = e.Time.Add(-time.Duration(e.DurationMs) * time.Millisecond)
 	}
 	if e.IsError {
-		for _, p := range o.Interrupted {
+		// Whatever it had printed by then is no result.
+		interrupted := append([]string{CancelledResult}, o.Interrupted...)
+		for _, p := range interrupted {
 			if strings.HasPrefix(e.Output, p) {
 				c.Status, c.Exit, c.Summary = Cancelled, ExitUnknown, "cancelled before it finished"
 				return c, true
