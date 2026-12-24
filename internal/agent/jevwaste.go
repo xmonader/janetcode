@@ -37,7 +37,7 @@ const (
 // that can be the last progress a run made.
 var mutatingTools = map[string]bool{
 	"edit_file": true, "ast_edit": true, "write_file": true, "apply_patch": true,
-	"create_file": true, "multi_edit": true, "insert_lines": true,
+	"rename_symbol": true, "create_file": true, "multi_edit": true, "insert_lines": true,
 	"replace_lines": true,
 }
 

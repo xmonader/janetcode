@@ -357,10 +357,10 @@ func writeTargets(c Call) []string {
 			root, _ = os.Getwd()
 		}
 		return shell.WriteTargets(line, root)
-	case "apply_patch":
+	case "apply_patch", "rename_symbol":
 		// One call names many files; every one of them is a write target.
 		var out []string
-		for _, p := range PatchPaths(c.Input) {
+		for _, p := range CallPaths(c.Tool, c.Input) {
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(c.Root, p)
 			}
@@ -379,6 +379,23 @@ func writeTargets(c Call) []string {
 			abs = filepath.Join(c.Root, abs)
 		}
 		return []string{filepath.Clean(abs)}
+	}
+	return nil
+}
+
+// CallPaths are the files a call that changes several at once names:
+// apply_patch in its patch text, rename_symbol in the list its planning
+// step added to the input. Nil for any other tool.
+func CallPaths(tool string, input json.RawMessage) []string {
+	switch tool {
+	case "apply_patch":
+		return PatchPaths(input)
+	case "rename_symbol":
+		var in struct {
+			Files []string `json:"planned_files"`
+		}
+		_ = json.Unmarshal(input, &in)
+		return in.Files
 	}
 	return nil
 }

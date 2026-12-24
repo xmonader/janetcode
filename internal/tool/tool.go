@@ -789,6 +789,13 @@ type Toucher interface {
 	Touches(input json.RawMessage) ([]string, error)
 }
 
+// Planner is implemented by a tool whose arguments do not name the files
+// it changes: it works them out first, without writing, and returns the
+// input with them in it, which the gates and the call itself then see.
+type Planner interface {
+	Plan(ctx context.Context, input json.RawMessage) (json.RawMessage, error)
+}
+
 // Guard is implemented by tools whose inputs can be risky enough that the
 // user must be asked even when auto-approve is on or the tool was allowed
 // for the session. The reason is shown in the prompt.

@@ -103,7 +103,7 @@ type signature struct {
 // fileWriters are the tools that change files by themselves.
 var fileWriters = map[string]bool{
 	"edit_file": true, "write_file": true, "apply_patch": true,
-	"ast_edit": true, "notebook_edit": true,
+	"ast_edit": true, "notebook_edit": true, "rename_symbol": true,
 }
 
 func (d *loopDetector) reset() {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/egress"
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/perm"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/taint"
@@ -168,6 +169,12 @@ func (a *Agent) taintGate(t tool.Tool, u llm.Block) (why string, hosts []string)
 			return tr.Explain("a command that can reach the network", needles), fresh
 		case sensitive != "":
 			return tr.Explain("a command that "+sensitive, taint.Needles(cmd)), nil
+		}
+	case u.Name == "rename_symbol":
+		for _, p := range perm.CallPaths(u.Name, u.Input) {
+			if what := a.sensitivePath(root, p); what != "" {
+				return tr.Explain("an edit to "+what+" ("+a.relPath(root, p)+")", nil), nil
+			}
 		}
 	case editTool(u.Name):
 		var in struct {

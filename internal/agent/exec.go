@@ -821,6 +821,18 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	if reason, denied := a.toolGate(t, u.Input); denied {
 		return refuse(reason, true)
 	}
+	// A tool whose arguments do not name its files works them out now, so
+	// that everything from here on judges the files it will write.
+	if p, ok := t.(tool.Planner); ok {
+		planned, err := p.Plan(ctx, u.Input)
+		if ctx.Err() != nil {
+			return tool.Result{}, true, false, ctx.Err()
+		}
+		if err != nil {
+			return refuse("Error: "+err.Error(), false)
+		}
+		u.Input, call.Input = planned, planned
+	}
 	if out, handled := a.dryIntercept(ctx, t, &u, &call, intent, emit); handled {
 		return tool.Result{Text: out}, false, false, nil
 	}
@@ -966,17 +978,22 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		go a.ShellChanged(context.WithoutCancel(ctx))
 	}
 	if a.Diagnose != nil && !isErr && editTool(u.Name) {
-		path := perm.Subject(u.Name, u.Input)
-		if a.Off["asyncdiag"] {
-			note := a.Diagnose(ctx, path)
-			a.postDiag.mu.Lock()
-			note = a.postDiag.unavailableOnce(note)
-			a.postDiag.mu.Unlock()
-			if note != "" {
-				out += "\n" + note
+		paths := []string{perm.Subject(u.Name, u.Input)}
+		if u.Name == "rename_symbol" {
+			paths = perm.CallPaths(u.Name, u.Input)
+		}
+		for _, path := range paths {
+			if a.Off["asyncdiag"] {
+				note := a.Diagnose(ctx, path)
+				a.postDiag.mu.Lock()
+				note = a.postDiag.unavailableOnce(note)
+				a.postDiag.mu.Unlock()
+				if note != "" {
+					out += "\n" + note
+				}
+			} else {
+				a.startDiagnose(ctx, path)
 			}
-		} else {
-			a.startDiagnose(ctx, path)
 		}
 	}
 	// A result that would take an unreasonable share of what is left is
@@ -1105,7 +1122,7 @@ func (a *Agent) autoAllows(u llm.Block) bool {
 // editTool reports the tools AutoEdits covers: the ones that change files
 // through the harness, never the shell.
 func editTool(name string) bool {
-	return name == "write_file" || name == "edit_file" || name == "notebook_edit" || name == "ast_edit" || name == "apply_patch"
+	return name == "write_file" || name == "edit_file" || name == "notebook_edit" || name == "ast_edit" || name == "apply_patch" || name == "rename_symbol"
 }
 
 // LastTurnMutated reports whether the most recent turn attempted a mutating

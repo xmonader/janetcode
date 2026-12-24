@@ -586,7 +586,7 @@ func touchedNoteSkipping(head []llm.Message, skip map[string]bool) string {
 			switch b.Name {
 			case "read_file":
 				read[p] = true
-			case "write_file", "edit_file", "notebook_edit", "ast_edit", "apply_patch":
+			case "write_file", "edit_file", "notebook_edit", "ast_edit", "apply_patch", "rename_symbol":
 				changed[p] = true
 			}
 		}

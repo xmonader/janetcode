@@ -82,7 +82,7 @@ func (a *Agent) workingSetNote(head, tail []llm.Message) (string, map[string]boo
 				json.Unmarshal(b.Input, &in)
 				whole := in.Offset == 0 && in.Limit == 0 && !errored[b.ID] && !errored[b.WireID()]
 				last[p] = seen{order: n, ok: whole && !inTail}
-			case "write_file", "edit_file", "notebook_edit", "ast_edit", "apply_patch":
+			case "write_file", "edit_file", "notebook_edit", "ast_edit", "apply_patch", "rename_symbol":
 				last[p] = seen{order: n}
 			}
 		}

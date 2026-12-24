@@ -30,7 +30,7 @@ const testGuardNote = " This run leaves the repository's tests unchanged and kee
 
 // testFileDenial is the refusal for a guarded write, or "".
 func (a *Agent) testFileDenial(u llm.Block) string {
-	if !a.TestGuard || a.Off["testguard"] || (u.Name != "write_file" && u.Name != "edit_file" && u.Name != "ast_edit" && u.Name != "apply_patch") {
+	if !a.TestGuard || a.Off["testguard"] || (u.Name != "write_file" && u.Name != "edit_file" && u.Name != "ast_edit" && u.Name != "apply_patch" && u.Name != "rename_symbol") {
 		return ""
 	}
 	if asksForTestsRe.MatchString(a.integ.userText) {
@@ -61,8 +61,8 @@ func (a *Agent) testFileDenial(u llm.Block) string {
 // inside its text and has no path field, so reading only "path" let every
 // apply_patch edit of a test through.
 func guardedPaths(u llm.Block) []string {
-	if u.Name == "apply_patch" {
-		return perm.PatchPaths(u.Input)
+	if u.Name == "apply_patch" || u.Name == "rename_symbol" {
+		return perm.CallPaths(u.Name, u.Input)
 	}
 	var in struct {
 		Path string `json:"path"`
