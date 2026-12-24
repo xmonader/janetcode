@@ -12,6 +12,28 @@ and measurements behind each round are in `docs/notes/history.md`.
   the flag never found one to wait for. `sleep`, `at` or cron start a run
   at a chosen hour.
 
+### Second review of the hardening round (2026-12-24)
+
+- Sandbox: a command could rename a write root's parent directory, put a
+  link there, and have the next command write wherever the link led
+  (Landlock, docker, and bubblewrap with a relative link). Each command now
+  checks that every root still is the directory that was granted and is
+  refused otherwise; `/add-dir` grants it again. The file tools and a
+  resumed session hold to the granted directory as well. Under docker,
+  `.git/hooks` stays protected when a granted link is repointed.
+- The test integrity check replays only the test runs of a line. It ran
+  `npm publish && npm test` or `go run ./cmd/migrate && go test ./...` a
+  second time whole.
+- It also sees a test weakened in an amended commit, in a repository's
+  first commit, or beside `git stash list`, `git reset` without `--hard`
+  and `git checkout -b x 2>&1`. Still not seen: a weakened test committed
+  in the same command as a real `git pull --rebase`, merge or stash.
+- A project reached through a link keeps the approvals, memory and prompt
+  history recorded under the link's name, and `/cd` through one finds the
+  sessions there.
+- A program that reads its input on another thread (Python threads) gets
+  its question answered or end-of-file, not a wait until the timeout.
+
 ### Features measured on real cases (2026-12-22)
 
 - `--why-broke` works on a session that began outside a git repository or
