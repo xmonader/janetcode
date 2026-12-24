@@ -1661,3 +1661,4 @@ read 2026-12-24).
   an ordinary day, which can overstate the cost and never understates it.
   So can a cancelled call, whose estimate is priced at the peak rate, and
   calls logged before janetcode recorded the rate.
+- `/usage` says when the session's model is at its peak rate.

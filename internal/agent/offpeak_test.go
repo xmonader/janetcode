@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,5 +85,25 @@ func TestAResumedSessionKeepsItsRates(t *testing.T) {
 	a.restoreUsage([]session.Event{{Type: session.TypeUsage, Usage: &u, Model: "deepseek-v4-pro"}})
 	if usd, _, _, _ := a.SessionCost(); math.Abs(usd-1.98) > 1e-9 {
 		t.Errorf("cost = %v, want the off-peak 1.98", usd)
+	}
+}
+
+func TestCostNoteSaysWhenThePeakRateApplies(t *testing.T) {
+	f := &fake{}
+	a, _ := newAgent(t, f, nil)
+	a.Provider, a.Model, a.Price = dsFake{f}, "deepseek-v4-pro", proPrice(t)
+	atHour(t, 24, 7)
+	want := "peak rate now, until " + time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC).Local().Format("15:04")
+	if note := a.CostNote(); !strings.Contains(note, want) {
+		t.Errorf("at peak: %q", note)
+	}
+	atHour(t, 24, 12)
+	if note := a.CostNote(); strings.Contains(note, "peak rate") {
+		t.Errorf("off-peak: %q", note)
+	}
+	atHour(t, 24, 7)
+	a.Price = &llm.Price{Input: 1} // the user's own rate
+	if note := a.CostNote(); strings.Contains(note, "peak rate") {
+		t.Errorf("written rate: %q", note)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/offpeak"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
@@ -270,7 +271,7 @@ func (a *Agent) CostNote() string {
 		// Nothing has been called, so nothing has been spent. Saying
 		// "unpriced ... add it under prices" here sent people to fix a
 		// config that was fine, before the rate table had even loaded.
-		return "cost $0 · no model calls yet"
+		return "cost $0 · no model calls yet" + a.peakNote(offpeak.Now())
 	}
 	usd, source, unpriced, known := a.SessionCost()
 	subOnly := a.SubscriptionOnly()
@@ -316,7 +317,22 @@ func (a *Agent) CostNote() string {
 			note += " (some delegates report no price)"
 		}
 	}
-	return note
+	return note + a.peakNote(offpeak.Now())
+}
+
+// peakNote says that the session's model is at its peak rate at now, and
+// until when, for a provider that prices by time of day.
+func (a *Agent) peakNote(now time.Time) string {
+	s := a.Settings()
+	p, ok := s.Provider.(llm.Endpointed)
+	if !ok || s.Price == nil || !s.Price.TimeOfDay {
+		return ""
+	}
+	end, peak := offpeak.Default().PeakUntil(p.Endpoint(), s.Model, now)
+	if !peak {
+		return ""
+	}
+	return " · peak rate now, until " + end.Local().Format("15:04")
 }
 
 // FormatUsageByModel renders the per-model split for /usage, or "" when
