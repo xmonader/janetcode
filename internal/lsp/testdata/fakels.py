@@ -2,7 +2,7 @@
 """A tiny language server for tests: every line containing ERR is an error,
 every line containing WARN a warning. It also asks the client for
 workspace/configuration after initialized, like gopls does."""
-import json, sys, time
+import json, os, re, sys, time, urllib.parse
 
 def read():
     length = None
@@ -69,7 +69,50 @@ logpath = None
 for arg in sys.argv[1:]:
     if arg.startswith("--log="):
         logpath = arg[len("--log="):]
+# --rename advertises renameProvider and renames whole words in every
+# *.foo file under the root, answering with documentChanges; --changes
+# answers with the changes map instead; --rename-reply=PATH returns the
+# JSON in PATH as the rename result, with ROOT replaced by the root's URI.
+rename = "--rename" in sys.argv
+use_changes = "--changes" in sys.argv
+reply_path = None
+for arg in sys.argv[1:]:
+    if arg.startswith("--rename-reply="):
+        reply_path = arg[len("--rename-reply="):]
+root_uri = ""
 docs = {}
+versions = {}
+
+def word_at(uri, pos):
+    line = docs.get(uri, "").split("\n")[pos["line"]]
+    for m in re.finditer(r"\w+", line):
+        a, b = units(line[:m.start()]), units(line[:m.end()])
+        if a <= pos["character"] < b:
+            return m.group(0), {"start": {"line": pos["line"], "character": a}, "end": {"line": pos["line"], "character": b}}
+    return None, None
+
+def units(s):
+    return len(s.encode("utf-16-le")) // 2
+
+def rename_edits(word, new):
+    root = urllib.parse.unquote(root_uri[len("file://"):])
+    out = {}
+    for dirpath, _, names in os.walk(root):
+        for name in sorted(names):
+            if not name.endswith(".foo"):
+                continue
+            uri = "file://" + urllib.parse.quote(os.path.join(dirpath, name))
+            text = docs.get(uri)
+            if text is None:
+                with open(os.path.join(dirpath, name), encoding="utf-8", newline="") as f:
+                    text = f.read()
+            edits = []
+            for i, line in enumerate(text.split("\n")):
+                for m in re.finditer(r"\b%s\b" % re.escape(word), line):
+                    edits.append({"range": {"start": {"line": i, "character": units(line[:m.start()])}, "end": {"line": i, "character": units(line[:m.end()])}}, "newText": new})
+            if edits:
+                out[uri] = edits
+    return out
 
 def log(line):
     if logpath:
@@ -91,7 +134,33 @@ while True:
         caps = {"textDocumentSync": 1}
         if pull:
             caps["diagnosticProvider"] = {"interFileDependencies": False, "workspaceDiagnostics": False}
+        if rename or reply_path:
+            caps["renameProvider"] = {"prepareProvider": True}
+        root_uri = msg["params"]["rootUri"]
         send({"jsonrpc": "2.0", "id": msg["id"], "result": {"capabilities": caps}})
+    elif method == "textDocument/prepareRename":
+        p = msg["params"]
+        _, rng = word_at(p["textDocument"]["uri"], p["position"])
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": rng})
+    elif method == "textDocument/rename":
+        p = msg["params"]
+        if reply_path:
+            with open(reply_path) as f:
+                result = json.loads(f.read().replace("ROOT", root_uri))
+        else:
+            word, _ = word_at(p["textDocument"]["uri"], p["position"])
+            if p["newName"] == "conflict":
+                send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32602, "message": "renaming would conflict"}})
+                continue
+            changes = rename_edits(word, p["newName"])
+            if use_changes:
+                result = {"changes": changes}
+            else:
+                result = {"documentChanges": [{"textDocument": {"uri": u, "version": versions.get(u)}, "edits": e} for u, e in changes.items()]}
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": result})
+    elif method == "textDocument/didClose":
+        docs.pop(msg["params"]["textDocument"]["uri"], None)
+        versions.pop(msg["params"]["textDocument"]["uri"], None)
     elif method == "workspace/didChangeWatchedFiles":
         for ch in msg["params"]["changes"]:
             log("watched %d %s" % (ch["type"], ch["uri"]))
@@ -113,6 +182,7 @@ while True:
     elif method == "textDocument/didOpen":
         td = msg["params"]["textDocument"]
         docs[td["uri"]] = td["text"]
+        versions[td["uri"]] = td["version"]
         log("open " + td["uri"])
         if pull:
             continue
@@ -125,6 +195,7 @@ while True:
     elif method == "textDocument/didChange":
         td = msg["params"]["textDocument"]
         docs[td["uri"]] = msg["params"]["contentChanges"][-1]["text"]
+        versions[td["uri"]] = td["version"]
         if pull:
             continue
         diagnose(td["uri"], None if no_version else td["version"], msg["params"]["contentChanges"][-1]["text"])

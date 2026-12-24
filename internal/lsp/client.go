@@ -64,8 +64,10 @@ type client struct {
 	stalls int32
 	// pull is set when the server advertised textDocument/diagnostic;
 	// resultIDs holds the last resultId per document for it.
-	pull      bool
-	resultIDs map[string]string
+	pull bool
+	// canRename and canPrepare say what the server's renameProvider offers.
+	canRename, canPrepare bool
+	resultIDs             map[string]string
 	// watchM guards the didChangeWatchedFiles registrations and the
 	// events held until the first one arrives.
 	watchM sync.Mutex
@@ -153,8 +155,11 @@ func start(ctx context.Context, root string, command []string, log func(string))
 				"hover":              map[string]any{"contentFormat": []string{"markdown", "plaintext"}},
 				"documentSymbol":     map[string]any{"hierarchicalDocumentSymbolSupport": true},
 				"diagnostic":         map[string]any{"dynamicRegistration": false},
+				"rename":             map[string]any{"prepareSupport": true},
 			},
 			"workspace": map[string]any{"configuration": true, "workspaceFolders": true, "symbol": map[string]any{},
+				// No resourceOperations: a rename must stay text edits.
+				"workspaceEdit":         map[string]any{"documentChanges": true},
 				"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true, "relativePatternSupport": true}},
 			"window": map[string]any{"workDoneProgress": true},
 		},

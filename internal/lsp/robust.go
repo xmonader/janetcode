@@ -81,6 +81,7 @@ func (c *client) readCaps(result json.RawMessage) {
 	var r struct {
 		Capabilities struct {
 			DiagnosticProvider json.RawMessage `json:"diagnosticProvider"`
+			RenameProvider     json.RawMessage `json:"renameProvider"`
 		} `json:"capabilities"`
 	}
 	if json.Unmarshal(result, &r) != nil {
@@ -88,6 +89,13 @@ func (c *client) readCaps(result json.RawMessage) {
 	}
 	p := strings.TrimSpace(string(r.Capabilities.DiagnosticProvider))
 	c.pull = p != "" && p != "null" && p != "false"
+	rp := strings.TrimSpace(string(r.Capabilities.RenameProvider))
+	c.canRename = rp != "" && rp != "null" && rp != "false"
+	var opts struct {
+		PrepareProvider bool `json:"prepareProvider"`
+	}
+	_ = json.Unmarshal(r.Capabilities.RenameProvider, &opts)
+	c.canPrepare = opts.PrepareProvider
 }
 
 // pullDiagnostics asks the server for the file's diagnostics. ok is false
