@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -74,6 +75,8 @@ func TestSubagentOfTheSessionLeftDoesNotFinishIntoTheNextOne(t *testing.T) {
 				t.Fatal("no continuable child before the switch")
 			}
 			bBefore := len(b.Events())
+			// A's store: /resume opens the next session's own.
+			aAttempts := parent.Attempts
 
 			done := make(chan error, 1)
 			go func() { done <- move(parent, b) }()
@@ -95,7 +98,7 @@ func TestSubagentOfTheSessionLeftDoesNotFinishIntoTheNextOne(t *testing.T) {
 			if ids := task.ChildIDs(); len(ids) != 0 {
 				t.Fatalf("the new session inherited the old one's subagents: %v", ids)
 			}
-			atts := parent.Attempts.All()
+			atts := aAttempts.All()
 			if len(atts) != 1 || atts[0].Outcome != OutcomeCancelled {
 				t.Fatalf("A's attempt record = %+v, want one cancelled attempt", atts)
 			}
@@ -105,5 +108,21 @@ func TestSubagentOfTheSessionLeftDoesNotFinishIntoTheNextOne(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Each session has its own attempt record: opening one reads it, so what
+// was left open there is reported and new attempts are filed in it.
+func TestOpenSessionReadsThatSessionsAttempts(t *testing.T) {
+	dir := t.TempDir()
+	a, b := newLoggedSession(t, dir), newLoggedSession(t, dir)
+	OpenAttempts(AttemptsPath(b.Path())).Begin(Attempt{Child: "task-1", Desc: "left open in b"})
+	parent := &Agent{Log: a, Root: dir}
+	parent.Attempts = OpenAttempts(AttemptsPath(a.Path()))
+	if err := parent.OpenSession(b, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := parent.OrphanNotice(); !strings.Contains(n, "left open in b") {
+		t.Fatalf("notice = %q", n)
 	}
 }

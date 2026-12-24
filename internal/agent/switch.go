@@ -46,6 +46,12 @@ func (a *Agent) OpenSession(sess *session.Session, history []llm.Message) error 
 	a.UndoPath = sess.UndoPath()
 	a.checkpoints.reset()
 	a.scopeReset()
+	// The attempts are the incoming session's too, and what a process
+	// that died left open there is closed and reported, as at startup.
+	if a.Attempts != nil {
+		a.Attempts = OpenAttempts(AttemptsPath(sess.Path()))
+		a.ReconcileAttempts()
+	}
 	return a.LoadUndo()
 }
 

@@ -985,7 +985,7 @@ func (b *agentBuilder) stepUndo() error {
 	}
 	// Subagent attempts the previous process left open are closed and
 	// reported on resume (see agent.AttemptStore); nothing is rerun.
-	ag.Attempts = agent.OpenAttempts(strings.TrimSuffix(b.sess.Path(), ".jsonl") + ".attempts.log")
+	ag.Attempts = agent.OpenAttempts(agent.AttemptsPath(b.sess.Path()))
 	ag.ReconcileAttempts()
 	return nil
 }

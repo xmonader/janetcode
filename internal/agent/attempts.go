@@ -76,6 +76,11 @@ type AttemptStore struct {
 	lines int
 }
 
+// AttemptsPath is the store of the session file at sessionPath.
+func AttemptsPath(sessionPath string) string {
+	return strings.TrimSuffix(sessionPath, ".jsonl") + ".attempts.log"
+}
+
 // OpenAttempts loads path ("" keeps the store in memory). Lines that do
 // not parse, or that complete an attempt never begun, are skipped: the
 // store is a record to report from and must never fail a resume.
