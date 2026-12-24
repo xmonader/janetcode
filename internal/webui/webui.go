@@ -1116,6 +1116,11 @@ func (s *server) finish(err error) {
 	// the thinking placeholder, half an answer — stayed live above the
 	// error card. Close them whatever the outcome.
 	s.closeOpen()
+	if err == nil {
+		// Before the session is idle: this rewrites its file, and an idle
+		// session may be resumed, forked or left at any moment.
+		s.titleFromFirstPrompt()
+	}
 	next, nextCtx, elapsed := s.end(err != nil)
 	next, nextCtx = s.applyQueuedSettings(next, nextCtx)
 	s.touchRuns()
@@ -1143,9 +1148,6 @@ func (s *server) finish(err error) {
 		s.statusSet("turn failed")
 	}
 	s.emitStatus()
-	if err == nil {
-		s.titleFromFirstPrompt()
-	}
 	if next != "" {
 		s.runTurn(nextCtx, next)
 		return
