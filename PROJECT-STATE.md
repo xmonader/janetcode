@@ -34,6 +34,14 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   still be overwritten.
 - Off-by-default features run on real cases (2026-12-23), with the numbers:
   docs/notes/feature-evaluation.md. `diff_fuzz` needs a working `bwrap`.
+- Features from other coding agents (2026-12-24, CHANGELOG Unreleased): checked
+  live on Z.ai (rename, AI! comment, quota, hook-skip prompt, undo).
+  Owed: DeepSeek's effort fields and off-peak price against a funded
+  account; whether an effort tier changes how much GLM 5.4 and Kimi think;
+  `cold_prune`'s effect on answers (off; one case in 212 sessions).
+- `make ui-test` dies at interact.mjs:1091 ("Failed to fetch" on the lease
+  release) with chromium 2026-12, before it prints its results; with that
+  line tolerated every check passes.
 
 ## Next
 - crush/freebuff round (2026-12-18, CHANGELOG Unreleased): numbered secret
