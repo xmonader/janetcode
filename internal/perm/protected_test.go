@@ -47,6 +47,78 @@ func TestProtectedDefaults(t *testing.T) {
 	}
 }
 
+// A toolchain's settings and git's redirections ask, in the project,
+// outside it and in any spelling; a project's own build code does not.
+func TestProtectedToolchainConfig(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	p := NewProtected(nil)
+	root := t.TempDir()
+	for _, rel := range []string{
+		".git", ".git/commondir", ".git/config.worktree", ".git/worktrees/w/config", ".git/worktrees/w/commondir",
+		".git/modules/a/b/config", ".git/modules/a/hooks/pre-commit", "sub/.gitconfig", ".config/git/config",
+		".husky", ".husky/pre-commit", ".envrc", ".pre-commit-config.yaml", ".pre-commit-config.yml",
+		"lefthook.yml", ".lefthook.yaml", "lefthook-local.toml", ".lefthook-local.jsonc", "lefthook.json",
+		".cargo/config", ".cargo/config.toml", ".yarn/releases/yarn-4.cjs", ".yarn/plugins/p.cjs",
+		".pnp.cjs", ".pnp.loader.mjs", ".pnpmfile.cjs", "bunfig.toml",
+		".bazelrc", ".bazelrc.user", "user.bazelrc", ".bazelversion", ".bazeliskrc", "tools/bazel", "tools/bazel.sh",
+		"gradle.properties", "gradle/wrapper/gradle-wrapper.properties",
+		".mvn/extensions.xml", ".mvn/jvm.config", ".mvn/maven.config", ".mvn/wrapper/maven-wrapper.properties",
+		"mise.toml", ".mise.toml", "mise.local.toml", ".mise.dev.toml", "mise/config.toml", "mise/conf.d/a.toml",
+		".mise/tasks/build", ".config/mise/config.toml",
+	} {
+		for _, base := range []string{root, filepath.Join(home, "elsewhere")} {
+			abs := filepath.Join(base, filepath.FromSlash(rel))
+			if _, ok := p.MatchPath(abs); !ok {
+				t.Errorf("%s is not protected", abs)
+			}
+		}
+	}
+	for _, abs := range []string{"/etc/sudoers", "/etc/sudoers.d/me", "/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/x.conf", "/private/etc/sudoers"} {
+		if _, ok := p.MatchPath(abs); !ok {
+			t.Errorf("%s is not protected", abs)
+		}
+	}
+	for _, rel := range []string{
+		"package.json", "Makefile", "build.rs", "gradlew", "build.gradle", "pom.xml", "Cargo.toml",
+		".gitignore", ".gitattributes", ".git/HEAD", ".git/worktrees/w/HEAD", ".yarn/cache/x.zip",
+		"lefthook.go", "tools/bazelisk.go", "etc/sudoers", "docs/mise.md", ".github/workflows/ci.yml",
+	} {
+		abs := filepath.Join(root, filepath.FromSlash(rel))
+		if pat, ok := p.MatchPath(abs); ok {
+			t.Errorf("%s protected by %s, want ordinary", abs, pat)
+		}
+	}
+	old := foldCase
+	defer func() { foldCase = old }()
+	foldCase = true
+	if _, ok := p.MatchPath(filepath.Join(root, ".Cargo", "Config.TOML")); !ok {
+		t.Error("case folding does not cover the toolchain entries")
+	}
+}
+
+// A link that does not resolve yet is still followed by the write that
+// creates its target.
+func TestProtectedDanglingLink(t *testing.T) {
+	setHome(t, t.TempDir())
+	p := NewProtected(nil)
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(".git", "hooks", "pre-commit"), filepath.Join(root, "hook")); err != nil {
+		t.Skip("no symlinks:", err)
+	}
+	for _, c := range []Call{
+		{Tool: "write_file", Input: json.RawMessage(`{"path":"hook"}`), Root: root},
+		{Tool: "bash", Input: json.RawMessage(`{"command":"echo x > hook"}`), Root: root},
+	} {
+		if p.Reason(c) == "" {
+			t.Errorf("%s: a write through a dangling link to a hook does not ask", c.Input)
+		}
+	}
+}
+
 // Configuration adds to the defaults; it can never take one out.
 func TestProtectedConfigExtends(t *testing.T) {
 	home := t.TempDir()

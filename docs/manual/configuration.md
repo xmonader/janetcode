@@ -403,10 +403,11 @@ enforces — it does not turn a sandbox on, because a backend can fail and
 ### The protected_paths key
 
 Some files are not work: a shell startup file, a git hook, an `.npmrc`,
-a key under `.ssh`. A write to one of those changes what happens the
+a key under `.ssh`, a toolchain's own settings. A write to one of those changes what happens the
 next time you open a terminal, commit, publish or connect — long after
 the session ended. They are protected: writing one always asks, under
-`/edits`, `/auto`, a saved allow rule and `--yolo` alike, and the prompt
+`/edits`, `/auto` and a saved allow rule alike (Allow all, `--yolo`, chosen
+by someone there to answer, waives it), and the prompt
 says which path it is asking about ("protected path: ~/.zshenv"). See
 [Protected paths](interface.md#protected-paths) for the whole set and
 the reasoning.

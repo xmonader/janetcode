@@ -17,12 +17,17 @@ import (
 // after this session ended and with nobody watching. The modes that make
 // a session comfortable — /edits, /auto, a saved allow rule — exist so
 // ordinary edits stop asking, and none of them was ever meant to cover
-// these.
+// these. The same holds for a toolchain's own settings, which a build or
+// package tool reads without the command line naming them, to choose the
+// wrapper, plugin, hook or download it runs. A project's own build code
+// (package.json, a Makefile, build.rs, gradlew) is not in the set:
+// changing it is the work, and the command that runs it is judged when it
+// runs.
 //
 // So they are carved out the way janetcode's own control files already
 // are (see tool.SelfPath): a write to one asks, whatever the mode, and
-// the prompt says which path it is asking about. /yolo asks too. That is
-// a deliberate choice rather than an oversight — see Protected.Reason.
+// the prompt says which path it is asking about. Only Allow all (/yolo),
+// chosen by a user who is there to answer, waives it.
 //
 // The set is data, so a project or a person can add to it:
 // protected_paths in config.json is appended to these defaults, never
@@ -42,12 +47,35 @@ var DefaultProtectedPaths = []string{
 	"/etc/profile", "/etc/profile.d/**", "/etc/bash.bashrc", "/etc/zshenv", "/etc/zsh/**", "/etc/environment",
 	// git: config decides what a commit does, hooks run on every commit.
 	"**/.git/config", "**/.git/hooks/**", "~/.gitconfig", "~/.config/git/**",
+	"**/.gitconfig", "**/.config/git/config",
+	// The rest of what points git at its config and hooks: a .git file
+	// naming another directory, commondir, and the config of a worktree
+	// or a submodule.
+	"**/.git", "**/.git/commondir", "**/.git/config.worktree",
+	"**/.git/worktrees/*/config", "**/.git/worktrees/*/config.worktree", "**/.git/worktrees/*/commondir",
+	"**/.git/modules/*/config", "**/.git/modules/*/hooks/**", "**/.git/modules/*/commondir",
+	// What runs on a commit, or on entering the directory.
+	"**/.husky/**", "**/.envrc", "~/.config/direnv/**",
+	"**/.pre-commit-config.yaml", "**/.pre-commit-config.yml",
+	// Toolchain settings.
+	"**/.cargo/config", "**/.cargo/config.toml",
+	"**/.yarn/releases/**", "**/.yarn/plugins/**", "**/.pnp.cjs", "**/.pnp.js", "**/.pnp.loader.mjs",
+	"**/.pnpmfile.js", "**/.pnpmfile.cjs", "**/.pnpmfile.mjs", "**/bunfig.toml", "**/.bunfig.toml",
+	"**/.bazelrc", "**/.bazelrc.user", "**/user.bazelrc", "**/.bazelversion", "**/.bazeliskrc",
+	"**/tools/bazel", "**/tools/bazel.*",
+	"**/gradle.properties", "**/gradle/wrapper/**",
+	"**/.mvn/extensions.xml", "**/.mvn/jvm.config", "**/.mvn/maven.config", "**/.mvn/wrapper/**",
+	"**/mise.toml", "**/.mise.toml", "**/mise.*.toml", "**/.mise.*.toml",
+	"**/mise/config.toml", "**/mise/config.*.toml", "**/mise/conf.d/*.toml", "**/.mise/**", "**/.config/mise/**",
 	// Publishing and package credentials.
 	"**/.npmrc", "**/.yarnrc", "**/.yarnrc.yml", "**/.pypirc", "**/.netrc", "**/_netrc",
 	"~/.cargo/credentials", "~/.cargo/credentials.toml", "~/.docker/config.json",
 	"~/.gem/credentials", "~/.config/gh/hosts.yml",
 	// Keys and cloud credentials.
 	"**/.ssh/**", "**/.aws/credentials", "**/.aws/config", "~/.gnupg/**", "~/.kube/config",
+	// Who may log in, and as whom. /private is where macOS keeps /etc.
+	"/etc/sudoers", "/etc/sudoers.d/**", "/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/**",
+	"/private/etc/sudoers", "/private/etc/sudoers.d/**", "/private/etc/ssh/sshd_config", "/private/etc/ssh/sshd_config.d/**",
 	// janetcode's own permission record. The rest of .janetcode/ and the
 	// config directory are already guarded by tool.SelfPath; this one is
 	// named here too so the set reads as what it is.
@@ -67,6 +95,20 @@ var DefaultProtectedPaths = []string{
 type Protected struct {
 	patterns []string
 }
+
+// lefthookPaths are the names lefthook reads its config under: with or
+// without the leading dot, shared or local, in each format it takes.
+func lefthookPaths() []string {
+	var out []string
+	for _, name := range []string{"lefthook", ".lefthook", "lefthook-local", ".lefthook-local"} {
+		for _, ext := range []string{"yml", "yaml", "json", "jsonc", "toml"} {
+			out = append(out, "**/"+name+"."+ext)
+		}
+	}
+	return out
+}
+
+func init() { DefaultProtectedPaths = append(DefaultProtectedPaths, lefthookPaths()...) }
 
 // NewProtected builds the set: the defaults, then extra from
 // configuration, then the runtime paths. extra is appended, so a
@@ -190,11 +232,32 @@ func (p *Protected) Writes(c Call) (path, pattern string, ok bool) {
 // resolveReal is abs with its symlinks resolved: all of them when the
 // path exists, and otherwise those of the deepest ancestor that does,
 // with the missing tail put back on, since a write usually creates the
-// file. It returns abs unchanged when nothing resolves.
+// file. A link whose target does not exist yet is followed too, as the
+// write that creates the target follows it. It returns abs unchanged when
+// nothing resolves.
 func resolveReal(abs string) string {
-	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		return real
+	for range maxLinks {
+		if real, err := filepath.EvalSymlinks(abs); err == nil {
+			return real
+		}
+		abs = resolveParent(abs)
+		target, err := os.Readlink(abs)
+		if err != nil {
+			break
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(abs), target)
+		}
+		abs = filepath.Clean(target)
 	}
+	return abs
+}
+
+// maxLinks bounds how many links one path is followed through.
+const maxLinks = 40
+
+// resolveParent resolves the links of abs's deepest existing ancestor.
+func resolveParent(abs string) string {
 	rest := ""
 	dir := abs
 	for {
