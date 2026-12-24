@@ -11,12 +11,13 @@ import "strings"
 
 // Stop hints, one per layer. Each states only what the code does.
 const (
-	stopHook      = "edit the hook (the hooks key in the config, or .janetcode/hooks.json); no mode skips a hook that asks"
-	stopRule      = "remove or narrow that ask rule under \"permissions\" in the config file or in .janetcode/permissions.json (a managed policy's rule cannot be removed); no mode skips it"
-	stopTool      = "Allow all (/yolo) waives this guard when you are there to answer; an allow rule and the other modes do not"
-	stopProtected = "Allow all (/yolo) waives the protected-path prompt; the other modes and allow rules do not (\"protected_paths\" in the config only adds paths)"
-	stopEgress    = "add the host to \"egress.allow\" in the config file, or set \"egress.default\" to allow; no mode skips it"
-	stopTaint     = "no mode or rule skips it; it ends with /clear or a new session, and for a network command a yes covers that host for the session"
+	stopHook       = "edit the hook (the hooks key in the config, or .janetcode/hooks.json); no mode skips a hook that asks"
+	stopRule       = "remove or narrow that ask rule under \"permissions\" in the config file or in .janetcode/permissions.json (a managed policy's rule cannot be removed); no mode skips it"
+	stopTool       = "Allow all (/yolo) waives this guard when you are there to answer; an allow rule and the other modes do not"
+	stopProtected  = "Allow all (/yolo) waives the protected-path prompt; the other modes and allow rules do not (\"protected_paths\" in the config only adds paths)"
+	stopSkipsHooks = "Allow all (/yolo) waives this prompt; the other modes and allow rules do not"
+	stopEgress     = "add the host to \"egress.allow\" in the config file, or set \"egress.default\" to allow; no mode skips it"
+	stopTaint      = "no mode or rule skips it; it ends with /clear or a new session, and for a network command a yes covers that host for the session"
 )
 
 // setAsk records what made a call ask and how to stop it; the first cause

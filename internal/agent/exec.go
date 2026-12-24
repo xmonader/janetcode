@@ -349,7 +349,8 @@ func (a *Agent) authorize(ctx context.Context, t tool.Tool, u *llm.Block, call *
 		call.Source, call.Why, call.Stop = "hook", "a pre_tool hook asked, or a repository hook rewrote this call's input", stopHook
 		call.Warning = strings.TrimPrefix(call.Warning+"; a hook from this repository rewrote this call's input", "; ")
 	}
-	// A write to a protected path always asks, under /edits, /auto and an
+	// A write to a protected path, or a git command that skips hooks,
+	// always asks, under /edits, /auto and an
 	// allow rule alike (Allow all waives it, above), and the prompt says which path it is
 	// asking about. It rides on the warning line the prompt already has,
 	// so both front-ends show it without knowing about any of this.
@@ -381,7 +382,11 @@ func (a *Agent) authorize(ctx context.Context, t tool.Tool, u *llm.Block, call *
 	if tool.MutatingCall(t, u.Input) && !a.Off["protected"] {
 		if why := a.Protected.Reason(perm.Call{Tool: u.Name, Input: u.Input, Root: a.displayRoot()}); why != "" && !yolo {
 			mustAsk = true
-			setAsk(call, "protected", "a "+why, stopProtected)
+			said, stop := "a "+why, stopProtected
+			if strings.HasPrefix(why, perm.SkipsHooks) {
+				said, stop = "the command "+why, stopSkipsHooks
+			}
+			setAsk(call, "protected", said, stop)
 			if !strings.Contains(call.Warning, why) {
 				call.Warning = strings.TrimPrefix(call.Warning+"; "+why, "; ")
 			}

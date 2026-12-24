@@ -273,22 +273,56 @@ func resolveParent(abs string) string {
 	}
 }
 
+// SkipsHooks begins the reason for a git command that runs with its hooks
+// switched off.
+const SkipsHooks = "skips git hooks: "
+
 // Reason is the line a prompt shows for a protected write, or "" when
 // the call touches none. It is phrased as the warning it becomes:
 // "protected path: ~/.zshenv".
 //
-// It is returned for /yolo too. A protected write is the one move whose
-// consequences outlive the session — the next shell, the next commit,
-// the next publish — and the set is small enough that a session doing
-// ordinary work never meets it; the same reasoning already makes
-// janetcode's own settings ask under every mode (see tool.SelfPath).
-// Nothing else about --yolo changes.
+// A command that switches git's hooks off (see shell.HookSkip) is named
+// here too, as "skips git hooks: git commit -n": a saved bash(git commit *)
+// was given for a commit the repository's checks look at, so it asks
+// wherever a protected write would.
+//
+// A protected write is the one move whose consequences outlive the session
+// — the next shell, the next commit, the next publish — and the set is
+// small enough that a session doing ordinary work never meets it. Who may
+// waive it is the caller's business (see agent.authorize).
 func (p *Protected) Reason(c Call) string {
-	path, _, ok := p.Writes(c)
-	if !ok {
+	if p == nil {
 		return ""
 	}
-	return "protected path: " + ShortenHome(path)
+	if path, _, ok := p.Writes(c); ok {
+		return "protected path: " + ShortenHome(path)
+	}
+	if how := shell.HookSkip(commandLine(c)); how != "" {
+		return SkipsHooks + how
+	}
+	return ""
+}
+
+// commandLine is the shell line a call runs, "" when it runs none.
+func commandLine(c Call) string {
+	var in struct {
+		Command string `json:"command"`
+		Action  string `json:"action"`
+		Text    string `json:"text"`
+	}
+	switch c.Tool {
+	// monitor starts its command in the same shell bash does.
+	case "bash", "monitor":
+		if json.Unmarshal(c.Input, &in) == nil {
+			return in.Command
+		}
+	case "terminal":
+		// A send types a command line into a persistent shell.
+		if json.Unmarshal(c.Input, &in) == nil && in.Action == "send" {
+			return in.Text
+		}
+	}
+	return ""
 }
 
 // ShortenHome writes a path with the home directory as ~, the way the
@@ -310,30 +344,17 @@ func ShortenHome(path string) string {
 // writeTargets are the absolute paths a call would write to.
 func writeTargets(c Call) []string {
 	switch c.Tool {
-	// monitor starts its command in the same shell bash does; a hook it
-	// copies into .git/hooks is written all the same.
-	case "bash", "monitor":
-		var in struct {
-			Command string `json:"command"`
-		}
-		if json.Unmarshal(c.Input, &in) != nil || in.Command == "" {
+	// A hook that monitor copies into .git/hooks is written all the same.
+	case "bash", "monitor", "terminal":
+		line := commandLine(c)
+		if line == "" {
 			return nil
 		}
 		root := c.Root
-		if root == "" {
+		if root == "" && c.Tool != "terminal" {
 			root, _ = os.Getwd()
 		}
-		return shell.WriteTargets(in.Command, root)
-	case "terminal":
-		// A send types a command line into a persistent shell.
-		var in struct {
-			Action string `json:"action"`
-			Text   string `json:"text"`
-		}
-		if json.Unmarshal(c.Input, &in) != nil || in.Action != "send" || in.Text == "" {
-			return nil
-		}
-		return shell.WriteTargets(in.Text, c.Root)
+		return shell.WriteTargets(line, root)
 	case "apply_patch":
 		// One call names many files; every one of them is a write target.
 		var out []string

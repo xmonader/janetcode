@@ -1074,7 +1074,7 @@ asked. The layers, and what each does:
 |---|---|---|
 | Permission mode | Ask: edits and commands. Edits: commands and other tools. Auto: calls auto-approve does not cover | Always allow (`r`) saves a rule; switch to Edits (`/edits`), Auto (`/auto`) or Allow all (`/yolo`). Under a managed policy that allows only its own rules, Always allow covers one call |
 | Tool guard | A command reaches outside the workspace, is destructive, or could not be graded | Allow all (`/yolo`) waives it when you are there; allow rules and other modes do not |
-| Protected path | A write to a shell profile, git hook, credential or janetcode setting | Allow all waives it; the other modes and allow rules do not. `protected_paths` in the config only adds paths |
+| Protected path | A write to a shell profile, git hook, credential, toolchain or janetcode setting, or a git command that skips hooks | Allow all waives it; the other modes and allow rules do not. `protected_paths` in the config only adds paths |
 | Egress policy | A host is set to ask (`egress.default` or no `egress.allow` match) | Add the host to `egress.allow`, or set `egress.default` to `allow`. No mode skips it |
 | Taint | The session read untrusted content and the call is a network command, CI or credential change | No mode or rule skips it. It ends with `/clear` or a new session; a yes to a network command covers that host for the session |
 | Hook | A `pre_tool` hook answered ask, or a repository hook rewrote the input | Edit the hook (`hooks` in the config, `.janetcode/hooks.json`). No mode skips it |
@@ -1882,6 +1882,18 @@ nobody to ask, refuses the write. The set is data — `protected_paths` in
 the config file is appended to it (see
 [Configuration](configuration.md#the-protected_paths-key)) and can only
 add.
+
+A git command that runs with its hooks switched off asks the same way,
+and says so (`skips git hooks: git commit -n`): a saved
+`bash(git commit *)` was given for commits the repository's checks look
+at. That is `--no-verify` (also shortened, as git accepts it) on
+`commit`, `push`, `merge`, `pull`, `am` and `rebase`; `-n` on `git
+commit` only; `git -c core.hooksPath=…` or `git config core.hooksPath …`;
+and, on a command that runs hooks, `HUSKY=0`, `LEFTHOOK=0`, `SKIP=…`,
+`LEFTHOOK_EXCLUDE=…` or git config passed in `GIT_CONFIG_*`. Words inside
+a commit message or other quoted text do not count. A flag held in a
+variable, an alias already in your config and a script that runs git are
+not seen.
 
 Below the rules entirely sits the hard deny: a command that destroys the
 machine (`rm -rf /`, `mkfs`, `dd of=/dev/…`, a download piped into a
