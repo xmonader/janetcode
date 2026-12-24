@@ -506,6 +506,7 @@ var switches = map[string]bool{
 	"mmr":       true, "queryexpand": true, "memchunk": true, "flush": true,
 	"lspsupervise": true, "sigrecover": true,
 	"cachenotice": true, "imagecap": true,
+	"subinstructions": true,
 }
 
 // Switches names every behaviour Off understands, in order. The error for

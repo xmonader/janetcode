@@ -103,24 +103,23 @@ func projectRelative(paths []string, root string) []string {
 	return out
 }
 
-// applyPathRules asks for the rules a call's paths bring in and queues
-// them for the next model call.
+// applyPathRules asks for what a call's paths bring in (a subdirectory's
+// instruction file, scoped rules, scoped skills) and queues it for the
+// next model call.
 func (a *Agent) applyPathRules(t tool.Tool, input json.RawMessage, emit func(Event)) {
 	paths := projectRelative(touchedPaths(t, input), a.RootDir())
 	if len(paths) == 0 {
 		return
 	}
-	if a.PathRules != nil {
-		for _, text := range a.PathRules(paths) {
-			if strings.TrimSpace(text) == "" {
-				continue
-			}
-			a.queueHarness(text)
-			emit(Event{Kind: EvNotice, Text: textfmt.FirstLine(text, 70)})
-		}
+	instructions := a.PathInstructions
+	if a.Off["subinstructions"] {
+		instructions = nil
 	}
-	if a.PathSkills != nil {
-		for _, text := range a.PathSkills(paths) {
+	for _, ask := range []func([]string) []string{instructions, a.PathRules, a.PathSkills} {
+		if ask == nil {
+			continue
+		}
+		for _, text := range ask(paths) {
 			if strings.TrimSpace(text) == "" {
 				continue
 			}

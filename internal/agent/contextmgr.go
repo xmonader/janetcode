@@ -17,8 +17,8 @@ import (
 //
 // It is embedded in Agent by value: the zero value is the right starting
 // state for every field, and the exported ones (CompactAt, ContextWindow,
-// SystemExtra, Pins, PathRules, PathSkills) keep their names and their
-// place in Agent's API for the callers that set them.
+// SystemExtra, Pins, PathInstructions, PathRules, PathSkills) keep their
+// names and their place in Agent's API for the callers that set them.
 type contextManager struct {
 	// CompactAt is the estimated token count that triggers automatic
 	// compaction before a model call. Zero means DefaultCompactAt; negative
@@ -80,6 +80,9 @@ type contextManager struct {
 	// Guarded by Agent.settingsMu, with the other live settings.
 	Pins []string
 
+	// PathInstructions is the same hook as PathRules for the instruction
+	// files below the working directory (see prompt.Nested).
+	PathInstructions func(paths []string) []string
 	// PathRules, when set, is asked after each tool call which project
 	// rules the paths it touched bring in, and returns the text of those
 	// not sent yet (see package rules). Each arrives as harness text

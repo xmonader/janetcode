@@ -119,3 +119,37 @@ func TestPathRuleReachesTheModelOnceAsHarnessText(t *testing.T) {
 		t.Fatal("nothing said a rule had come in")
 	}
 }
+
+// A subdirectory's instructions join the conversation ahead of the next
+// model call, with a notice, and leave the system prompt alone.
+func TestPathInstructionsReachTheModelAsHarnessText(t *testing.T) {
+	for _, off := range []bool{false, true} {
+		f := &fake{responses: []*llm.Response{
+			toolCall("t1", "read_file", `{"path":"a.txt"}`),
+			text("done"),
+		}}
+		a, _ := newAgent(t, f, nil)
+		a.Off = map[string]bool{"subinstructions": off}
+		a.PathInstructions = func([]string) []string {
+			return []string{"[project instructions: web/AGENTS.md — applies to files under web/]\nUse tabs."}
+		}
+		evs, emit := collect()
+		if err := a.Run(context.Background(), "read it", emit); err != nil {
+			t.Fatal(err)
+		}
+		sent, _ := json.Marshal(f.requests[len(f.requests)-1].Messages)
+		if got := strings.Contains(string(sent), "Use tabs."); got == off {
+			t.Errorf("off=%v: sent=%v", off, got)
+		}
+		if strings.Contains(f.requests[len(f.requests)-1].System, "Use tabs.") {
+			t.Error("the system prompt was changed")
+		}
+		noticed := false
+		for _, e := range *evs {
+			noticed = noticed || e.Kind == EvNotice && strings.HasPrefix(e.Text, "[project instructions:")
+		}
+		if noticed == off {
+			t.Errorf("off=%v: noticed=%v", off, noticed)
+		}
+	}
+}
