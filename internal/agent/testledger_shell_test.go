@@ -133,6 +133,21 @@ func TestLedgerSeesTestsChangedByAShellCommand(t *testing.T) {
 	}
 }
 
+// The replay runs in the user's own tree: what the line did beside the
+// tests is done once.
+func TestLedgerReplayRunsOnlyTheTests(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	a, root := bashTurnAgent(t, locCalcBefore)
+	runBash(t, a, "b1", "echo '// x' >> calc/calc_test.go && printf 'deploy:\n\t@echo out >> deployed\n' > Makefile")
+	runBash(t, a, "b2", "make deploy && go test ./calc")
+	cmds, _ := a.replayCommands(root)
+	if len(cmds) != 1 || cmds[0] != "go test ./calc" {
+		t.Errorf("replay = %q", cmds)
+	}
+}
+
 // git names files by their real path: a workspace reached through a link
 // is the same workspace, and its tests are watched the same.
 func TestTurnFilesThroughASymlinkedRoot(t *testing.T) {
