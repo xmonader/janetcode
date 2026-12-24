@@ -51,6 +51,12 @@ func TestWebRecoverCarriesOnTheDeadTurn(t *testing.T) {
 	if !strings.Contains(text(), "carried on") {
 		t.Fatalf("the turn was not carried on:\n%s", text())
 	}
+	// The reply shows before the turn has ended and written its last event.
+	waitFor(t, func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return !s.running
+	})
 	if session.FindInterrupted(sess.Events()) != nil {
 		t.Fatal("still interrupted after /recover")
 	}
