@@ -14,8 +14,15 @@ import (
 	"sync"
 
 	"github.com/xmonader/janetcode/internal/diff"
-	"github.com/xmonader/janetcode/internal/lsp"
 )
+
+// Renamer works out a rename across the project without writing it, handing
+// each file it changes to add, and is told which files were then written.
+// The language servers' manager is one.
+type Renamer interface {
+	RenameEach(ctx context.Context, path, symbol string, line int, newName string, add func(path string, before, after []byte, edits int)) error
+	Written(ctx context.Context, paths ...string)
+}
 
 // RenameSymbol renames a symbol everywhere through the language server.
 // Its arguments do not name the files it changes, so it is a Planner: the
@@ -27,12 +34,12 @@ type RenameSymbol struct {
 	WS    *Workspace
 	Seen  *Seen
 	Cache *IOCache
-	LSP   *lsp.Manager
+	LSP   Renamer
 	plans *renamePlans
 }
 
 // NewRenameSymbol builds the tool; copies of it share their plans.
-func NewRenameSymbol(root string, ws *Workspace, seen *Seen, cache *IOCache, m *lsp.Manager) RenameSymbol {
+func NewRenameSymbol(root string, ws *Workspace, seen *Seen, cache *IOCache, m Renamer) RenameSymbol {
 	return RenameSymbol{Root: root, WS: ws, Seen: seen, Cache: cache, LSP: m, plans: &renamePlans{}}
 }
 
@@ -64,9 +71,11 @@ func (in renameInput) key() string {
 
 // renameFile is one file of a plan.
 type renameFile struct {
-	lsp.RenameFile
-	display string
-	mode    os.FileMode
+	Path          string // absolute
+	Before, After []byte
+	Edits         int
+	display       string
+	mode          os.FileMode
 }
 
 type renamePlan struct {
@@ -154,13 +163,16 @@ func (t RenameSymbol) Plan(ctx context.Context, input json.RawMessage) (json.Raw
 	if err != nil {
 		return nil, err
 	}
-	res, err := t.LSP.Rename(ctx, abs, lsp.Point{Symbol: in.Symbol, Line: in.Line}, in.NewName)
+	var files []renameFile
+	err = t.LSP.RenameEach(ctx, abs, in.Symbol, in.Line, in.NewName, func(path string, before, after []byte, edits int) {
+		files = append(files, renameFile{Path: path, Before: before, After: after, Edits: edits})
+	})
 	if err != nil {
 		return nil, err
 	}
 	realRoot, _ := filepath.EvalSymlinks(root)
 	p := &renamePlan{oldName: in.Symbol, newName: in.NewName}
-	for _, f := range res.Files {
+	for _, f := range files {
 		// A server may answer with resolved paths for a project reached
 		// through a link.
 		if rel, err := filepath.Rel(realRoot, f.Path); err == nil && realRoot != "" && !filepath.IsAbs(rel) && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
@@ -173,11 +185,11 @@ func (t RenameSymbol) Plan(ctx context.Context, input json.RawMessage) (json.Raw
 		if err != nil {
 			return nil, err
 		}
-		pf := renameFile{RenameFile: f, display: displayPath(root, f.Path), mode: st.Mode().Perm()}
-		if err := t.check(ctx, pf); err != nil {
+		f.display, f.mode = displayPath(root, f.Path), st.Mode().Perm()
+		if err := t.check(ctx, f); err != nil {
 			return nil, err
 		}
-		p.files = append(p.files, pf)
+		p.files = append(p.files, f)
 	}
 	sort.Slice(p.files, func(i, j int) bool { return p.files[i].display < p.files[j].display })
 	t.plans.put(in.key(), p)

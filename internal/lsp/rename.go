@@ -153,6 +153,20 @@ func (m *Manager) Rename(ctx context.Context, path string, pos Point, newName st
 	return nil, fmt.Errorf("the language server returned no edits for renaming %q to %q", pos.Symbol, newName)
 }
 
+// RenameEach is Rename in plain values, handing each changed file to add:
+// it satisfies tool.Renamer, which keeps this package out of the agent's
+// dependencies.
+func (m *Manager) RenameEach(ctx context.Context, path, symbol string, line int, newName string, add func(path string, before, after []byte, edits int)) error {
+	plan, err := m.Rename(ctx, path, Point{Symbol: symbol, Line: line}, newName)
+	if err != nil {
+		return err
+	}
+	for _, f := range plan.Files {
+		add(f.Path, f.Before, f.After, f.Edits)
+	}
+	return nil
+}
+
 // askRename sends one request, asking again while the server answers
 // nothing or says to (it may still be indexing). A null answer that stays
 // is nil, nil.
