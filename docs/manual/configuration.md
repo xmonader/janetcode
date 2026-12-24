@@ -1662,3 +1662,5 @@ read 2026-12-24).
   So can a cancelled call, whose estimate is priced at the peak rate, and
   calls logged before janetcode recorded the rate.
 - `/usage` says when the session's model is at its peak rate.
+
+`--off-peak-by` waits for [the cheap hours](cli.md#off-peak-scheduling).

@@ -61,6 +61,7 @@ janetcode -p "prompt" [flags]     one prompt, headless, then exit
 | `--sessions` | list the sessions recorded for this directory |
 | `--worktree <branch>` | run the session in a git worktree on that branch |
 | `--until "<cmd>"` | keep going until the command exits 0, at most five rounds |
+| `--off-peak-by <deadline>` | wait for the model's off-peak hours that still finish by the deadline, then run `-p` or `--eval` (`--off-peak-estimate` says how long it takes). See [Off-peak scheduling](#off-peak-scheduling) |
 | `--watch "<cmd>"` | stay running, re-run the command when files change, fix failures |
 | `--acp` | speak the Agent Client Protocol on stdio, for an editor |
 | `--mcp-serve` | serve janetcode as an MCP server on stdio: one tool, `janetcode_task`, runs a prompt in this directory and returns the answer, session id, verdict and usage. Read-only unless `--auto-edits`, `--auto` or `--yolo` is given; see [Extending](extending.md#janetcode-as-an-mcp-server) |
@@ -253,6 +254,44 @@ comes out unwrapped. Supported keywords: `type`, `properties`,
 `const`, the numeric and length bounds, `pattern`, `uniqueItems`,
 `anyOf`/`oneOf`/`allOf`/`not`, and local `$ref` into `$defs` or
 `definitions`. Unknown keywords are ignored; a remote `$ref` is refused.
+
+## Off-peak scheduling
+
+`--off-peak-by <deadline>` holds a `-p` run or an `--eval` until the
+model's cheapest hours that still let it finish by the deadline, given
+`--off-peak-estimate` (default 30m) for how long it takes; alone, it only
+waits and exits 0, so it can go in front of any batch job:
+
+```sh
+janetcode --off-peak-by 18:00 --off-peak-estimate 4h --provider deepseek --model deepseek-v4-pro && ./run.py ...
+```
+
+The deadline is an RFC 3339 time, a local `HH:MM` (the next one) or a
+duration (`8h`). The deadline always wins: a run that cannot fit a window
+starts where the most of it falls inside one, or now. It prints one line
+saying which, on stderr.
+
+The built-in table holds DeepSeek's off-peak rate, half the peak price for
+`deepseek-flash` and `deepseek-v4-pro` on `api.deepseek.com`. Peak is
+01:00-04:00 and 06:00-10:00 UTC, Monday to Friday; every other hour,
+weekends and Chinese public holidays are off-peak. It is the same
+definition that [prices a call](configuration.md#time-of-day-rates), and
+only 2026's holidays are known: a later one is waited through as if it were
+a working day.
+
+`offpeak.json` in the config directory, a JSON array of windows, replaces
+the built-in table for this flag. It changes when a run waits, not what a
+call is priced at:
+
+```json
+[{"provider": "x", "models": ["x-large"], "start": "16:30", "end": "00:30", "multiplier": 0.5}]
+```
+
+`start` and `end` are UTC and may cross midnight; instead of them, `peaks`
+lists weekday peak ranges (`["01:00-04:00"]`), with `holidays` as
+`YYYY-MM-DD` dates. `multiplier` is the fraction of the peak price paid,
+`models` match by substring, `host` limits a window to calls sent to that
+host, and `from` / `until` bound the dates.
 
 ## Exit codes
 

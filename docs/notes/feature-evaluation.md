@@ -64,7 +64,7 @@ edits made by a shell command were not counted. The offline check, right in
 | `preresolve` | 45 commit messages, 35 session prompts | resolved something in 5 and 0 |
 | `probe_memory` | four first sessions | kept a probe in 1: the others printed a result and asserted nothing |
 | `fingerprint` | one session | took a reference; telling two models apart was not tried |
-| `offpeak` | the built-in table | its only window was withdrawn in September 2025; removed |
+| `offpeak` | the built-in table | not measured live: its one window had ended, so it was removed; that DeepSeek had no window was wrong, and it was restored 2026-12-24 with the current one |
 
 Not run live: Jev and `effort_control` (no key here for either),
 `escalate_after`, `delegates`.

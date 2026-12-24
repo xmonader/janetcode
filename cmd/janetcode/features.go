@@ -46,6 +46,8 @@ var flagWhen = map[string]string{
 	"compact-at":             "compacting earlier than the default, to test compaction or to keep a small model within its window",
 	"until":                  "the run is done when a command passes, not when the model says so",
 	"ab-replay":              "an A/B of a harness change that acts late in a run, where both arms should share their first replies exactly",
+	"off-peak-by":            "batch work nobody is waiting on, on a provider that discounts its quiet hours",
+	"off-peak-estimate":      "telling --off-peak-by how long the run takes, so the deadline holds",
 	"ab-replay-calls":        "choosing how much of the recorded run both A/B arms share before they go live",
 	"watch":                  "you want failures fixed as you save, without pressing enter",
 	"provider":               "this run should go somewhere other than the configured backend",
