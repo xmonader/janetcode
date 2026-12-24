@@ -30,19 +30,29 @@ func (r *Repo) Dirty(ctx context.Context) ([]string, error) {
 }
 
 // CommittedSince lists the files, as absolute paths, that commits made
-// since start changed between from and HEAD. It lists none when HEAD does
-// not descend from from by such commits alone: a branch switch, or older
-// commits a merge or a pull brought in.
+// since start changed between from and HEAD; from is "" when there was no
+// commit yet. An amended commit is one made since. It lists none when
+// anything else lies between the two: a branch switch, a commit dropped,
+// or older commits a merge or a pull brought in.
 func (r *Repo) CommittedSince(ctx context.Context, from string, start time.Time) ([]string, error) {
 	head, err := r.head(ctx)
-	if err != nil || from == "" || head == from {
+	if err != nil || head == "" || head == from {
 		return nil, err
 	}
-	base, err := gitx.Run(ctx, r.Root, r.env, "merge-base", from, head)
-	if err != nil || base != from {
-		return nil, nil // unrelated, or a move sideways or back
+	span, list := head, []string{"ls-tree", "-r", "--name-only", "-z", "--full-tree", head}
+	if from != "" {
+		base, err := gitx.Run(ctx, r.Root, r.env, "merge-base", from, head)
+		switch base = strings.TrimSpace(base); {
+		case base == head:
+			return nil, nil // a move back
+		case err == nil:
+			span = base + ".." + head
+		case gitx.ExitCode(err) != 1: // 1: unrelated, as the first commit amended is
+			return nil, err
+		}
+		list = []string{"diff", "--name-only", "--no-renames", "-z", from, head}
 	}
-	times, err := gitx.Run(ctx, r.Root, r.env, "log", "--format=%ct", from+".."+head)
+	times, err := gitx.Run(ctx, r.Root, r.env, "log", "--format=%ct", span)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +61,7 @@ func (r *Repo) CommittedSince(ctx context.Context, from string, start time.Time)
 			return nil, nil
 		}
 	}
-	out, err := gitx.Run(ctx, r.Root, r.env, "diff", "--name-only", "--no-renames", "-z", from, head)
+	out, err := gitx.Run(ctx, r.Root, r.env, list...)
 	if err != nil {
 		return nil, err
 	}

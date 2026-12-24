@@ -96,7 +96,7 @@ var gitMovers = map[string]bool{"checkout": true, "switch": true, "restore": tru
 func GitMovesFiles(line string) bool {
 	for _, seg := range Segments(line) {
 		if w := Words(seg); len(w) > 1 && filepath.Base(w[0]) == "git" {
-			if sub, rest := gitSubcommand(w[1:]); gitMovers[sub] && !startsBranch(sub, rest) {
+			if sub, rest := gitSubcommand(w[1:]); gitMovers[sub] && !movesNothing(sub, rest) {
 				return true
 			}
 		}
@@ -104,25 +104,40 @@ func GitMovesFiles(line string) bool {
 	return false
 }
 
-// startsBranch reports whether a checkout or switch only names a new branch
-// for what is checked out already: no start point after the name.
-func startsBranch(sub string, rest []string) bool {
-	if sub != "checkout" && sub != "switch" {
-		return false
-	}
-	creates, names := false, 0
-	for _, a := range rest {
-		switch {
+// movesNothing reports whether a git command of gitMovers leaves the work
+// tree's files as they are: a checkout or switch that only names a new
+// branch for what is checked out already (no start point after the name),
+// a stash only looked at, a reset of the index alone.
+func movesNothing(sub string, rest []string) bool {
+	creates := false
+	var names []string
+	for i := 0; i < len(rest); i++ {
+		switch a := rest[i]; {
+		case isRedirect(a):
+			if strings.HasSuffix(a, ">") || strings.HasSuffix(a, "<") {
+				i++
+			}
+		case a == "-q" || a == "--quiet":
+		case sub == "reset" && (a == "--hard" || a == "--merge" || a == "--keep"):
+			return false
+		case sub == "reset" || sub == "stash" && len(names) > 0:
 		case a == "-b" || a == "-B" || a == "-c" || a == "-C" || a == "--create" || a == "--force-create":
 			creates = true
-		case a == "-q" || a == "--quiet":
 		case strings.HasPrefix(a, "-"):
 			return false
 		default:
-			names++
+			names = append(names, a)
 		}
 	}
-	return creates && names == 1
+	switch sub {
+	case "reset":
+		return true
+	case "stash":
+		return len(names) > 0 && slices.Contains([]string{"list", "show", "drop", "clear", "create", "store"}, names[0])
+	case "checkout", "switch":
+		return creates && len(names) == 1
+	}
+	return false
 }
 
 // destructiveGit names what a git command discards or rewrites, or "" for

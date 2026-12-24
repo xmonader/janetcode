@@ -5,7 +5,9 @@ import "testing"
 func TestGitMovesFiles(t *testing.T) {
 	for line, want := range map[string]bool{
 		"git checkout -q main && go test": true, "git checkout -b x origin/x": true, "git -C sub stash pop": true, "git switch main": true,
-		"git checkout -q -b mine && sed -i s/a/b/ f": false, "git switch -c mine": false, "git commit -am x": false, "git apply p": false,
+		"git checkout -q -b mine && sed -i s/a/b/ f": false, "git checkout -b mine 2>&1 && make": false, "git switch -c mine > /dev/null": false,
+		"git checkout -b mine main 2>&1": true, "git stash list": false, "git stash show -p": false, "git stash": true, "git stash -q": true,
+		"git reset -q": false, "git reset -q HEAD~1": false, "git reset --soft HEAD~1": false, "git reset -q --hard HEAD~1": true, "git reset --keep x": true, "git switch -c mine": false, "git commit -am x": false, "git apply p": false,
 	} {
 		if got := GitMovesFiles(line); got != want {
 			t.Errorf("GitMovesFiles(%q) = %v", line, got)
