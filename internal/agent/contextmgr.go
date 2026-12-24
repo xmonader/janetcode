@@ -92,6 +92,9 @@ type contextManager struct {
 	// PathSkills is the same hook for skill files that name `paths:` in
 	// their frontmatter.
 	PathSkills func(paths []string) []string
+	// RetainInjected, when set, is told what the conversation still holds
+	// before those hooks are asked, so that what it lost is sent again.
+	RetainInjected func(held func(text string) bool)
 }
 
 // extra returns the frozen SystemExtra text, evaluating it on first use.

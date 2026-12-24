@@ -34,12 +34,32 @@ type Nested struct {
 	Dir func() string
 
 	mu   sync.Mutex
-	done map[string]bool // directories whose file has been sent
-	used int             // bytes sent, against maxInstructionTotal
+	done map[string]nestedSent // by directory
+	used int                   // bytes sent, against maxInstructionTotal
+}
+
+// nestedSent is what a directory's file added to the conversation; the
+// zero value is one the system prompt already held.
+type nestedSent struct {
+	text string
+	size int
+}
+
+// Retain forgets every file whose text the conversation no longer holds,
+// with its share of the total, so the next touch sends it again.
+func (n *Nested) Retain(held func(text string) bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for d, s := range n.done {
+		if s.text == "" || !held(s.text) {
+			n.used -= s.size
+			delete(n.done, d)
+		}
+	}
 }
 
 // For returns the instruction files these paths bring in and that have not
-// been sent, outermost first. A relative path is under the working
+// been sent (see Retain), outermost first. A relative path is under the working
 // directory.
 func (n *Nested) For(paths []string) []string {
 	cwd, err := filepath.Abs(n.Dir())
@@ -85,7 +105,7 @@ func (n *Nested) For(paths []string) []string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.done == nil {
-		n.done = map[string]bool{}
+		n.done = map[string]nestedSent{}
 	}
 	// What the system prompt already holds is not sent again (a symlink
 	// can name it from below), and counts against the total.
@@ -97,7 +117,7 @@ func (n *Nested) For(paths []string) []string {
 	}
 	var out []string
 	for _, d := range dirs {
-		if n.done[d] {
+		if _, ok := n.done[d]; ok {
 			continue
 		}
 		left := budget
@@ -105,18 +125,17 @@ func (n *Nested) For(paths []string) []string {
 		if !ok {
 			continue
 		}
-		n.done[d] = true
-		if inPrompt[resolvePath(in.Path)] {
+		rel, err := filepath.Rel(root, d)
+		if err != nil || inPrompt[resolvePath(in.Path)] {
+			n.done[d] = nestedSent{}
 			continue
 		}
+		text := fmt.Sprintf("[project instructions: %s — applies to files under %s/]\n%s",
+			in.Name, filepath.ToSlash(rel), strings.TrimSpace(in.Text))
+		n.done[d] = nestedSent{text, budget - left}
 		n.used += budget - left
 		budget = left
-		rel, err := filepath.Rel(root, d)
-		if err != nil {
-			continue
-		}
-		out = append(out, fmt.Sprintf("[project instructions: %s — applies to files under %s/]\n%s",
-			in.Name, filepath.ToSlash(rel), strings.TrimSpace(in.Text)))
+		out = append(out, text)
 	}
 	return out
 }

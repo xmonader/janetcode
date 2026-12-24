@@ -394,6 +394,36 @@ type Injector struct {
 	turn int
 	last map[string]int // skill name -> turn it was attached
 	used map[string]int // skill name -> times its text was sent
+	// gone marks a skill whose text has left the conversation: it is
+	// not fresh, however recently it was sent. head is what to look for.
+	gone map[string]bool
+	head map[string]string
+}
+
+// Retain records which skills' text the conversation no longer holds, so
+// that they are sent again when next wanted.
+func (in *Injector) Retain(held func(text string) bool) {
+	if in == nil {
+		return
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	for name, head := range in.head {
+		if !held(head) {
+			if in.gone == nil {
+				in.gone = map[string]bool{}
+			}
+			in.gone[name] = true
+			delete(in.head, name)
+		}
+	}
+}
+
+// fresh reports whether a skill's text is recent enough, and still
+// there, not to be sent again. The caller holds the lock.
+func (in *Injector) fresh(name string) bool {
+	t, ok := in.last[name]
+	return ok && !in.gone[name] && in.turn-t < freshTurns
 }
 
 // Stat is what one skill did this session: how often its text was sent,
@@ -414,14 +444,21 @@ func (in *Injector) Stats() map[string]Stat {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	for name, n := range in.used {
-		out[name] = Stat{Used: n, LastTurn: in.last[name], Fresh: in.turn-in.last[name] < freshTurns}
+		out[name] = Stat{Used: n, LastTurn: in.last[name], Fresh: in.fresh(name)}
 	}
 	return out
 }
 
 // mark records that a skill's text went into the context. The caller
 // holds the lock.
-func (in *Injector) mark(name string) {
+func (in *Injector) mark(s Skill) {
+	name := s.Name
+	// The block's first line names the skill and its file.
+	if in.head == nil {
+		in.head = map[string]string{}
+	}
+	in.head[name], _, _ = strings.Cut(s.Block().Text, "\n")
+	delete(in.gone, name)
 	if in.last == nil {
 		in.last = map[string]int{}
 	}
@@ -441,7 +478,16 @@ func (in *Injector) MarkUsed(name string) {
 	}
 	in.mu.Lock()
 	defer in.mu.Unlock()
-	in.mark(name)
+	s := Skill{Name: name}
+	if in.Skills != nil {
+		for _, k := range in.Skills() {
+			if k.Name == name {
+				s = k
+				break
+			}
+		}
+	}
+	in.mark(s)
 }
 
 // freshTurns is how many turns an attached skill stays in effect before
@@ -468,10 +514,10 @@ func (in *Injector) Prepare(blocks []llm.Block) ([]llm.Block, []string) {
 	}
 	var names []string
 	for _, s := range Select(in.Skills(), text, in.Max) {
-		if t, ok := in.last[s.Name]; ok && in.turn-t < freshTurns {
+		if in.fresh(s.Name) {
 			continue
 		}
-		in.mark(s.Name)
+		in.mark(s)
 		b := s.Block()
 		b.Synthetic = true
 		blocks = append(blocks, b)
@@ -526,7 +572,7 @@ func (in *Injector) ForPaths(paths []string) []string {
 		if !s.ModelInvocable || len(s.Paths) == 0 {
 			continue
 		}
-		if t, ok := in.last[s.Name]; ok && in.turn-t < freshTurns {
+		if in.fresh(s.Name) {
 			continue
 		}
 		hit := false
@@ -539,7 +585,7 @@ func (in *Injector) ForPaths(paths []string) []string {
 		if !hit {
 			continue
 		}
-		in.mark(s.Name)
+		in.mark(s)
 		out = append(out, fmt.Sprintf("[skill: %s — applies to %s]\n%s", s.Name, strings.Join(s.Paths, ", "), s.Block().Text))
 	}
 	return out

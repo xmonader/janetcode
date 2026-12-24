@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -152,4 +153,31 @@ func (a *Agent) historyHasText(s string) bool {
 		}
 	}
 	return false
+}
+
+// A rule, a scoped skill and a subdirectory's instruction file are each
+// sent once, meaning once while the conversation still holds it. A new or
+// another session, a compaction, an /undo or a rewind can all take it
+// away, so rather than hook each of those the history is asked, just
+// before the injectors are.
+func (a *Agent) retainInjected() {
+	if a.RetainInjected != nil {
+		a.RetainInjected(a.holds)
+	}
+}
+
+// holds reports whether s is in the conversation, or queued to join it.
+func (a *Agent) holds(s string) bool {
+	a.msgMu.Lock()
+	defer a.msgMu.Unlock()
+	for _, m := range a.Messages {
+		for _, b := range m.Blocks {
+			if (b.Type == llm.BlockText || b.Type == llm.BlockToolResult) && strings.Contains(b.Text, s) {
+				return true
+			}
+		}
+	}
+	a.steerMu.Lock()
+	defer a.steerMu.Unlock()
+	return slices.ContainsFunc(a.harness, func(q string) bool { return strings.Contains(q, s) })
 }

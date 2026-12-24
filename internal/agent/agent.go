@@ -1048,6 +1048,7 @@ func (a *Agent) prepareBlocks(ctx context.Context, blocks []llm.Block, emit func
 		return blocks
 	}
 	own := len(blocks)
+	a.retainInjected() // the skills it matches may have left the history
 	blocks, note := a.Prepare(ctx, blocks)
 	blocks, repeated := a.dropRepeatedAttachments(blocks, own)
 	if note != "" {

@@ -155,3 +155,26 @@ func TestNestedHoldsTheSizeLimits(t *testing.T) {
 		t.Fatalf("over the total: %d bytes", len(got[0]))
 	}
 }
+
+// What the conversation lost is sent again, and gives its share of the
+// total back; what it still holds is not.
+func TestNestedRetain(t *testing.T) {
+	root := t.TempDir()
+	big := strings.Repeat("x", maxInstructionBytes)
+	writeFiles(t, root, map[string]string{"a/AGENTS.md": big, "b/AGENTS.md": big, "c/AGENTS.md": "small"})
+	n := nestedAt(root)
+	if got := n.For([]string{"a/x", "b/x"}); len(got) != 2 {
+		t.Fatalf("got %d", len(got))
+	}
+	if got := n.For([]string{"c/x"}); len(got) != 0 {
+		t.Fatalf("over the total: %q", got)
+	}
+	n.Retain(func(s string) bool { return strings.Contains(s, " b/AGENTS.md") })
+	if got := n.For([]string{"a/x", "b/x", "c/x"}); len(got) != 1 || !strings.Contains(got[0], " a/AGENTS.md") {
+		t.Fatalf("got %d", len(got))
+	}
+	n.Retain(func(string) bool { return false })
+	if got := n.For([]string{"c/x"}); len(got) != 1 {
+		t.Fatalf("got %q", got)
+	}
+}

@@ -737,11 +737,19 @@ func (b *agentBuilder) stepKnowledge() error {
 	b.rules = func() []rules.Rule { return rules.Load(project(), cfgDir) }
 	b.ruleIn = &rules.Injector{Rules: b.rules}
 	ag.PathRules = b.ruleIn.For
+	var nested *prompt.Nested
+	ag.RetainInjected = func(held func(string) bool) {
+		b.ruleIn.Retain(held)
+		b.skillIn.Retain(held)
+		if nested != nil {
+			nested.Retain(held)
+		}
+	}
 	// --safe-mode leaves the instruction files out of the prompt, so out
 	// of here too. A remote workspace's paths name files on the other
 	// host, and instructions are read from this one only.
 	if !b.d.safe && !b.d.promptOverride.NoProject {
-		nested := &prompt.Nested{Dir: cd.Dir}
+		nested = &prompt.Nested{Dir: cd.Dir}
 		ag.PathInstructions = func(paths []string) []string {
 			if !b.ws.Local() {
 				return nil

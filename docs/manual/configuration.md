@@ -1417,9 +1417,12 @@ happens to hold.
 A file further down, such as `web/AGENTS.md` in a session started at the
 root, is not in the system prompt. It is sent the first time a tool call
 names a file or directory under `web/`, as harness text in the
-conversation, so the prompt and its cache are left as they are. This
-happens once per session for each file, outermost first, with a one-line
-notice, and `@path` imports and the size limits apply as above. Such a
+conversation, so the prompt and its cache are left as they are. Each file
+is sent once, outermost first, with a one-line notice, and `@path` imports
+and the size limits apply as above. Once means while the conversation
+still holds it: after `/new`, `/clear`, `/resume`, a compaction or an
+`/undo` that takes it out, the next such call sends it again, and the same
+goes for path-scoped rules and skills. Such a
 file is not sent when it sits under `node_modules`, `vendor`,
 `third_party` or a virtualenv, when git or an `.aiignore` file excludes
 it, or when a symlink leads it out of the project. A shell command's text
@@ -1467,13 +1470,14 @@ keep the down migration in the same file.
 ```
 
 Nothing is sent until a tool call touches a matching path; then the rule
-is added to the conversation once for the session, as harness text — so
+is added to the conversation once, as harness text (and again only if the
+conversation has since lost it) — so
 it costs nothing in the sessions and turns it does not apply to. A rule
 with no `paths:` is ignored: instructions that always apply belong in
 `JANETCODE.md`, where their cost is visible. Globs are matched against
 the path the call named, `*` spans anything including `/`, and a glob
 without a `/` is matched against the file name too. `/rules` lists what
-is defined, what brings each in, and which have been sent this session;
+is defined, what brings each in, and which have been sent;
 `janetcode --inspect rules` prints the same outside the UI.
 
 #### Cursor rules

@@ -224,7 +224,7 @@ type Injector struct {
 
 	// mu guards sent, and nothing else.
 	mu   sync.Mutex
-	sent map[string]bool
+	sent map[string]string // rule name -> the text sent
 }
 
 // For returns the text of every rule these paths bring in that has not
@@ -249,17 +249,17 @@ func (i *Injector) For(paths []string) []string {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.sent == nil {
-		i.sent = map[string]bool{}
+		i.sent = map[string]string{}
 	}
 	var out []string
 	for _, r := range all {
-		if i.sent[r.Name] {
+		if _, ok := i.sent[r.Name]; ok {
 			continue
 		}
 		for _, p := range norm {
 			if r.Matches(p) {
-				i.sent[r.Name] = true
-				out = append(out, r.Text())
+				i.sent[r.Name] = r.Text()
+				out = append(out, i.sent[r.Name])
 				break
 			}
 		}
@@ -275,5 +275,21 @@ func (i *Injector) Sent(name string) bool {
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	return i.sent[name]
+	_, ok := i.sent[name]
+	return ok
+}
+
+// Retain forgets every rule whose text the conversation no longer holds,
+// so the next matching touch sends it again.
+func (i *Injector) Retain(held func(text string) bool) {
+	if i == nil {
+		return
+	}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	for name, text := range i.sent {
+		if !held(text) {
+			delete(i.sent, name)
+		}
+	}
 }

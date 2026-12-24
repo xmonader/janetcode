@@ -111,16 +111,19 @@ func (a *Agent) applyPathRules(t tool.Tool, input json.RawMessage, emit func(Eve
 	if len(paths) == 0 {
 		return
 	}
+	a.retainInjected()
 	instructions := a.PathInstructions
 	if a.Off["subinstructions"] {
 		instructions = nil
 	}
-	for _, ask := range []func([]string) []string{instructions, a.PathRules, a.PathSkills} {
+	for n, ask := range []func([]string) []string{instructions, a.PathRules, a.PathSkills} {
 		if ask == nil {
 			continue
 		}
 		for _, text := range ask(paths) {
-			if strings.TrimSpace(text) == "" {
+			// A resumed session can hold a text its injector has not
+			// sent. A skill is left to its own notion of fresh.
+			if strings.TrimSpace(text) == "" || n < 2 && a.holds(text) {
 				continue
 			}
 			a.queueHarness(text)
