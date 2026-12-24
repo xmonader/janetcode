@@ -10,8 +10,19 @@ import (
 // Steer queues a note for the running turn. The history belongs to the
 // turn goroutine while it runs, so the note is held here and delivered by
 // that goroutine before its next model call — which is the difference
-// between steering a turn and starting another one.
+// between steering a turn and starting another one. It is for the user's
+// own words: it also ends a wait that only watches something (see
+// tool.WithUserNote), so they are read now.
 func (a *Agent) Steer(text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	a.queueUserSteer(text)
+}
+
+// Relay is Steer for a note that is not the user's, such as one a parent
+// agent sends its subagent or a monitor match: it waits for the next model call.
+func (a *Agent) Relay(text string) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
@@ -20,6 +31,7 @@ func (a *Agent) Steer(text string) {
 
 // Interject is Steer for a note that must come first: it is delivered
 // ahead of any steering already waiting for the turn's next model call.
+// Like Relay it is not taken for the user's words.
 func (a *Agent) Interject(text string) {
 	if strings.TrimSpace(text) == "" {
 		return

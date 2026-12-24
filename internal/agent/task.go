@@ -355,6 +355,12 @@ func (t *Task) Cancel(id string) error {
 // SteerChild injects a note into a running child before its next model
 // call. This is mid-turn interjection, not a new continue turn.
 func (t *Task) SteerChild(id, text string) error {
+	return t.steerChild(id, text, (*Agent).Steer)
+}
+
+// steerChild is SteerChild with the way the note is queued: the model's
+// own steer is not the user speaking.
+func (t *Task) steerChild(id, text string, send func(*Agent, string)) error {
 	if t == nil {
 		return fmt.Errorf("no task tool")
 	}
@@ -375,7 +381,7 @@ func (t *Task) SteerChild(id, text string) error {
 	if kid.agent == nil {
 		return fmt.Errorf("subagent %s has no agent", id)
 	}
-	kid.agent.Steer(text)
+	send(kid.agent, text)
 	return nil
 }
 
@@ -469,7 +475,7 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		return "cancelled " + id, nil
 	}
 	if id := strings.TrimSpace(in.Steer); id != "" {
-		if err := t.SteerChild(id, in.Prompt); err != nil {
+		if err := t.steerChild(id, in.Prompt, (*Agent).Relay); err != nil {
 			return "", err
 		}
 		return "steering " + id, nil

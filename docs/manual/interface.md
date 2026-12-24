@@ -684,7 +684,10 @@ missing file adds `did you mean <name>?` from the parent directory's entries.
 
 Typing while the model is working queues the message; it is sent as soon as
 the turn ends. `ctrl+s` instead hands what you typed to the turn that is
-running — the model reads it before its next step. The prompt names both
+running — the model reads it before its next step. If that step is
+waiting on a background job (`job` action `wait`), the wait ends at once
+and leaves the job running, so the model reads you now; a command running
+in the foreground is not interrupted. The prompt names both
 while a turn is running (`enter queues · ctrl+s steers`), and the reserved
 row above it says what is queued and how to steer it instead. `↑` with an
 empty prompt takes the last queued message back to edit, and cancelling a
@@ -2081,7 +2084,8 @@ process group, output to a log file) and returns a job id at once, so a
 dev server or a long build does not block the turn. When the job ends,
 the model is told before its next call and you see `⚙ job 1 finished with
 exit 0` in the transcript, with the last lines of output. The `job` tool
-lists jobs, shows output, waits with a timeout, kills one, or writes a
+lists jobs, shows output, waits with a timeout (or until you send the
+turn a message with `ctrl+s`), kills one, or writes a
 line to a running job's stdin (`job` action `stdin`). Listing, output
 and waiting never prompt; `stdin` and `kill` are asked about like any
 command, since approving a background shell once does not approve what

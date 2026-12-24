@@ -373,7 +373,11 @@ func (j *Jobs) find(id int) *Job {
 	return nil
 }
 
-// Wait blocks until the job ends or the context is done.
+// errUserNote ends a Wait because the user sent the turn a note.
+var errUserNote = errors.New("the user sent a message")
+
+// Wait blocks until the job ends, the context is done, or a note from the
+// user is waiting (see WithUserNote). The job is left as it is.
 func (j *Jobs) Wait(ctx context.Context, id int) (Job, error) {
 	job := j.find(id)
 	if job == nil {
@@ -383,6 +387,12 @@ func (j *Jobs) Wait(ctx context.Context, id int) (Job, error) {
 	case <-job.done:
 	case <-ctx.Done():
 		return Job{}, ctx.Err()
+	case <-userNote(ctx):
+		select {
+		case <-job.done: // it ended too: report that
+		default:
+			return Job{}, errUserNote
+		}
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -604,7 +614,7 @@ type JobTool struct {
 
 func (JobTool) Name() string { return "job" }
 func (JobTool) Description() string {
-	return "Manage background jobs (bash background or interactive). list; output returns a job's last lines; wait blocks until it finishes (up to timeout_ms); kill stops it; stdin types text and Enter (empty text: just Enter; eof: true then ends input) and returns what the job printed next. You are told when a job finishes."
+	return "Manage background jobs (bash background or interactive). list; output returns a job's last lines; wait blocks until it finishes (up to timeout_ms, or until the user sends a message); kill stops it; stdin types text and Enter (empty text: just Enter; eof: true then ends input) and returns what the job printed next. You are told when a job finishes."
 }
 func (JobTool) Mutating() bool { return false }
 
@@ -771,6 +781,10 @@ func (t JobTool) Run(ctx context.Context, input json.RawMessage) (string, error)
 		if errors.Is(err, context.DeadlineExceeded) {
 			j, _ := t.Jobs.Get(in.ID)
 			return j.Summary() + fmt.Sprintf("\n[still running after %s]", timeout), nil
+		}
+		if errors.Is(err, errUserNote) {
+			j, _ := t.Jobs.Get(in.ID)
+			return j.Summary() + "\n[still running; the user sent a message, which you get next. The job was not touched: wait again if you still need it.]", nil
 		}
 		if err != nil {
 			return "", err

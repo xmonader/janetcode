@@ -19,8 +19,8 @@ const (
 )
 
 // Monitor starts a background command and, when a line matches pattern,
-// delivers it through OnMatch (the session Steers). It is the grok-style
-// watch without a second scheduler: Jobs and Steer already exist.
+// delivers it through OnMatch (the session queues it for the turn). It is the grok-style
+// watch without a second scheduler: Jobs and Relay already exist.
 type Monitor struct {
 	Jobs    *Jobs
 	Root    string

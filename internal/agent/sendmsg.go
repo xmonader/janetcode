@@ -152,7 +152,7 @@ func (t *Task) Message(ctx context.Context, ref, text string, d Delivery) (strin
 		case DeliverInterject:
 			kid.agent.Interject(note)
 		default:
-			kid.agent.Steer(note)
+			kid.agent.Relay(note)
 		}
 		t.mu.Unlock()
 		return fmt.Sprintf("delivered %s to %s (%s): it reads it before its next model call", msgID, id, d), nil

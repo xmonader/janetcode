@@ -765,6 +765,7 @@ func (a *Agent) executeTool(ctx context.Context, u llm.Block, emit func(Event)) 
 // direct and nested calls. Nested calls retain full structured output; only
 // conversation presentation and model-facing coaching differ.
 func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Event), nested bool) (tool.Result, bool, bool, error) {
+	ctx = tool.WithUserNote(ctx, a.userNoted())
 	if err := a.persistenceErr(); err != nil {
 		return tool.Result{}, true, true, err
 	}

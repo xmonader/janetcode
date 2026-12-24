@@ -820,7 +820,7 @@ func (b *agentBuilder) stepSearchTools() error {
 		// envelope: any other model's request never carries its schema.
 		ag.Tools.Add(tool.ApplyPatch{Root: d.cwd, WS: b.ws, Seen: b.seen, Cache: b.files, NoReindent: b.off["reindent"]})
 	}
-	ag.Tools.AddDeferred(tool.Monitor{Jobs: d.jobs, Root: d.cwd, WS: b.ws, OnMatch: ag.Steer})
+	ag.Tools.AddDeferred(tool.Monitor{Jobs: d.jobs, Root: d.cwd, WS: b.ws, OnMatch: ag.Relay})
 	if d.cfg.AdvisorModel != "" {
 		// Opting into an advisor model is the experiment being on: the
 		// executor has to see the tool without a tool_search hunt.

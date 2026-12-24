@@ -69,6 +69,10 @@ type turnState struct {
 	steerMu sync.Mutex
 	steer   []string // notes for the running turn (see Steer)
 	harness []string // harness text for the running turn (path rules)
+	// noted is closed while a note the user sent is among those waiting,
+	// and told says it has been closed (see tool.WithUserNote).
+	noted chan struct{}
+	told  bool
 
 	// bashOrig is each file a bash call of this turn created or changed,
 	// as it was before: the file tools record their
@@ -150,6 +154,33 @@ func (s *turnState) queueSteer(text string) {
 	s.steerMu.Unlock()
 }
 
+// queueUserSteer is queueSteer for the user's own note, which also closes
+// userNoted's channel.
+func (s *turnState) queueUserSteer(text string) {
+	s.steerMu.Lock()
+	defer s.steerMu.Unlock()
+	s.steer = append(s.steer, text)
+	if !s.told {
+		close(s.notedLocked())
+		s.told = true
+	}
+}
+
+// userNoted is closed once a note from the user is waiting, at once when
+// one already is. Taking the notes replaces it.
+func (s *turnState) userNoted() <-chan struct{} {
+	s.steerMu.Lock()
+	defer s.steerMu.Unlock()
+	return s.notedLocked()
+}
+
+func (s *turnState) notedLocked() chan struct{} {
+	if s.noted == nil {
+		s.noted = make(chan struct{})
+	}
+	return s.noted
+}
+
 // interjectSteer puts a note ahead of any already waiting.
 func (s *turnState) interjectSteer(text string) {
 	s.steerMu.Lock()
@@ -171,6 +202,9 @@ func (s *turnState) takeSteering() (notes, harness []string) {
 	defer s.steerMu.Unlock()
 	notes, harness = s.steer, s.harness
 	s.steer, s.harness = nil, nil
+	if s.told {
+		s.noted, s.told = nil, false
+	}
 	return notes, harness
 }
 
