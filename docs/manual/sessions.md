@@ -387,6 +387,26 @@ that attempt's changes, newest first, leaving your own and other children's
 edits alone. A change whose lines were edited since is reported and skipped
 (the same refusal as `/undo <n>`); the rest still go.
 
+### Continuing a subagent after a restart
+
+A read-only subagent's conversation is saved after every step, in
+`<session>.sub-<task id>.json` beside the session file (mode 0600, with tool
+output redacted as the subagent saw it). If janetcode exits or crashes while
+it runs, resume the session and ask for `task continue=<id>`; the notice about
+orphaned attempts names the id. The subagent goes on from its last completed
+step, and only the tokens the session had not yet been charged for are added
+to it.
+
+- Only unfinished subagents are kept: cut off, failed, cancelled, timed out or
+  stopped at a limit. A subagent that reported normally has no file.
+- It is rebuilt as a new read-only subagent would be, under the current
+  permission rules and tools. A tool that is gone is left out; if its model is
+  no longer available it runs on the session's, and says so. If the agent or
+  persona it ran as is gone, it cannot be continued.
+- Editing subagents and forks are not saved and cannot be continued.
+- A session keeps at most 16 saved subagents of at most 8 MiB each. They are
+  deleted with the session, and a `/fork` of the session does not get them.
+
 ## Fork lineage in the listing
 
 Because `/fork` records which session a copy came from, every listing of

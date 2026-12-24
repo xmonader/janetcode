@@ -2399,6 +2399,8 @@ yet, the overlay says so rather than a one-line notice. When one has
 found something and the answer it wrote back is not the whole of it,
 carry on by asking ("tell task-2 to also check …") or with
 `task continue=<id>`, rather than starting again from an empty context.
+An unfinished read-only one can also be continued [after a
+restart](sessions.md#continuing-a-subagent-after-a-restart).
 Tell the parent to cancel a runaway child and it should call
 `task cancel=<id>`.
 
