@@ -129,7 +129,7 @@ func (t *Task) saveSteps(kid *subagent) {
 // save writes kid's file. A failure is said once and otherwise ignored:
 // the subagent's work does not depend on it. Not to be called under t.mu:
 // the notice reaches a front-end that may ask for the children.
-func (t *Task) save(kid *subagent, billed llm.Usage) {
+func (t *Task) save(kid *subagent, billed llm.Usage) error {
 	s := kid.saved
 	child := kid.agent
 	set := child.Settings()
@@ -152,6 +152,7 @@ func (t *Task) save(kid *subagent, billed llm.Usage) {
 	if err != nil && t.saveFailed.CompareAndSwap(false, true) {
 		t.Parent.emitter()(Event{Kind: EvNotice, Text: fmt.Sprintf("could not save subagent %s for resuming: %v", s.ID, err)})
 	}
+	return err
 }
 
 // dropOldest removes the oldest saved files over the bound, keeping keep.
@@ -190,7 +191,11 @@ func (t *Task) settle(kid *subagent, billed llm.Usage, finished bool) {
 		_ = os.Remove(kid.saved.path)
 		return
 	}
-	t.save(kid, billed)
+	// An older copy says less was billed than now has been: continuing
+	// from it would charge that again.
+	if t.save(kid, billed) != nil {
+		_ = os.Remove(kid.saved.path)
+	}
 }
 
 // loadSaved reads the saved subagent id of this session. A missing one is

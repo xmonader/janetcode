@@ -374,3 +374,25 @@ func TestOpenSessionOffersTheSavedSubagent(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A last save that fails takes the older copy with it, which would
+// otherwise bill again what this run has billed.
+func TestResumeDropsAStaleCopy(t *testing.T) {
+	f := newResumeFixture(t)
+	_, task := f.process(&resumeProvider{})
+	child, err := task.child(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kid := &subagent{agent: child, saved: task.newSaved("task-1", "", "general", nil, nil)}
+	if err := task.save(kid, llm.Usage{}); err != nil {
+		t.Fatal(err)
+	}
+	prev := maxSavedBytes
+	maxSavedBytes = 10
+	defer func() { maxSavedBytes = prev }()
+	task.settle(kid, llm.Usage{}, false)
+	if got := f.saved(); len(got) != 0 {
+		t.Fatalf("saved = %v", got)
+	}
+}
