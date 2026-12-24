@@ -229,3 +229,10 @@ func TestWarnsOncePerWindowAtEachLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestAProvidersWordsCannotDriveTheTerminal(t *testing.T) {
+	r := ask(t, "https://api.deepseek.com", map[string]string{"/user/balance": `{"balance_infos":[{"currency":"X\u001b[2J","total_balance":"1\u0007"}]}`})
+	if text := Text([]Report{r}, time.Now()); strings.ContainsAny(text, "\x1b\x07") {
+		t.Fatalf("%q", text)
+	}
+}

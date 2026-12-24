@@ -41,6 +41,9 @@ type ConverseOptions struct {
 	// Voice, when set, records a prompt until stop is closed and returns
 	// its transcript (/voice).
 	Voice func(ctx context.Context, stop <-chan struct{}) (string, error)
+	// Plan, when set, says what is left of the providers' plans and
+	// balances, or nothing when none can be asked (/usage).
+	Plan func(ctx context.Context) string
 	// Interrupts delivers ctrl+c. Nil installs a handler for os.Interrupt.
 	// The first cancels a running turn; at the prompt it exits.
 	Interrupts <-chan os.Signal
@@ -183,6 +186,11 @@ func converseCommand(ctx context.Context, co ConverseOptions, sa *stdinApprover,
 			fmt.Fprintln(out, i18n.Tf("Cost so far: %s.", llm.FormatUSDPrecise(spent)))
 		} else {
 			fmt.Fprintln(out, i18n.Tf("Cost so far: %s.", "unpriced"))
+		}
+		if co.Plan != nil {
+			if s := co.Plan(ctx); s != "" {
+				fmt.Fprintln(out, s)
+			}
 		}
 		return "", nil
 	case "/voice":

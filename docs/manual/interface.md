@@ -309,8 +309,9 @@ drawn by the terminal interface; `--web` does not show it.
 
 ### What is left of your plan or balance
 
-`/usage` also asks each configured provider it knows how to ask what is
-left, and when it resets:
+`/usage` (terminal, `--web` and the screen-reader session) also asks each
+configured provider
+it knows how to ask what is left, and when it resets:
 
 | base URL host | what is shown |
 | --- | --- |

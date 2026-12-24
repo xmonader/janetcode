@@ -28,6 +28,8 @@ import (
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/perm"
 	"github.com/xmonader/janetcode/internal/present"
+	"github.com/xmonader/janetcode/internal/quota"
+	"github.com/xmonader/janetcode/internal/quota/quotatest"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/tool"
@@ -1804,4 +1806,33 @@ func TestJobsStdinFromTheBrowser(t *testing.T) {
 	if out, _ := jobs.Output(job.ID, 0); out != "got [two  words]" {
 		t.Fatalf("job read %q", out)
 	}
+}
+
+func TestUsageFollowsItsCardWithThePlan(t *testing.T) {
+	t.Setenv("JANETCODE_OFFLINE", "")
+	root := t.TempDir()
+	sess, err := session.New(t.TempDir(), root, "deepseek", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Providers: map[string]config.Provider{"deepseek": {Type: "openai", BaseURL: "https://api.deepseek.com/v1", APIKey: "k"}}}
+	client := &quota.Client{Transport: quotatest.Transport(t, func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"4.20"}]}`)
+	})}
+	srv := newServer(context.Background(), Options{Agent: &agent.Agent{Tools: tool.NewRegistry(), Model: "m", Log: sess, Root: root}, Session: sess, Provider: "deepseek", Cwd: root, Config: cfg, Quota: client})
+	if err := srv.runCommand("/usage"); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		srv.mu.Lock()
+		found := false
+		for _, e := range srv.entries {
+			found = found || strings.Contains(e.Text, "$4.20")
+		}
+		srv.mu.Unlock()
+		if found {
+			return
+		}
+	}
+	t.Fatal("no balance followed the usage card")
 }

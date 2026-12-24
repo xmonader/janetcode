@@ -32,6 +32,7 @@ import (
 	"github.com/xmonader/janetcode/internal/memory"
 	"github.com/xmonader/janetcode/internal/perm"
 	"github.com/xmonader/janetcode/internal/prompt"
+	"github.com/xmonader/janetcode/internal/quota"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/sessionproto"
 	"github.com/xmonader/janetcode/internal/skill"
@@ -78,6 +79,9 @@ type Options struct {
 	Typed      *weburl.Set
 	Config     *config.Config
 	ConfigPath string
+	// Quota asks providers what is left of a plan or balance, for /usage.
+	// Nil asks nothing.
+	Quota *quota.Client
 	// Models switches the session onto another model's provider.
 	Models func(string) (llm.Provider, string, error)
 	// BuildProvider constructs the client for a configured provider by

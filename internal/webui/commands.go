@@ -205,6 +205,7 @@ var webDispatch = map[string]webHandler{
 	},
 	"/usage": func(s *server, arg string) (bool, error) {
 		s.card("usage", s.usageCard())
+		s.quotaSheet()
 		return false, nil
 	},
 	"/context-window": func(s *server, arg string) (bool, error) {

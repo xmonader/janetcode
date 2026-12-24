@@ -328,6 +328,9 @@ func (r *root) screenReaderMode() error {
 			Memory: r.mem, AutoMemory: r.cfg.AutoMemory(),
 		},
 		Voice: voiceSession(r.cfg),
+		Plan: func(ctx context.Context) string {
+			return quota.Text((&quota.Client{}).FetchAll(ctx, quota.Targets(r.cfg, r.cfg.Provider)), time.Now())
+		},
 	})
 }
 
@@ -355,6 +358,7 @@ func (r *root) webMode() error {
 			return buildProvider(&sub)
 		},
 		Workspace: built.ws, CD: built.cd, MCP: mcpOpts, Skills: built.skillInjector,
+		Quota:      &quota.Client{},
 		Transcribe: transcribeFile(cfg),
 		Dispatch: func(_ context.Context, prompt string) (string, error) {
 			ns, err := session.New(r.sessDir, cwd, cfg.Provider, cfg.Model)

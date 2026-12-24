@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/xmonader/janetcode/internal/config"
 )
@@ -143,7 +144,25 @@ func (c *Client) Fetch(ctx context.Context, t Target) Report {
 		r, err = t.get(ctx, c, t, keys[0])
 	}
 	r.Provider, r.Err = t.Name, err
+	r.clean()
 	return r
+}
+
+// clean drops control characters from the words a provider sent, which go
+// to a terminal.
+func (r *Report) clean() {
+	plain := func(s string) string {
+		return strings.Map(func(c rune) rune {
+			if unicode.IsControl(c) {
+				return -1
+			}
+			return c
+		}, s)
+	}
+	r.Plan = plain(r.Plan)
+	for i := range r.Balances {
+		r.Balances[i].Currency, r.Balances[i].Amount = plain(r.Balances[i].Currency), plain(r.Balances[i].Amount)
+	}
 }
 
 // FetchAll asks every target at once and keeps their order.

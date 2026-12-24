@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/quota"
 )
 
 // The structured companions of /perf and /usage: the same numbers the
@@ -116,4 +117,20 @@ func (s *server) usageCard() usageCard {
 		out.CachePct = pct
 	}
 	return out
+}
+
+// quotaSheet follows the usage card with what is left of each provider's
+// plan or balance, once the providers have answered.
+func (s *server) quotaSheet() {
+	c := s.opts.Quota
+	if c == nil {
+		return
+	}
+	targets := quota.Targets(s.opts.Config, s.provider())
+	if len(targets) == 0 {
+		return
+	}
+	go func() {
+		s.sheet("plan and balance", quota.Text(c.FetchAll(s.life, targets), time.Now()))
+	}()
 }

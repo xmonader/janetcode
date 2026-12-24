@@ -212,3 +212,14 @@ func TestScreenReaderWanted(t *testing.T) {
 		t.Error("JANETCODE_SCREEN_READER=0 does not turn detection off")
 	}
 }
+
+func TestUsageSaysWhatIsLeftOfThePlan(t *testing.T) {
+	var out bytes.Buffer
+	co := ConverseOptions{Plan: func(context.Context) string { return "kimi: 40% used" }}
+	if _, err := converseCommand(context.Background(), co, nil, &recorder{}, &out, "/usage"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "kimi: 40% used") {
+		t.Fatalf("output: %q", out.String())
+	}
+}
