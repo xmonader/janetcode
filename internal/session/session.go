@@ -50,6 +50,9 @@ type Meta struct {
 	Loops []LoopSpec `json:"loops,omitempty"`
 	// ExtraDirs are additional local roots file tools may read and edit.
 	ExtraDirs []string `json:"extra_dirs,omitempty"`
+	// ExtraReal are the directories ExtraDirs led to when granted, in the
+	// same order: a link among them may have been pointed elsewhere since.
+	ExtraReal []string `json:"extra_dirs_real,omitempty"`
 	// Admission is the file admission policy (mode and admitted paths),
 	// restored on resume; nil for a session on the default workspace mode.
 	Admission *admit.State `json:"admission,omitempty"`
@@ -575,9 +578,13 @@ func (s *Session) SetLoops(loops []LoopSpec) error {
 	return s.UpdateMeta(func(m *Meta) { m.Loops = append([]LoopSpec(nil), loops...) })
 }
 
-// SetExtraDirs stores additional file-tool roots and rewrites metadata.
-func (s *Session) SetExtraDirs(dirs []string) error {
-	return s.UpdateMeta(func(m *Meta) { m.ExtraDirs = append([]string(nil), dirs...) })
+// SetExtraDirs stores additional file-tool roots, and the directories they
+// lead to, and rewrites metadata.
+func (s *Session) SetExtraDirs(dirs, real []string) error {
+	return s.UpdateMeta(func(m *Meta) {
+		m.ExtraDirs = append([]string(nil), dirs...)
+		m.ExtraReal = append([]string(nil), real...)
+	})
 }
 
 // SetAdmission stores the file admission policy and rewrites metadata. A

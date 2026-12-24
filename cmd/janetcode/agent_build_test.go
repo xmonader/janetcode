@@ -8,6 +8,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/config"
+	"github.com/xmonader/janetcode/internal/fsutil"
 	"github.com/xmonader/janetcode/internal/memory"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
@@ -253,5 +254,47 @@ func TestBuildAgentResultIsComplete(t *testing.T) {
 	}
 	if _, err := os.Stat(d.cwd); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A resumed session's directories are the ones it was granted: a link a
+// command pointed elsewhere meanwhile is not followed to the new place.
+func TestStepWorkspaceKeepsWhereADirLed(t *testing.T) {
+	base := fsutil.RealDir(t.TempDir())
+	granted, other, link := filepath.Join(base, "granted"), filepath.Join(base, "other"), filepath.Join(base, "link")
+	for _, d := range []string{granted, other} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(granted, link); err != nil {
+		t.Skip(err)
+	}
+	d, sess := buildTestDeps(t)
+	d.extraDirs = []string{link}
+	if err := newAgentBuilder(d, sess, nil).stepWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, link); err != nil {
+		t.Fatal(err)
+	}
+	shell.GrantRoot(link) // as a new process would find it
+	d.extraDirs = nil
+	if err := newAgentBuilder(d, sess, nil).stepWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	if got := shell.PinRoot(link); got != granted {
+		t.Errorf("the resumed session's directory is %s, want %s", got, granted)
+	}
+	// Named again on the command line, it is what it is now.
+	d.extraDirs = []string{link}
+	if err := newAgentBuilder(d, sess, nil).stepWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	if got := shell.PinRoot(link); got != other {
+		t.Errorf("--add-dir again gives %s, want %s", got, other)
 	}
 }

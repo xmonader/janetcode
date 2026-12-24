@@ -187,6 +187,7 @@ func (w *Workspace) AddDir(dir string) error {
 	if !st.IsDir() {
 		return fmt.Errorf("%s is not a directory", dir)
 	}
+	shell.GrantRoot(abs)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, e := range w.extra {
@@ -194,7 +195,6 @@ func (w *Workspace) AddDir(dir string) error {
 			return nil
 		}
 	}
-	shell.PinRoot(abs)
 	w.extra = append(w.extra, abs)
 	return nil
 }
@@ -207,6 +207,15 @@ func (w *Workspace) ExtraDirs() []string {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return append([]string(nil), w.extra...)
+}
+
+// ExtraReal are the directories the ExtraDirs led to when granted.
+func (w *Workspace) ExtraReal() []string {
+	dirs := w.ExtraDirs()
+	for i := range dirs {
+		dirs[i] = shell.PinRoot(dirs[i])
+	}
+	return dirs
 }
 
 // Roots is the working directory followed by extra dirs.

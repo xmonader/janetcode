@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
@@ -535,11 +536,9 @@ func confineAbs(root, abs, named string, evalSymlinks bool) (string, error) {
 			return abs, nil
 		}
 	}
-	realRoot, rerr := filepath.EvalSymlinks(root)
-	if rerr != nil {
-		realRoot = root
-	}
-	rel2, err := filepath.Rel(realRoot, real)
+	// Where the root led when granted: a command may have pointed its
+	// link elsewhere.
+	rel2, err := filepath.Rel(shell.PinRoot(root), real)
 	if err != nil || rel2 == ".." || strings.HasPrefix(rel2, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("path %q resolves outside the working directory", named)
 	}

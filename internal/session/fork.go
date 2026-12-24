@@ -58,6 +58,7 @@ func ForkAt(dir string, from *Session, cutSeq int, title string) (*Session, erro
 	// had been editing and, worse, the lock on the acceptance tests —
 	// the tests it was approved against became editable again.
 	ns.Meta.ExtraDirs = append([]string(nil), meta.ExtraDirs...)
+	ns.Meta.ExtraReal = append([]string(nil), meta.ExtraReal...)
 	if meta.Admission != nil {
 		c := *meta.Admission
 		c.Edit = append([]string(nil), c.Edit...)

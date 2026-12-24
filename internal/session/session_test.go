@@ -264,7 +264,7 @@ func TestForkKeepsWorkspaceLoopsAndAcceptLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, s, llm.TextMessage(llm.RoleUser, "hi"))
-	if err := s.SetExtraDirs([]string{"/other"}); err != nil {
+	if err := s.SetExtraDirs([]string{"/other"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetLoops([]LoopSpec{{ID: "l1", Every: "5m", Prompt: "check ci"}}); err != nil {
@@ -382,7 +382,7 @@ func TestLoopsAndExtraDirsRoundTrip(t *testing.T) {
 	if err := s.SetLoops([]LoopSpec{{ID: "loop-1", Every: "5m0s", Prompt: "ping"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetExtraDirs([]string{"/tmp/extra"}); err != nil {
+	if err := s.SetExtraDirs([]string{"/tmp/extra"}, []string{"/mnt/extra"}); err != nil {
 		t.Fatal(err)
 	}
 	re, _, err := Open(dir, s.Meta.ID)
@@ -394,6 +394,9 @@ func TestLoopsAndExtraDirsRoundTrip(t *testing.T) {
 	}
 	if len(re.Meta.ExtraDirs) != 1 || re.Meta.ExtraDirs[0] != "/tmp/extra" {
 		t.Fatalf("extra = %+v", re.Meta.ExtraDirs)
+	}
+	if len(re.Meta.ExtraReal) != 1 || re.Meta.ExtraReal[0] != "/mnt/extra" {
+		t.Fatalf("extra real = %+v", re.Meta.ExtraReal)
 	}
 }
 

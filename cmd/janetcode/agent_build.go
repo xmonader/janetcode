@@ -441,8 +441,11 @@ func (b *agentBuilder) stepSandbox() error {
 // dropped silently; one named on this command line is an error, because
 // the user just asked for it.
 func (b *agentBuilder) stepWorkspace() error {
-	for _, dir := range b.sess.Meta.ExtraDirs {
-		_ = b.ws.AddDir(dir)
+	meta := b.sess.Meta
+	for i, dir := range meta.ExtraDirs {
+		if b.ws.AddDir(dir) == nil && len(meta.ExtraReal) == len(meta.ExtraDirs) {
+			shell.RestoreRoot(dir, meta.ExtraReal[i])
+		}
 	}
 	for _, dir := range b.d.extraDirs {
 		if err := b.ws.AddDir(dir); err != nil {
@@ -450,7 +453,7 @@ func (b *agentBuilder) stepWorkspace() error {
 		}
 	}
 	if extras := b.ws.ExtraDirs(); len(extras) > 0 {
-		_ = b.sess.SetExtraDirs(extras)
+		_ = b.sess.SetExtraDirs(extras, b.ws.ExtraReal())
 	}
 	return b.stepAdmission()
 }

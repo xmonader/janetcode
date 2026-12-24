@@ -17,7 +17,7 @@ func AddDir(ws *tool.Workspace, sess *session.Session, dir string) error {
 		return fmt.Errorf("add-dir: %v", err)
 	}
 	if sess != nil {
-		_ = sess.SetExtraDirs(ws.ExtraDirs())
+		_ = sess.SetExtraDirs(ws.ExtraDirs(), ws.ExtraReal())
 	}
 	return nil
 }

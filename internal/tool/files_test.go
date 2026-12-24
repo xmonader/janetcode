@@ -737,3 +737,42 @@ func TestEditFileNoEcho(t *testing.T) {
 		}
 	}
 }
+
+// An extra directory is the one that was granted, for the file tools as
+// for the sandbox: a link pointed elsewhere since opens nothing new.
+func TestExtraDirStaysWhereItWasGranted(t *testing.T) {
+	base := t.TempDir()
+	granted, other, link := filepath.Join(base, "granted"), filepath.Join(base, "other"), filepath.Join(base, "link")
+	for _, d := range []string{granted, other} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(other, "x.txt"), []byte("theirs\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(granted, link); err != nil {
+		t.Skip(err)
+	}
+	root := t.TempDir()
+	ws := NewLocal(root)
+	if err := ws.AddDir(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, link); err != nil {
+		t.Fatal(err)
+	}
+	in := raw(`{"path":` + mustJSON(filepath.Join(link, "x.txt")) + `}`)
+	if out, err := (ReadFile{Root: root, WS: ws}).Run(context.Background(), in); err == nil {
+		t.Fatalf("read through the repointed link: %q", out)
+	}
+	if err := ws.AddDir(link); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := (ReadFile{Root: root, WS: ws}).Run(context.Background(), in); err != nil || !strings.Contains(out, "theirs") {
+		t.Fatalf("granted again: %v %q", err, out)
+	}
+}
