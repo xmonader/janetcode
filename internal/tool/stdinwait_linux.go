@@ -37,6 +37,28 @@ var pollWchans = map[string]bool{
 	"do_sys_poll": true, "poll_schedule_timeout": true, "do_poll": true,
 }
 
+// threadReadsStdin reports whether a thread of pid other than its first is
+// blocked in read(2) on descriptor 0. Threads wait on pipes of their own
+// all the time (a child's output), so the call's argument has to say so.
+func threadReadsStdin(pid int) bool {
+	dir := fmt.Sprintf("/proc/%d/task/", pid)
+	ents, err := os.ReadDir(dir)
+	if err != nil || len(ents) < 2 {
+		return false
+	}
+	for _, e := range ents {
+		if e.Name() == strconv.Itoa(pid) {
+			continue
+		}
+		// "0 0x0 0x7f…": the call's number and its arguments, or "running".
+		call, _ := os.ReadFile(dir + e.Name() + "/syscall")
+		if f := strings.Fields(string(call)); len(f) > 1 && f[0] == strconv.Itoa(syscall.SYS_READ) && f[1] == "0x0" {
+			return true
+		}
+	}
+	return false
+}
+
 // probeStdin looks at every process in the command's session (the
 // command is a session leader, see procgroup.NoTerminal, so its pid is
 // the session id, and a child that makes a process group of its own is
@@ -90,6 +112,9 @@ func probeStdin(sid int, ino uint64) inputState {
 			// is what every command used to get; holding the pipe open
 			// on a guess could leave it waiting until the timeout.
 			st.opaque = true
+		}
+		if !st.reading && threadReadsStdin(pid) {
+			st.reading = true
 		}
 	}
 	if running {

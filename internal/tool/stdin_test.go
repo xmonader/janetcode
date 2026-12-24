@@ -464,3 +464,30 @@ func TestStdinToANonShellIsNotReadAsShell(t *testing.T) {
 		}
 	}
 }
+
+// A program may read its input on another thread than its first (a Python
+// thread, a Java main). It is seen all the same; one whose thread reads
+// some other pipe is not taken for it.
+func TestBashSeesAReadOnAnotherThread(t *testing.T) {
+	needsProc(t)
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("no python3")
+	}
+	run := func(body string) (string, time.Duration) {
+		jobs := &Jobs{Dir: t.TempDir()}
+		t.Cleanup(func() { jobs.KillAll() })
+		start := time.Now()
+		out := bashRun(t, Bash{Root: t.TempDir(), Jobs: jobs}, map[string]any{"timeout_ms": 8000,
+			"command": "python3 -c '\nimport threading, sys, os\ndef f():\n " + body + "\nt = threading.Thread(target=f); t.start(); t.join()'"})
+		return out, time.Since(start)
+	}
+	if out, took := run(`print("read", len(sys.stdin.read()))`); !strings.Contains(out, "read 0") || took > 6*time.Second {
+		t.Errorf("a silent read took %v: %q", took, out)
+	}
+	if out, _ := run(`input("Name: ")`); !jobIDRe.MatchString(out) {
+		t.Errorf("a question asked on a thread was not handed on: %q", out)
+	}
+	if out, _ := run(`r, w = os.pipe(); threading.Timer(2, lambda: os.write(w, b"x")).start(); sys.stdout.write("Working:"); sys.stdout.flush(); os.read(r, 1); print("done")`); !strings.Contains(out, "Working:done") {
+		t.Errorf("a read of another pipe was taken for one of stdin: %q", out)
+	}
+}
