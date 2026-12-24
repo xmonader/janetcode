@@ -137,6 +137,13 @@ func (m *model) applyConfigKV(key, val string) (any, error) {
 			}
 		}
 	}
+	if key == "watch_ai" {
+		if on, ok := applied.(bool); ok && on {
+			m.startWatchAI()
+		} else if ok {
+			m.stopWatchAI()
+		}
+	}
 	if key == "vim_mode" {
 		if b, ok := applied.(bool); ok && b != m.vim.on {
 			m.setVim(b)

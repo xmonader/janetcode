@@ -187,6 +187,10 @@ type Config struct {
 	// VimMode starts the composer in vim mode (normal/insert); /vim
 	// toggles it for the session.
 	VimMode bool `json:"vim_mode,omitempty"`
+	// WatchAI makes the terminal session act on "AI!" and "AI?" comments
+	// saved in the project's files (internal/aiwatch); --watch-ai does it
+	// for one run.
+	WatchAI bool `json:"watch_ai,omitempty"`
 	// AskTimeout is how long a question from the ask tool waits for an
 	// answer in an interactive turn before the turn goes on with the
 	// model's recommended choice: a duration ("90s", "5m"), "0" to not

@@ -182,6 +182,7 @@ func checkModes(o *options, initial string, format headless.Format) error {
 		{o.jsonSchema != "" && o.promptText == "", "--json-schema needs a headless prompt (-p)"},
 		{o.jsonSchema != "" && o.watchCmd != "", "--json-schema and --watch do not combine: a watch has no single answer"},
 		{o.watchCmd != "" && o.until != "", "--watch and --until cannot be combined"},
+		{o.watchAI && (o.headless() || o.watchCmd != "" || o.recoverTurn || o.web || o.acpMode || o.mcpServe || o.screenReader || recipeRun), "--watch-ai works in the full-screen terminal session only: drop it, or drop -p, --watch, --recover, --web, --acp, --mcp-serve, --screen-reader and --recipe"},
 		{o.web && o.acpMode, "--web and --acp cannot be combined"},
 		{o.web && o.promptText != "", "--web is a session, not a one-shot; drop -p"},
 		{o.bg && o.web, "--bg and --web cannot be combined"},

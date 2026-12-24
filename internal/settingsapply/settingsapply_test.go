@@ -177,6 +177,7 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 	// that could go stale. If one of these ever gains an Agent-side cache,
 	// move it into cases above instead of removing it from here.
 	noAgentField := map[string]string{
+		"watch_ai":           "the terminal starts or stops its own watch (tui applyConfigKV)",
 		"thinking":           "read via cfg.ThinkingEnabled() when building each provider request",
 		"show_thinking":      "read via cfg.ThinkingShown() when building each provider request",
 		"lean_tools":         "read via cfg.LeanTools() when tools are built for a request",

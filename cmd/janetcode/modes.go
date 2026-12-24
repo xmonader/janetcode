@@ -315,6 +315,11 @@ func (r *root) screenReaderMode() error {
 	if r.needsConnect {
 		return headless.BadInput("no API key for the screen-reader session: set ANTHROPIC_API_KEY or OPENAI_API_KEY (and OPENAI_BASE_URL), or run janetcode --init; the line interface has no /connect wizard")
 	}
+	// screen_reader from the environment or the config picks this mode
+	// after the flags were checked.
+	if r.opts.watchAI {
+		return headless.BadInput("--watch-ai works in the full-screen terminal session only, not the screen-reader one")
+	}
 	if err := interactiveTerminal(); err != nil {
 		return err
 	}
@@ -400,8 +405,9 @@ func (r *root) tuiMode() error {
 	r.uiPerms = &tui.PermOptions{Project: projRules, ProjectHash: permHash, ProjectTrusted: permTrusted, Trust: ts,
 		Save: func(kind string, r perm.Rule) error { return config.AddPermission(cfgPath, kind, r) }}
 	return tui.Run(tui.Options{
-		Plain: r.opts.plain || tui.PlainWanted(os.Getenv),
-		Notes: cfg.Notes,
+		Plain:   r.opts.plain || tui.PlainWanted(os.Getenv),
+		WatchAI: r.opts.watchAI,
+		Notes:   cfg.Notes,
 		UpdateNotice: func(ctx context.Context) string {
 			if !cfg.UpdateCheckEnabled() {
 				return ""

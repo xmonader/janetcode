@@ -202,7 +202,8 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		} else if expired {
 			m.refresh(false)
 		}
-		return tea.Batch(tick(), m.runStatusLine(), m.pollQuota()), true
+		m.followWatchAI()
+		return tea.Batch(tick(), m.runStatusLine(), m.pollQuota(), m.deliverAI()), true
 
 	case quotaMsg:
 		m.showQuota(msg)
@@ -211,6 +212,10 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 	case quotaTextMsg:
 		m.showQuotaText(msg)
 		return nil, true
+
+	case aiWatchMsg:
+		m.receiveAI(msg)
+		return m.deliverAI(), true
 
 	case statusLineMsg:
 		m.showStatusLine(msg)
@@ -463,6 +468,7 @@ func (m *model) updateBackground(msg tea.Msg) (tea.Cmd, bool) {
 
 	case undoApplyMsg:
 		cmd := m.finishUndoApply(msg)
+		m.rebaselineAI()
 		m.refresh(false)
 		return cmd, true
 

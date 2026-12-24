@@ -284,6 +284,11 @@ a key, a list of keys or `""` to unbind (`{"effort": "f2"}`), and
 `/help keys` shows the table a session is using. A bad binding is a
 config error that names the action and the key.
 
+`watch_ai` (default off) makes the terminal session act on `AI!` and
+`AI?` comments saved in the project's files, as `--watch-ai` does for one
+run; `/config watch_ai=true` turns it on in a running session. See
+[comments that call the agent](interface.md#comments-that-call-the-agent---watch-ai).
+
 `ask_timeout` is how long a question from the model waits for your
 answer in a turn you typed before the turn goes on with the model's
 recommended choice: a duration (`90s`, `5m`), `0` to go on at once, or

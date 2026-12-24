@@ -188,6 +188,56 @@ default means moving that action too, in the same object:
 and `ctrl+f` opens find, only while the prompt is empty: with text in it
 they are the composer's own readline keys.
 
+## Comments that call the agent: --watch-ai
+
+With `--watch-ai` (or `"watch_ai": true`, or `/config watch_ai=true` in a
+running session) you can ask from your own editor. Write a comment that
+ends or starts with `AI!` or `AI?`, save, and the session takes it as a
+message:
+
+```
+// retry this with a bounded backoff AI!
+# why is this a global? AI?
+```
+
+- `AI!` asks for the change. The model is told to remove the comment when
+  it is done.
+- `AI?` asks a question. The model is told to answer it without editing.
+- A comment that ends or starts with plain `AI` asks nothing by itself:
+  it is kept and sent along with the next `AI!` or `AI?`.
+
+The marker is a word of its own (`Thai!` does not count), in any case. The
+comment block around it is sent with it, and the transcript shows each
+file, line and text that went.
+
+What counts:
+
+- Only comments written or changed **after watching began**. Ones already
+  in the files are never sent, and neither is a comment that only moved.
+- Files git does not ignore (and `.janetcodeignore` does not exclude),
+  under the session's directory, up to 1 MB. The directory must be in a
+  git repository.
+- Real comments, read by file extension (Go, C-family, JavaScript and
+  TypeScript, Python, shell, Ruby, SQL, Lua, Haskell, Lisp, CSS, HTML,
+  YAML, TOML, Makefile, Dockerfile and similar). Strings are not comments,
+  and prose such as Markdown or plain text is not read.
+- Not what the agent writes itself.
+- Not what git brings in: after a commit, checkout, branch switch or stash
+  push or pop, what the files then hold is the new starting point. The
+  same holds after `/undo`, `/redo`, `/checkpoints`, `/diff` and
+  `/dryrun`, and when more than 10 files change within a second.
+
+While a turn runs the message queues, as a typed one does, and it is never
+sent while an approval or a question is waiting for you. `@path` in a
+comment attaches nothing.
+
+A comment is written by whoever can write the file, so treat it as input
+from disk: the permission mode applies unchanged, and with `--yolo` a
+comment someone else puts in your tree while you work is carried out
+without asking. It works in the terminal session only; `--watch-ai` with
+`-p`, `--web`, `--acp` or the screen-reader interface is refused. It is not
+`--watch`, which re-runs a command when files change.
+
 ## Colour and themes
 
 A theme is a full named palette: every colour role the interface draws

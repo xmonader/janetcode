@@ -88,6 +88,7 @@ var setters = map[string]setter{
 	// file and nowhere else, which made "is the cascade on?" a question
 	// only a restart could answer.
 	"vim_mode":               boolKey(func(c *Config) *bool { return &c.VimMode }),
+	"watch_ai":               boolKey(func(c *Config) *bool { return &c.WatchAI }),
 	"ask_timeout":            askWaitKey("ask_timeout", func(c *Config) *string { return &c.AskTimeout }),
 	"ask_timeout_unattended": askWaitKey("ask_timeout_unattended", func(c *Config) *string { return &c.AskTimeoutUnattended }),
 	"stale_check_nudge":      boolKey(func(c *Config) *bool { return &c.StaleCheckNudge }),

@@ -137,7 +137,13 @@ func (m *model) submit(text string) tea.Cmd { return m.submitAs(text, "") }
 // typed "(This is round 1 of at most 8. Rounds are a budget, not a
 // plan...)".
 func (m *model) submitAs(text, note string) tea.Cmd {
-	text = m.inflatePastes(text)
+	// A message made from comments in files is not something the user
+	// typed: no paste chips, no @path attachments, and the hosts in it are
+	// not hosts the user named.
+	disk := m.ai.disk[text]
+	if !disk {
+		text = m.inflatePastes(text)
+	}
 	// A command that hands a prompt over (/plan <task>, /accept <request>)
 	// may run while a turn does. Starting a second turn beside it ran two
 	// RunBlocks over one history and left esc cancelling only the new one;
@@ -161,16 +167,22 @@ func (m *model) submitAs(text, note string) tea.Cmd {
 		m.opts.Agent.MarkUnattendedTurn()
 	} else {
 		m.transcript.user(text)
-		m.observePrompt(text)
+		if !disk {
+			m.observePrompt(text)
+		}
 	}
 	// A host the user just named is a host the user is asking about, so
 	// fetch_url may reach it even on a private network. Only main seeded
 	// this, from the first prompt, which left "look at
 	// http://localhost:8080/health" refused in the message that asked for
 	// it.
-	m.opts.Typed.Note(text)
-	m.hist.lastUser = text
-	text, atts := prompt.ExpandMentions(m.opts.Cwd, text)
+	var atts []prompt.Attachment
+	m.hist.lastUser = ""
+	if !disk {
+		m.opts.Typed.Note(text)
+		m.hist.lastUser = text
+		text, atts = prompt.ExpandMentions(m.opts.Cwd, text)
+	}
 	agent.NoteMentions(m.opts.Workspace, m.opts.Session, prompt.Paths(atts))
 	if len(atts) > 0 {
 		m.noteUse("@path")
@@ -379,6 +391,12 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 func (m *model) runQueued(text string) tea.Cmd {
 	if cmdline, ok := strings.CutPrefix(text, "!"); ok {
 		return m.shell(strings.TrimSpace(cmdline))
+	}
+	if m.ai.disk[text] && (m.pending != nil || m.asking != nil) {
+		// A comment's request does not start while an approval or a
+		// question waits (a background subagent can ask between turns).
+		m.ai.held = append([]string{text}, m.ai.held...)
+		return m.sendQueued()
 	}
 	return m.submit(text)
 }

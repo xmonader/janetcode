@@ -33,6 +33,7 @@ type options struct {
 	compactAt    int
 	until        string
 	watchCmd     string
+	watchAI      bool
 	provider     string
 	model        string
 	effort       string
@@ -164,7 +165,7 @@ var helpGroups = []struct {
 	title string
 	names []string
 }{
-	{"Session", []string{"model", "provider", "effort", "c", "continue", "r", "resume", "sessions", "search", "show", "fork", "recover", "web", "web-addr", "worktree", "w", "add-dir", "file-mode", "admit", "attach", "theme", "plain", "screen-reader"}},
+	{"Session", []string{"model", "provider", "effort", "c", "continue", "r", "resume", "sessions", "search", "show", "fork", "recover", "web", "web-addr", "worktree", "w", "add-dir", "file-mode", "admit", "attach", "watch-ai", "theme", "plain", "screen-reader"}},
 	{"Headless (-p)", []string{"p", "output-format", "input-format", "json-schema", "bg", "answer", "follow", "max-turns", "max-cost", "max-tool-calls", "max-wall-time", "no-wait-background", "until", "watch"}},
 	{"Permissions", []string{"auto", "auto-edits", "readonly", "dry-run", "yolo", "allow", "deny", "ask", "core-tools", "exclude-tools", "safe-mode", "sandbox", "trust"}},
 	{"Setup and diagnostics", []string{"init", "init-project", "doctor", "fix", "backup", "restore", "mcp-auth", "plugin", "update", "uninstall", "purge", "version", "debug", "list-models"}},
@@ -290,6 +291,7 @@ Config file: $XDG_CONFIG_HOME/janetcode/config.json
 	fs.StringVar(&o.offPeakBy, "off-peak-by", "", "wait for the model's cheapest off-peak hours that still finish by this deadline (RFC 3339, local HH:MM, or a duration such as 8h), then run -p or --eval; alone, wait and exit 0. Windows come from offpeak.json in the config directory, else the built-in table (DeepSeek's own API)")
 	fs.DurationVar(&o.offPeakEst, "off-peak-estimate", 30*time.Minute, "with --off-peak-by: how long the run is expected to take, so it finishes by the deadline")
 	fs.StringVar(&o.watchCmd, "watch", "", "watch mode: re-run this shell command whenever files change and have the model fix failures (use with --yolo)")
+	fs.BoolVar(&o.watchAI, "watch-ai", false, "in the terminal session, act on comments saved in the project's files: \"// add a test AI!\" asks for the change, \"# why this? AI?\" for an answer (also the watch_ai config key)")
 	fs.StringVar(&o.provider, "provider", "", "configured provider or preset name, e.g. anthropic, openai, openrouter, ollama")
 	fs.StringVar(&o.model, "model", "", "model id (default claude-opus-5 for anthropic)")
 	fs.StringVar(&o.effort, "effort", "", "anthropic effort: low, medium, high, xhigh, max")

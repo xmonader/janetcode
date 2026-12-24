@@ -844,6 +844,7 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		return refuse(deny, true)
 	}
 	emit(Event{Kind: EvToolRun, Call: &call})
+	defer a.watchCall(u.Input)()
 	a.logEvent(session.Event{Type: session.TypeToolCall, CallID: u.ID, Name: u.Name, Arguments: string(u.Input), Intent: intent})
 	// A rule scoped to these paths joins the conversation before the
 	// next model call, once for the session.

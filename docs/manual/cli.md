@@ -63,6 +63,7 @@ janetcode -p "prompt" [flags]     one prompt, headless, then exit
 | `--until "<cmd>"` | keep going until the command exits 0, at most five rounds |
 | `--off-peak-by <deadline>` | wait for the model's off-peak hours that still finish by the deadline, then run `-p` or `--eval` (`--off-peak-estimate` says how long it takes). See [Off-peak scheduling](#off-peak-scheduling) |
 | `--watch "<cmd>"` | stay running, re-run the command when files change, fix failures |
+| `--watch-ai` | in the terminal session, act on `AI!` and `AI?` comments you save in the project's files (see [comments that call the agent](interface.md#comments-that-call-the-agent---watch-ai)) |
 | `--acp` | speak the Agent Client Protocol on stdio, for an editor |
 | `--mcp-serve` | serve janetcode as an MCP server on stdio: one tool, `janetcode_task`, runs a prompt in this directory and returns the answer, session id, verdict and usage. Read-only unless `--auto-edits`, `--auto` or `--yolo` is given; see [Extending](extending.md#janetcode-as-an-mcp-server) |
 | `--web` | serve the session in a browser instead of the terminal |

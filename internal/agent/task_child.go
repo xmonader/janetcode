@@ -53,6 +53,7 @@ func (t *Task) editingChild(wt *worktree, profile *agentprofile.Profile) (*Agent
 	child.Impact = p.Impact
 	child.userYolo = p.yoloChosen
 	child.away.Store(p.awayRef())
+	child.calls.Store(p.callsRef())
 	// An editing subagent approves its own calls because nothing it does
 	// reaches the real tree and the patch is reviewed before it is
 	// applied. A profile can ask for the other arrangement: the
@@ -235,6 +236,7 @@ func (t *Task) child(only []string, profile *agentprofile.Profile) (*Agent, erro
 	child.Impact = p.Impact
 	child.userYolo = p.yoloChosen
 	child.away.Store(p.awayRef())
+	child.calls.Store(p.callsRef())
 	child.Files = p.Files
 	inheritReasoningGuard(child, p)
 	withholdFromChild(child.Tools, profile)
@@ -338,6 +340,7 @@ func (t *Task) forkChild() (*Agent, error) {
 	child.Impact = p.Impact
 	child.userYolo = p.yoloChosen
 	child.away.Store(p.awayRef())
+	child.calls.Store(p.callsRef())
 	child.Files = p.Files
 	inheritReasoningGuard(child, p)
 	withholdFromChild(child.Tools, nil)

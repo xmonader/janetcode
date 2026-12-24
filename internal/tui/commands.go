@@ -432,6 +432,16 @@ func (m *model) command(text string) tea.Cmd {
 	}
 	m.noteUse(fields[0])
 	defer m.observeCommand(fields)
+	// These put files back or apply a preview: what they write is not the
+	// user writing a comment.
+	switch slash.Canonical(fields[0]) {
+	case "/undo", "/redo", "/checkpoints", "/dryrun":
+		defer m.rebaselineAI()
+	case "/diff":
+		if len(fields) > 1 && fields[1] == "revert" {
+			defer m.rebaselineAI()
+		}
+	}
 	if h, ok := dispatch[fields[0]]; ok {
 		if cmd, done := h(m, text, fields); done {
 			return cmd

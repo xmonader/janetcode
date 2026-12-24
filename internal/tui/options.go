@@ -42,6 +42,9 @@ type Options struct {
 	// UpdateNotice, when set, is asked once at start, off the UI
 	// goroutine, for a line saying a newer release is out ("" for none).
 	UpdateNotice func(context.Context) string
+	// WatchAI acts on AI comments saved in the project's files
+	// (--watch-ai); the watch_ai config key does the same.
+	WatchAI bool
 	// ConfigDir holds global custom commands under commands/*.md.
 	ConfigDir string
 	// MCP, when set, describes the servers to start.

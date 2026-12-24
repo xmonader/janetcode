@@ -134,6 +134,7 @@ type model struct {
 	// is the turn clock: before the first turn it was the zero time and
 	// the session was reported as up for 2562047h47m16.854775807s.
 	openedAt       time.Time
+	ai             aiWatch // --watch-ai (aiwatch.go)
 	pending        *permissionMsg
 	waitingPerms   []permissionMsg // prompts that arrived while another was up, in order
 	rung           int             // the highlighted rung of the pending call's rule ladder
@@ -394,6 +395,9 @@ func (m *model) Init() tea.Cmd {
 		m.transcript.info(n)
 	}
 	m.startMCP()
+	if m.opts.WatchAI || (m.opts.Config != nil && m.opts.Config.WatchAI) {
+		m.startWatchAI()
+	}
 	var ask tea.Cmd
 	if m.opts.TrustGate.NeedsDecision(m.opts.Cwd) {
 		ask = m.trustPicker()
