@@ -649,6 +649,9 @@ type Agent struct {
 	// Forked is true when this agent is a fork of a parent conversation
 	// and must not spawn another fork.
 	Forked bool
+	// saveStep, on a subagent that can be resumed, saves its conversation
+	// between steps (see task_resume.go).
+	saveStep func()
 	// UndoOwner, when set, is the agent whose checkpoints this one's
 	// changes belong to. A fork edits the parent's own workspace while
 	// having no undo stack of its own: without this, files a background
@@ -857,6 +860,11 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 		a.reportForks(emit)
 		a.planfileCheck(emit)
 		a.deliverSteering(emit)
+		// Every call so far has its result here, so what is saved of a
+		// subagent is a history a provider accepts.
+		if a.saveStep != nil {
+			a.saveStep()
+		}
 		a.stepN++
 		a.logEvent(session.Event{Type: session.TypeStepStart, Turn: a.turnN, Step: a.stepN})
 		resp, err := a.callStep(ctx, &compactAt, emit)

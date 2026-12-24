@@ -60,6 +60,9 @@ type Task struct {
 	// one wrote to the project since the parent last looked.
 	mergeMu sync.Mutex
 	merged  atomic.Bool
+	// saveFailed is set once a subagent's conversation could not be
+	// saved, so it is said only once (see task_resume.go).
+	saveFailed atomic.Bool
 }
 
 // maxChildren bounds how many subagents stay continuable. Each holds its
@@ -98,6 +101,9 @@ type subagent struct {
 	// ever sent to it, for the quota.
 	queued []string
 	sent   int
+	// saved is what is kept on disk so the child can be continued after
+	// a restart; nil for one that cannot be (see task_resume.go).
+	saved *savedChild
 }
 
 // ChildInfo is a live snapshot of one subagent for status lines, /agents
@@ -411,6 +417,22 @@ func (t *Task) releaseChild(kid *subagent) {
 
 // remember registers a continuable subagent, evicting the oldest finished
 // one (and its worktree) once there are too many.
+func (t *Task) remember(ctx context.Context, id string, c *subagent) {
+	t.mu.Lock()
+	t.addLocked(id, c)
+	t.mu.Unlock()
+	t.evict(ctx)
+}
+
+func (t *Task) addLocked(id string, c *subagent) {
+	if t.children == nil {
+		t.children = map[string]*subagent{}
+	}
+	t.children[id] = c
+	t.order = append(t.order, id)
+}
+
+// evict retires one child when there are more than maxChildren.
 //
 // Only a finished child may be evicted. task is not a mutating tool, so
 // several calls run in parallel goroutines and a background fork outlives
@@ -418,13 +440,8 @@ func (t *Task) releaseChild(kid *subagent) {
 // worktree an editing subagent was still working in, and drop the only
 // handle by which a running fork could be cancelled. When every child is
 // still running the list is left over its bound until one of them ends.
-func (t *Task) remember(ctx context.Context, id string, c *subagent) {
+func (t *Task) evict(ctx context.Context) {
 	t.mu.Lock()
-	if t.children == nil {
-		t.children = map[string]*subagent{}
-	}
-	t.children[id] = c
-	t.order = append(t.order, id)
 	var evicted *subagent
 	if len(t.order) > maxChildren {
 		for i, old := range t.order {
@@ -463,7 +480,7 @@ func (t *Task) Usage() llm.Usage {
 	return t.usage
 }
 
-func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
+func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runErr error) {
 	var in TaskInput
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("bad input: %w", err)
@@ -497,14 +514,7 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	}
 	var profile *agentprofile.Profile
 	if in.Agent != "" {
-		for _, p := range t.profiles() {
-			if strings.EqualFold(p.Name, in.Agent) {
-				pp := p
-				profile = &pp
-				break
-			}
-		}
-		if profile == nil {
+		if profile = t.profile(in.Agent); profile == nil {
 			return "", fmt.Errorf("no custom agent named %q", in.Agent)
 		}
 		if len(in.Tools) == 0 {
@@ -549,7 +559,24 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	var childID string
 	if in.Continue != "" {
 		t.mu.Lock()
+		_, known := t.children[in.Continue]
+		t.mu.Unlock()
+		// Not in memory: it may have been saved by a process that has
+		// since exited.
+		var restored *subagent
+		var note string
+		if !known {
+			if restored, note, err = t.restore(in.Continue); err != nil {
+				return "", err
+			}
+		}
+		t.mu.Lock()
 		kid = t.children[in.Continue]
+		added := kid == nil && restored != nil
+		if added {
+			kid = restored
+			t.addLocked(in.Continue, kid)
+		}
 		running := kid != nil && (!kid.done || kid.collecting)
 		last := ""
 		if kid != nil {
@@ -573,12 +600,33 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		}
 		t.mu.Unlock()
 		if kid == nil {
-			return "", fmt.Errorf("no subagent %q (it may have been retired; start a new one)", in.Continue)
+			return "", t.noSubagent(in.Continue)
 		}
 		if running {
 			return fmt.Sprintf("subagent %s is still running (%s); wait or watch with /agents", in.Continue, last), nil
 		}
 		childID = in.Continue
+		if added {
+			// Claimed above, so it is not the one evicted.
+			t.evict(ctx)
+			// What the process that died had spent and never billed.
+			t.billRestored(kid)
+			if note != "" {
+				t.Parent.emitter()(Event{Kind: EvNotice, Text: note})
+				defer func() {
+					if runErr == nil {
+						out = "[" + note + "]\n\n" + out
+					}
+				}()
+			}
+			if in.Description == "" {
+				in.Description = kid.desc
+			}
+			// Its time limit comes with its profile, as for a new one.
+			if name := kid.saved.Agent; name != "" {
+				profile = t.profile(name)
+			}
+		}
 	} else if in.Fork {
 		ag, ferr := t.forkChild()
 		if ferr != nil {
@@ -658,8 +706,9 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	}
 	t.inheritBudget(kid.agent)
 	if childID == "" {
+		used := t.usedIDs()
 		t.mu.Lock()
-		t.nextID++
+		t.nextID = max(t.nextID, used) + 1
 		childID = fmt.Sprintf("task-%d", t.nextID)
 		t.mu.Unlock()
 		t.remember(ctx, childID, kid)
@@ -668,6 +717,13 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	child.forSubagent = true
 	child.StallRetries = 1
 	kind := subagentKind(kid, profile)
+	if kid.saved != nil && profile == nil {
+		kind = kid.saved.Kind
+	}
+	if childID != in.Continue && kid.wt == nil && !kid.fork {
+		kid.saved = t.newSaved(childID, in.Description, kind, profile, pers)
+	}
+	t.saveSteps(kid)
 	in.Prompt += t.Parent.subagentStartHook(ctx, childID, kind)
 	start := time.Now()
 	// The intent is on disk before the child starts: if this process dies
@@ -718,6 +774,15 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	defer t.releaseChild(kid)
 	err = child.Run(runCtx, in.Prompt, emit)
 	t.Parent.subagentStopHook(childID, kind, child)
+	// Deferred, so it runs after the bill and before the child can be
+	// claimed again.
+	finished := err == nil
+	settle := func() {
+		t.mu.Lock()
+		billed := kid.seen
+		t.mu.Unlock()
+		t.settle(kid, billed, finished)
+	}
 	t.mu.Lock()
 	kid.done, kid.collecting = true, true
 	t.mu.Unlock()
@@ -726,6 +791,7 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		kid.collecting = false
 		t.mu.Unlock()
 	}()
+	defer settle()
 	defer func() { t.Parent.Attempts.Finish(attemptID, attemptOutcome(err, ctx, runCtx), errText(err)) }()
 	if err != nil && ctx.Err() == nil && runCtx.Err() != nil {
 		t.mu.Lock()
@@ -995,6 +1061,9 @@ func (t *Task) runBackground(kid *subagent, childID, kind, desc, prompt string, 
 		for {
 			err = child.Run(runCtx, prompt, emit)
 			t.Parent.subagentStopHook(childID, kind, child)
+			// Before the lock, and before the child can be claimed again.
+			// The bill below covers all it has used.
+			t.settle(kid, child.UsageSnapshot(), err == nil)
 			t.mu.Lock()
 			next := ""
 			if err == nil && runCtx.Err() == nil && len(kid.queued) > 0 {

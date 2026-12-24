@@ -100,7 +100,10 @@ func Delete(dir, id string) error {
 		return err
 	}
 	side, _ := filepath.Glob(base + ".*")
-	for _, f := range side {
+	// A process killed in the middle of an atomic write leaves its
+	// temporary copy, hidden under the sidecar's name.
+	tmp, _ := filepath.Glob(filepath.Join(dir, "."+id+".*.tmp-*"))
+	for _, f := range append(side, tmp...) {
 		_ = os.Remove(f)
 	}
 	return nil

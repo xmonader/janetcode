@@ -1,0 +1,376 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/tool"
+)
+
+// resumeProvider reads a file on a child's first call. While hang is set
+// it then never answers, as a process about to be killed; otherwise it
+// reports. It keeps every request it was sent.
+type resumeProvider struct {
+	mu   sync.Mutex
+	hang chan struct{} // closed once the hanging call is in
+	reqs []llm.Request
+}
+
+func (p *resumeProvider) Name() string { return "fake" }
+func (p *resumeProvider) Stream(ctx context.Context, req llm.Request, emit func(llm.Event)) (*llm.Response, error) {
+	p.mu.Lock()
+	p.reqs = append(p.reqs, req)
+	hang := p.hang
+	p.mu.Unlock()
+	usage := llm.Usage{InputTokens: 100, OutputTokens: 10}
+	if len(req.Messages) == 1 {
+		r := toolCall("c1", "read_file", `{"path":"a.txt"}`)
+		r.Usage = usage
+		return r, nil
+	}
+	if hang != nil {
+		close(hang)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "REPORT done"), StopReason: llm.StopEndTurn, Usage: usage}, nil
+}
+
+func (p *resumeProvider) last() llm.Request {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.reqs[len(p.reqs)-1]
+}
+
+type resumeFixture struct {
+	t    *testing.T
+	root string
+	sess *session.Session
+}
+
+func newResumeFixture(t *testing.T) *resumeFixture {
+	f := &resumeFixture{t: t, root: t.TempDir()}
+	if err := os.WriteFile(filepath.Join(f.root, "a.txt"), []byte("alpha"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := session.New(t.TempDir(), f.root, "fake", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnsureWritten(); err != nil {
+		t.Fatal(err)
+	}
+	f.sess = s
+	return f
+}
+
+// process is one janetcode on the fixture's session.
+func (f *resumeFixture) process(p llm.Provider) (*Agent, *Task) {
+	parent := &Agent{Provider: p, Model: "m", System: "sys", AutoApprove: true}
+	parent.SetLog(f.sess)
+	parent.Attempts = OpenAttempts(AttemptsPath(f.sess.Path()))
+	parent.ReconcileAttempts()
+	task := &Task{Parent: parent}
+	parent.Tools = tool.NewRegistry(tool.ReadFile{Root: f.root}, tool.Grep{Root: f.root}, tool.WriteFile{Root: f.root}, task)
+	return parent, task
+}
+
+func (f *resumeFixture) saved() []string { return session.SubagentPaths(f.sess.Path()) }
+
+// killed starts a subagent and leaves it hanging after its first step.
+func (f *resumeFixture) killed() {
+	p := &resumeProvider{hang: make(chan struct{})}
+	_, task := f.process(p)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = task.Run(ctx, json.RawMessage(`{"description":"map","prompt":"explore first"}`))
+	}()
+	f.t.Cleanup(func() { cancel(); <-done })
+	<-p.hang
+}
+
+func runTask(task *Task, input string) (string, error) {
+	return task.Run(context.Background(), json.RawMessage(input))
+}
+
+const continueOne = `{"description":"map","prompt":"now finish","continue":"task-1"}`
+
+func TestResumeKilledSubagent(t *testing.T) {
+	f := newResumeFixture(t)
+	f.killed()
+	if got := f.saved(); len(got) != 1 {
+		t.Fatalf("saved = %v", got)
+	}
+	if st, err := os.Stat(f.saved()[0]); err != nil || (st.Mode().Perm() != 0o600 && os.PathSeparator == '/') {
+		t.Fatalf("mode: %v %v", st, err)
+	}
+
+	p := &resumeProvider{}
+	parent, task := f.process(p)
+	if n := parent.OrphanNotice(); !strings.Contains(n, "task continue=task-1") {
+		t.Fatalf("notice = %q", n)
+	}
+	out, err := runTask(task, continueOne)
+	if err != nil || !strings.Contains(out, "REPORT done") {
+		t.Fatalf("out = %q, %v", out, err)
+	}
+	req := p.last()
+	var sent []string
+	for _, m := range req.Messages {
+		for _, b := range m.Blocks {
+			sent = append(sent, b.Text+b.Name)
+		}
+	}
+	all := strings.Join(sent, "\n")
+	for _, want := range []string{"explore first", "read_file", "alpha", "now finish"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("request lacks %q: %s", want, all)
+		}
+	}
+	for _, d := range req.Tools {
+		if d.Name == "write_file" || d.Name == "task" {
+			t.Errorf("restored child has %s", d.Name)
+		}
+	}
+	// The dead process never billed its step; it and this call are, once.
+	if got := parent.UsageSnapshot().InputTokens; got != 200 {
+		t.Errorf("billed %d input tokens, want 200", got)
+	}
+	if got := f.saved(); len(got) != 0 {
+		t.Errorf("finished subagent left %v", got)
+	}
+}
+
+func TestResumeDoesNotReuseIDs(t *testing.T) {
+	f := newResumeFixture(t)
+	f.killed()
+	before, err := os.ReadFile(f.saved()[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, task := f.process(&resumeProvider{})
+	out, err := runTask(task, `{"description":"other","prompt":"explore other"}`)
+	if err != nil || !strings.Contains(out, "id=task-2") {
+		t.Fatalf("out = %q, %v", out, err)
+	}
+	if after, _ := os.ReadFile(session.SubagentPath(f.sess.Path(), "task-1")); string(after) != string(before) {
+		t.Fatal("the saved subagent was written over")
+	}
+	// task-2 finished and has no file, but its number is not free.
+	_, task = f.process(&resumeProvider{})
+	if out, err = runTask(task, `{"description":"third","prompt":"explore third"}`); err != nil || !strings.Contains(out, "id=task-3") {
+		t.Fatalf("out = %q, %v", out, err)
+	}
+}
+
+func TestFinishedSubagentLeavesNoFile(t *testing.T) {
+	f := newResumeFixture(t)
+	_, task := f.process(&resumeProvider{})
+	if _, err := runTask(task, `{"description":"map","prompt":"explore"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.saved(); len(got) != 0 {
+		t.Fatalf("saved = %v", got)
+	}
+}
+
+func TestResumeRefusesBadFiles(t *testing.T) {
+	for name, tc := range map[string]struct{ data, want string }{
+		"corrupt": {`{"version":1,`, "could not be read"},
+		"future":  {`{"version":99}`, "unknown format version 99"},
+		"empty":   {`{"version":1,"id":"task-1","session":"SID"}`, "holds no conversation"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newResumeFixture(t)
+			data := strings.ReplaceAll(tc.data, "SID", f.sess.Meta.ID)
+			if err := os.WriteFile(session.SubagentPath(f.sess.Path(), "task-1"), []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, task := f.process(&resumeProvider{})
+			if _, err := runTask(task, continueOne); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// rewrite changes the saved task-1 as if it had been saved that way.
+func (f *resumeFixture) rewrite(change func(*savedChild)) {
+	path := session.SubagentPath(f.sess.Path(), "task-1")
+	var s savedChild
+	data, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(data, &s)
+	}
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	change(&s)
+	if data, err = json.Marshal(s); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestResumeNeverWidensToolsAndReplacesAMissingModel(t *testing.T) {
+	f := newResumeFixture(t)
+	f.killed()
+	f.rewrite(func(s *savedChild) {
+		s.Tools = []string{"read_file", "write_file", "task", "gone"}
+		s.Model = "old-model"
+	})
+	p := &resumeProvider{}
+	_, task := f.process(p)
+	out, err := runTask(task, continueOne)
+	if err != nil || !strings.Contains(out, "old-model is not available, so it runs on m") {
+		t.Fatalf("out = %q, %v", out, err)
+	}
+	var names []string
+	for _, d := range p.last().Tools {
+		names = append(names, d.Name)
+	}
+	if p.last().Model != "m" || slices.Contains(names, "write_file") || slices.Contains(names, "task") || !slices.Contains(names, "read_file") {
+		t.Fatalf("model %s tools %v", p.last().Model, names)
+	}
+}
+
+func TestResumeNotForForkedSessionOrEditors(t *testing.T) {
+	f := newResumeFixture(t)
+	f.killed()
+	fork, err := session.Fork(filepath.Dir(f.sess.Path()), f.sess, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := f.saved()
+	f2 := &resumeFixture{t: t, root: f.root, sess: fork}
+	_, task := f2.process(&resumeProvider{})
+	if _, err := runTask(task, continueOne); err == nil || !strings.Contains(err.Error(), "no subagent") {
+		t.Fatalf("fork continued the parent's subagent: %v", err)
+	}
+	if !slices.Equal(f.saved(), orig) {
+		t.Fatalf("the original's files changed: %v", f.saved())
+	}
+
+	g := newResumeFixture(t)
+	a := OpenAttempts(AttemptsPath(g.sess.Path()))
+	a.Begin(Attempt{Child: "task-1", Edit: true})
+	a.Begin(Attempt{Child: "task-2", Fork: true})
+	parent, task := g.process(&resumeProvider{})
+	n := parent.OrphanNotice()
+	if !strings.Contains(n, "editing subagent: it cannot be continued") || !strings.Contains(n, "a fork: it cannot be continued") {
+		t.Fatalf("notice = %q", n)
+	}
+	for id, want := range map[string]string{"task-1": "editing subagent and cannot", "task-2": "a fork and cannot"} {
+		if _, err := runTask(task, `{"prompt":"x","continue":"`+id+`"}`); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s: %v", id, err)
+		}
+	}
+}
+
+func TestResumeSaveFailureIsSaidOnceAndIgnored(t *testing.T) {
+	f := newResumeFixture(t)
+	parent, task := f.process(&resumeProvider{})
+	var notices []string
+	parent.setEmitter(func(e Event) { notices = append(notices, e.Text) })
+	prev := maxSavedBytes
+	maxSavedBytes = 10
+	defer func() { maxSavedBytes = prev }()
+	out, err := runTask(task, `{"description":"map","prompt":"explore"}`)
+	if err != nil || !strings.Contains(out, "REPORT done") {
+		t.Fatalf("out = %q, %v", out, err)
+	}
+	if len(notices) != 1 || !strings.Contains(notices[0], "could not save subagent") {
+		t.Fatalf("notices = %q", notices)
+	}
+}
+
+func TestResumeKeepsOnlySoManyFiles(t *testing.T) {
+	f := newResumeFixture(t)
+	prev := maxSavedFiles
+	maxSavedFiles = 2
+	defer func() { maxSavedFiles = prev }()
+	_, task := f.process(&resumeProvider{})
+	for _, id := range []string{"task-7", "task-8", "task-9"} {
+		child, err := task.child(nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kid := &subagent{agent: child, saved: task.newSaved(id, "", "general", nil, nil)}
+		task.save(kid, llm.Usage{})
+	}
+	if got := f.saved(); len(got) != 2 || !slices.Contains(got, session.SubagentPath(f.sess.Path(), "task-9")) {
+		t.Fatalf("saved = %v", got)
+	}
+}
+
+func TestDeleteSessionRemovesSavedSubagents(t *testing.T) {
+	f := newResumeFixture(t)
+	f.killed()
+	file := f.saved()[0]
+	tmp := filepath.Join(filepath.Dir(file), "."+filepath.Base(file)+".tmp-1")
+	if err := os.WriteFile(tmp, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Delete(filepath.Dir(f.sess.Path()), f.sess.Meta.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{file, tmp} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s is left: %v", p, err)
+		}
+	}
+}
+
+// A cancelled subagent keeps its file, and what was billed when it was
+// cancelled is not billed again by the process that continues it.
+func TestResumeCancelledSubagentBillsOnce(t *testing.T) {
+	f := newResumeFixture(t)
+	p := &resumeProvider{hang: make(chan struct{})}
+	parent, task := f.process(p)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { <-p.hang; cancel() }()
+	_, _ = task.Run(ctx, json.RawMessage(`{"description":"map","prompt":"explore first"}`))
+	if got := f.saved(); len(got) != 1 {
+		t.Fatalf("saved = %v", got)
+	}
+	first := parent.UsageSnapshot().InputTokens
+
+	// The next process restores the session's usage from its log.
+	parent, task = f.process(&resumeProvider{})
+	if _, err := runTask(task, continueOne); err != nil {
+		t.Fatal(err)
+	}
+	if got := parent.UsageSnapshot().InputTokens; got != first+100 {
+		t.Errorf("billed %d input tokens, want %d", got, first+100)
+	}
+}
+
+// Opening another session in the same process closes and reports what was
+// left open in that one.
+func TestOpenSessionOffersTheSavedSubagent(t *testing.T) {
+	f := newResumeFixture(t)
+	f.killed()
+	other := newResumeFixture(t)
+	parent, task := other.process(&resumeProvider{})
+	if err := parent.OpenSession(f.sess, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := parent.OrphanNotice(); !strings.Contains(n, "task continue=task-1") {
+		t.Fatalf("notice = %q", n)
+	}
+	if _, err := runTask(task, continueOne); err != nil {
+		t.Fatal(err)
+	}
+}

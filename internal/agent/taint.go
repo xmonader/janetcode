@@ -88,6 +88,11 @@ func (a *Agent) retaint(history []llm.Message) {
 	a.taintMu.Lock()
 	a.taintHosts = nil
 	a.taintMu.Unlock()
+	labelHistory(tr, history)
+}
+
+// labelHistory adds to tr the untrusted results history holds.
+func labelHistory(tr *taint.Tracker, history []llm.Message) {
 	uses := map[string]llm.Block{}
 	for _, m := range history {
 		for _, b := range m.Blocks {

@@ -90,10 +90,10 @@ func TestAttemptStoreSurvivesGarbageAndCompacts(t *testing.T) {
 }
 
 func TestOrphanNotice(t *testing.T) {
-	if OrphanNotice(nil, nil) != "" {
+	if OrphanNotice(nil, nil, nil) != "" {
 		t.Fatal("empty must be empty")
 	}
-	n := OrphanNotice([]Attempt{{ID: "a1", Child: "task-1", Desc: "edit x"}}, func(string) int { return 2 })
+	n := OrphanNotice([]Attempt{{ID: "a1", Child: "task-1", Desc: "edit x"}}, func(string) int { return 2 }, func(Attempt) string { return "" })
 	for _, w := range []string{"NOT rerun", "a1", "2 recorded", "/undo agent a1"} {
 		if !strings.Contains(n, w) {
 			t.Errorf("notice lacks %q: %s", w, n)

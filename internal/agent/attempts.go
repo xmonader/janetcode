@@ -293,8 +293,9 @@ func clipAttempt(s string, n int) string {
 
 // OrphanNotice is the text shown (and given to the model) for attempts
 // recovery found open. changes says how many recorded file changes each
-// carries. It tells the model not to rerun them.
-func OrphanNotice(orphans []Attempt, changes func(id string) int) string {
+// carries, and resume whether it can be continued. It tells the model not
+// to rerun them.
+func OrphanNotice(orphans []Attempt, changes func(id string) int, resume func(Attempt) string) string {
 	if len(orphans) == 0 {
 		return ""
 	}
@@ -303,6 +304,7 @@ func OrphanNotice(orphans []Attempt, changes func(id string) int) string {
 	fmt.Fprintf(&b, "%d subagent attempt(s) were running when the previous process exited. They are NOT rerun: check the files before repeating their work.", len(orphans))
 	for _, a := range orphans {
 		fmt.Fprintf(&b, "\n- %s (%s) %q", a.ID, a.Child, a.Desc)
+		b.WriteString(resume(a))
 		if n := changes(a.ID); n > 0 {
 			fmt.Fprintf(&b, ": %d recorded file change(s), unwind with /undo agent %s", n, a.ID)
 		}
@@ -335,7 +337,7 @@ func (a *Agent) attemptChanges(id string) int {
 
 // OrphanNotice describes the attempts ReconcileAttempts found, or "".
 func (a *Agent) OrphanNotice() string {
-	n := OrphanNotice(a.orphans, a.attemptChanges)
+	n := OrphanNotice(a.orphans, a.attemptChanges, a.resumeHint)
 	cur := a.PermMode()
 	for _, o := range a.orphans {
 		// Recovery never reruns an attempt, so a wider mode now does not
