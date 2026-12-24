@@ -51,13 +51,13 @@ func (t ReadFile) Schema() json.RawMessage {
 	if t.Slim {
 		return json.RawMessage(`{"type":"object","properties":{
 "path":{"type":"string"},
-"offset":{"type":"integer","description":"1-based first line"},
+"offset":{"type":"integer","description":"1-based first line; negative counts from end"},
 "limit":{"type":"integer"}},
 "required":["path"],"additionalProperties":false}`)
 	}
 	return json.RawMessage(`{"type":"object","properties":{
 "path":{"type":"string","description":"File path, relative to the working directory or absolute"},
-"offset":{"type":"integer","description":"1-based line to start from (default 1)"},
+"offset":{"type":"integer","description":"1-based line to start from (default 1); negative counts from end"},
 "limit":{"type":"integer","description":"Max lines to return (default 2000)"},
 "anchors":{"type":"boolean","description":"Number lines as 12:abc for edit_file from_anchor/to_anchor"}},
 "required":["path"],"additionalProperties":false}`)
@@ -143,6 +143,10 @@ func (t ReadFile) run(ctx context.Context, input json.RawMessage, dataOut *json.
 	lines := strings.Split(text, "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
+	}
+	if in.Offset < 0 {
+		// -20 starts at the 20th line from the end.
+		in.Offset += len(lines) + 1
 	}
 	if in.Offset < 1 {
 		in.Offset = 1

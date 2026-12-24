@@ -2002,6 +2002,11 @@ A file with a NUL byte in its first 4 KB is binary and is refused as text
 by `read_file` and `edit_file`. UTF-16 is full of NUL bytes and is text,
 so a file that announces itself with a UTF-16 mark is exempt.
 
+A negative `offset` in `read_file` counts from the end: `-20` starts at
+the 20th line from the end, for the tail of a log. Line numbers are the
+file's own, `limit` applies as usual, and an offset before the first line
+starts at it.
+
 ### When an edit's quoted text nearly matches
 
 `edit_file` locates a change by quoting the text it replaces, and a model

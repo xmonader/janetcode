@@ -69,6 +69,18 @@ func (Bash) RenderResult(_ json.RawMessage, out string, o RenderContext) []strin
 
 // --- read_file ---
 
+// FromLine says where a read_file offset starts, after the file's name:
+// "" from the top.
+func FromLine(offset int) string {
+	switch {
+	case offset > 1:
+		return fmt.Sprintf(" from line %d", offset)
+	case offset < 0:
+		return fmt.Sprintf(" from %d lines before the end", -offset)
+	}
+	return ""
+}
+
 func (ReadFile) RenderCall(json.RawMessage, RenderContext) []string { return nil }
 
 // RenderResult folds a read to one line. The numbered text is for the
@@ -84,8 +96,8 @@ func (ReadFile) RenderResult(input json.RawMessage, out string, o RenderContext)
 	}
 	json.Unmarshal(input, &in)
 	label := textfmt.RelTo(o.Cwd, in.Path)
-	if label != "" && in.Offset > 1 {
-		label += fmt.Sprintf(" from line %d", in.Offset)
+	if label != "" {
+		label += FromLine(in.Offset)
 	}
 	if s := ReadSummary(out, label); s != "" {
 		return []string{s}

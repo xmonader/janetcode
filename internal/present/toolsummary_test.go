@@ -14,6 +14,7 @@ func TestToolSummary(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	cases := []struct{ name, raw, cwd, want string }{
 		{"read_file", `{"path":"/work/proj/internal/x/x.go","offset":120}`, "/work/proj", "internal/x/x.go from line 120"},
+		{"read_file", `{"path":"/work/proj/x.go","offset":-20}`, "/work/proj", "x.go from 20 lines before the end"},
 		{"grep", `{"pattern":"foo","path":"/work/proj/src"}`, "/work/proj", "foo in src"},
 		{"bash", `{"command":"cd /work/proj && go test ./..."}`, "/work/proj", "go test ./..."},
 		{"bash", `{"command":"cd . && make"}`, "/work/proj", "make"},

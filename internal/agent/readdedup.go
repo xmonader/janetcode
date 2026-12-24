@@ -94,11 +94,15 @@ func sliceLabel(u llm.Block) string {
 		Offset, Limit int
 	}
 	_ = json.Unmarshal(u.Input, &in)
+	from := fmt.Sprintf("from line %d", in.Offset)
+	if in.Offset < 0 {
+		from = fmt.Sprintf("from %d lines before the end", -in.Offset)
+	}
 	switch {
-	case in.Offset > 0 && in.Limit > 0:
-		return fmt.Sprintf("%s (from line %d, %d lines)", in.Path, in.Offset, in.Limit)
-	case in.Offset > 0:
-		return fmt.Sprintf("%s (from line %d)", in.Path, in.Offset)
+	case in.Offset != 0 && in.Limit > 0:
+		return fmt.Sprintf("%s (%s, %d lines)", in.Path, from, in.Limit)
+	case in.Offset != 0:
+		return fmt.Sprintf("%s (%s)", in.Path, from)
 	}
 	return in.Path
 }

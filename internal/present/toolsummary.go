@@ -8,7 +8,6 @@ package present
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
+	"github.com/xmonader/janetcode/internal/tool"
 )
 
 // ToolSummary is a tool call on one line of at most max columns: the
@@ -84,8 +84,8 @@ func ToolSummary(name, raw string, max int, cwd string) string {
 			}
 		case "path":
 			v = RelPath(cwd, v)
-			if off, ok := m["offset"].(float64); ok && off > 1 {
-				extra = fmt.Sprintf(" from line %d", int(off))
+			if off, ok := m["offset"].(float64); ok {
+				extra = tool.FromLine(int(off))
 			}
 		}
 		return Clip(v+extra, max)
