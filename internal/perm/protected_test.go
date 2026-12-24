@@ -62,7 +62,7 @@ func TestProtectedToolchainConfig(t *testing.T) {
 		".cargo/config", ".cargo/config.toml", ".yarn/releases/yarn-4.cjs", ".yarn/plugins/p.cjs",
 		".pnp.cjs", ".pnp.loader.mjs", ".pnpmfile.cjs", "bunfig.toml",
 		".bazelrc", ".bazelrc.user", "user.bazelrc", ".bazelversion", ".bazeliskrc", "tools/bazel", "tools/bazel.sh",
-		"gradle.properties", "gradle/wrapper/gradle-wrapper.properties",
+		"gradle/wrapper/gradle-wrapper.properties",
 		".mvn/extensions.xml", ".mvn/jvm.config", ".mvn/maven.config", ".mvn/wrapper/maven-wrapper.properties",
 		"mise.toml", ".mise.toml", "mise.local.toml", ".mise.dev.toml", "mise/config.toml", "mise/conf.d/a.toml",
 		".mise/tasks/build", ".config/mise/config.toml",
@@ -74,13 +74,14 @@ func TestProtectedToolchainConfig(t *testing.T) {
 			}
 		}
 	}
-	for _, abs := range []string{"/etc/sudoers", "/etc/sudoers.d/me", "/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/x.conf", "/private/etc/sudoers"} {
+	for _, abs := range []string{"/etc/sudoers", "/etc/sudoers.d/me", "/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/x.conf", "/private/etc/sudoers",
+		filepath.Join(home, ".gradle/gradle.properties"), filepath.Join(home, ".gradle/init.d/x.gradle")} {
 		if _, ok := p.MatchPath(abs); !ok {
 			t.Errorf("%s is not protected", abs)
 		}
 	}
 	for _, rel := range []string{
-		"package.json", "Makefile", "build.rs", "gradlew", "build.gradle", "pom.xml", "Cargo.toml",
+		"package.json", "Makefile", "build.rs", "gradlew", "build.gradle", "gradle.properties", "pom.xml", "Cargo.toml",
 		".gitignore", ".gitattributes", ".git/HEAD", ".git/worktrees/w/HEAD", ".yarn/cache/x.zip",
 		"lefthook.go", "tools/bazelisk.go", "etc/sudoers", "docs/mise.md", ".github/workflows/ci.yml",
 	} {

@@ -6,7 +6,7 @@ import (
 )
 
 // HookSkip says how a command line runs git with its hooks switched off,
-// "" when it does not: --no-verify (or -n on git commit), core.hooksPath
+// "" when it does not: --no-verify (or -n on git commit and am), core.hooksPath
 // given to git or written to its config, and the variables that turn a
 // hook runner off. It reads words the way the shell passes them, so a
 // flag inside a commit message or another quoted string is not one.
@@ -217,10 +217,10 @@ func gitHookSkip(args, env []string, depth int) string {
 			}
 		case len(a) > 1 && a[0] == '-':
 			for k := 1; k < len(a); k++ {
-				// -n is --no-verify to commit; to push it is a dry run
-				// and to merge it is --no-stat.
-				if a[k] == 'n' && sub == "commit" {
-					return "git commit -n"
+				// -n is --no-verify to commit and am; to push it is a
+				// dry run and to merge it is --no-stat.
+				if a[k] == 'n' && (sub == "commit" || sub == "am") {
+					return "git " + sub + " -n"
 				}
 				if strings.IndexByte(opts.attached, a[k]) >= 0 {
 					break

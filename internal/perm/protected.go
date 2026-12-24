@@ -63,7 +63,9 @@ var DefaultProtectedPaths = []string{
 	"**/.pnpmfile.js", "**/.pnpmfile.cjs", "**/.pnpmfile.mjs", "**/bunfig.toml", "**/.bunfig.toml",
 	"**/.bazelrc", "**/.bazelrc.user", "**/user.bazelrc", "**/.bazelversion", "**/.bazeliskrc",
 	"**/tools/bazel", "**/tools/bazel.*",
-	"**/gradle.properties", "**/gradle/wrapper/**",
+	// A project's own gradle.properties is mostly versions, and editing it
+	// is ordinary work; the user's reaches every build.
+	"~/.gradle/gradle.properties", "~/.gradle/init.gradle", "~/.gradle/init.gradle.kts", "~/.gradle/init.d/**", "**/gradle/wrapper/**",
 	"**/.mvn/extensions.xml", "**/.mvn/jvm.config", "**/.mvn/maven.config", "**/.mvn/wrapper/**",
 	"**/mise.toml", "**/.mise.toml", "**/mise.*.toml", "**/.mise.*.toml",
 	"**/mise/config.toml", "**/mise/config.*.toml", "**/mise/conf.d/*.toml", "**/.mise/**", "**/.config/mise/**",

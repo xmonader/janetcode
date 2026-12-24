@@ -1858,9 +1858,9 @@ work either — the ones whose effect outlives the session:
 - the settings a toolchain reads without being told, to choose what it
   runs: `.cargo/config[.toml]`, `.yarn/releases/**` and
   `.yarn/plugins/**`, `.pnp.*`, `.pnpmfile.cjs`, `bunfig.toml`, the
-  `.bazelrc` family and `tools/bazel`, `.mvn/`, `gradle/wrapper/**` and
-  `gradle.properties`, mise's config. A project's own build code
-  (`package.json`, a `Makefile`, `build.rs`, `gradlew`) is not in the set
+  `.bazelrc` family and `tools/bazel`, `.mvn/`, `gradle/wrapper/**`,
+  your own `~/.gradle` settings, mise's config. A project's own build code
+  (`package.json`, `gradle.properties`, a `Makefile`, `build.rs`, `gradlew`) is not in the set
 - publishing and package credentials (`.npmrc`, `.pypirc`, `.netrc`,
   `~/.docker/config.json`, `~/.cargo/credentials`, `~/.config/gh/hosts.yml`)
 - keys and cloud credentials (`**/.ssh/**`, `**/.aws/credentials`,
@@ -1891,7 +1891,7 @@ and says so (`skips git hooks: git commit -n`): a saved
 `bash(git commit *)` was given for commits the repository's checks look
 at. That is `--no-verify` (also shortened, as git accepts it) on
 `commit`, `push`, `merge`, `pull`, `am` and `rebase`; `-n` on `git
-commit` only; `git -c core.hooksPath=…` or `git config core.hooksPath …`;
+commit` and `git am` only; `git -c core.hooksPath=…` or `git config core.hooksPath …`;
 and, on a command that runs hooks, `HUSKY=0`, `LEFTHOOK=0`, `SKIP=…`,
 `LEFTHOOK_EXCLUDE=…` or git config passed in `GIT_CONFIG_*`. Words inside
 a commit message or other quoted text do not count. A flag held in a
