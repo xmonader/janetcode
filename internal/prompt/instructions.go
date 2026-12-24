@@ -64,7 +64,7 @@ func Instructions(cwd string) []Instruction {
 	var out []Instruction
 	budget := maxInstructionTotal
 	for i := len(dirs) - 1; i >= 0; i-- {
-		in, ok := readInstruction(dirs[i], root, &budget)
+		in, ok := readInstruction(dirs[i], root, &budget, nil)
 		if ok {
 			out = append(out, in)
 		}
@@ -87,9 +87,15 @@ func ProjectRoot(dir string) string {
 	}
 }
 
-func readInstruction(dir, root string, budget *int) (Instruction, bool) {
+// readInstruction reads dir's instruction file, the first of
+// InstructionFiles there is. allow, when set, is asked before a name is
+// read.
+func readInstruction(dir, root string, budget *int, allow func(string) bool) (Instruction, bool) {
 	for _, name := range InstructionFiles {
 		p := filepath.Join(dir, name)
+		if allow != nil && !allow(p) {
+			continue
+		}
 		data, err := os.ReadFile(p)
 		if err != nil {
 			continue
