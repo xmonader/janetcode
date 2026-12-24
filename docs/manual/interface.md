@@ -4245,6 +4245,30 @@ supported servers — gopls, pyright, typescript-language-server,
 rust-analyzer and clangd — for definition, references across files, hover,
 outline and workspace search.
 
+#### Renaming a symbol
+
+`rename_symbol` renames a function, type, method or variable and every
+reference to it in one call, through the language server
+(`textDocument/prepareRename` and `rename`):
+
+```
+rename_symbol {"path":"cfg/cfg.go","symbol":"Load","new_name":"Read"}
+```
+
+`line` picks between same-named symbols. The tool is deferred, loaded with
+`tool_search`, and offered only when language servers are configured. It is
+an edit of every file it changes: read-only and plan mode refuse it, and
+permission rules, protected paths, the workspace boundary, locked tests and
+the changed-since-read check are applied to each file. The approval shows a
+diff of all of them, `/undo` puts them all back, and they are diagnosed
+afterwards. One file outside what may be written refuses the whole rename.
+So does an answer that would create, rename or delete a file, or whose
+edits overlap. There is no text-replacement fallback: when the server
+cannot rename, the call fails and says why. The result is the edit count
+per file. What the server renames is its business — gopls, for one, also
+updates the doc comment of the declaration, and leaves strings alone.
+`JANETCODE_OFF=rename` leaves the tool out.
+
 #### The reach of an edit
 
 Before you approve an `edit_file` or `write_file` call to a file that

@@ -769,6 +769,10 @@ func (b *agentBuilder) stepDiagnostics() error {
 		b.ag.Tools.Add(lsp.Tool{M: b.diag})
 		b.ag.Tools.Add(lsp.SymbolTool{M: b.diag})
 		b.ag.Diagnose = diagnoseNote(b.diag)
+		if !b.off["rename"] {
+			// Rare, so deferred like the notebook editor.
+			b.ag.Tools.AddDeferred(tool.NewRenameSymbol(b.d.cwd, b.ws, b.seen, b.files, b.diag))
+		}
 	}
 	return nil
 }
