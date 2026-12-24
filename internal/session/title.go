@@ -45,7 +45,7 @@ func GenerateTitle(ctx context.Context, p llm.Provider, model string, msgs []llm
 		return "", nil
 	}
 	prompt := "<conversation>\n" + sb.String() + "</conversation>\n\nTitle for this conversation:"
-	resp, err := p.Stream(ctx, llm.Request{Model: model, System: titleSystem, MaxTokens: titleMaxTokens,
+	resp, err := p.Stream(ctx, llm.Request{Model: model, System: titleSystem, MaxTokens: titleMaxTokens, NoThinking: true,
 		Messages: []llm.Message{llm.TextMessage(llm.RoleUser, prompt)}}, nil)
 	if err != nil {
 		return "", err

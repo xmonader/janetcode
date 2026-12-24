@@ -11,10 +11,11 @@ import (
 // titleProvider captures the prompt instead of calling a model, so the
 // test can assert what the title generator was fed.
 type titleProvider struct {
-	prompt    string
-	system    string
-	reply     string
-	maxTokens int
+	prompt     string
+	system     string
+	reply      string
+	maxTokens  int
+	noThinking bool
 }
 
 func (p *titleProvider) Name() string { return "test" }
@@ -25,6 +26,7 @@ func (p *titleProvider) Stream(ctx context.Context, req llm.Request, emit func(l
 		sb.WriteString(string(m.Role) + ": " + m.Text() + "\n")
 	}
 	p.prompt, p.system, p.maxTokens = sb.String(), req.System, req.MaxTokens
+	p.noThinking = req.NoThinking
 	reply := p.reply
 	if reply == "" {
 		reply = "A fine title"
@@ -99,5 +101,8 @@ func TestGenerateTitleLeavesRoomToThink(t *testing.T) {
 	}
 	if p.maxTokens < 200 {
 		t.Fatalf("title call allows %d output tokens; a reasoning model needs room to think first", p.maxTokens)
+	}
+	if !p.noThinking {
+		t.Fatal("title call does not ask for an answer without thinking")
 	}
 }

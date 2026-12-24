@@ -231,7 +231,10 @@ neither field.
 
 With no tier set and `thinking` not `false`, a turn's requests carry
 neither field. A model that refuses one is asked again without it, and is
-not sent it again.
+not sent it again. Small side calls whose reply the reasoning would eat
+(the next-prompt suggestion, the session title, the recap, commit and pull
+request drafts, memory extraction, `/undo` by description) ask these hosts
+for no thinking.
 
 It is a live setting. `/effort <tier>` changes the running session from
 the next model call onward and writes nothing; `/config effort=<tier>`

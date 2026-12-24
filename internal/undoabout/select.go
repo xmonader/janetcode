@@ -44,11 +44,12 @@ const (
 func selectByModel(ctx context.Context, prov llm.Provider, model, cwd, description string, candidates []change.Change) (Selection, error) {
 	prompt := buildSelectPrompt(cwd, description, candidates)
 	resp, err := prov.Stream(ctx, llm.Request{
-		Model:     model,
-		System:    selectSystem,
-		Messages:  []llm.Message{llm.TextMessage(llm.RoleUser, prompt)},
-		MaxTokens: 1024,
-		Schema:    undoSelectSchema,
+		Model:      model,
+		System:     selectSystem,
+		Messages:   []llm.Message{llm.TextMessage(llm.RoleUser, prompt)},
+		MaxTokens:  1024,
+		NoThinking: true,
+		Schema:     undoSelectSchema,
 	}, nil)
 	if err != nil {
 		return Selection{}, err

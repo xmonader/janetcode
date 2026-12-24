@@ -33,11 +33,12 @@ func (a *Agent) Recap(ctx context.Context) (string, error) {
 		model = cheap
 	}
 	resp, err := a.stream(ctx, s.Provider, llm.Request{
-		Model:     model,
-		System:    recapSystem,
-		Messages:  msgs,
-		MaxTokens: 400,
-		Effort:    "low",
+		Model:      model,
+		System:     recapSystem,
+		Messages:   msgs,
+		MaxTokens:  400,
+		Effort:     "low",
+		NoThinking: true,
 	}, nil)
 	if err != nil {
 		return "", err

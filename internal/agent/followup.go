@@ -31,6 +31,8 @@ func (a *Agent) SuggestFollowup(ctx context.Context) (string, error) {
 		Messages:  msgs,
 		MaxTokens: 64,
 		Effort:    "low",
+		// 64 tokens are gone before a thinking model writes a word.
+		NoThinking: true,
 	}, nil)
 	if err != nil {
 		return "", err

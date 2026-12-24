@@ -43,6 +43,9 @@ func TestSuggestFollowupIsACheapSideQuery(t *testing.T) {
 		t.Fatalf("requests = %d", len(f.requests))
 	}
 	req := f.requests[0]
+	if !req.NoThinking {
+		t.Fatal("the side query may spend its 64 tokens thinking")
+	}
 	if req.System != followupSystem {
 		t.Fatalf("system = %q", req.System)
 	}
