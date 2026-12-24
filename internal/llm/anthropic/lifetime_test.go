@@ -12,3 +12,16 @@ func TestCacheLifetimeFollowsCacheTTL(t *testing.T) {
 		}
 	}
 }
+
+// Another vendor's server that speaks this API keeps its cache for a time
+// of its own, so an expiry is not claimed there after five minutes.
+func TestCacheLifetimeElsewhereIsNotAnthropics(t *testing.T) {
+	for base, want := range map[string]time.Duration{
+		"": 5 * time.Minute, "https://api.anthropic.com": 5 * time.Minute,
+		"https://api.deepseek.com/anthropic": time.Hour, "http://127.0.0.1:8080": time.Hour,
+	} {
+		if got := (&Provider{cfg: Config{BaseURL: base}}).CacheLifetime(); got != want {
+			t.Errorf("%q: %v, want %v", base, got, want)
+		}
+	}
+}

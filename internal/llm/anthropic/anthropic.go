@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -132,9 +133,13 @@ func New(cfg Config) (*Provider, error) {
 // Name implements llm.Provider.
 func (p *Provider) Name() string { return "anthropic" }
 
-// CacheLifetime implements llm.CacheLifetime: the configured cache_ttl.
+// CacheLifetime implements llm.CacheLifetime: the configured cache_ttl on
+// Anthropic's own API. Another server that speaks it states no lifetime,
+// and is taken to keep the cache an hour.
 func (p *Provider) CacheLifetime() time.Duration {
-	if p.cfg.CacheTTL == "1h" {
+	u, err := url.Parse(p.cfg.BaseURL)
+	own := p.cfg.BaseURL == "" || err == nil && strings.HasSuffix("."+u.Hostname(), ".anthropic.com")
+	if p.cfg.CacheTTL == "1h" || !own {
 		return time.Hour
 	}
 	return 5 * time.Minute
