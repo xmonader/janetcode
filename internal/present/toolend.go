@@ -33,6 +33,14 @@ func EndOf(name, input, output string, isError bool, took time.Duration) ToolEnd
 	if took > 0 {
 		end.Label = textfmt.Duration(took)
 	}
+	if n, ok := tool.OutlinedLines(output); ok && name == "read_file" && !isError {
+		label := fmt.Sprintf("outline, %d lines", n)
+		if end.Label != "" {
+			label += " · " + end.Label
+		}
+		end.Label = label
+		return end
+	}
 	if isError && (name == "read_file" || name == "list_dir") {
 		// A lookup of a path that is not there is an answer, like a grep
 		// that matched nothing; the red ✗ made the model's routine

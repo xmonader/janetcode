@@ -50,3 +50,10 @@ func TestMissingPathIsAnAnswer(t *testing.T) {
 		t.Fatalf("a real read failure lost its ✗: %+v", perm)
 	}
 }
+
+func TestOutlineIsLabelled(t *testing.T) {
+	end := EndOf("read_file", `{"path":"a.go"}`, tool.OutlineMarker+"long file, 1234 lines. …]\n", false, 0)
+	if end.Label != "outline, 1234 lines" || end.Failed {
+		t.Fatalf("%+v", end)
+	}
+}

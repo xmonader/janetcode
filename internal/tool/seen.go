@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"os"
 	"sort"
 	"strings"
@@ -54,6 +55,9 @@ type Seen struct {
 	// log written by a background job looks like, and not a file whose
 	// earlier text was not kept, which cannot be told apart from one.
 	rewrites int
+	// outlined is the content hash of each file read_file has answered
+	// with an outline, so asking again gets the text (see outline.go).
+	outlined map[string]string
 	// hashed counts the files AfterCommand had to read; tests use it to
 	// show an unchanged set costs only stats.
 	hashed int
@@ -132,6 +136,7 @@ func (s *Seen) Fork() *Seen {
 	for k, v := range s.reported {
 		f.reported[k] = v
 	}
+	f.outlined = maps.Clone(s.outlined)
 	return f
 }
 
@@ -223,6 +228,23 @@ func (s *Seen) Reads() map[string]string {
 		out[p] = h
 	}
 	return out
+}
+
+// firstOutline reports whether path with this content has not been
+// outlined yet, and notes that it now has been. It records nothing else:
+// an outline is not a read of the file.
+func (s *Seen) firstOutline(path string, data []byte) bool {
+	h := hashBytes(data)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.outlined[path] == h {
+		return false
+	}
+	if s.outlined == nil {
+		s.outlined = map[string]string{}
+	}
+	s.outlined[path] = h
+	return true
 }
 
 // HashBytes is the hash Seen records, for a caller comparing content
