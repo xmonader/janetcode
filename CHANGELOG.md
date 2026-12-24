@@ -5,12 +5,61 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
-### Removed
+### From the other coding agents (2026-12-24)
 
-- `--off-peak-by`, `--off-peak-estimate` and `offpeak.json`. The only
-  built-in discount window, DeepSeek's, was withdrawn in September 2025, so
-  the flag never found one to wait for. `sleep`, `at` or cron start a run
-  at a chosen hour.
+Costs and the prompt cache:
+
+- Calls to DeepSeek's own API are priced at the rate of the hour they ran.
+  Off-peak is half price, and every call was counted at the peak rate,
+  `--max-cost` included. `/usage` says when the peak rate applies.
+- `--off-peak-by`, `--off-peak-estimate` and `offpeak.json` know DeepSeek's
+  current window: peak is 01:00-04:00 and 06:00-10:00 UTC on weekdays,
+  except Chinese public holidays.
+- `/usage` shows what is left of a Z.ai, Kimi, DeepSeek or OpenRouter plan or
+  balance and when it resets. The terminal's status line shows the current
+  provider's and warns at 80% and 95%; `"quota_status": false` turns that
+  off, and `JANETCODE_OFFLINE` stops every such request.
+- A large session says when the next message will re-send it uncached: after
+  the prompt cache expired, or after a model or effort switch.
+- A request carries the newest 100 images, or fewer when the server states a
+  lower limit. Older ones become a one-line note; the session keeps them.
+- New `cold_prune`, off by default: trim old tool results at the start of a
+  turn once the prompt cache has expired. Over 212 recorded sessions it
+  would have acted once, on 0.1% of all prompt tokens.
+
+Models:
+
+- `/effort` and `"thinking": false` work on the DeepSeek, GLM and Kimi hosts,
+  per model, and `/effort` says what is sent. A config that already had
+  either set starts sending it there.
+- The suggested next message, titles, recaps, commit and PR drafts, memory
+  extraction and `/undo about` ask for no thinking. On GLM 4.7 thinking
+  used up the suggestion's 64 tokens and the suggestion came back empty.
+
+Approvals:
+
+- Writing toolchain settings that choose what a build runs (cargo, yarn,
+  pnpm, bazel, maven, mise, bun, the gradle wrapper), commit-hook configs,
+  `.envrc`, `sshd_config` or `sudoers` asks in every mode but Allow all, as
+  does a protected write through a link whose target does not exist yet.
+- So does a git command that skips hooks (`--no-verify`, `git commit -n`,
+  `core.hooksPath`, `HUSKY=0`, `SKIP=` and the like), even under a saved
+  `bash(git commit *)` rule.
+
+Working with it:
+
+- A bare `/` and `/help` list 25 everyday commands, with your own after them
+  in the `/` menu. Typing searches every command, and `/help all` lists them.
+- `rename_symbol` renames a symbol and every reference to it through the
+  language server in one call, with the approval, protected paths and undo of
+  any edit (`JANETCODE_OFF=rename`).
+- `--watch-ai` (config `watch_ai`): save a comment ending in `AI!` in your own
+  editor and the running terminal session does what it asks; `AI?` asks a
+  question.
+- `/diff comment <file:line> <text>`, `/diff comments`, `/diff drop` and
+  `/diff send`: comment on lines of the diff and send them as one message.
+- A `ctrl+s` note ends the model's wait on a background job at once; the job
+  keeps running.
 
 ### Second review of the hardening round (2026-12-24)
 
