@@ -22,8 +22,9 @@ import (
 	"github.com/xmonader/janetcode/internal/tool"
 )
 
-// webCommands are the shared slash commands this front-end implements, in
-// palette order. Name, help and the idle flag come from internal/slash;
+// webCommands are the shared slash commands this front-end implements. The
+// page gets them with slash.Everyday's first, in its order, then the rest
+// in this one. Name, help and the idle flag come from internal/slash;
 // webArgs only narrows the argument shape where the web version accepts
 // less than the terminal's.
 var webCommands = []string{
@@ -65,6 +66,7 @@ var commandSpecs = func() []slash.Command {
 		}
 		out = append(out, c)
 	}
+	sort.SliceStable(out, func(i, j int) bool { return slash.Order(out[i].Rank) < slash.Order(out[j].Rank) })
 	return out
 }()
 

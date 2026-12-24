@@ -1513,6 +1513,7 @@ pre.sheetbody {
 .ac div { display: block; font-family: var(--mono); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slash div.on, .ac div.on, .slash div:hover, .ac div:hover, .mode-menu button.on, .mode-menu button:hover, .mode-menu button:focus-visible { background: var(--accent-soft); color: var(--ink); }
 .slash .name { color: var(--accent); font-family: var(--mono); font-weight: 600; }
+.slash div.slash-more, .slash div.slash-more:hover { display: block; background: none; color: var(--faint); cursor: default; }
 .ac .ac-hint { font-family: var(--sans); font-style: italic; cursor: default; color: var(--faint); }
 .ac .ac-hint:hover { background: none; }
 /* The mode chip's switcher: same popup as the slash menu, but narrow and

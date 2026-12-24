@@ -22,16 +22,30 @@ import (
 )
 
 func (s *server) help(topic string) {
-	if topic != "" && s.opts.Features != nil {
+	if topic != "" && topic != "all" && s.opts.Features != nil {
 		s.sheet("help · "+topic, feature.Answer(s.opts.Features, topic, ""))
 		return
 	}
 	var sb strings.Builder
 	sb.WriteString("Write a request and press Send. Shift+Enter starts a new line.\n")
 	sb.WriteString("When a tool wants to change something, use the buttons (or Y / N).\n")
-	sb.WriteString("Ctrl+K searches every command. A few you may want:\n\n")
-	for _, c := range commandSpecs {
-		fmt.Fprintf(&sb, "%-14s %-18s %s\n", c.Name, c.Args, c.Help)
+	sb.WriteString("Ctrl+K searches every command. ")
+	if topic == "all" {
+		sb.WriteString("All of them:\n\n")
+		for _, c := range commandSpecs {
+			fmt.Fprintf(&sb, "%-14s %-18s %s\n", c.Name, c.Args, c.Help)
+		}
+	} else {
+		sb.WriteString("The everyday ones:\n\n")
+		rest := 0
+		for _, c := range commandSpecs {
+			if c.Rank == 0 {
+				rest++
+				continue
+			}
+			fmt.Fprintf(&sb, "%-14s %s\n", c.Name, c.Short)
+		}
+		fmt.Fprintf(&sb, "\n%d more: /help all, or /help <topic> to search.\n", rest)
 	}
 	s.sheet("help", sb.String())
 }

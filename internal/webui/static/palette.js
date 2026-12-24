@@ -28,6 +28,7 @@
     // composer instead of running.
     function paletteActions() {
       const act = (group, name, help, run, key) => ({ group, name, help, run, key });
+      // S.commands leads with the everyday ones, which the sort below keeps.
       const mdFor = (c) => act("Commands", c.name, c.help || "", async () => {
         if (c.args) { input.value = c.name + " "; resize(); input.focus(); } else await post("/api/command", { text: c.name });
       });

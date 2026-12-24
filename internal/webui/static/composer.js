@@ -190,21 +190,38 @@
       const q = slashQuery();
       if (q == null) { hideSlash(); return; }
       acHide();
-      slashItems = S.commands.filter((c) => {
-        const n = (c.name || "").toLowerCase();
-        if (!q || q === "/") return true;
-        if (n.startsWith(q)) return true;
-        let i = 0;
-        const bare = q.slice(1);
-        for (const ch of n.slice(1)) if (ch === bare[i] && ++i === bare.length) return true;
-        return (c.help || "").toLowerCase().includes(bare);
-      }).slice(0, 8);
+      // A bare "/" lists the everyday commands; a letter searches them all.
+      // The server sends the everyday ones first, so each tier below keeps
+      // them ahead of the rest.
+      let more = 0;
+      if (q === "/") {
+        slashItems = S.commands.filter((c) => c.rank);
+        more = S.commands.length - slashItems.length;
+      } else {
+        slashItems = rankSlash(S.commands, q).slice(0, 8);
+      }
       slashIdx = Math.min(slashIdx, Math.max(slashItems.length - 1, 0));
       if (!slashItems.length) { hideSlash(); return; }
       slashEl.hidden = false;
       slashEl.innerHTML = slashItems.map((c, i) =>
-        `<div class="${i === slashIdx ? "on" : ""}" data-i="${i}"><span class="name">${esc(c.name)}</span><span>${esc(c.help || "")}</span></div>`
-      ).join("");
+        `<div class="${i === slashIdx ? "on" : ""}" data-i="${i}"><span class="name">${esc(c.name)}</span><span>${esc(c.short || c.help || "")}</span></div>`
+      ).join("") + (more ? `<div class="slash-more">${more} more: type to search, or /help all</div>` : "");
+      const on = slashEl.querySelector(".on");
+      if (on) on.scrollIntoView({ block: "nearest" });
+    }
+    // Best first: the name typed in full, names that start with it, names
+    // holding its letters in order, then descriptions that mention it.
+    function rankSlash(commands, q) {
+      const bare = q.slice(1);
+      const tier = (c) => {
+        const n = (c.name || "").toLowerCase();
+        if (n === q) return 0;
+        if (n.startsWith(q)) return 1;
+        let i = 0;
+        for (const ch of n.slice(1)) if (ch === bare[i] && ++i === bare.length) return 2;
+        return (c.help || "").toLowerCase().includes(bare) ? 3 : -1;
+      };
+      return commands.map((c) => [tier(c), c]).filter((t) => t[0] >= 0).sort((a, b) => a[0] - b[0]).map((t) => t[1]);
     }
     async function acceptSlash() {
       const c = slashItems[slashIdx];
