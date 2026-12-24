@@ -104,7 +104,7 @@ func contentDigest(data []byte, exists bool) string {
 // messages, with the system prompt and tools in full whenever they differ
 // from what the log last carried. messages is the conversation as the
 // log holds it; sent is what the provider receives, which differs only
-// where images were bridged to text.
+// where images were bridged to text or left out as too old.
 func (a *Agent) logRequest(prov llm.Provider, model, system string, defs []llm.ToolDef, messages, sent []llm.Message, effort string) {
 	if a.Log == nil {
 		return

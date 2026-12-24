@@ -33,8 +33,9 @@ type ModelRequest struct {
 	Messages int `json:"messages"`
 	// SentSHA is the digest of the messages as the provider received
 	// them, written only when it differs from MessagesSHA: image blocks
-	// bridged to text for a model that cannot read them. Those bytes are
-	// not reconstructable from the log, only vouched for.
+	// bridged to text for a model that cannot read them, or old images
+	// left out of the request (agent/imagecap.go). Those bytes are only
+	// vouched for.
 	SentSHA string        `json:"sent_sha,omitempty"`
 	System  string        `json:"system,omitempty"`
 	Tools   []llm.ToolDef `json:"tools,omitempty"`

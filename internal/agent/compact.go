@@ -644,8 +644,11 @@ func sortedKeys(m map[string]bool) []string {
 // and re-bills the replayed head as fresh input, which is the one thing
 // this arrangement exists to avoid.
 func (a *Agent) summarise(ctx context.Context, head []llm.Message, instruction string, schema *llm.Schema) (*llm.Response, error) {
-	msgs := append(append([]llm.Message{}, head...), llm.TextMessage(llm.RoleUser, instruction+"\n\nReply with text only; do not call tools."))
 	s := a.Settings()
+	// head starts the history, so it leaves out the images the turn's own
+	// requests do and stays a prefix of them.
+	head = omitImages(head, a.imagesToOmit(a.Messages, s.Model), -1, a.imageLimitFor(s.Model))
+	msgs := append(append([]llm.Message{}, head...), llm.TextMessage(llm.RoleUser, instruction+"\n\nReply with text only; do not call tools."))
 	if s.Provider == nil {
 		// Every front-end can ask before a provider is connected; the
 		// TUI's /compact crashed here.

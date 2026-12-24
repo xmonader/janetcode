@@ -422,6 +422,16 @@ type Agent struct {
 	// scope contract, kept whatever ScopeJustify says.
 	ScopeJustify bool
 	scopes       scopeLedger
+	// ColdPrune trims old tool results at the start of a turn whose prompt
+	// cache has expired (coldprune.go).
+	ColdPrune bool
+	// learnedImages is a server's stated image limit, imagesOmitted how
+	// many images the last request left out, and lastSentModel its model
+	// (imagecap.go). Turn goroutine only, but /btw reads the limit, so it
+	// is written under featMu.
+	learnedImages imageLimit
+	imagesOmitted int
+	lastSentModel string
 	// ContextMeter appends a line with the context size, cost and turn
 	// time to every tool step's results (meter.go).
 	ContextMeter bool
@@ -859,6 +869,11 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 				continue
 			}
 			return stop
+		}
+		if err != nil && imageRefusal(err) && ctx.Err() == nil && a.learnImageLimit(err) {
+			// Over the server's image count: send fewer old ones.
+			emit(Event{Kind: EvNotice, Text: "the provider takes fewer images in one request; the step is retried with the oldest left out"})
+			continue
 		}
 		if err != nil && imageRefusal(err) && ctx.Err() == nil && gates.imageRefusals < maxImageRefusals && a.dropRefusedImages(err) {
 			// The refusal may be over an image in the user's message, which

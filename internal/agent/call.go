@@ -156,7 +156,10 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	a.debugf("call effort: %q steered=%v", effort, steered)
 	callCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	sent := a.withoutThinking(a.bridgeImages(ctx, a.Messages, model, emit))
+	a.lastSentModel = model
+	a.noteOmittedImages(model, emit)
+	// Capped before the bridge, so an image left out is not described.
+	sent := a.withoutThinking(a.bridgeImages(ctx, a.capImages(a.Messages, model), model, emit))
 	a.logRequest(prov, model, system, defs, a.Messages, sent, effort)
 	req := llm.Request{
 		Model:     model,
@@ -397,6 +400,7 @@ func (a *Agent) AskOnce(ctx context.Context, question string) (string, error) {
 	if max <= 0 || max > 2048 {
 		max = 2048
 	}
+	msgs = a.capImages(msgs, s.Model)
 	resp, err := a.stream(ctx, s.Provider, llm.Request{
 		Model:     s.Model,
 		System:    a.systemPrompt(),

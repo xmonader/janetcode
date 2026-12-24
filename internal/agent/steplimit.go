@@ -217,7 +217,7 @@ func (a *Agent) closingFromModel(ctx context.Context, emit func(Event)) string {
 			s.MaxTokens = subagentClosingTokens
 		}
 	}
-	msgs := append(append([]llm.Message{}, a.Messages...), llm.TextMessage(llm.RoleUser, instruction))
+	msgs := append(append([]llm.Message{}, a.capImages(a.Messages, s.Model)...), llm.TextMessage(llm.RoleUser, instruction))
 	resp, err := a.stream(ctx, s.Provider, llm.Request{
 		Model: s.Model, System: a.systemPrompt(), Messages: msgs, Tools: a.turnTools(),
 		MaxTokens: s.MaxTokens, Effort: s.Effort,

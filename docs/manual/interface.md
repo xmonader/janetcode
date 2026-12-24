@@ -2328,6 +2328,17 @@ mode do change the prompt, and each change costs one cache miss. The
 footer shows the session's cache hit rate (`cache 87%`) whenever the
 provider reports cached tokens.
 
+### Old images
+
+An image stays in the history and is re-sent with every request. A request
+carries at most the newest 100 of them; past that the oldest are left out
+in batches of 50, each replaced by a line saying so, so the cached prefix
+is rewritten once in many images rather than on every one. The session
+keeps them all, and the images of your latest message are always sent. A
+server that refuses a request with a lower limit ("at most 8 images") is
+kept to that for the rest of the session. `JANETCODE_OFF=imagecap` turns
+the cap off.
+
 ### Asking for a shape
 
 Where a reply is parsed rather than read, the request carries a JSON
