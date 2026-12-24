@@ -1414,6 +1414,20 @@ working directory is read: there is no boundary to walk up to, and
 walking to the filesystem root would read whatever a home directory
 happens to hold.
 
+A file further down, such as `web/AGENTS.md` in a session started at the
+root, is not in the system prompt. It is sent the first time a tool call
+names a file or directory under `web/`, as harness text in the
+conversation, so the prompt and its cache are left as they are. This
+happens once per session for each file, outermost first, with a one-line
+notice, and `@path` imports and the size limits apply as above. Such a
+file is not sent when it sits under `node_modules`, `vendor`,
+`third_party` or a virtualenv, when git or an `.aiignore` file excludes
+it, or when a symlink leads it out of the project. A shell command's text
+brings nothing in, subagents do not receive these, and after `/ssh` or
+`/docker` nothing is read. `--safe-mode` turns it off with the rest of the
+project's instructions, and `JANETCODE_OFF=subinstructions` turns it off
+alone.
+
 Nobody writes that file, because writing it from a blank page means
 deciding what a stranger needs to know. `/init` in a session, or
 `janetcode --init-project` on the command line, writes a starter one from

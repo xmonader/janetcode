@@ -298,3 +298,34 @@ func TestStepWorkspaceKeepsWhereADirLed(t *testing.T) {
 		t.Errorf("--add-dir again gives %s, want %s", got, other)
 	}
 }
+
+// Subdirectory instruction files are wired in unless the project's
+// instructions are left out (--safe-mode).
+func TestPathInstructionsFollowSafeMode(t *testing.T) {
+	for _, safe := range []bool{false, true} {
+		d, sess := buildTestDeps(t)
+		d.safe = safe
+		d.promptOverride.NoProject = safe
+		if err := os.MkdirAll(filepath.Join(d.cwd, "web"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d.cwd, "web", "AGENTS.md"), []byte("web rules"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		b := newAgentBuilder(d, sess, nil)
+		for _, step := range b.buildSteps() {
+			if err := step.fn(); err != nil {
+				t.Fatalf("%s: %v", step.name, err)
+			}
+		}
+		if safe {
+			if b.ag.PathInstructions != nil {
+				t.Error("safe mode still sends subdirectory instructions")
+			}
+			continue
+		}
+		if got := b.ag.PathInstructions([]string{"web/x"}); len(got) != 1 {
+			t.Errorf("got %q", got)
+		}
+	}
+}
