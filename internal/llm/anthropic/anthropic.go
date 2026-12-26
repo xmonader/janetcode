@@ -489,16 +489,9 @@ func (p *Provider) Stream(ctx context.Context, req llm.Request, emit func(llm.Ev
 	}
 }
 
-// config is the configuration as it stands. The effort tier is not part
-// of it: it is resolved per request by effortFor.
-func (p *Provider) config() Config {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.cfg
-}
-
-// configFor is config for a call on model, without adaptive thinking when
-// the model has refused it.
+// configFor is the configuration as it stands for a call on model, without
+// adaptive thinking when the model has refused it. The effort tier is not
+// part of it: it is resolved per request by effortFor.
 func (p *Provider) configFor(model string) Config {
 	p.mu.Lock()
 	defer p.mu.Unlock()
