@@ -299,6 +299,7 @@ func (r *root) headlessMode() error {
 		return err
 	}
 	err = headless.Run(ctx, headless.Options{
+		Typed: o.promptText,
 		Agent: ag, Session: sess, Prompt: text, Images: prompt.ImageBlocks(atts),
 		Stdout: os.Stdout, Stderr: os.Stderr, Stdin: stdin, Input: input,
 		Until: o.until, Watch: o.watchCmd, Cwd: cwd, Memory: mem, AutoMemory: cfg.AutoMemoryHeadless(),

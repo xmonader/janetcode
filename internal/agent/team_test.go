@@ -426,3 +426,23 @@ func TestTeamCoordinatorUsesItsTools(t *testing.T) {
 		t.Errorf("maya was told %q", got)
 	}
 }
+
+func TestATeamWithNoEditorSaysNobodyCanChangeFiles(t *testing.T) {
+	_, task, _ := teamSession(t, &teamProvider{})
+	spec := teamSpec(t, "## ada\nfixes it")
+	parts, err := task.teamParts(spec, spec.Members[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, roster, err := task.buildTeam(context.Background(), spec, []teamParts{parts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := task.StartTeam(context.Background(), spec, "fix it", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, nobodyEdits) || !strings.Contains(roster, nobodyEdits) {
+		t.Errorf("result %s\nroster %s", out, roster)
+	}
+}

@@ -2831,8 +2831,12 @@ or save one as a file and run it with `/team run review fix the empty-list
 crash`. The model reaches teams through a tool named `team` that is not
 loaded until somebody asks, so a session that never uses teams pays only for
 its name in the list of loadable tools. A small model may reach for plain
-subagents instead: say "use the team tool" (in `-p`, always say it), or save the
-team as a file and run it with `/team run`. Before a team starts, a notice shows
+subagents instead, so when your own words ask for a team ("a team of agents to
+...", "team: ...", "run the review team", "maya coordinates", "ada writes it, rex
+reviews it") one line is added to that message telling the model to load the
+tool. Words you quote or paste, files, tool output and agents' messages are
+never read for this, and a message that does not ask costs nothing. If a
+request is worded so that it is missed, say "use the team tool". Before a team starts, a notice shows
 the members, the model each one runs on and the flow.
 
 **A team file** is `teams/<name>.md` under the config directory, or

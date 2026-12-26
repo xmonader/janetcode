@@ -682,7 +682,9 @@ type Agent struct {
 	// teamGate, on a member of a team, is asked before each model call: it
 	// waits while the team is paused. answering is set while the member
 	// answers a teammate's question and so may change nothing.
-	teamGate  func(context.Context) error
+	teamGate func(context.Context) error
+	// asked is what the user wrote for the next turn (see AskedBy).
+	asked     string
 	answering atomic.Bool
 	// UndoOwner, when set, is the agent whose checkpoints this one's
 	// changes belong to. A fork edits the parent's own workspace while
@@ -1065,6 +1067,7 @@ func (a *Agent) openTurn(ctx context.Context, blocks []llm.Block, emit func(Even
 	if a.resume == nil {
 		blocks = a.prepareBlocks(ctx, blocks, emit)
 		blocks = a.withTurnNote(blocks)
+		blocks = a.withTeamNote(blocks)
 		a.coldPrune(time.Now(), emit)
 	}
 	a.beginTurn(ctx, blocks...)

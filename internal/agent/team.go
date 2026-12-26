@@ -31,6 +31,10 @@ import (
 // patch that carries them does not apply over a project that has its own.
 var buildCaches = []string{":(glob)**/__pycache__/**", ":(glob)**/*.pyc", ":(glob)**/.pytest_cache/**"}
 
+// nobodyEdits is said at the start and in the report of a team in which no
+// member has edit: a task that needs a change cannot get one from it.
+const nobodyEdits = "no member has edit: nobody in this team can change files or run commands"
+
 // teamRun is the session's latest team, running or ended. Its members stay
 // listed, and continuable, until the next team replaces them.
 type teamRun struct {
@@ -282,6 +286,9 @@ func (t *Task) buildTeam(ctx context.Context, spec team.Spec, parts []teamParts)
 		head += fmt.Sprintf(", at most %d minutes", spec.MaxMinutes)
 	}
 	roster = head + "\n" + strings.Join(lines, "\n")
+	if len(spec.Editors()) == 0 {
+		roster += "\n  " + nobodyEdits
+	}
 	if len(unpriced) > 0 {
 		roster += "\n  no list price for " + strings.Join(unpriced, ", ") + ": max_cost counts it only if the provider reports what it cost"
 	}
@@ -600,6 +607,9 @@ func (r *teamRun) result(ctx context.Context, s team.Status) string {
 	fmt.Fprintf(&b, "team %q %s after %s", r.name, s.State, time.Since(r.start).Round(time.Second))
 	if s.Outcome != "" && s.Outcome != string(s.State) {
 		b.WriteString(": " + s.Outcome)
+	}
+	if r.wt == nil {
+		b.WriteString("\n\n[" + nobodyEdits + "]")
 	}
 	b.WriteString("\n\nMembers:\n")
 	var total float64

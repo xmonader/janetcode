@@ -261,9 +261,9 @@ func runStream(ctx context.Context, opts Options, rec *recorder) error {
 	var last error
 	handled := false
 	for {
-		var text string
+		var text, typed string
 		if first != "" {
-			text, first = first, ""
+			text, typed, first = first, opts.Typed, ""
 		} else {
 			select {
 			case m, ok := <-prompts:
@@ -274,7 +274,7 @@ func runStream(ctx context.Context, opts Options, rec *recorder) error {
 					rec.perTurn = true
 					return last
 				}
-				text = m.text
+				text, typed = m.text, m.text
 			case <-ctx.Done():
 				rec.perTurn = handled
 				return ctx.Err()
@@ -291,6 +291,7 @@ func runStream(ctx context.Context, opts Options, rec *recorder) error {
 		}
 		mu.Unlock()
 		rec.beginTurn()
+		opts.Agent.AskedBy(typed)
 		err := turn(turnCtx, opts, rec, []llm.Block{{Type: llm.BlockText, Text: text}})
 		mu.Lock()
 		cancelTurn = nil

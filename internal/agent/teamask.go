@@ -1,0 +1,58 @@
+package agent
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/prompt"
+	"github.com/xmonader/janetcode/internal/team"
+)
+
+// AskedBy says what the user themselves wrote for the next turn, which a
+// front-end knows and a turn's blocks do not: they also carry attached
+// files, hook output and the harness's own prompts. What the message
+// quotes is left out.
+func (a *Agent) AskedBy(words string) {
+	// A background run carries piped input in its prompt.
+	words, _, _ = strings.Cut(words, "\n\n<stdin>\n")
+	words = strings.TrimSpace(prompt.OwnWords(words))
+	a.approver.mu.Lock()
+	a.asked = words
+	a.approver.mu.Unlock()
+}
+
+// withTeamNote points the model at the team tool when the user's own words
+// ask for a team. The tool is deferred and only named in tool_search's
+// list, which a model asked for a team does not think to open. The note
+// joins that message and nothing before it, so the cached prefix stays.
+func (a *Agent) withTeamNote(blocks []llm.Block) []llm.Block {
+	a.approver.mu.Lock()
+	words := a.asked
+	a.asked = ""
+	a.approver.mu.Unlock()
+	if words == "" || a.forSubagent || a.Forked || a.Tools == nil || a.Tools.Loaded("team") {
+		return blocks
+	}
+	task := a.TaskTool()
+	if _, search := a.Tools.Get("tool_search"); !search || task == nil || task.liveTeam() != nil {
+		return blocks
+	}
+	if _, refused := a.Tools.Withheld("team"); refused || !slices.Contains(a.Tools.Loadable(), "team") {
+		return blocks
+	}
+	var saved []string
+	for _, f := range task.teamFiles() {
+		saved = append(saved, f.Name)
+	}
+	name, asked := team.Asked(words, saved)
+	if !asked {
+		return blocks
+	}
+	note := `[The user asks for a team of agents. Load the team tool with tool_search {"query":"team"} and start one with it; do not use task or do the work yourself.]`
+	if name != "" {
+		note = fmt.Sprintf(`[The user asks for the saved team %q. Load the team tool with tool_search {"query":"team"} and start it with {"team":%q,"task":...}.]`, name, name)
+	}
+	return append(blocks[:len(blocks):len(blocks)], llm.Block{Type: llm.BlockText, Text: note, Synthetic: true})
+}

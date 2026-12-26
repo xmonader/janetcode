@@ -34,6 +34,9 @@ type Options struct {
 	Agent   *agent.Agent
 	Session *session.Session
 	Prompt  string
+	// Typed is the prompt as the caller wrote it, without attached files or
+	// piped input: what may be read as the user's own request.
+	Typed string
 	// Images are sent with the prompt as image blocks.
 	Images []llm.Block
 	Stdout io.Writer
@@ -258,6 +261,7 @@ func run(ctx context.Context, opts Options, rec *recorder) error {
 		return watch(ctx, opts, rec)
 	}
 	blocks := append([]llm.Block{{Type: llm.BlockText, Text: opts.Prompt}}, opts.Images...)
+	ag.AskedBy(opts.Typed)
 	if opts.Recover {
 		blocks = nil
 	}

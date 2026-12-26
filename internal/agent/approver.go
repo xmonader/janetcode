@@ -105,6 +105,7 @@ func (a *Agent) ApproverModel() string {
 // the approver stays out of the turn. What the message quotes is left out:
 // output added to a prompt must not speak for the user.
 func (a *Agent) PersonTyped(typed string) {
+	a.AskedBy(typed)
 	typed = strings.TrimSpace(prompt.OwnWords(typed))
 	a.approver.mu.Lock()
 	a.approver.pending = &typed
