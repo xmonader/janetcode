@@ -37,34 +37,32 @@ type entry struct {
 type section struct {
 	name     string // the header's link text
 	numbered bool   // the pages are steps, in order
+	side     bool   // the pages are listed beside the text
 	pages    []entry
 }
 
 var sections = []section{
-	{name: "Guide", numbered: true, pages: []entry{
-		{"guide/index.html", "Overview"},
-		{"guide/install.html", "Install"},
-		{"guide/connect.html", "Connect a model"},
-		{"guide/first-task.html", "First task"},
-		{"guide/review-undo.html", "Review and undo"},
-		{"guide/permissions.html", "Permissions and safety"},
-		{"guide/context.html", "Give it context"},
-		{"guide/long-work.html", "Long work"},
-		{"guide/models.html", "Subagents and models"},
-		{"guide/automation.html", "Automation"},
+	{name: "Get started", numbered: true, pages: []entry{
+		{"start/install.html", "Install"},
+		{"start/connect.html", "Connect a model"},
+		{"start/first-change.html", "Make a change"},
+		{"start/undo.html", "Undo and come back"},
 	}},
-	{name: "Features", pages: []entry{
-		{"features/index.html", "Overview"},
-		{"features/safety.html", "Safety"},
-		{"features/undo.html", "Undo and history"},
-		{"features/verification.html", "Verification"},
-		{"features/context.html", "Context and memory"},
-		{"features/sessions.html", "Sessions and jobs"},
-		{"features/delegation.html", "Subagents"},
-		{"features/extending.html", "Extending"},
-		{"features/interfaces.html", "Interfaces"},
+	{name: "How do I…", pages: []entry{
+		{"how/index.html", "All questions"},
+		{"how/ask-less.html", ""},
+		{"how/teach.html", ""},
+		{"how/plan.html", ""},
+		{"how/team.html", ""},
+		{"how/models.html", ""},
+		{"how/cost.html", ""},
+		{"how/sessions.html", ""},
+		{"how/safe.html", ""},
+		{"how/browser.html", ""},
+		{"how/scripts.html", ""},
+		{"how/tools.html", ""},
 	}},
-	{name: "Reference", pages: []entry{
+	{name: "Reference", side: true, pages: []entry{
 		{"reference/index.html", "Overview"},
 		{"reference/commands.html", "Commands and keys"},
 		{"reference/flags.html", "Flags and exit codes"},
@@ -72,7 +70,6 @@ var sections = []section{
 		{"reference/environment.html", "Environment"},
 		{"reference/files.html", "Files and tools"},
 	}},
-	{name: "How it works", pages: []entry{{"how-it-works.html", "How it works"}}},
 	{name: "Help", pages: []entry{{"help.html", "Help"}}},
 }
 
@@ -149,7 +146,7 @@ func render(name string, p page, si, pi int) string {
 	switch {
 	case name == "index.html":
 		class = "home"
-	case sec != nil && len(sec.pages) > 1:
+	case sec != nil && sec.side:
 		class = "with-side"
 	}
 
@@ -186,34 +183,27 @@ func render(name string, p page, si, pi int) string {
 		}
 		fmt.Fprintf(&b, "<a href=\"%s\"%s>%s</a>\n", link(s.pages[0].path), current, s.name)
 	}
-	fmt.Fprintf(&b, "<a href=\"%s\">GitHub</a>\n</nav>\n<button type=\"button\" id=\"theme-toggle\" hidden></button>\n</header>\n", repo)
+	fmt.Fprintf(&b, "</nav>\n<button type=\"button\" id=\"theme-toggle\" hidden></button>\n</header>\n")
 	fmt.Fprintf(&b, "<div class=\"page %s\">\n", class)
 
 	if class == "with-side" {
-		tag := "ul"
-		if sec.numbered {
-			tag = "ol"
-		}
-		fmt.Fprintf(&b, "<nav class=\"side\" aria-label=\"%s pages\">\n<%s>\n", sec.name, tag)
+		fmt.Fprintf(&b, "<nav class=\"side\" aria-label=\"%s pages\">\n<ul>\n", sec.name)
 		for i, e := range sec.pages {
-			current, n := "", ""
-			if i == pi {
-				current = ` aria-current="page"`
-			}
-			if sec.numbered {
-				n = fmt.Sprintf(`<span class="n">%d</span> `, i)
-				if i == 0 {
-					n = `<span class="n" aria-hidden="true">&#8801;</span> `
-				}
-			}
-			fmt.Fprintf(&b, "<li><a href=\"%s\"%s>%s<span class=\"t\">%s</span></a></li>\n", link(e.path), current, n, e.nav)
+			fmt.Fprintf(&b, "<li><a href=\"%s\"%s>%s</a></li>\n", link(e.path), here(i == pi), e.nav)
 		}
-		fmt.Fprintf(&b, "</%s>\n</nav>\n", tag)
+		b.WriteString("</ul>\n</nav>\n")
 	}
 
 	b.WriteString("<main id=\"main\">\n")
-	if sec != nil && sec.numbered && pi > 0 {
-		fmt.Fprintf(&b, "<p class=\"step-of\">Step %d of %d</p>\n", pi, len(sec.pages)-1)
+	switch {
+	case sec != nil && sec.numbered:
+		fmt.Fprintf(&b, "<nav class=\"steps\" aria-label=\"Steps\">\n<ol>\n")
+		for i, e := range sec.pages {
+			fmt.Fprintf(&b, "<li><a href=\"%s\"%s>%s</a></li>\n", link(e.path), here(i == pi), e.nav)
+		}
+		b.WriteString("</ol>\n</nav>\n")
+	case sec != nil && !sec.side && pi > 0:
+		fmt.Fprintf(&b, "<p class=\"back\"><a href=\"%s\">%s</a></p>\n", link(sec.pages[0].path), sec.pages[0].nav)
 	}
 	body := strings.ReplaceAll(p.body, "<!--commands-->", commandTable())
 	body = strings.ReplaceAll(body, `href="@`, `href="`+root)
@@ -224,36 +214,40 @@ func render(name string, p page, si, pi int) string {
 		return `<code class="nw">` + strings.TrimPrefix(m, "<code>")
 	}))
 
-	if sec != nil && len(sec.pages) > 1 {
-		b.WriteString("<nav class=\"pager\" aria-label=\"Previous and next\">\n")
-		if pi > 0 {
-			e := sec.pages[pi-1]
-			fmt.Fprintf(&b, "<a class=\"prev\" href=\"%s\"><small>Previous</small>%s</a>\n", link(e.path), e.nav)
-		}
+	if sec != nil && sec.numbered {
 		if pi+1 < len(sec.pages) {
 			e := sec.pages[pi+1]
-			fmt.Fprintf(&b, "<a class=\"next\" href=\"%s\" rel=\"next\"><small>Next</small>%s</a>\n", link(e.path), e.nav)
-		} else if sec.numbered {
-			fmt.Fprintf(&b, "<a class=\"next\" href=\"%s\"><small>Where to go now</small>Features</a>\n", link("features/index.html"))
+			fmt.Fprintf(&b, "<p class=\"go\"><a class=\"button\" href=\"%s\" rel=\"next\">Next: %s</a></p>\n", link(e.path), strings.ToLower(e.nav[:1])+e.nav[1:])
+		} else {
+			fmt.Fprintf(&b, "<p class=\"go\"><a class=\"button\" href=\"%s\">See what else it can do</a></p>\n", link("how/index.html"))
 		}
-		b.WriteString("</nav>\n")
 	}
 
 	fmt.Fprintf(&b, `</main>
 </div>
 <footer>
-<span>janetcode, a coding agent for the terminal.</span>
-<a href="%s">Source and issues</a>
+<a href="%s">Source on GitHub</a>
 <a href="%s">Help</a>
 </footer>
 <script src="%s"></script>
 <script src="%s"></script>
 `, repo, link("help.html"), link("js/theme.js"), link("js/copy.js"))
+	if name == "index.html" {
+		fmt.Fprintf(&b, "<script src=\"%s\"></script>\n", link("js/demo.js"))
+	}
 	if strings.HasPrefix(name, "reference/") {
 		fmt.Fprintf(&b, "<script src=\"%s\"></script>\n", link("js/filter.js"))
 	}
 	b.WriteString("</body>\n</html>\n")
 	return b.String()
+}
+
+// here marks the link to the page it is on.
+func here(is bool) string {
+	if is {
+		return ` aria-current="page"`
+	}
+	return ""
 }
 
 // shortCode is a short piece of code on one line. With a hyphen in it, a

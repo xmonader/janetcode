@@ -1,7 +1,7 @@
 # janetcode site
 
 The pages published at <https://xmonader.github.io/janetcode/>: plain HTML,
-one stylesheet and three small scripts. No framework, no requests to other
+one stylesheet and four small scripts. No framework, no requests to other
 hosts, and no build step to view them: open `index.html` from disk.
 
 ## Editing
@@ -18,7 +18,7 @@ and commit both. The output is committed so that the site can be read and
 linked without running anything, and so that a change to it shows in review.
 
 - A source is a `title:` line, a `desc:` line, `---`, then the body of
-  `<main>`. Write a link from the top of the site as `href="@guide/install.html"`.
+  `<main>`. Write a link from the top of the site as `href="@start/install.html"`.
 - The order of pages, and so the step numbers, is `sections` in `gen/main.go`.
 - `<!--commands-->` becomes the slash command table, taken from
   `internal/slash`.

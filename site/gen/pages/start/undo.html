@@ -1,0 +1,16 @@
+title: Undo, leave and come back
+desc: Take a change back with /undo, quit, and continue the same conversation later.
+---
+<h1>Undo, leave and come back</h1>
+<h2>Take a change back</h2>
+<pre class="ask"><code>/undo</code></pre>
+<p>This puts your files back as they were before your last request. Changed your mind again? Type <code>/redo</code>.</p>
+<h2>Leave</h2>
+<pre class="ask"><code>/quit</code></pre>
+<h2>Carry on later</h2>
+<p>Go to the same project and continue the last conversation:</p>
+<pre class="sh"><code>janetcode -c</code></pre>
+<p class="done">That is everything you need for daily work. Everything else is there for when you want it.</p>
+
+<details><summary>What can undo not take back?</summary>
+<p>Things that happened outside your project, such as code you pushed, a message that was sent or a database that was changed. In a project without git, it can only take back edits to files, not what commands did.</p></details>

@@ -1,0 +1,21 @@
+title: Put several agents on one job
+desc: Name a few agents, say who does what, and let them hand the work to each other.
+---
+<h1>Put several agents on one job</h1>
+<p>Give each one a name and a job, in your own words:</p>
+<pre class="ask"><code>Ada fixes the login crash. Rex reviews it for security and sends it back if something is wrong.</code></pre>
+<p>janetcode shows you the team and starts it. They work in a copy of your project, so your own files stay as they are. At the end you get a report and all the changes in one file. To put them into your project, say so:</p>
+<pre class="ask"><code>Apply the team's changes.</code></pre>
+<h2>Someone in charge</h2>
+<p>Name a coordinator, and that agent decides who does what next:</p>
+<pre class="ask"><code>Maya coordinates. Ada writes the code. Tess runs the tests.</code></pre>
+<h2>A different model for each</h2>
+<pre class="ask"><code>Ada on deepseek flash writes it, and Rex on glm 5.3 reviews it.</code></pre>
+<h2>While they work</h2>
+<dl>
+<dt><code>/team status</code></dt><dd>who is doing what</dd>
+<dt><code>/team message Ada keep it small</code></dt><dd>tell one of them something</dd>
+<dt><code>/team pause</code>, <code>/team resume</code></dt><dd>hold everybody, and go on</dd>
+<dt><code>/team stop</code></dt><dd>end it and keep what was done</dd>
+</dl>
+<p>A team costs several times what one agent does. Use it when a second pair of eyes is worth that. If a small model starts the work by itself instead, say "use the team tool".</p>

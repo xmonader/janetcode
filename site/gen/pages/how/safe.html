@@ -1,0 +1,12 @@
+title: Stay safe with code I do not know
+desc: Open an unfamiliar project safely, limit what commands can write, and decide what to trust.
+---
+<h1>Stay safe with code I do not know</h1>
+<p>A project from the internet can contain settings that make tools run programs. janetcode ignores those until you say you trust the project.</p>
+<ol class="do">
+<li><b>Open it in safe mode.</b> Nothing from the project is loaded.<pre class="sh"><code>janetcode --safe-mode</code></pre></li>
+<li><b>Limit what commands can write.</b><pre class="ask"><code>/sandbox on</code></pre>
+Commands can then change only this project and temporary files. They can still read your files and use the internet; <code>/sandbox strict</code> cuts off the internet too.</li>
+<li><b>Later, if you trust it,</b> open it normally and choose in the question it asks.</li>
+</ol>
+<p>On Linux, the sandbox needs bubblewrap, Docker or a recent kernel. janetcode says so if it cannot start it.</p>

@@ -1,0 +1,15 @@
+title: Connect my other tools
+desc: Add MCP servers, run your own command after each edit, and save prompts as commands.
+---
+<h1>Connect my other tools</h1>
+<h2>Give it a new tool</h2>
+<p>Many services offer an <em>MCP server</em>, a standard plug for AI assistants. Add one with a name and the command that starts it:</p>
+<pre class="ask"><code>/mcp add browser npx -y chrome-devtools-mcp@latest</code></pre>
+<p>At first it may only look. When you are happy with it, let it act:</p>
+<pre class="ask"><code>/mcp enable browser mutate</code></pre>
+<h2>Save a request you repeat</h2>
+<p>Put the text in <code>.janetcode/commands/tidy.md</code> in your project. Then type <code>/tidy</code>.</p>
+<h2>Coming from Claude Code?</h2>
+<pre class="ask"><code>/import-claude</code></pre>
+<p>It lists what it can bring over and changes nothing yet. To go ahead, type the command it prints at the end.</p>
+<p>Running your own command after every edit, plugins and more are in the <a href="https://github.com/xmonader/janetcode/blob/master/docs/manual/extending.md">manual</a>.</p>

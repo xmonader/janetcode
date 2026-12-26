@@ -1,0 +1,21 @@
+title: Install janetcode
+desc: Install janetcode on Linux, macOS or WSL with one command.
+---
+<h1>Install janetcode</h1>
+<p>Open a terminal and paste this:</p>
+<pre class="sh"><code>curl -fsSL https://raw.githubusercontent.com/xmonader/janetcode/master/install.sh | sh</code></pre>
+<p>Then check that it works:</p>
+<pre class="sh"><code>janetcode --version</code></pre>
+<p>If you see a version number, you are done with this step.</p>
+
+<details><summary>It says "command not found"</summary>
+<p>Your terminal does not know where the program is yet. Run this, then open a new terminal window:</p>
+<pre class="sh"><code>echo 'export PATH="$HOME/.local/bin:$PATH"' &gt;&gt; ~/.profile</code></pre>
+<p>On a Mac, use <code>~/.zprofile</code> instead of <code>~/.profile</code>.</p></details>
+<details><summary>I use Windows</summary>
+<p>Install <a href="https://learn.microsoft.com/windows/wsl/install">WSL</a>, open it, and follow this page there. There is also a Windows program on the <a href="https://github.com/xmonader/janetcode/releases">releases page</a>, but it is less tested.</p></details>
+<details><summary>I would rather build it myself</summary>
+<p>You need git, make and Go:</p>
+<pre class="sh"><code>git clone https://github.com/xmonader/janetcode
+cd janetcode
+make install</code></pre></details>

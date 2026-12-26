@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/how/models.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use a different model | janetcode</title>
+<meta name="description" content="Switch models, give one a short name, and send a side job to a cheaper one.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../start/install.html">Get started</a>
+<a href="../how/index.html" aria-current="true">How do I…</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../help.html">Help</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page wide">
+<main id="main">
+<p class="back"><a href="../how/index.html">All questions</a></p>
+<h1>Use a different model</h1>
+<pre class="ask"><code>/model</code></pre>
+<p>Type a few letters to narrow the list, then press <kbd>enter</kbd>. To add another provider, use <code>/connect</code>.</p>
+<h2>Use a cheaper one for a side job</h2>
+<p>Say it the way you would say it aloud:</p>
+<pre class="ask"><code>Use an agent on glm 5.3 flash to list every place we read the config.</code></pre>
+<p>If a name fits several models, or none, it shows you the closest ones instead of guessing.</p>
+<h2>Give a model your own name</h2>
+<pre class="ask"><code>/config model_aliases.fast=z-ai/glm-5.3-flash</code></pre>
+<p>From now on you can say "use an agent on the fast one".</p>
+</main>
+</div>
+<footer>
+<a href="https://github.com/xmonader/janetcode">Source on GitHub</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

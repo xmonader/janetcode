@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/start/connect.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect a model | janetcode</title>
+<meta name="description" content="Choose an AI model provider and paste your key into janetcode.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../start/install.html" aria-current="true">Get started</a>
+<a href="../how/index.html">How do I…</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../help.html">Help</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page wide">
+<main id="main">
+<nav class="steps" aria-label="Steps">
+<ol>
+<li><a href="../start/install.html">Install</a></li>
+<li><a href="../start/connect.html" aria-current="page">Connect a model</a></li>
+<li><a href="../start/first-change.html">Make a change</a></li>
+<li><a href="../start/undo.html">Undo and come back</a></li>
+</ol>
+</nav>
+<h1>Connect a model</h1>
+<p>The model is the AI that does the thinking. A company such as Anthropic, OpenAI or OpenRouter runs it, and gives you a <em>key</em>: a long password for your account.</p>
+<ol class="do">
+<li><b>Get a key.</b> If you have none, <a href="https://openrouter.ai/keys">OpenRouter</a> is an easy start: one key works for many models.</li>
+<li><b>Start janetcode.</b>
+<pre class="sh"><code>janetcode</code></pre>
+The first time, it opens a list of providers.</li>
+<li><b>Choose your provider</b> with the arrow keys and press <kbd>enter</kbd>. Press <kbd>enter</kbd> again to keep the address it suggests.</li>
+<li><b>Paste your key</b> and press <kbd>enter</kbd>. It stays hidden while you type.</li>
+<li><b>Choose a model</b> from the list and press <kbd>enter</kbd>.</li>
+</ol>
+<p>It remembers this, so you do it once. To change it later, type <code>/connect</code>.</p>
+
+<details><summary>Something is wrong with my key or the connection</summary>
+<p>Leave janetcode with <code>/quit</code> and run this. It tests each part and says what to fix:</p>
+<pre class="sh"><code class="nw">janetcode --doctor</code></pre></details>
+<details><summary>I want a model on my own computer</summary>
+<p>Install <a href="https://ollama.com">Ollama</a>, download a model with it, then choose <b>ollama</b> in the list. It needs no key.</p></details>
+<p class="go"><a class="button" href="../start/first-change.html" rel="next">Next: make a change</a></p>
+</main>
+</div>
+<footer>
+<a href="https://github.com/xmonader/janetcode">Source on GitHub</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

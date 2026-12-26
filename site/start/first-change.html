@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/start/first-change.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make your first change | janetcode</title>
+<meta name="description" content="Ask janetcode a question about your project, then ask for a change and approve it.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../start/install.html" aria-current="true">Get started</a>
+<a href="../how/index.html">How do I…</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../help.html">Help</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page wide">
+<main id="main">
+<nav class="steps" aria-label="Steps">
+<ol>
+<li><a href="../start/install.html">Install</a></li>
+<li><a href="../start/connect.html">Connect a model</a></li>
+<li><a href="../start/first-change.html" aria-current="page">Make a change</a></li>
+<li><a href="../start/undo.html">Undo and come back</a></li>
+</ol>
+</nav>
+<h1>Make your first change</h1>
+<ol class="do">
+<li><b>Open one of your projects.</b> Use one that is in git, with your work committed.
+<pre class="sh"><code>cd my-project
+janetcode</code></pre></li>
+<li><b>Ask a question first.</b> Reading is safe, so it does not ask you anything.
+<pre class="ask"><code>What does this project do?</code></pre></li>
+<li><b>Ask for something small.</b>
+<pre class="ask"><code>Add a line to the README that says how to run the tests.</code></pre></li>
+<li><b>Look at the change.</b> New lines are green and removed lines are red. Below them it waits for you:
+<pre class="out"><code>approval needed
+  allow edit_file README.md</code></pre></li>
+<li><b>Answer.</b> Press <kbd>y</kbd> for yes. Press <kbd>n</kbd> for no, and you can type what you want instead.</li>
+</ol>
+<p>It asks the same way before it runs a command. To stop it at any moment, press <kbd>esc</kbd>.</p>
+<p>After a change to your code, the last line says whether it was tested. <b>Verified</b> means the tests ran and passed. <b>Unverified</b> means nothing was run, so ask it to run your tests.</p>
+
+<details><summary>It asks for permission too often</summary>
+<p>Press <kbd>a</kbd> to allow that kind of action until you quit. There is more in <a href="../how/ask-less.html">asking less often</a>.</p></details>
+<p class="go"><a class="button" href="../start/undo.html" rel="next">Next: undo and come back</a></p>
+</main>
+</div>
+<footer>
+<a href="https://github.com/xmonader/janetcode">Source on GitHub</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

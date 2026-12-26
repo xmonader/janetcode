@@ -1,39 +1,37 @@
-title: janetcode, a coding agent for your terminal
-desc: janetcode is a terminal coding agent in a single Go binary. It reads your project, shows each edit as a diff and asks before it changes anything.
+title: janetcode: ask for a change, see it first, say yes
+desc: janetcode is a coding assistant for your terminal. Say what you want, look at the change, and say yes or no.
 ---
-<h1>A coding agent that shows you each change before it makes it.</h1>
-<p class="lede">janetcode runs in your terminal as a single Go binary. You say what you want in plain words; it reads your project, proposes edits as diffs and runs commands once you say yes.</p>
+<h1>Say what you want changed in your code.</h1>
+<p class="lede">janetcode is an AI assistant that runs in your terminal. It finds the right place, shows you the change, and waits for your yes.</p>
 
-<pre class="out screen" data-name="The moment before an edit, from a real session with a scripted stand-in for the model"><code><span class="dim">❯</span> make Greet greet a stranger when name is empty
-
-<span class="dim">✓ read_file greet.go 1ms
-  read greet.go: 6 lines</span>
-
-⚙ edit_file greet.go
-<span class="dim">   3</span>   // Greet returns a greeting for name.
-<span class="dim">   4</span>   func Greet(name string) string {
-<span class="dim">   5</span> <span class="add">+     if name == "" {</span>
-<span class="dim">   6</span> <span class="add">+         name = "stranger"</span>
-<span class="dim">   7</span> <span class="add">+     }</span>
-<span class="dim">   8</span>       return "Hello, " + name + "!"
-<span class="dim">   9</span>   }
-
-<span class="ask-line">ask · ● approval needed</span>
-  allow edit_file greet.go
-<span class="dim">  changes Greet (func) · uses not known · tests: greet_test.go</span>
-<span class="ask-line">❯ y  a session  r save edit_file ←→ 2/2  e edit  n deny  c cancel</span></code></pre>
-
-<div class="actions">
-<pre class="sh"><code>git clone https://github.com/xmonader/janetcode
-cd janetcode
-make install</code></pre>
-<p><a class="button" href="@guide/install.html">Start here</a></p>
-<p>The guide takes you from install to your first reviewed change, one step at a time. No Go? <a href="@guide/install.html#release">Install a released binary</a>.</p>
+<section class="demo" id="demo" aria-label="A small demonstration">
+<p class="you"><b>You</b> Visitors without a name see "Hello, !". Please fix it.</p>
+<div class="it"><b>janetcode</b>
+<div data-step="ask">
+<p>I found it. May I change this line in <code>greet.py</code>?</p>
+<pre class="change"><code><del>return "Hello, " + name + "!"</del>
+<ins>return "Hello, " + (name or "friend") + "!"</ins></code></pre>
+<p class="answers" hidden><button type="button" data-to="yes">Yes, change it</button> <button type="button" class="quiet" data-to="no">No</button></p>
 </div>
-
-<div class="why">
-<div><h2>Nothing changes unseen</h2><p>Edits and commands stop and ask first, with the diff or the exact command. You choose how often: <a href="@guide/permissions.html">permissions and safety</a>.</p></div>
-<div><h2>You can take it back</h2><p><code>/undo</code> reverts everything the last turn changed, and <code>/redo</code> puts it back: <a href="@guide/review-undo.html">review and undo</a>.</p></div>
-<div><h2>"Done" is checked</h2><p>janetcode watches which checks ran and what they returned, and says so under the answer: <a href="@features/verification.html">verification</a>.</p></div>
-<div><h2>Bring your own model</h2><p>Anthropic, any OpenAI-compatible endpoint, or a model on your own machine: <a href="@guide/connect.html">connect a model</a>.</p></div>
+<div data-step="yes" hidden><p>Done. I changed <code>greet.py</code> and ran your tests: all of them passed.</p>
+<p class="answers"><button type="button" data-to="undo">Undo it</button> <button type="button" class="quiet" data-to="ask">Start again</button></p></div>
+<div data-step="no" hidden><p>Nothing was changed. Tell me what you would like instead.</p>
+<p class="answers"><button type="button" data-to="ask">Start again</button></p></div>
+<div data-step="undo" hidden><p><code>greet.py</code> is back exactly as it was.</p>
+<p class="answers"><button type="button" data-to="ask">Start again</button></p></div>
 </div>
+<p class="note">A demonstration. In your terminal you press <kbd>y</kbd> or <kbd>n</kbd>, and type <code>/undo</code>.</p>
+</section>
+
+<p class="go"><a class="button" href="@start/install.html">Get started</a> <span>Four short steps, from installing it to your first change.</span></p>
+
+<h2>Things you can say</h2>
+<ul class="say">
+<li><q>Explain how login works in this project.</q> <span>It reads the code and answers. Nothing is changed.</span></li>
+<li><q>The test for empty carts fails. Fix it.</q> <span>It fixes the code, runs the test and tells you if it really passed.</span></li>
+<li><q>Plan the move to the new API first.</q> <span>You get <a href="@how/plan.html">a plan to correct and approve</a> before any work starts.</span></li>
+<li><q>Ada writes it, Rex reviews it.</q> <span>Several agents <a href="@how/team.html">work on it as a team</a>.</span></li>
+</ul>
+
+<h2>Good to know</h2>
+<p>You bring the AI model: Claude, GPT, Gemini, GLM, DeepSeek, or one running on your own computer. janetcode itself is a free download, and you pay the model's provider for what you use. It is made for Linux and macOS; on Windows, use WSL.</p>

@@ -1,0 +1,22 @@
+title: Make your first change
+desc: Ask janetcode a question about your project, then ask for a change and approve it.
+---
+<h1>Make your first change</h1>
+<ol class="do">
+<li><b>Open one of your projects.</b> Use one that is in git, with your work committed.
+<pre class="sh"><code>cd my-project
+janetcode</code></pre></li>
+<li><b>Ask a question first.</b> Reading is safe, so it does not ask you anything.
+<pre class="ask"><code>What does this project do?</code></pre></li>
+<li><b>Ask for something small.</b>
+<pre class="ask"><code>Add a line to the README that says how to run the tests.</code></pre></li>
+<li><b>Look at the change.</b> New lines are green and removed lines are red. Below them it waits for you:
+<pre class="out"><code>approval needed
+  allow edit_file README.md</code></pre></li>
+<li><b>Answer.</b> Press <kbd>y</kbd> for yes. Press <kbd>n</kbd> for no, and you can type what you want instead.</li>
+</ol>
+<p>It asks the same way before it runs a command. To stop it at any moment, press <kbd>esc</kbd>.</p>
+<p>After a change to your code, the last line says whether it was tested. <b>Verified</b> means the tests ran and passed. <b>Unverified</b> means nothing was run, so ask it to run your tests.</p>
+
+<details><summary>It asks for permission too often</summary>
+<p>Press <kbd>a</kbd> to allow that kind of action until you quit. There is more in <a href="@how/ask-less.html">asking less often</a>.</p></details>

@@ -1,0 +1,12 @@
+title: Run it from a script
+desc: Run janetcode without its interface, repeat until tests pass, and review pull requests on GitHub.
+---
+<h1>Run it from a script</h1>
+<p>Ask one thing, get the answer, and finish:</p>
+<pre class="sh"><code>janetcode -p "what does this package do"</code></pre>
+<h2>Let it work until the tests pass</h2>
+<pre class="sh"><code>janetcode -p "make the tests pass" --yolo --until "go test ./..." --max-cost 1</code></pre>
+<p>Nobody is there to say yes, so <code>--yolo</code> lets it act without asking. Run it in a container or a spare copy of the project. It tries up to five times, and stops at about one US dollar.</p>
+<h2>Review pull requests on GitHub</h2>
+<p>Copy one of the <a href="https://github.com/xmonader/janetcode/tree/master/docs/examples/github">ready-made workflows</a> into your repository.</p>
+<p>All the options are in the <a href="@reference/flags.html">list of flags</a>.</p>

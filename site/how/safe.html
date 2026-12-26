@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/how/safe.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stay safe with code I do not know | janetcode</title>
+<meta name="description" content="Open an unfamiliar project safely, limit what commands can write, and decide what to trust.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../start/install.html">Get started</a>
+<a href="../how/index.html" aria-current="true">How do I…</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../help.html">Help</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page wide">
+<main id="main">
+<p class="back"><a href="../how/index.html">All questions</a></p>
+<h1>Stay safe with code I do not know</h1>
+<p>A project from the internet can contain settings that make tools run programs. janetcode ignores those until you say you trust the project.</p>
+<ol class="do">
+<li><b>Open it in safe mode.</b> Nothing from the project is loaded.<pre class="sh"><code class="nw">janetcode --safe-mode</code></pre></li>
+<li><b>Limit what commands can write.</b><pre class="ask"><code>/sandbox on</code></pre>
+Commands can then change only this project and temporary files. They can still read your files and use the internet; <code>/sandbox strict</code> cuts off the internet too.</li>
+<li><b>Later, if you trust it,</b> open it normally and choose in the question it asks.</li>
+</ol>
+<p>On Linux, the sandbox needs bubblewrap, Docker or a recent kernel. janetcode says so if it cannot start it.</p>
+</main>
+</div>
+<footer>
+<a href="https://github.com/xmonader/janetcode">Source on GitHub</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

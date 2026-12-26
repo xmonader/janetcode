@@ -1,0 +1,21 @@
+title: Connect a model
+desc: Choose an AI model provider and paste your key into janetcode.
+---
+<h1>Connect a model</h1>
+<p>The model is the AI that does the thinking. A company such as Anthropic, OpenAI or OpenRouter runs it, and gives you a <em>key</em>: a long password for your account.</p>
+<ol class="do">
+<li><b>Get a key.</b> If you have none, <a href="https://openrouter.ai/keys">OpenRouter</a> is an easy start: one key works for many models.</li>
+<li><b>Start janetcode.</b>
+<pre class="sh"><code>janetcode</code></pre>
+The first time, it opens a list of providers.</li>
+<li><b>Choose your provider</b> with the arrow keys and press <kbd>enter</kbd>. Press <kbd>enter</kbd> again to keep the address it suggests.</li>
+<li><b>Paste your key</b> and press <kbd>enter</kbd>. It stays hidden while you type.</li>
+<li><b>Choose a model</b> from the list and press <kbd>enter</kbd>.</li>
+</ol>
+<p>It remembers this, so you do it once. To change it later, type <code>/connect</code>.</p>
+
+<details><summary>Something is wrong with my key or the connection</summary>
+<p>Leave janetcode with <code>/quit</code> and run this. It tests each part and says what to fix:</p>
+<pre class="sh"><code>janetcode --doctor</code></pre></details>
+<details><summary>I want a model on my own computer</summary>
+<p>Install <a href="https://ollama.com">Ollama</a>, download a model with it, then choose <b>ollama</b> in the list. It needs no key.</p></details>

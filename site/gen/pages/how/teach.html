@@ -1,0 +1,12 @@
+title: Teach it about my project
+desc: Give janetcode standing instructions for a project, point it at files, and have it remember things.
+---
+<h1>Teach it about my project</h1>
+<pre class="ask"><code>/init</code></pre>
+<p>This writes a file called <code>JANETCODE.md</code> with what it can see: what the project is and how to build and test it. Add your own rules in plain words, such as "never edit the generated folder". It reads the file every time it starts. If you already have an <code>AGENTS.md</code> or <code>CLAUDE.md</code>, it reads that too.</p>
+<h2>Point at a file</h2>
+<p>Type <code>@</code> and the start of a file name. It also works for images.</p>
+<pre class="ask"><code>Why is this slow? @src/search.py</code></pre>
+<h2>Have it remember something</h2>
+<pre class="ask"><code>/remember we deploy only from the main branch</code></pre>
+<p><code>/memory</code> shows what it remembers, and <code>/forget 2</code> removes the second one.</p>

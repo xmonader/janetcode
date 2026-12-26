@@ -1,0 +1,16 @@
+title: Make it ask less often
+desc: Let janetcode edit files, or run chosen commands, without asking each time.
+---
+<h1>Make it ask less often</h1>
+<p>When it asks, press <kbd>a</kbd> instead of <kbd>y</kbd>. That allows the same kind of action until you quit.</p>
+<h2>Change how careful it is</h2>
+<p>Press <kbd>shift+tab</kbd> to move between these. The bottom line shows where you are.</p>
+<dl>
+<dt>ask</dt><dd>It asks before each change and command. You start here.</dd>
+<dt>plan</dt><dd>It may only read, and writes a plan.</dd>
+<dt>auto</dt><dd>It edits files in your project freely, and asks before most commands.</dd>
+<dt>yolo</dt><dd>It never asks. Use this only where nothing valuable can break.</dd>
+</dl>
+<h2>Allow one command for good</h2>
+<pre class="ask"><code>/permissions allow bash(go test *)</code></pre>
+<p>Now any command starting with <code>go test</code> runs without asking.</p>
