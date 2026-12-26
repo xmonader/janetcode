@@ -73,7 +73,7 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/attach", Args: "<path...>", Help: "attach files or directories as read-only context; they cannot be edited until admitted"},
 	{Name: "/btw", Args: "<question>", Help: "ask a side question that is not stored as a user turn"},
 	{Name: "/recap", Args: "", Help: "a short \"where was I\" summary of the session so far; shown to you only, never added to the conversation (recap_idle_minutes writes one on its own when you return from a break)"},
-	{Name: "/copy", Args: "[code [n] | all]", Help: "copy the last assistant reply to the clipboard; code copies its last code block, code n its nth, without fences or styling; all copies the conversation as markdown (your prompts, the replies, a line per tool call; secrets redacted)", KeyHelp: "; alt+y copies the last code block"},
+	{Name: "/copy", Args: "[n | <file> | code [n] | all]", Help: "copy the last assistant reply to the clipboard; n an earlier one (2 is the one before last); a file name such as out.md writes the last reply there instead, never over an existing file; code copies its last code block, code n its nth, without fences or styling; all copies the conversation as markdown (your prompts, the replies, a line per tool call; secrets redacted)", KeyHelp: "; alt+y copies the last code block"},
 	{Name: "/config", Args: "[key=value]", Help: "set a catalogued config key, or list settable keys"},
 	{Name: "/settings", Args: "", Help: "a form of every key /config sets: current values, edited in place, saved together"},
 	{Name: "/doctor", Args: "", Help: "run a setup checkup; reports facts, changes nothing"},

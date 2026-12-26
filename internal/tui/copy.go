@@ -13,10 +13,11 @@ import (
 	"github.com/xmonader/janetcode/internal/session"
 )
 
-const copyUsage = "usage: /copy [code [n] | all]"
+const copyUsage = "usage: /copy [n | <file> | code [n] | all]"
 
-// copyCommand is /copy: the last reply alone, "code [n]" for one of its
-// code blocks (the last when n is left out), "all" for the conversation.
+// copyCommand is /copy: the last reply alone, n for an earlier one, a
+// file name to write the last one there, "code [n]" for one of its code
+// blocks (the last when n is left out), "all" for the conversation.
 func (m *model) copyCommand(arg string) {
 	// A refused copy must not leave the last one's "copied" standing
 	// beside its error, reading as if this one worked.
@@ -38,6 +39,14 @@ func (m *model) copyCommand(arg string) {
 		m.copyCodeBlock(n)
 	case f[0] == "all" && len(f) == 1:
 		m.copyConversation()
+	case f[0] != "code" && f[0] != "all":
+		if n, err := strconv.Atoi(arg); err == nil && n >= 1 {
+			m.copyReply(n)
+		} else if err != nil && looksLikeFile(arg) {
+			m.writeReply(strings.TrimSpace(arg))
+		} else {
+			m.transcript.errorf("%s", copyUsage)
+		}
 	default:
 		m.transcript.errorf("%s", copyUsage)
 	}

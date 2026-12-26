@@ -63,10 +63,10 @@ func TestCopyCodeBlockRefusals(t *testing.T) {
 	h, got := copyHarness(t, threeBlocks)
 	for _, c := range []struct{ line, want string }{
 		{"/copy code 4", "the last reply has 3 code blocks; /copy code takes 1 to 3"},
-		{"/copy code 0", "usage: /copy [code [n] | all]"},
-		{"/copy code two", "usage: /copy [code [n] | all]"},
-		{"/copy code 1 2", "usage: /copy [code [n] | all]"},
-		{"/copy everything", "usage: /copy [code [n] | all]"},
+		{"/copy code 0", copyUsage},
+		{"/copy code two", copyUsage},
+		{"/copy code 1 2", copyUsage},
+		{"/copy everything", copyUsage},
 	} {
 		runCopy(h, c.line)
 		if !strings.Contains(plain(h.m.View()), c.want) {
