@@ -5,6 +5,20 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Agents you can name (2026-12-26)
+
+- A subagent's model can be named the way people say it ("scout on glm 5.3
+  flash"). A name that fits several models, or none, is an error listing the
+  closest ones; it never runs another model instead. The report names the
+  model that ran when it is not the session's.
+- `model_aliases` in the config, or `/config model_aliases.fast=<id>`: your
+  own names for models, usable for any subagent.
+- A bare model id that no configured provider is known to serve is now an
+  error in agent profiles and personas too; list it in the provider's
+  `models` if the server does not.
+- Fixed: the managed `allowed_models` and `allowed_providers` now hold for
+  subagents.
+
 ### More from the other coding agents (2026-12-26)
 
 Safety:
