@@ -37,6 +37,11 @@ type Bash struct {
 	// Sandbox, when enabled, wraps local commands in docker or sandbox-exec.
 	// Shared with Jobs so background starts take the same wrapping.
 	Sandbox *shell.Sandbox
+	// SandboxDirs are directories a sandboxed command may write besides
+	// Root and the workspace's extra ones, and SandboxEnv is added to its
+	// environment: what a subagent's shell in a checkout of its own has.
+	SandboxDirs []string
+	SandboxEnv  []string
 	// NoIdleBound disables the idle bound on inline interpreter checks
 	// (JANETCODE_OFF=idlebound); see shell_idle.go.
 	NoIdleBound bool
@@ -205,9 +210,12 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		}
 	}()
 
-	cmd, err := localShell(runCtx, t.WS, t.Sandbox, root, in.Command)
+	cmd, err := localShell(runCtx, t.WS, t.Sandbox, root, in.Command, t.SandboxDirs...)
 	if err != nil {
 		return "", err
+	}
+	if t.Sandbox.Enabled() && cmd.Env != nil {
+		cmd.Env = append(cmd.Env, t.SandboxEnv...)
 	}
 	cmd.WaitDelay = 2 * time.Second
 	out := &swapBuffer{max: maxCommandOutput}

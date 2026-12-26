@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/gitx"
@@ -110,6 +111,7 @@ func (w *worktree) remove(ctx context.Context) {
 	if w.Dir != "" {
 		_, _ = gitRun(ctx, w.Root, "worktree", "remove", "--force", w.Dir)
 		os.RemoveAll(w.Dir)
+		os.RemoveAll(w.cacheDir())
 		_, _ = gitRun(ctx, w.Root, "worktree", "prune")
 	}
 	if w.snap != nil {
@@ -121,15 +123,67 @@ func (w *worktree) remove(ctx context.Context) {
 // notebook_edit outright rather than deferred: the child has no
 // tool_search to load it with, and without it a subagent asked to change
 // a notebook rewrites the JSON by hand.
-func (w *worktree) tools(cache *tool.IOCache) []tool.Tool {
+func (w *worktree) tools(p *Agent) []tool.Tool {
+	cache := p.Files
 	seen := &tool.Seen{}
 	w.seen, w.patterns = seen, &patternLog{dir: w.Dir}
 	return []tool.Tool{
 		tool.ReadFile{Root: w.Dir, Seen: seen, Cache: cache}, tool.WriteFile{Root: w.Dir, Seen: seen, Cache: cache}, tool.EditFile{Root: w.Dir, Seen: seen, Cache: cache},
 		tool.NotebookEdit{Root: w.Dir, Seen: seen, Cache: cache},
 		tool.ListDir{Root: w.Dir}, rangeRead{Tool: tool.Glob{Root: w.Dir}, log: w.patterns}, rangeRead{Tool: tool.Grep{Root: w.Dir}, log: w.patterns},
-		tool.Bash{Root: w.Dir, Cache: &tool.ShellCache{}},
+		w.bash(p),
 	}
+}
+
+// bash is the shell of a subagent working in the checkout: the session's
+// sandbox itself, not a copy, so /sandbox on and off and a managed policy
+// hold here as they do there, with the checkout as the root it may write.
+func (w *worktree) bash(p *Agent) tool.Bash {
+	b := tool.Bash{Root: w.Dir, Cache: &tool.ShellCache{}, Sandbox: p.Sandbox}
+	if p.Sandbox == nil {
+		return b
+	}
+	// The directories the user added stay writable, except one that holds
+	// the project or lies in it: the point of the checkout is to leave the
+	// project alone.
+	if p.Tools != nil {
+		if tl, ok := p.Tools.Get("bash"); ok {
+			if main, ok := tl.(tool.Bash); ok && main.WS != nil {
+				for _, d := range main.WS.ExtraDirs() {
+					if !within(d, w.Root) && !within(w.Root, d) {
+						b.SandboxDirs = append(b.SandboxDirs, d)
+					}
+				}
+			}
+		}
+	}
+	// go build and go test fail on a build cache they cannot write. The
+	// user's cache is read by their own builds, so the subagent gets one of
+	// its own, unless the user's was already made writable.
+	if !slices.ContainsFunc(b.SandboxDirs, func(d string) bool { return within(goCache(), d) }) {
+		b.SandboxEnv = []string{"GOCACHE=" + w.cacheDir()}
+	}
+	return b
+}
+
+// cacheDir is beside the checkout, in the temp dir, and goes with it.
+func (w *worktree) cacheDir() string { return w.Dir + "-gocache" }
+
+func goCache() string {
+	if d := os.Getenv("GOCACHE"); d != "" {
+		return d
+	}
+	d, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(d, "go-build")
+}
+
+// within reports whether path is dir or below it.
+func within(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // savePatch writes the patch where the main agent can git apply it.

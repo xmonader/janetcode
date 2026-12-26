@@ -2534,6 +2534,19 @@ patch inline, and the patch saved to a file so it can be applied with
 your deny rules still apply inside the worktree. This needs a git
 repository.
 
+The subagent's `bash` is under the session's [sandbox](security.md#sandbox-backends-and-fallback):
+`/sandbox on` or `off` mid-session reaches a running subagent, a managed
+policy holds it on, and an egress policy applies. The writable root is the
+checkout in place of the project; the temp dir and `/add-dir` directories
+(except one that holds the project, or lies in it) stay writable. Running
+tests, building, `git status` and `git diff` work inside; `git add`,
+`commit` and `stash` do not, since the repository's `.git` stays read-only
+(janetcode takes the patch itself). `go build` needs a cache it can write,
+so there the subagent gets a `GOCACHE` of its own in the temp dir, which
+starts empty and is removed with the checkout, unless you made yours
+writable with `/add-dir`. A project that itself lives under the temp dir
+is not protected by this, the temp dir being writable.
+
 With `subagent_merge` on (`/features subagent-merge on`, off by
 default) the harness merges the subagent's work into the project itself
 when it finishes, which is what makes several editing subagents started

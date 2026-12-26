@@ -32,7 +32,7 @@ func (t *Task) editingChild(wt *worktree, profile *agentprofile.Profile) (*Agent
 	}
 	child, err := New(Deps{
 		Provider: ps.Provider,
-		Tools:    tool.NewRegistry(allowed(wt.tools(p.Files), profile)...),
+		Tools:    tool.NewRegistry(allowed(wt.tools(p), profile)...),
 	}, Settings{
 		Model:         ps.Model,
 		MaxTokens:     ps.MaxTokens,
@@ -49,6 +49,9 @@ func (t *Task) editingChild(wt *worktree, profile *agentprofile.Profile) (*Agent
 	child.Rules = childRules(p.RulesSnapshot())
 	child.Ledger = p.PermLedger()
 	child.Protected = p.Protected
+	// Its shell is the session's sandbox; what runs a command outside it on
+	// a claim (a verify re-run) has to know that.
+	child.Sandbox = p.Sandbox
 	child.EgressPolicy = p.EgressPolicy
 	p.shareTaint(child)
 	child.Impact = p.Impact
@@ -239,6 +242,9 @@ func (t *Task) child(only []string, profile *agentprofile.Profile) (*Agent, erro
 	child.Debug = p.Debug
 	child.Ledger = p.PermLedger()
 	child.Protected = p.Protected
+	// Its shell is the session's sandbox; what runs a command outside it on
+	// a claim (a verify re-run) has to know that.
+	child.Sandbox = p.Sandbox
 	child.EgressPolicy = p.EgressPolicy
 	p.shareTaint(child)
 	child.Impact = p.Impact
@@ -350,6 +356,9 @@ func (t *Task) forkChild() (*Agent, error) {
 	child.Workspace = p.Workspace
 	child.Ledger = p.PermLedger()
 	child.Protected = p.Protected
+	// Its shell is the session's sandbox; what runs a command outside it on
+	// a claim (a verify re-run) has to know that.
+	child.Sandbox = p.Sandbox
 	child.EgressPolicy = p.EgressPolicy
 	p.shareTaint(child)
 	child.Impact = p.Impact

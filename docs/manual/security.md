@@ -65,6 +65,8 @@ A profile says what is confined: `workspace` (the default for "on": writes only 
 
 The sandbox wraps `bash` only. The file tools (`read_file`, `edit_file`, `write_file`) always act on the workspace on the host.
 
+A [subagent that edits](interface.md#editing-subagents-in-a-worktree), a team's members included, runs its `bash` under the same sandbox as the session, live, with its own checkout in place of the project as what it may write; a fork uses the session's own, and a read-only subagent has no shell.
+
 ## Known limitations
 
 ### Windows safety classification

@@ -6,7 +6,7 @@ import "testing"
 // notebook tool, not by rewriting their JSON through write_file.
 func TestWorktreeToolsIncludeNotebookEdit(t *testing.T) {
 	w := &worktree{Dir: t.TempDir()}
-	for _, tl := range w.tools(nil) {
+	for _, tl := range w.tools(&Agent{}) {
 		if tl.Name() == "notebook_edit" {
 			return
 		}

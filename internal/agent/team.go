@@ -447,7 +447,7 @@ func teamTools(wt *worktree, p, child *Agent, edit bool, only []string, profile 
 	var have []tool.Tool
 	// wt.tools starts a record of what was read, which the worktree keeps
 	// for merge-back; a team's patch is never merged by itself.
-	for _, tl := range wt.tools(p.Files) {
+	for _, tl := range wt.tools(p) {
 		if edit || !tl.Mutating() {
 			have = append(have, tl)
 		}

@@ -14,8 +14,8 @@ import (
 // default shell in root. Every one of them runs without a controlling
 // terminal (procgroup.NoTerminal), so a program that asks on /dev/tty
 // fails at once instead of stopping until the timeout.
-func localShell(ctx context.Context, ws *Workspace, sb *shell.Sandbox, root, command string) (*exec.Cmd, error) {
-	cmd, err := buildShell(ctx, ws, sb, root, command)
+func localShell(ctx context.Context, ws *Workspace, sb *shell.Sandbox, root, command string, more ...string) (*exec.Cmd, error) {
+	cmd, err := buildShell(ctx, ws, sb, root, command, more)
 	if err != nil {
 		return nil, err
 	}
@@ -23,16 +23,16 @@ func localShell(ctx context.Context, ws *Workspace, sb *shell.Sandbox, root, com
 	return cmd, nil
 }
 
-func buildShell(ctx context.Context, ws *Workspace, sb *shell.Sandbox, root, command string) (*exec.Cmd, error) {
+func buildShell(ctx context.Context, ws *Workspace, sb *shell.Sandbox, root, command string, more []string) (*exec.Cmd, error) {
 	if ws != nil && !ws.Local() {
 		return ws.Host().Command(ctx, command)
 	}
 	if sb != nil && sb.Enabled() {
 		// The directories granted with /add-dir are write roots of the
 		// active profile too, so a sandboxed command can work in them.
-		var extra []string
+		extra := more
 		if ws != nil {
-			extra = ws.ExtraDirs()
+			extra = append(ws.ExtraDirs(), more...)
 		}
 		return sb.CommandIn(ctx, root, extra, command)
 	}
