@@ -38,6 +38,8 @@ type State struct {
 
 	// MutatingTurns counts turns that changed files.
 	MutatingTurns int
+	// TurnToolCalls is how many tool calls the turn that just ended made.
+	TurnToolCalls int
 	// VerifyConfigured is whether the project has check commands.
 	VerifyConfigured bool
 	// RepeatedBangCommand is a shell command the user has run twice
@@ -445,6 +447,13 @@ func Rules() []Rule {
 			When: func(s *State) bool { return s.UnpricedModel != "" && s.Spent && !s.CostKnown },
 			Text: func(s *State) string {
 				return "nothing can price " + s.UnpricedModel + ", so the cost figures will be blank rather than wrong. Add it under \"prices\" in the config file (input and output per million tokens) and /usage starts reporting"
+			},
+		},
+		{
+			ID: "see-every-step", Feature: "/trajectory",
+			When: func(s *State) bool { return s.TurnToolCalls >= 25 },
+			Text: func(s *State) string {
+				return fmt.Sprintf("that turn took %d steps — /trajectory shows each one: what ran, what came back and how long it took", s.TurnToolCalls)
 			},
 		},
 		{

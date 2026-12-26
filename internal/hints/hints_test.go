@@ -455,3 +455,12 @@ func TestSlowCommandHintNamesTheBoundKeyAndTheCommand(t *testing.T) {
 		t.Fatalf("hinted at an unbound action: %q", got)
 	}
 }
+
+func TestALongTurnPointsAtItsSteps(t *testing.T) {
+	if got := New(nil, nil).Eval(&State{TurnToolCalls: 24}); got != "" {
+		t.Fatalf("an ordinary turn: %q", got)
+	}
+	if got := New(nil, nil).Eval(&State{TurnToolCalls: 40}); !strings.Contains(got, "/trajectory") || !strings.Contains(got, "40") {
+		t.Fatalf("a long turn: %q", got)
+	}
+}

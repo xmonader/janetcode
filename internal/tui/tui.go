@@ -155,6 +155,7 @@ type model struct {
 	rung           int             // the highlighted rung of the pending call's rule ladder
 	denying        bool            // the input box is collecting a reason for a denial
 	status         string
+	callsSeen      int                      // the session's tool calls when the last turn ended
 	lastTurn       string                   // cost summary of the last turn
 	lastTurnTokens string                   // its token counts, said last
 	lastVerdict    string                   // the last turn's verdict line

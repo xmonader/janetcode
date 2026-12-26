@@ -105,6 +105,7 @@ func TestEveryHintNamesSomethingThatExists(t *testing.T) {
 		{CostUSD: 1.5},
 		{Untrusted: []string{".mcp.json", ".janetcode/hooks.json"}},
 		{UnpricedModel: "some/model", Spent: true},
+		{TurnToolCalls: 40},
 		{ResumedAfterCompaction: true},
 		{UndoneMixed: 3},
 		{RepeatedTurnShape: "edit_file VERSION, edit_file CHANGELOG.md"},

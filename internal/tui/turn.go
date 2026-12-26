@@ -386,7 +386,14 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 	// The end of a turn is where the hint rules get their chance: the
 	// counters are settled, nothing is being asked of the user, and a
 	// line here is read rather than scrolled past.
+	calls := 0
+	if m.opts.Agent != nil {
+		calls, _ = m.opts.Agent.Stats().ToolCalls()
+	}
+	turnCalls := calls - m.callsSeen // below zero after a switch of session
+	m.callsSeen = calls
 	m.noteHint(func(s *hints.State) {
+		s.TurnToolCalls = turnCalls
 		if m.filesChangedLastTurn() > 0 {
 			s.MutatingTurns++
 		}
