@@ -19,10 +19,15 @@ import (
 // session's directory sits in the repository: git names files from the
 // top, a comment from the session's directory.
 type diffSheet struct {
-	Diff   bool   `json:"diff"`
+	Diff bool `json:"diff"`
+	// View is a sheet drawn as a diff that takes no comments: its line
+	// numbers are not those of the diff against HEAD.
+	View   bool   `json:"view,omitempty"`
 	Prefix string `json:"prefix,omitempty"`
 	// Files is what each file header's copy and open buttons act on.
 	Files map[string]*fileRef `json:"files,omitempty"`
+	// Fold is why a file starts folded, by its place in the patch.
+	Fold map[int]string `json:"fold,omitempty"`
 }
 
 func (s *server) diffSheetEntry(path string) {
@@ -33,10 +38,22 @@ func (s *server) diffSheetEntry(path string) {
 		sheet := diffSheet{Diff: true, Prefix: strings.TrimSpace(string(prefix))}
 		if top, err := gitx.RunBytes(s.life, s.cwd(), nil, "rev-parse", "--show-toplevel"); err == nil {
 			sheet.Files = s.diffFiles(strings.TrimSpace(string(top)), body)
+			read := strings.TrimSpace(string(top))
+			if _, remote := s.remoteRoot(); remote {
+				read = "" // the files are not on this machine
+			}
+			sheet.Fold = foldReasons(read, body)
 		}
 		data = sheet
 	}
 	s.add(entry{Kind: "sheet", Name: "diff", Text: body, Data: data})
+}
+
+// patchSheet shows a comparison of two states, drawn file by file like
+// /diff's sheet but not to comment on.
+func (s *server) patchSheet(title, body string) {
+	body = strings.TrimRight(body, "\n")
+	s.add(entry{Kind: "sheet", Name: title, Text: body, Data: diffSheet{View: true, Fold: foldReasons("", body)}})
 }
 
 // draftView is one comment not yet sent. N is its /diff comments number.

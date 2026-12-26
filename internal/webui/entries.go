@@ -512,7 +512,11 @@ func (s *server) showResult(res cmdresult.Result, err error) {
 		s.errf("%v", err)
 		return
 	}
-	if res.Sheet != "" {
+	switch {
+	case res.Sheet == "":
+	case res.SheetTitle == agent.CheckpointDiffTitle:
+		s.patchSheet(res.SheetTitle, res.Sheet)
+	default:
 		s.sheet(res.SheetTitle, res.Sheet)
 	}
 	if res.Error != "" {

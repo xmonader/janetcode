@@ -138,7 +138,7 @@ func (a *Agent) CheckpointCommand(ctx context.Context, cwd, arg string) (cmdresu
 		if err != nil {
 			return cmdresult.Result{Error: "checkpoints diff: " + err.Error()}, nil
 		}
-		return cmdresult.Result{Sheet: formatCheckpointPatch(p, cwd), SheetTitle: "checkpoint diff"}, nil
+		return cmdresult.Result{Sheet: formatCheckpointPatch(p, cwd), SheetTitle: CheckpointDiffTitle}, nil
 	case "export":
 		return a.exportCheckpoint(ctx, cwd, c)
 	default:
@@ -148,6 +148,10 @@ func (a *Agent) CheckpointCommand(ctx context.Context, cwd, arg string) (cmdresu
 		return a.previewCheckpointCommit(ctx, cwd, c.span.From, c.message)
 	}
 }
+
+// CheckpointDiffTitle is the title of /checkpoints diff's sheet, which a
+// front-end may draw as a patch.
+const CheckpointDiffTitle = "checkpoint diff"
 
 // CheckpointPatch is a comparison between two states of the work tree.
 type CheckpointPatch struct {

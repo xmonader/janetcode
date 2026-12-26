@@ -169,7 +169,7 @@ func selectFiles(paths, changed []string, max int) []string {
 		switch {
 		case isChanged[p]:
 			tiers[0] = append(tiers[0], p)
-		case isGenerated(p):
+		case IsGenerated(p):
 			tiers[3] = append(tiers[3], p)
 		case isTestPath(p):
 			tiers[2] = append(tiers[2], p)
@@ -195,10 +195,10 @@ func selectFiles(paths, changed []string, max int) []string {
 	return out
 }
 
-// isGenerated recognises the generated-code file names that make up a
+// IsGenerated recognises the generated-code file names that make up a
 // large share of big Go and protobuf trees and say least about how the
 // code is organised.
-func isGenerated(p string) bool {
+func IsGenerated(p string) bool {
 	base := filepath.Base(p)
 	for _, s := range []string{".pb.go", ".pb.gw.go", "_generated.go", ".generated.go", "_gen.go", "bindata.go", "_pb2.py", ".pb.ts"} {
 		if strings.HasSuffix(base, s) {
