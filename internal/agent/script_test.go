@@ -417,7 +417,6 @@ func TestScriptStripsIntent(t *testing.T) {
 	pythonOrSkip(t)
 	root := t.TempDir()
 	ag, s := scriptAgent(t, root)
-	ag.Tools.Intent = true
 	if _, err := (tool.WriteFile{Root: root}).Run(context.Background(),
 		json.RawMessage(`{"path":"f.txt","content":"one\ntwo\n"}`)); err != nil {
 		t.Fatal(err)

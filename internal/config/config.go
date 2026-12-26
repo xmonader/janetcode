@@ -62,13 +62,6 @@ type Config struct {
 	Model     string `json:"model"`
 	MaxTokens int    `json:"max_tokens"`
 	Effort    string `json:"effort,omitempty"`
-	// Intent asks the model for a one-line reason on every tool call. It
-	// buys a label the user sees, a record that survives compaction and a
-	// readable narrative of the session — and it was measured at 21% more
-	// context and 25% more output, with the pass rate unchanged. That is
-	// too much to spend by default on a benefit nothing has measured, so
-	// it is off; turn it on if the narrative is worth it to you.
-	Intent *bool `json:"intent,omitempty"`
 	// PatchModels are extra model-id globs (path.Match, case-insensitive)
 	// that are offered apply_patch besides the built-in families
 	// (see tool.PatchModel).
@@ -1235,14 +1228,6 @@ func presetNames() string {
 		names[i] = p.Name
 	}
 	return strings.Join(names, ", ")
-}
-
-// IntentEnabled reports whether tool calls carry a stated reason.
-func (c *Config) IntentEnabled() bool {
-	if c.Intent != nil {
-		return *c.Intent
-	}
-	return false
 }
 
 // ComputerUseEnabled reports whether the Cua Driver MCP server should start.

@@ -78,7 +78,7 @@ checked against its own published data.
 `EVAL_OFF=coach,prune` runs an ablation with named behaviours disabled.
 The names are the list `--eval-off` prints on a misspelling (and the
 usage string of the flag): `accept`, `asyncdiag`, `burstcap`, `claimcheck`, `coach`, `compactskip`, `critic`, `depgate`, `edgerules`, `emptyprobe`, `evidence`, `extratools`,
-`faults`, `flush`, `headlesscore`, `honeytoken`, `impact`, `inline`, `intent`, `keeprevert`, `ladder`, `leanprompt`, `lineedit`, `loops`, `lspsupervise`,
+`faults`, `flush`, `headlesscore`, `honeytoken`, `impact`, `inline`, `keeprevert`, `ladder`, `leanprompt`, `lineedit`, `loops`, `lspsupervise`,
 `memchunk`, `memoryrank`, `mermaid`, `mmr`, `numclaim`, `opentodos`, `oversized`, `plancarry`, `planbudget`, `probes`, `proof`, `protected`, `prune`, `queryexpand`, `readdedup`, `recipe`,
 `reindent`, `repomap`, `richskip`, `routing`, `script`, `scrub`, `sigrecover`, `sleep`, `steplimit`, `syntax`, `taint`, `testguard`, `testledger`, `thenrun`, `thinkloop`, `todo`, `tour`, `undoabout`,
 `verdict`, `verify`, `working`, `workingset`, `pruneerrors`. The variant name is recorded in the results file so

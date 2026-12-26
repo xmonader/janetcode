@@ -62,11 +62,6 @@ type Registry struct {
 	// Disable), and disabledWhy is what Withheld then says about them.
 	disabled    func(string) bool
 	disabledWhy string
-	// Intent adds a short "why this call" field to every tool's schema.
-	// It is set on the registry rather than per tool so that MCP tools and
-	// anything registered at runtime carry it too. Set it before the
-	// registry is shared, or with SetIntent.
-	Intent bool
 	// version changes whenever the set of visible tools does. It exists
 	// so a caller that only wants the size of the definitions — the
 	// context gauge, which the TUI recomputes on every keystroke — can
@@ -88,17 +83,8 @@ type Registry struct {
 	loadable map[string]bool
 }
 
-// SetIntent switches the intent field on or off, safe while another
-// goroutine builds tool definitions (/config intent during a turn).
-func (r *Registry) SetIntent(on bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.Intent = on
-}
-
 // Version identifies the current set of visible tool definitions. It
-// changes when a tool is added, removed, deferred or activated, and when
-// the intent field is switched on or off. Two calls returning the same
+// changes when a tool is added, removed, deferred or activated. Two calls returning the same
 // value mean Defs would return the same bytes.
 func (r *Registry) Version() uint64 {
 	r.mu.RLock()
@@ -107,13 +93,7 @@ func (r *Registry) Version() uint64 {
 }
 
 // versionLocked is Version with the lock already held.
-func (r *Registry) versionLocked() uint64 {
-	v := r.version << 1
-	if r.Intent {
-		v |= 1
-	}
-	return v
-}
+func (r *Registry) versionLocked() uint64 { return r.version }
 
 // NewRegistry builds a registry from the given tools. Duplicate names panic
 // because they are a programming error.
@@ -366,10 +346,9 @@ func (r *Registry) Withheld(name string) (string, bool) {
 // prefix stays cacheable.
 //
 // The result is memoised on Version: the definitions are rebuilt from the
-// tools only when the visible set (or the intent field) has changed. Every
+// tools only when the visible set has changed. Every
 // request, every context gauge and every subagent build asks for them, and
-// asking seventeen tools to describe themselves — and re-marshalling every
-// schema through WithIntent — is not free.
+// asking seventeen tools to describe themselves is not free.
 func (r *Registry) Defs() []llm.ToolDef {
 	v := r.Version()
 	r.mu.RLock()
@@ -404,7 +383,6 @@ func (r *Registry) DefsIf(keep func(Tool) bool) []llm.ToolDef {
 			kept = append(kept, t)
 		}
 	}
-	intent := r.Intent
 	order := make(map[string]int, len(r.activated))
 	for i, n := range r.activated {
 		order[n] = i + 1
@@ -420,11 +398,7 @@ func (r *Registry) DefsIf(keep func(Tool) bool) []llm.ToolDef {
 	})
 	defs := make([]llm.ToolDef, 0, len(kept))
 	for _, t := range kept {
-		schema := t.Schema()
-		if intent {
-			schema = WithIntent(schema)
-		}
-		defs = append(defs, llm.ToolDef{Name: t.Name(), Description: t.Description(), InputSchema: schema})
+		defs = append(defs, llm.ToolDef{Name: t.Name(), Description: t.Description(), InputSchema: t.Schema()})
 	}
 	return defs
 }

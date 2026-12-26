@@ -130,11 +130,11 @@ func TestStepLoopsToleratesABadSpec(t *testing.T) {
 // what is switched off; more practically, the one reading is what the
 // agent reports as its own ablation state.
 func TestOffIsReadOncePerBuild(t *testing.T) {
-	t.Setenv("JANETCODE_OFF", "script,intent")
+	t.Setenv("JANETCODE_OFF", "script,todo")
 	d, sess := buildTestDeps(t)
 	b := newAgentBuilder(d, sess, nil)
-	if !b.off["script"] || !b.off["intent"] {
-		t.Fatalf("off = %v, want script and intent switched off", b.off)
+	if !b.off["script"] || !b.off["todo"] {
+		t.Fatalf("off = %v, want script and todo switched off", b.off)
 	}
 	// Changing it mid-build changes nothing: the build has its reading.
 	t.Setenv("JANETCODE_OFF", "")

@@ -45,9 +45,6 @@ func TestSchemasAreObjectsAndStable(t *testing.T) {
 				t.Fatalf("%s: schema is not stable across calls", name)
 			}
 		}
-		if intent := WithIntent(first); !bytes.Equal(intent, WithIntent(first)) {
-			t.Fatalf("%s: WithIntent is not deterministic", name)
-		}
 	}
 }
 
@@ -103,11 +100,6 @@ func TestDefsCacheFollowsVersion(t *testing.T) {
 	after := r.Defs()
 	if len(after) != len(first)+1 {
 		t.Fatalf("added tool missing from defs: %d want %d", len(after), len(first)+1)
-	}
-	r.SetIntent(true)
-	withIntent := r.Defs()
-	if !bytes.Contains(withIntent[0].InputSchema, []byte(`"intent"`)) {
-		t.Fatalf("intent not applied after SetIntent: %s", withIntent[0].InputSchema)
 	}
 	r.Remove("fake")
 	if len(r.Defs()) != len(first) {

@@ -32,7 +32,6 @@ var setters = map[string]setter{
 	// Tri-state booleans: unset in the file means "whatever the default
 	// is", so these are *bool and the setter takes the address of one.
 	"show_thinking": boolPtr(func(c *Config) **bool { return &c.ShowThinking }),
-	"intent":        boolPtr(func(c *Config) **bool { return &c.Intent }),
 	"computer_use":  boolPtr(func(c *Config) **bool { return &c.ComputerUse }),
 	"memory":        boolPtr(func(c *Config) **bool { return &c.Memory }),
 

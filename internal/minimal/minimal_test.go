@@ -61,7 +61,7 @@ func TestNewDefault(t *testing.T) {
 }
 
 func TestNewAblations(t *testing.T) {
-	ag := build(t, "script, todo ,extratools,repomap,intent")
+	ag := build(t, "script, todo ,extratools,repomap")
 	want := []string{"bash", "edit_file", "read_file", "run_code", "write_file"}
 	got := slices.Clone(ag.Tools.Names())
 	slices.Sort(got)
@@ -70,9 +70,6 @@ func TestNewAblations(t *testing.T) {
 	}
 	if ag.Prepare != nil {
 		t.Fatal("repomap off must drop the turn prep")
-	}
-	if ag.Tools.Intent {
-		t.Fatal("intent off must turn intent off")
 	}
 }
 

@@ -865,7 +865,6 @@ func (b *agentBuilder) stepSearchTools() error {
 		// executor has to see the tool without a tool_search hunt.
 		ag.Tools.Activate("advisor")
 	}
-	ag.Tools.Intent = d.cfg.IntentEnabled() && !b.off["intent"]
 	ag.Tools.Add(&tool.ToolSearch{Registry: ag.Tools, ContextWindow: ag.ContextWindow, Slim: b.slim()})
 	// Earlier sessions, only where there is a way to load the tool.
 	past := &agent.SessionsTool{Parent: ag, Dir: d.sessDir, Root: b.cd.Dir}

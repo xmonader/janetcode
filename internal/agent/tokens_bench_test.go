@@ -80,12 +80,6 @@ func TestToolEstimateFollowsTheRegistry(t *testing.T) {
 	if got := a.EstimateTokens(); got >= three {
 		t.Fatalf("removing a tool did not shrink the estimate: %d → %d", three, got)
 	}
-	a.Tools.Intent = true
-	if got := a.EstimateTokens(); got <= 0 {
-		t.Fatal("no estimate with intent on")
-	} else if got == three {
-		t.Fatal("switching the intent field on did not change the estimate")
-	}
 }
 
 func BenchmarkEstimateTokensHistory100(b *testing.B) {

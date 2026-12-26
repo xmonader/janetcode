@@ -33,10 +33,6 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 		want   func(cfg *config.Config) any
 	}
 	cases := []tc{
-		{"intent", "true",
-			func(a *agent.Agent) { a.Tools.Intent = false },
-			func(a *agent.Agent) any { return a.Tools.Intent },
-			func(cfg *config.Config) any { return cfg.IntentEnabled() }},
 		{"auto_approve", "true",
 			func(a *agent.Agent) { a.AutoApprove = false },
 			func(a *agent.Agent) any { return a.AutoApprove },

@@ -87,10 +87,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		return applied, nil
 	}
 	switch key {
-	case "intent":
-		if a.Tools != nil {
-			a.Tools.SetIntent(cfg.IntentEnabled())
-		}
 	case "auto_approve":
 		a.UpdateSettings(func(s *agent.Settings) { s.AutoApprove = cfg.AutoApprove })
 	case "compact_at":

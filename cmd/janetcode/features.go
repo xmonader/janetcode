@@ -157,7 +157,6 @@ var configWhen = map[string][2]string{
 	"favorite_models":              {"models alt+j and /model next cycle through, as \"provider model\" entries", "you alternate between a cheap model for chores and a strong one for the hard step"},
 	"max_tokens":                   {"cap on one reply's output tokens", "answers are being cut off, or are longer than you want to pay for"},
 	"effort":                       {"Anthropic thinking effort: low to max", "the work is worth more thinking, or is not"},
-	"intent":                       {"ask the model for a one-line reason on every tool call", "you want a readable narrative and will pay ~21% more context for it"},
 	"patch_models":                 {"extra model-id globs that are offered the apply_patch tool", "for a model trained on the codex patch format that the built-in gpt-*, o3*, o4*, codex* list does not name"},
 	"turn_note_models":             {"model-id globs that get a note on each user message that a reply without a tool call ends the turn", "for models that end turns with progress lines while work remains; A/B first"},
 	"batch_note_models":            {"model-id globs that get a system-prompt line to send every known tool call in one response", "for models that make one tool call per step; A/B first"},

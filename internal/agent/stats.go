@@ -486,7 +486,7 @@ func (c *statsCounter) tool(name string, d time.Duration, failed bool) {
 var switches = map[string]bool{
 	"coach": true, "syntax": true, "loops": true, "prune": true, "verify": true,
 	"repomap": true, "working": true, "richskip": true, "faults": true, "verdict": true,
-	"todo": true, "script": true, "lineedit": true, "extratools": true, "intent": true,
+	"todo": true, "script": true, "lineedit": true, "extratools": true,
 	"oversized": true, "critic": true,
 	"accept": true, "recipe": true, "proof": true, "impact": true, "routing": true,
 	"protected": true, "ladder": true, "undoabout": true, "mermaid": true,

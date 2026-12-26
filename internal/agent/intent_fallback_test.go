@@ -31,7 +31,6 @@ func TestIntentFallbackExplicitWins(t *testing.T) {
 	a, root := newAgent(t, f, nil)
 	a.AutoApprove = true
 	a.Tools = tool.NewRegistry(tool.WriteFile{Root: root})
-	a.Tools.Intent = true
 	if err := a.Run(context.Background(), "go", nil); err != nil {
 		t.Fatal(err)
 	}

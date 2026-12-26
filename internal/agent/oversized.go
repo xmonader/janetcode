@@ -99,8 +99,7 @@ func tookLargeOutput(input json.RawMessage) bool {
 // takeLargeOutput removes the opt-in from a tool input. The field is
 // deliberately absent from every schema: it is needed on a small fraction
 // of calls and a property declared on every tool is paid for on every
-// request forever, which measured at 21% more context when it and the
-// intent field were both added. The refusal that needs it names it, which
+// request forever. The refusal that needs it names it, which
 // is the only place it is relevant.
 func takeLargeOutput(input json.RawMessage) json.RawMessage {
 	var obj map[string]json.RawMessage

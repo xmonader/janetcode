@@ -121,12 +121,11 @@ func TestSettingsChangesDuringATurn(t *testing.T) {
 			a.SetPlanMode(on)
 			_ = a.Settings()
 			// /config: what settingsapply.Apply writes for model,
-			// max_tokens, compact_at, max_iterations, intent, proof_notes.
+			// max_tokens, compact_at, max_iterations, proof_notes.
 			a.UpdateSettings(func(s *Settings) { s.Model = fmt.Sprintf("m%d", i%3) })
 			a.UpdateSettings(func(s *Settings) { s.MaxTokens = 1000 + i%2 })
 			a.UpdateSettings(func(s *Settings) { s.CompactAt = -1 + i%2 })
 			a.UpdateSettings(func(s *Settings) { s.MaxIterations = 100 + i%2 })
-			a.Tools.SetIntent(on)
 			a.UpdateSettings(func(s *Settings) { s.ProofNotes = on })
 			// /model and /connect: model, provider, price and window.
 			if on {

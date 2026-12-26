@@ -294,10 +294,6 @@ the reasoning.
 The model's todo plan is drawn as a strip under the terminal's header;
 `/todos` opens the whole plan.
 
-`intent` (default off) asks the model for a one-line reason on every
-tool call — a readable narrative at roughly a fifth more context per
-call.
-
 ### Proxies and private certificate authorities
 
 Every connection janetcode makes (the providers, `fetch_url`,
