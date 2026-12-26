@@ -53,8 +53,8 @@ func TestComparisonSaysHowOftenTheFeatureFired(t *testing.T) {
 
 func TestAFeatureWithNoTraceIsUnknown(t *testing.T) {
 	base := File{Toggles: &Toggles{}, Results: arm(3, 0, session.Event{})}
-	got := compared(base, File{Toggles: &Toggles{On: []string{"context_meter"}}, Results: arm(3, 0, session.Event{})})
-	if !strings.Contains(got, "context_meter fired: unknown") || strings.Contains(got, "of 3 runs") {
+	got := compared(base, File{Toggles: &Toggles{On: []string{"test_ledger_x"}}, Results: arm(3, 0, session.Event{})})
+	if !strings.Contains(got, "test_ledger_x fired: unknown") || strings.Contains(got, "of 3 runs") {
 		t.Errorf("got:\n%s", got)
 	}
 	// Nor can a file that kept no logs be counted.
