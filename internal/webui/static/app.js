@@ -745,9 +745,9 @@
   const control = JanetControl();
   const guest = JanetGuest({ post, statusEl });
   const applyGuest = guest.apply, shareWithGuest = guest.share;
-  JanetQuote({ log, entry: (id) => S.latest.get(id), input, announce });
-  const diffComments = JanetDiffComments({ log, statusEl, explain: control.explain, session: () => S.pageSession });
   const paste = JanetPaste({ input, icon, stick, follow, announce });
+  const quoter = JanetQuote({ log, entry: (id) => S.latest.get(id), input, announce, paste, showChat: () => setView("chat") });
+  const diffComments = JanetDiffComments({ log, statusEl, explain: control.explain, session: () => S.pageSession });
   const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain, paste,
     setComposer: (t) => window.JanetApp.setComposer(t) });
 
@@ -1123,7 +1123,7 @@
 
   // The terminal tab lives in terminal.js, the trajectory panel in
   // trajectory.js.
-  const terminal = JanetTerminal(document.getElementById("terminal"), control.termQuery);
+  const terminal = JanetTerminal(document.getElementById("terminal"), control.termQuery, { add: quoter.terminal, announce });
   const trajectory = JanetTrajectory({ isOpen: () => currentView === "trajectory" });
 
   // The rails, workbench tabs, preview drawer and drag-resize live in panels.js.

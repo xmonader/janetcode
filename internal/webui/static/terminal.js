@@ -7,8 +7,9 @@
 
   // JanetTerminal draws into termView and returns what app.js needs: show
   // and hide for the view ring, restyle for a theme change. query names the
-  // page's client when the browser's cookie does not (control.js).
-  global.JanetTerminal = function (termView, query) {
+  // page's client when the browser's cookie does not (control.js); add takes
+  // the selected text to the prompt.
+  global.JanetTerminal = function (termView, query, { add, announce } = {}) {
     let term = null;
     let termFit = null;
     let termWS = null;
@@ -23,6 +24,40 @@
         ws.send(JSON.stringify({ type: "in", data: text.slice(i, end) }));
         i = end;
       }
+    }
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "term-add";
+    addBtn.textContent = "Add to prompt";
+    addBtn.title = "Add the selection to your message (Alt+A)";
+    addBtn.hidden = true;
+    addBtn.addEventListener("pointerdown", (ev) => ev.preventDefault());
+    addBtn.addEventListener("click", () => take(term));
+    function take(t) {
+      const text = t?.getSelection();
+      if (!text) return;
+      t.clearSelection();
+      add(text);
+    }
+    // xterm selects with the mouse only. Alt+Shift+Up and Down select whole
+    // lines from the cursor's for the keyboard.
+    let from = 0, to = 0;
+    function selectLines(t, step) {
+      const buf = t.buffer.active;
+      if (!t.hasSelection()) from = to = buf.baseY + buf.cursorY;
+      else to = Math.max(0, Math.min(to + step, buf.length - 1));
+      t.selectLines(Math.min(from, to), Math.max(from, to));
+      if (to < buf.viewportY || to >= buf.viewportY + t.rows) t.scrollToLine(to);
+      const n = Math.abs(to - from) + 1;
+      announce(n + (n === 1 ? " line" : " lines") + " selected. Alt+A adds to the prompt.");
+    }
+    function keys(t, ev) {
+      if (ev.type !== "keydown" || !ev.altKey || ev.ctrlKey || ev.metaKey) return true;
+      if (!ev.shiftKey && ev.code === "KeyA" && t.hasSelection()) take(t);
+      else if (ev.shiftKey && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) selectLines(t, ev.key === "ArrowUp" ? -1 : 1);
+      else return true;
+      ev.preventDefault();
+      return false;
     }
     function termTheme() {
       const dark = document.documentElement.dataset.theme === "dark";
@@ -79,6 +114,11 @@
       termFit = new FitAddon.FitAddon();
       term.loadAddon(termFit);
       term.open(termView);
+      termView.appendChild(addBtn);
+      addBtn.hidden = true;
+      const made = term;
+      made.onSelectionChange(() => { addBtn.hidden = !made.hasSelection(); });
+      made.attachCustomKeyEventHandler((ev) => keys(made, ev));
       const proto = location.protocol === "https:" ? "wss" : "ws";
       // Each handler talks to its own socket and terminal, and one that is
       // no longer current does nothing.

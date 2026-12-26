@@ -181,6 +181,8 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
   class FakeTerm {
     constructor() { this.options = {}; this.rows = 24; this.cols = 80; this.data = []; this.out = ''; terms.push(this); }
     loadAddon() {} open() {} focus() {} dispose() { this.disposed = true; }
+    onSelectionChange() {} attachCustomKeyEventHandler(fn) { this.keys = fn; }
+    hasSelection() { return !!this.selected; } getSelection() { return this.selected; } clearSelection() { this.selected = ''; }
     onData(fn) { this.data.push(fn); }
     write(s) { this.out += s; }
   }
@@ -190,11 +192,12 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
     ResizeObserver: class { observe() {} },
     requestAnimationFrame: () => {},
     location: { protocol: 'http:', host: 'x' },
-    document: { documentElement: { dataset: {} }, fonts: { ready: new Promise(() => {}) } },
+    document: { documentElement: { dataset: {} }, fonts: { ready: new Promise(() => {}) }, createElement: () => ({ addEventListener() {} }) },
   };
   win.window = win;
   vm.runInNewContext(readFileSync(join(here, '../static/terminal.js'), 'utf8'), win);
-  const tt = win.JanetTerminal({ hidden: true, clientHeight: 400 });
+  const added = [];
+  const tt = win.JanetTerminal({ hidden: true, clientHeight: 400, appendChild() {} }, '', { add: (t) => added.push(t), announce() {} });
   tt.show(); tt.hide(); tt.show();
   for (const ws of sockets) if (ws.readyState === 0) { ws.readyState = 1; ws.onopen(); }
   for (const fn of terms[terms.length - 1].data) fn('a');
@@ -202,6 +205,12 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
   check('terminal: a key reaches the shell once', ins.length === 1, `sent ${ins.length} times`);
   const live = sockets.filter((ws) => ws.readyState !== 3).length;
   check('terminal: one live socket', live === 1, `${live} live of ${sockets.length}`);
+  // Alt+A takes the selection, and is the shell's when there is none.
+  const t0 = terms[terms.length - 1];
+  const altA = () => t0.keys({ type: 'keydown', altKey: true, code: 'KeyA', preventDefault() {} });
+  check('terminal: Alt+A with nothing selected goes to the shell', altA() === true && !added.length);
+  t0.selected = 'out';
+  check('terminal: Alt+A adds the selection', altA() === false && added.join() === 'out' && !t0.selected, added.join());
   // A dead shell's socket is replaced, and the old one's late events land nowhere.
   const old = sockets[sockets.length - 1];
   old.close();
@@ -214,7 +223,7 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
   // An observer page names itself, or the socket would go out under the
   // browser's cookie, which may be the controller's. The line a closed
   // terminal ends on says why there is no shell.
-  const obs = win.JanetTerminal({ hidden: true, clientHeight: 400 }, '?client=obs-1');
+  const obs = win.JanetTerminal({ hidden: true, clientHeight: 400, appendChild() {} }, '?client=obs-1');
   obs.show();
   const refused = sockets[sockets.length - 1];
   check('terminal: an observer names its client', refused.url.endsWith('/api/term?client=obs-1'), refused.url);
@@ -225,6 +234,20 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
   taken.readyState = 1; taken.onopen();
   taken.onclose({ reason: 'this session is controlled by the phone' });
   check('terminal: the reason for a hang-up is shown', terms[terms.length - 1].out.includes('controlled by the phone'), terms[terms.length - 1].out);
+}
+
+// --- what a selection adds to the prompt -----------------------------------
+{
+  const vm = require('vm');
+  const win = {};
+  win.window = win;
+  vm.runInNewContext(readFileSync(join(here, '../static/selection.js'), 'utf8'), win);
+  const S = win.JanetSelection;
+  const fenced = S.fenced('bash: x', '', 'a ```` b').block;
+  check('selection: the fence is longer than any inside', fenced === 'bash: x\n`````\na ```` b\n`````', fenced);
+  const term = S.terminal('one   \r\n\u001b two\t \n\n').block;
+  check('selection: terminal text has no padding or control characters', term === 'Terminal\n```\none\n two\n```', JSON.stringify(term));
+  check('selection: an empty terminal selection adds nothing', S.terminal('   \n ') === null);
 }
 
 // The dashboard: a reply typed for one prompt is never sent as the answer

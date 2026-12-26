@@ -83,6 +83,7 @@
     for (const v of views) {
       const { f } = v;
       v.node = el("div", "dr-file");
+      v.node.dataset.name = f.name;
       v.head = el("div", "dr-head");
       v.toggle = button("dr-toggle", null, () => set(v, !v.open));
       const chev = el("span", "dr-chev");

@@ -874,7 +874,19 @@ turn hands all queued text back to the input, joined by blank lines.
 
 In the web UI, selecting text inside a reply shows a Quote button by the
 selection (Tab reaches it). It puts the text into the composer as a `> `
-block at the cursor, leaving your draft as it was around it.
+block at the cursor, leaving your draft as it was around it. `alt+a` does the
+same from the keyboard.
+
+Selecting text in a tool's output, in a diff (an edit's card or a `/diff`
+sheet) or in the Terminal tab offers **Add to prompt** the same way. What goes
+in at the cursor is a short line saying where it is from (the tool and its
+command or path, the file and line numbers, or `Terminal`) and the text in a
+code fence. A diff is taken in whole lines, keeping `+` and `-`, without line
+numbers or comment buttons. A large selection goes in as a paste chip named
+after its origin. In the Terminal tab the button sits in the corner, and
+`alt+shift+↑` / `↓` select lines from the cursor's for the keyboard. Nothing
+is sent until you send the message, and a credential in it is held as typed
+text is. A guest's page has none of this.
 
 A large paste into the web composer is kept aside in the same way: over ten
 lines or a thousand characters, the box holds `[paste #1 +240 lines]` where

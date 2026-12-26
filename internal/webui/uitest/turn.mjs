@@ -888,6 +888,112 @@ check('…or sends it redacted', await got('here ' + rows('zeta', 11) + '\nkey [
 await idle();
 }
 
+// 20. A selection in tool output, a diff or the terminal is added to the
+// prompt, fenced under where it came from.
+{
+  await idle();
+  await js(`document.getElementById('new-chat').click()`);
+  await until(`!document.querySelector('#log article.turn')`);
+  const clear = () => js(`(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles:true})); i.blur(); })()`);
+  const draft = () => js(`document.getElementById('input').value`);
+  const btn = `document.querySelector('.quote-btn')`;
+  const offered = () => until(`!${btn}.hidden && ${btn}.textContent === 'Add to prompt'`, 3000);
+  const altA = () => cmd('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 1 });
+  const selectAll = (node) => js(`(() => { const r = document.createRange(); r.selectNodeContents(${node}); const s = getSelection(); s.removeAllRanges(); s.addRange(r); })()`);
+  await send('slowly');
+  await until(`!document.getElementById('ask').hidden || !!document.querySelector('#log .tool')`);
+  await sleep(300);
+  await js(`document.getElementById('ask').hidden || document.querySelector('#ask [data-d="allow"]').click()`);
+  await until(`document.querySelector('#log .tool.st-done')`, 20000);
+  await idle();
+  const open = `(() => { const t = document.querySelector('#log .tool'); if (!t.querySelector('pre')) t.querySelector('.head').click(); })()`;
+  await js(`(() => { const g = document.querySelector('.tool-group.folded .tg-toggle'); if (g) g.click(); })()`);
+  await js(open);
+  await clear();
+  await selectAll(`document.querySelector('#log .tool pre.out')`);
+  check('a selection in tool output offers Add to prompt', await offered());
+  await js(`${btn}.click()`);
+  check('…with the command and a fence', await until(`/^bash: for i in [^\\n]*\\n\`\`\`\\nlive-line-1\\nlive-line-2\\nlive-line-3\\nlive-line-4[\\s\\S]*\\n\`\`\`\\n\\n$/.test(document.getElementById('input').value)`, 3000), JSON.stringify(await draft()));
+  await js(`document.execCommand('undo')`);
+  check('…which undo takes back', (await draft()) === '', await draft());
+
+  // An edit's own diff, on its tool card.
+  writeFileSync(join(WORK, 'card.txt'), 'old text\n');
+  await send('write card.txt');
+  await until(askUp);
+  await js(`document.querySelector('#ask [data-d="allow"]').click()`);
+  await until(`document.getElementById('log').innerText.includes('Wrote card.txt.')`);
+  await idle();
+  await clear();
+  await selectAll(`[...document.querySelectorAll('#log .tool pre.diff')].pop()`);
+  check('a selection in an edit is offered', await offered());
+  await js(`${btn}.click()`);
+  check('…with path and lines, and no line numbers', await until(`/^card\\.txt, line 1\\n\`\`\`diff\\n-old text\\n\\+hi from the model\\n\`\`\`\\n\\n$/.test(document.getElementById('input').value)`, 3000), JSON.stringify(await draft()));
+  await clear();
+
+  writeFileSync(join(WORK, 'sel.txt'), 'one\ntwo\n```\nfour\n');
+  execFileSync('git', ['init', '-q'], { cwd: WORK });
+  execFileSync('git', ['add', '-A'], { cwd: WORK });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'sel'], { cwd: WORK });
+  writeFileSync(join(WORK, 'sel.txt'), 'one\n2\n```\nfour\n');
+  await js(`(() => { const i = document.getElementById('input'); i.value = '/diff'; i.dispatchEvent(new Event('input', {bubbles:true})); i.form.requestSubmit(); })()`);
+  await js(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true}))`);
+  const sheet = `[...document.querySelectorAll('#log .sheet pre.sheetbody')].pop()`;
+  await until(`!!${sheet}?.querySelector('.dl.add[data-path="sel.txt"]')`);
+  await clear();
+  for (const split of [false, true]) {
+    if (split) {
+      await js(`[...document.querySelectorAll('#log .sheet button')].find((b) => /side by side|split/i.test(b.textContent + b.title + (b.getAttribute('aria-label') || '')))?.click()`);
+      check('the sheet goes side by side', await until(`!!${sheet}.querySelector('.dp')`, 3000));
+    }
+    await selectAll(sheet);
+    check('a selection in a diff is offered' + (split ? ', side by side' : ''), await offered());
+    await altA();
+    const want = 'sel.txt, lines 1-4\n````diff\n';
+    check('…by Alt+A, with path, lines and a longer fence', await until(`document.getElementById('input').value.startsWith(${JSON.stringify(want)})`, 3000), JSON.stringify(await draft()));
+    check('…keeping the signs and leaving gutters and buttons', /\n one\n-two\n\+2\n ```\n four\n````\n\n$/.test(await draft()), JSON.stringify(await draft()));
+    await clear();
+  }
+
+  // A big one is a chip that names where it is from.
+  writeFileSync(join(WORK, 'sel.txt'), Array.from({ length: 30 }, (_, i) => 'new ' + i).join('\n') + '\n');
+  await js(`(() => { const i = document.getElementById('input'); i.value = '/diff'; i.dispatchEvent(new Event('input', {bubbles:true})); i.form.requestSubmit(); })()`);
+  await js(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true}))`);
+  await until(`!!${sheet}?.textContent.includes('new 29')`);
+  await clear();
+  await selectAll(sheet);
+  await offered();
+  await js(`${btn}.click()`);
+  check('a big selection is a chip', /^\[paste #\d+ \+\d+ lines\]\n\n$/.test(await draft()), await draft());
+  const chip = await js(`document.querySelector('#paste-chips .paste-open')?.textContent`);
+  check('…named for its origin', /^sel\.txt, (lines 1-30|removed)[^#]* #\d+ · \d+ lines$/.test(chip), chip);
+  await clear();
+
+  // The terminal: its own selection, by the keyboard, with a secret in it.
+  await js(`document.querySelector('#view-ring [data-view="terminal"]').click()`);
+  const screen = `document.querySelector('#terminal .xterm-rows')?.textContent || ''`;
+  await until(`/\\S/.test(${screen})`);
+  await sleep(500);
+  const typeIn = async (s) => { await cmd('Input.insertText', { text: s }); await key('Enter', 'Enter', 13, '\r'); };
+  await typeIn(`clear; printf 'pad  \\033[31mred\\033[0m   \\n'; echo token ${KEY.slice(0, 4)}''${KEY.slice(4)}`);
+  await until(`(${screen}).includes('token ${KEY}')`);
+  await sleep(300);
+  const up = () => cmd('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38, modifiers: 9 });
+  for (let i = 0; i < 3; i++) await up();
+  check('the keyboard selects terminal lines', await until(`!document.querySelector('.term-add').hidden`, 3000));
+  await altA();
+  check('…and Alt+A adds them in the chat', await until(`document.getElementById('input').value.startsWith('Terminal\\n\`\`\`\\n') && !document.getElementById('chat-view').hidden`, 3000), JSON.stringify(await draft()));
+  const term = await draft();
+  check('…without padding or escapes', term.includes('pad  red\n') && term.includes('token ' + KEY) && !/[\x1b]|[^\S\n]\n/.test(term), JSON.stringify(term));
+  const before = heard.length;
+  await js(`document.getElementById('send').click()`);
+  check('a credential from the terminal is held', await until(`!document.getElementById('hold-card').hidden`, 5000) && heard.length === before);
+  await js(`document.querySelector('#hold-card [data-choice="redact"]').click()`);
+  const redacted = async () => { for (let i = 0; i < 100; i++) { if (heard.some((h) => h.includes('token [redacted]'))) return true; await sleep(100); } return false; };
+  check('…and reaches the model redacted', await redacted() && heard.every((h) => !h.includes(KEY)), JSON.stringify(heard.at(-1)).slice(0, 200));
+  await idle();
+}
+
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();
 model.close();

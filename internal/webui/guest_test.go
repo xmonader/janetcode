@@ -282,6 +282,20 @@ func TestGuestPageNeverHoldsOwnerToken(t *testing.T) {
 	}
 }
 
+// A guest may not prompt, so their page has nothing that adds to a prompt.
+func TestGuestPageOffersNoAddToPrompt(t *testing.T) {
+	g := guestServer(t)
+	path, _ := g.share()
+	for _, f := range []string{"", "app.js"} {
+		_, body, _ := g.req("GET", path+f, "", nil)
+		for _, no := range []string{"quote.js", "selection.js", "Add to prompt"} {
+			if strings.Contains(body, no) {
+				t.Errorf("guest %q has %q", f, no)
+			}
+		}
+	}
+}
+
 // Only the page, its two assets, the stream and "say" exist under a guest
 // link; anything else, a wrong verb, or a wrong token is refused.
 func TestGuestRouteTable(t *testing.T) {
