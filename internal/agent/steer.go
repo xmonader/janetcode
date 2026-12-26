@@ -18,7 +18,7 @@ func (a *Agent) Steer(text string) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
-	a.queueUserSteer(text)
+	a.queueUserSteer(a.PromptSecrets.Apply(text))
 }
 
 // Relay is Steer for a note that is not the user's, such as one a parent
@@ -100,7 +100,7 @@ func (a *Agent) appendHarnessText(text string) {
 // shell command they ran, a note) as user content for the next turn. It
 // mutates the history and is only safe between turns; use Steer to say
 // something to a turn that is already running.
-func (a *Agent) AddContext(text string) { a.appendUserText(text) }
+func (a *Agent) AddContext(text string) { a.appendUserText(a.PromptSecrets.Apply(text)) }
 
 // AddHarnessContext is AddContext for text the UI's own machinery
 // produces (a finished background job), not the user.

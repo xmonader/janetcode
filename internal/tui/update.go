@@ -128,8 +128,14 @@ func (m *model) resize(msg tea.WindowSizeMsg) tea.Cmd {
 	if first && m.opts.InitialPrompt != "" {
 		text := m.opts.InitialPrompt
 		m.opts.InitialPrompt = ""
-		m.hist.remember(text)
-		return m.submit(text)
+		send := func(line string) tea.Cmd {
+			m.hist.remember(m.promptSafe(line))
+			return m.submit(line)
+		}
+		if m.holdIfSecret(text, true, send) {
+			return nil
+		}
+		return send(text)
 	}
 	return nil
 }

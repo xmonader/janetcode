@@ -31,6 +31,9 @@ const (
 	modeAsk
 	// modeSecret is the private prompt for a secret (request_secret).
 	modeSecret
+	// modeHold asks what to do with a message that holds a credential
+	// (see holdsecret.go).
+	modeHold
 	// modeOverlay is a live panel drawn over the transcript.
 	modeOverlay
 	// modePicker is the searchable list.
@@ -66,6 +69,8 @@ func (k uiMode) String() string {
 		return "ask"
 	case modeSecret:
 		return "secret"
+	case modeHold:
+		return "hold"
 	case modeOverlay:
 		return "overlay"
 	case modePicker:
@@ -115,6 +120,10 @@ func (m *model) mode() uiMode {
 		return modeDeny
 	case m.pending != nil:
 		return modeApprove
+	// Below a permission prompt: one that arrives meanwhile is answered
+	// first, under its own guard against keys typed ahead.
+	case m.holding != nil:
+		return modeHold
 	case m.dv.view != nil:
 		return modeDiff
 	case m.shin != nil:
@@ -132,7 +141,7 @@ func (m *model) mode() uiMode {
 // drawn into the ordinary window, over the composer.
 func (k uiMode) modal() bool {
 	switch k {
-	case modeAsk, modeSecret, modeOverlay, modePicker, modeConnect, modeWizard:
+	case modeAsk, modeSecret, modeHold, modeOverlay, modePicker, modeConnect, modeWizard:
 		return true
 	}
 	return false

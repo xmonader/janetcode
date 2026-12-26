@@ -57,6 +57,7 @@ type model struct {
 	asker           *tuiAsker
 	asking          *askState
 	secreting       *secretState // the private prompt for a secret the model asked for
+	holding         *holdState   // a message held until the user says how to send its credential
 	waitingAsks     []askMsg     // questions that arrived while others were up, in order
 	// send delivers messages from background goroutines into the loop.
 	send func(tea.Msg)
@@ -292,7 +293,7 @@ func newModel(opts Options) *model {
 	m.transcript.cwd = opts.Cwd
 	m.clipboard = readClipboardImage
 	m.copyText = writeClipboardText
-	m.hist.expand = m.inflatePastes
+	m.hist.expand = func(s string) string { return m.promptSafe(m.inflatePastes(s)) }
 	if opts.Session != nil {
 		m.hist.load(dirOf(opts.Session), opts.Cwd)
 	}
@@ -478,6 +479,8 @@ func (m *model) view() string {
 			body = m.askView(bodyH)
 		case modeSecret:
 			body = m.secretView(bodyH)
+		case modeHold:
+			body = m.holdView(bodyH)
 		case modePicker:
 			body = m.pickerView(bodyH)
 		case modeConnect:

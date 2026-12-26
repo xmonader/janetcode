@@ -152,6 +152,7 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 var modeKeys = map[uiMode]keyAction{
 	modeAsk:     (*model).handleAskKey,
 	modeSecret:  (*model).handleSecretKey,
+	modeHold:    (*model).handleHoldKey,
 	modeOverlay: (*model).handleOverlayKey,
 	modePicker:  (*model).handlePickerKey,
 	modeConnect: (*model).handleConnectKey,
@@ -533,15 +534,29 @@ func (m *model) keySteer(msg tea.KeyMsg) (tea.Cmd, bool) {
 	case text == "":
 		m.status = "type what the model should do differently, then " + keyName(msg)
 	default:
-		m.noteUse("ctrl+s")
-		m.steer(text)
-		m.hist.remember(text)
+		if m.holdIfSecret(text, false, m.sendSteer) {
+			return nil, true
+		}
 		m.input.Reset()
-		m.edits.reset()
 		m.layout()
+		return m.sendSteer(text), true
 	}
 	m.refresh(false)
 	return nil, true
+}
+
+// sendSteer hands a typed line to the running turn; one whose turn ended
+// while it was held is sent as a prompt.
+func (m *model) sendSteer(text string) tea.Cmd {
+	m.hist.remember(m.promptSafe(text))
+	m.edits.reset() // undo must not bring a sent message, or its key, back
+	if !m.turn.running {
+		return m.submit(text)
+	}
+	m.noteUse("ctrl+s")
+	m.steer(text)
+	m.refresh(false)
+	return nil
 }
 
 // steer hands text to the running turn.
@@ -708,32 +723,37 @@ func (m *model) keyEnter(tea.KeyMsg) (tea.Cmd, bool) {
 		m.refresh(false)
 		return nil, true
 	}
+	if m.holdIfSecret(text, true, m.sendLine) {
+		return nil, true
+	}
+	m.input.Reset()
+	m.layout()
+	return m.sendLine(text), true
+}
+
+// sendLine sends what was typed: a command, a shell line, a queued prompt,
+// or a turn.
+func (m *model) sendLine(text string) tea.Cmd {
+	m.hist.remember(m.promptSafe(text))
+	m.edits.reset() // undo must not bring a sent message, or its key, back
 	if m.turn.running && !strings.HasPrefix(text, "/") {
 		// Queue it; finishTurn sends it once the model is done.
 		m.turn.queued = append(m.turn.queued, text)
-		m.hist.remember(text)
-		m.input.Reset()
-		m.edits.reset()
-		m.layout()
 		m.status = joinKept(" · ", fmt.Sprintf("queued %d", len(m.turn.queued)), "sends when this turn ends",
 			keyed(m.keys.First(keymap.Steer), "%s would have steered it into this turn instead"),
 			keyed(m.keys.First(keymap.Cancel), "%s cancels the turn and restores it"),
 			"/queue edits it")
 		m.noteHint(func(s *hints.State) { s.Queued = true })
 		m.refresh(false)
-		return nil, true
+		return nil
 	}
-	m.input.Reset()
-	m.layout()
-	m.hist.remember(text)
-	m.edits.reset()
 	switch {
 	case strings.HasPrefix(text, "/"):
-		return m.command(text), true
+		return m.command(text)
 	case strings.HasPrefix(text, "!"):
-		return m.shell(strings.TrimSpace(text[1:])), true
+		return m.shell(strings.TrimSpace(text[1:]))
 	}
-	return m.submit(text), true
+	return m.submit(text)
 }
 
 // completed reports whether the input already says what the highlighted

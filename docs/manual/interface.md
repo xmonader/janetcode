@@ -1772,6 +1772,36 @@ simply cannot connect. `JANETCODE_SANDBOX_BACKEND` and
 `JANETCODE_SANDBOX_IMAGE` pick the backend and docker image for a run,
 as `/sandbox landlock` and `/sandbox <image>` do in a session.
 
+### A secret in your own message
+
+A message you send that holds a credential is held first, in the terminal
+and in the web page. That covers a prompt, a queued or steered note, a
+slash command's arguments, a `!command`, the prompt given on the command
+line, and the contents of a file an `@mention` attaches. The question names
+the kind of credential and never shows it, and offers:
+
+| choice | what happens |
+| --- | --- |
+| keep it private (the default) | the value becomes a session secret, as one typed at a `request_secret` prompt does: commands see it as `$JANETCODE_SECRET_<NAME>`, the message names that variable instead, and output that holds the value is redacted |
+| send it redacted | `[redacted]` is sent in its place |
+| send as is | the message goes as you typed it |
+| go back and edit (esc) | nothing is sent; the message is back in the composer |
+
+A `!command` always runs as you typed it; the choice decides what the model
+is given of the command and its output. Until you choose, the message is not
+in the session, the prompt history or any request. A session secret lasts as
+long as the process: a session resumed later names a variable that is no
+longer set.
+
+Only unmistakable shapes are held: vendor API keys and tokens, private key
+blocks, JSON web tokens, an AWS secret access key beside its name, a token
+in an `Authorization` or API key header, a password in a URL, and values you
+gave a secret prompt earlier. A password assigned to a variable or a
+random-looking string is not held, so this is a net for the common accident,
+not a guarantee. It does not read images, and it does not cover answers to
+the model's questions, the reason typed with a denial, diff comments, a
+guest's messages, or `-p` and ACP, which send what they are given.
+
 ### When the model needs a secret: `request_secret`
 
 A model that needs a token or password to run a command is told to use

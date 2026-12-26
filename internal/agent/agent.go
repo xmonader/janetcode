@@ -651,6 +651,9 @@ type Agent struct {
 	// Hooks, when set, runs user commands around tool calls, compaction
 	// and turn end (see package hook). Nil means no hooks.
 	Hooks *hook.Runner
+	// PromptSecrets are the values the user chose not to send (see
+	// FindSecrets): every message of theirs has them replaced.
+	PromptSecrets PromptSecrets
 	// NotifyLink, when set, makes a link to this session in a web UI for
 	// notification hooks; approval says it should open on the pending
 	// approval. It returns "" when no link can be made.
@@ -785,6 +788,7 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 		return errors.New("no provider")
 	}
 	defer a.keepAwakeStart()()
+	blocks = a.PromptSecrets.applyBlocks(blocks)
 	ctx, endEgress := a.egressTurn(ctx, blocks)
 	ctx = a.taintTurn(ctx)
 	a.fingerprintSession(ctx, emit)
