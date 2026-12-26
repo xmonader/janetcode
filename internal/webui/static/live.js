@@ -21,6 +21,14 @@
     note.hidden = !text;
   }
 
+  // A browser keeps a page it left, for Back, with its event stream still
+  // open. Going between sessions a few times used up the six connections it
+  // gives one server, and the next page never loaded its data. So a page
+  // that is left closes its stream, and one that is shown again from that
+  // store is loaded afresh.
+  global.addEventListener("pagehide", () => { if (global.__es) global.__es.close(); });
+  global.addEventListener("pageshow", (ev) => { if (ev.persisted) location.reload(); });
+
   function go(path) {
     if (path === here) return;
     // The turn goes on in its own process and the draft is saved: leaving
