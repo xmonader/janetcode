@@ -103,7 +103,11 @@ func (s *server) private(root, abs string) bool {
 	}
 	// Lowered: macOS and Windows open .ENV as .env.
 	low := strings.ToLower(filepath.ToSlash(abs))
-	if taint.SensitivePath(strings.TrimPrefix(low, "/")) == "a credential file" || strings.HasSuffix(low, ".ppk") {
+	if taint.SensitivePath(strings.TrimPrefix(low, "/")) == "a credential file" {
+		return true
+	}
+	switch filepath.Ext(low) {
+	case ".ppk", ".env", ".kdbx", ".tfstate":
 		return true
 	}
 	return slices.ContainsFunc(strings.Split(low, "/"), func(part string) bool {

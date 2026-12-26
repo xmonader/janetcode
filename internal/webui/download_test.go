@@ -117,7 +117,7 @@ func TestDownloadStaysInsideTheWorkspace(t *testing.T) {
 func TestDownloadRefusesCredentialsAndProtectedFiles(t *testing.T) {
 	s, work, _, _ := downloadServer(t)
 	for _, name := range []string{".env", ".env.local", "UPPER.ENV/.ENV", "server.key", "cert.pem", "id_rsa", ".npmrc",
-		".git/config", ".ssh/config", ".janetcode/hooks.json", "credentials.json", "k.ppk"} {
+		".git/config", ".ssh/config", ".janetcode/hooks.json", "credentials.json", "k.ppk", "prod.env", "pass.kdbx", "terraform.tfstate"} {
 		p := put(t, filepath.Join(work, name), "hush")
 		if w := fetch(s, p, "s3cret"); w.Code != http.StatusForbidden || strings.Contains(w.Body.String(), "hush") {
 			t.Errorf("%s = %d %q", name, w.Code, w.Body)
