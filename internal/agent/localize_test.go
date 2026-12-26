@@ -142,6 +142,10 @@ func TestRedGoTestAfterAMultiHunkEditNamesTheHunk(t *testing.T) {
 	}
 
 	a.SetLocalizeFailures(true)
+	// The turn's first red run comes back as it was.
+	if out := runBash(t, a, "b1a", "go test ./..."); strings.Contains(out, "[localize]") {
+		t.Fatalf("the first red run was localized:\n%s", out)
+	}
 	out := runBash(t, a, "b2", "go test ./...")
 	for _, want := range []string{"[localize] Of the 2 hunks", "TestMul", "hunk 2 of 2: calc/calc.go line 13", "Mul (failing tests ran it 1, passing 0), edited this turn"} {
 		if !strings.Contains(out, want) {
@@ -178,6 +182,7 @@ func TestOneHunkIsNotLocalized(t *testing.T) {
 	if err := os.WriteFile(p, []byte("beta\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	a.localized.again(a.turnN)
 	if got := a.localizeFailure(context.Background(), "--- FAIL: TestA (0.00s)\nFAIL\tm\t0.1s\n", func(Event) {}); got != "" {
 		t.Fatalf("one hunk localized: %q", got)
 	}
@@ -197,6 +202,7 @@ func TestGateFailureCarriesTheLocalization(t *testing.T) {
 	a, root := localizeAgent(t)
 	a.Verify = &verify.Runner{Cwd: root, Config: verify.Config{Commands: []string{"go test ./..."}}}
 	a.SetLocalizeFailures(true)
+	a.localized.again(a.turnN) // the model saw it red once
 	var g gateState
 	if !a.verifyGate(context.Background(), &g, func(Event) {}) {
 		t.Fatal("the red gate did not send the turn back")
@@ -256,6 +262,7 @@ func TestAPatchAppliedByBashIsLocalized(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.SetLocalizeFailures(true)
+			a.localized.again(a.turnN) // the turn was red once before
 			out := runBash(t, a, "b1", "cp "+src+" calc/calc.go && go test ./...")
 			if !strings.Contains(out, "[localize] Of the 2 hunks") || !strings.Contains(out, "hunk 2 of 2: calc/calc.go") {
 				t.Errorf("not localized:\n%s", out)
@@ -298,7 +305,42 @@ func TestNoLocalizationUnderASandboxOrOnARemoteWorkspace(t *testing.T) {
 			if err := os.WriteFile(p, []byte("A\n1\n2\n3\n4\n5\n6\n7\n8\n9\nB\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			a.localized.again(a.turnN)
 			a.localizeFailure(context.Background(), "--- FAIL: TestA (0.00s)\nFAIL\tm\t0.1s\n", func(Event) {})
 		})
+	}
+}
+
+// The first red test run of a turn is left alone, the second is localized,
+// and a new turn starts over.
+func TestLocalizationStartsAtTheSecondRedRun(t *testing.T) {
+	a, root := newAgent(t, &fake{}, nil)
+	a.Root = root
+	a.SetLocalizeFailures(true)
+	calls := 0
+	a.Localize = func(context.Context, localize.Request) localize.Report {
+		calls++
+		return localize.Report{}
+	}
+	p := filepath.Join(root, "a.txt")
+	after := []byte("A\n1\n2\n3\n4\n5\n6\n7\n8\n9\nB\n")
+	if err := os.WriteFile(p, after, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const red = "--- FAIL: TestA (0.00s)\nFAIL\tm\t0.1s\n"
+	for turn := 1; turn <= 2; turn++ {
+		a.turnN = turn
+		a.record(Change{Turn: turn, Path: p, Existed: true, Before: []byte("a\n1\n2\n3\n4\n5\n6\n7\n8\n9\nb\n"), After: after})
+		calls = 0
+		// Red output no runner names is not a red test run.
+		a.localizeFailure(context.Background(), "make: *** [build] Error 1", func(Event) {})
+		a.localizeFailure(context.Background(), red, func(Event) {})
+		if calls != 0 {
+			t.Fatalf("turn %d: localized the first red run", turn)
+		}
+		a.localizeFailure(context.Background(), red, func(Event) {})
+		if calls != 1 {
+			t.Fatalf("turn %d: %d localizations on the second red run", turn, calls)
+		}
 	}
 }

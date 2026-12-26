@@ -4958,7 +4958,8 @@ an editable install, and a subset counts as failing only when the test
 ends on the same type of exception as the red run did. A directory in no
 git repository is copied instead of checked out. One localization is bounded to
 a minute and its text to 2 KB, a turn localizes at most three times, and
-the same edits failing the same tests are not localized twice. No model
+the same edits failing the same tests are not localized twice. A turn's
+first red test run is left alone; the reruns start at the second. No model
 is called; the cost is the reruns, which the model waits for.
 
 ### Diagnostics from language servers

@@ -15,7 +15,7 @@ import (
 )
 
 // Failure localization (LocalizeFailures): when a test run comes back red
-// after the turn changed more than one hunk, whether the gate ran it or
+// for the second time in a turn that changed more than one hunk, whether the gate ran it or
 // the model's own bash call did, the harness works out which of the
 // turn's hunks make the failing tests fail and which functions the
 // failing tests ran that the passing ones did not (internal/localize),
@@ -39,6 +39,24 @@ type localizeState struct {
 	turn int
 	n    int
 	done map[string]bool
+	red  int // red test runs the turn has seen
+}
+
+// reset starts turn's record when the last one was another turn's.
+func (s *localizeState) reset(turn int) {
+	if s.turn != turn {
+		s.turn, s.n, s.red, s.done = turn, 0, 0, map[string]bool{}
+	}
+}
+
+// again counts a red test run in turn and reports whether an earlier one
+// was counted: the first red run is the model's to read by itself.
+func (s *localizeState) again(turn int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reset(turn)
+	s.red++
+	return s.red > 1
 }
 
 // claim reports whether a localization keyed k may run in turn, and
@@ -46,9 +64,7 @@ type localizeState struct {
 func (s *localizeState) claim(turn int, k string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.turn != turn {
-		s.turn, s.n, s.done = turn, 0, map[string]bool{}
-	}
+	s.reset(turn)
 	if s.done[k] || s.n >= maxLocalizePerTurn {
 		return false
 	}
@@ -80,6 +96,10 @@ func (a *Agent) localizeFailure(ctx context.Context, output string, emit func(Ev
 	// out where the turn's commands are not: under /sandbox, and on a
 	// remote workspace.
 	if !a.LocalizeOn() || a.Localize == nil || a.readOnly() || a.DryRunOn() || a.Sandbox.Enabled() || !a.localTree() {
+		return ""
+	}
+	// Reruns take up to a minute, so only a turn that is red again pays.
+	if len(localize.Failures(output)) == 0 || !a.localized.again(a.turnN) {
 		return ""
 	}
 	edits := a.turnEdits()
