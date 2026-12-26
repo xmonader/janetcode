@@ -2915,7 +2915,9 @@ previous team's members from `/agents`.
 
 **The result** names each member with the model it really used, its turns
 and cost, the outcome, the last report and, when anything was edited, the
-patch file. Your project is not touched until you (or the model) apply the
+patch file. Members are told to work only in their checkout; the report says
+so if files in your project changed meanwhile. Test caches (`__pycache__`,
+`.pytest_cache`) are left out of the patch. Your project is not touched until you (or the model) apply the
 patch. In `-p` the team runs inside the call and the report is its result.
 
 **Limits.** A member is a subagent: your deny and ask rules, the sandbox,
