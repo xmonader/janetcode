@@ -22,7 +22,11 @@ func TestMain(m *testing.M) {
 		fakeACP()
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	if binDir != "" {
+		_ = os.RemoveAll(binDir) // 60 MB a run
+	}
+	os.Exit(code)
 }
 
 func fakeACP() {

@@ -82,6 +82,7 @@ func TestMCPServeEndToEnd(t *testing.T) {
 var (
 	buildOnce sync.Once
 	binPath   string
+	binDir    string // removed by TestMain
 	buildErr  error
 )
 
@@ -97,6 +98,7 @@ func janetcode(t *testing.T) string {
 			buildErr = err
 			return
 		}
+		binDir = dir
 		name := "janetcode"
 		if runtime.GOOS == "windows" {
 			name += ".exe"
