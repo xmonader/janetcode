@@ -46,6 +46,9 @@ Long and interrupted work:
 - `--web` runs up to four more live sessions beside the current one, each in
   its own process, and the sidebar shows which is working or needs you.
   `--max-cost` applies to each session on its own.
+- `/plan approve fresh` carries the approved plan out in a new session that
+  holds only the plan, so the work does not send the planning along. The
+  planning session stays saved, and its spending counts towards `--max-cost`.
 - `/compact <what to keep>` tells the summary what to keep in detail.
   `pre_compact` hooks get it as `custom_instructions`.
 - `/pause` holds a running turn before its next model call, and again lets it
