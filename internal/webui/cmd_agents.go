@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/cmdresult"
 	"github.com/xmonader/janetcode/internal/cron"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -376,6 +377,10 @@ func (s *server) plan(arg string) {
 	running := s.running
 	s.mu.Unlock()
 	res, err := s.opts.Agent.PlanCommand(arg, running)
+	if err == nil && res.Fresh {
+		s.startFreshPlan(res)
+		return
+	}
 	s.showResult(res, err)
 	if err == nil && res.Handover != "" {
 		s.startTurn(res.Handover)
@@ -412,4 +417,23 @@ func (s *server) recap() {
 		}
 		s.sheet("recap", a)
 	}()
+}
+
+// startFreshPlan is /plan approve fresh: the /clear path, then the plan as
+// the new session's first prompt.
+func (s *server) startFreshPlan(res cmdresult.Result) {
+	var err error
+	if !s.opts.Agent.KeepSpend(func() bool { err = s.startNewSession(); return err == nil }) {
+		s.opts.Agent.SetPlanMode(true) // nothing was carried out
+		s.errf("new session: %v", err)
+		s.emitStatus()
+		return
+	}
+	s.showResult(res, nil)
+	ctx, ok := s.begin("thinking")
+	if !ok {
+		s.errf("another turn started first; /resume goes back to the planning session")
+		return
+	}
+	s.runFileTurn(ctx, res.Handover)
 }

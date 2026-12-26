@@ -74,7 +74,7 @@ func (a *Agent) capturePlan(text string, emit func(Event)) {
 // PlanCommand is /plan for every front-end: the mode, the review of the
 // plan file, the comments on it, and the two ways out of the mode —
 // changes, which sends the comments back and stays in plan mode, and
-// approve, which leaves it and executes.
+// approve, which leaves it and executes (approve fresh: in a new session).
 //
 // A Result's Handover is the turn the front-end should start; running
 // reports whether a turn is already in flight, which is the one thing
@@ -82,6 +82,11 @@ func (a *Agent) capturePlan(text string, emit func(Event)) {
 func (a *Agent) PlanCommand(arg string, running bool) (cmdresult.Result, error) {
 	arg = strings.TrimSpace(arg)
 	verb, rest, _ := strings.Cut(arg, " ")
+	// Exactly these two words, so that "approve fresh water handling"
+	// stays a request.
+	if strings.EqualFold(strings.Join(strings.Fields(arg), " "), "approve fresh") {
+		return a.planApproveFresh(running)
+	}
 	// Every verb but comment takes no argument, and each is an ordinary
 	// English word: with text after it, it is the first word of a
 	// request ("/plan go through the handlers…", "/plan exit codes are

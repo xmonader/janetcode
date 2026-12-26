@@ -36,7 +36,7 @@ func (a *Agent) sharedAccount() *sharedBudget {
 	defer a.budgetMu.Unlock()
 	if a.budget == nil && a.MaxCost() > 0 {
 		spent, _, _, known := a.SessionCost()
-		a.budget = &sharedBudget{owner: a, slot: make(chan struct{}, 1), spent: spent, known: known}
+		a.budget = &sharedBudget{owner: a, slot: make(chan struct{}, 1), spent: spent + a.carried, known: known || a.carried > 0}
 	}
 	return a.budget
 }

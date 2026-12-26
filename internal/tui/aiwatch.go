@@ -119,9 +119,14 @@ func (m *model) deliverAI() tea.Cmd {
 	}
 	text := m.ai.held[0]
 	m.ai.held = m.ai.held[1:]
+	m.markDisk(text)
+	return m.submit(text)
+}
+
+// markDisk notes that text was made from what is in files, not typed.
+func (m *model) markDisk(text string) {
 	if m.ai.disk == nil {
 		m.ai.disk = map[string]bool{}
 	}
 	m.ai.disk[text] = true
-	return m.submit(text)
 }

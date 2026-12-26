@@ -104,3 +104,38 @@ func TestPlanApproveClearsTheComments(t *testing.T) {
 		t.Fatalf("%d comments survived approval", n)
 	}
 }
+
+// approve fresh carries the plan out in an empty session: the request the
+// model gets holds the plan and nothing of the planning talk.
+func TestPlanApproveFreshStartsANewSessionWithThePlan(t *testing.T) {
+	h := newHarness(t,
+		&llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "## Plan\n1. rename @notes.txt Parser"), StopReason: llm.StopEndTurn,
+			Usage: llm.Usage{InputTokens: 100, CostUSD: 0.25}},
+		&llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "done"), StopReason: llm.StopEndTurn},
+	)
+	h.keys("/plan rename the parser")
+	h.enter()
+	h.pump(func() bool { return !h.m.turn.running })
+	before := h.m.opts.Session.Meta.ID
+	h.m.opts.Agent.SetMaxCost(1)
+	h.keys("/plan approve fresh")
+	h.enter()
+	h.pump(func() bool { return !h.m.turn.running })
+	if h.m.opts.Session.Meta.ID == before {
+		t.Fatal("still in the planning session")
+	}
+	msgs := h.m.opts.Agent.Messages
+	if len(msgs) != 2 || !strings.Contains(msgs[0].Text(), "rename @notes.txt Parser") || strings.Contains(msgs[0].Text(), "rename the parser") {
+		t.Fatalf("new session holds %+v", msgs)
+	}
+	var shown strings.Builder
+	for _, e := range h.m.transcript.entries {
+		shown.WriteString(e.text + "\n")
+	}
+	if !strings.Contains(shown.String(), "cost ceiling still counts the $0.25") {
+		t.Fatalf("the planning session's spend was not said to count:\n%s", shown.String())
+	}
+	if !strings.Contains(shown.String(), "/resume "+before) {
+		t.Fatalf("not told how to get back:\n%s", shown.String())
+	}
+}

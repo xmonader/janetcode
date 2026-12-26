@@ -119,7 +119,7 @@
 <tr><td><code>/reload</code></td><td></td><td>rebuild the memory and skill indexes in the prompt now instead of at compaction</td></tr>
 <tr><td><code>/pin</code></td><td><code>[note or @file]</code></td><td>keep a note in the system prompt for the whole session; alone lists pins</td></tr>
 <tr><td><code>/unpin</code></td><td><code>&lt;n&gt;</code></td><td>remove a pin</td></tr>
-<tr><td><code>/plan</code></td><td><code>[request|approve|off]</code></td><td>plan mode: the model explores and writes a plan; approve executes it</td></tr>
+<tr><td><code>/plan</code></td><td><code>[request|approve [fresh]|off]</code></td><td>plan mode: the model explores and writes a plan; approve executes it, approve fresh in a new session that holds only the plan</td></tr>
 <tr><td><code>/accept</code></td><td><code>[&lt;request&gt; | approve | lock | unlock | command &lt;cmd&gt; | off]</code></td><td>acceptance tests you approve first: writes tests for a request and stops; approve locks them so no tool call can weaken them and their command gates the session; unlock/lock and off manage the mode; command replaces the verify command when the stated or inferred one is wrong</td></tr>
 <tr><td><code>/trajectory</code></td><td><code>[n|grep &lt;words&gt;]</code></td><td>event ledger of this session (turn/step/tool/compaction); n shows one record</td></tr>
 <tr><td><code>/why</code></td><td><code>[n]</code></td><td>explain the last thing the harness did on its own, in plain words; n goes further back</td></tr>

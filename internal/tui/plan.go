@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/cmdresult"
 )
 
 // The plan strip sits under the header for as long as the model has a
@@ -154,11 +156,30 @@ func (m *model) planCommand(arg string) tea.Cmd {
 		m.refresh(false)
 		return nil
 	}
-	res, err := m.opts.Agent.PlanCommand(arg, m.turn.running)
+	res, err := m.opts.Agent.PlanCommand(arg, m.turn.running || m.side != nil)
+	if err == nil && res.Fresh {
+		return m.startFreshPlan(res)
+	}
 	m.showResult(res, err)
 	m.refresh(false)
 	if err == nil && res.Handover != "" {
 		return m.submit(res.Handover)
 	}
 	return nil
+}
+
+// startFreshPlan is /plan approve fresh: the /clear path, then the plan as
+// the new session's first prompt.
+func (m *model) startFreshPlan(res cmdresult.Result) tea.Cmd {
+	if !m.opts.Agent.KeepSpend(m.newSession) {
+		m.opts.Agent.SetPlanMode(true) // nothing was carried out
+		m.refresh(false)
+		return nil
+	}
+	m.showResult(res, nil)
+	m.refresh(false)
+	// The plan is file text, not typing: its @words attach nothing and its
+	// hosts are not hosts the user named.
+	m.markDisk(res.Handover)
+	return m.submit(res.Handover)
 }

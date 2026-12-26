@@ -562,10 +562,17 @@ func (m *model) cmdQuit(text string, fields []string) (tea.Cmd, bool) {
 }
 
 func (m *model) cmdClear(text string, fields []string) (tea.Cmd, bool) {
+	m.newSession()
+	return nil, false
+}
+
+// newSession leaves the conversation for an empty one, and reports whether
+// there is one to use.
+func (m *model) newSession() bool {
 	sess, err := session.New(dirOf(m.opts.Session), m.opts.Cwd, m.opts.Provider, m.opts.Agent.Settings().Model)
 	if err != nil {
 		m.transcript.errorf("new session: %v", err)
-		return nil, false
+		return false
 	}
 	m.switchSession(sess)
 	m.opts.CD.SetSession(sess)
@@ -584,7 +591,9 @@ func (m *model) cmdClear(text string, fields []string) (tea.Cmd, bool) {
 	// as it was set.
 	m.note("new session " + sess.Meta.ID)
 	m.pinned = true
-	return nil, false
+	// An agent that stayed on the old log is not in the new session.
+	id, _ := m.opts.Agent.SessionRef()
+	return openErr == nil || id == sess.Meta.ID
 }
 
 // modeRefused reports, and notes, a mode the managed policy will not let

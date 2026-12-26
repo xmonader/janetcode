@@ -911,7 +911,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 !-i command      give the whole terminal to any other command
 /help      /quit      /clear (new session)     /yolo (toggle auto-approve)   /auto (edits and known-safe reads)   /edits (edits go through, commands ask)
 /plan <request> (plan mode: explore, write a plan to .janetcode/plan.md)
-/plan review | comment <line> <text> | changes | approve  (read the plan, annotate a line, send the comments back, execute)
+/plan review | comment <line> <text> | changes | approve [fresh]  (read the plan, annotate a line, send the comments back, execute)
 /accept <request> (write acceptance tests first; /accept approve locks them as a gate)
 /readonly  (toggle read-only: the model can inspect but change nothing)
 /sandbox [on|off|workspace|read-only|strict|backend|image]  (run local bash under a sandbox profile; file tools stay here)
@@ -4159,6 +4159,17 @@ line 12; the line can also be written the way review prints it
 - `/plan approve` leaves plan mode and tells the model to execute the
   plan step by step, verifying each step. Any comment you collected and
   never sent is dropped, and the note says the plan file was approved.
+- `/plan approve fresh` approves the same way and carries the plan out in
+  a new, empty session, so the implementation does not send the planning
+  conversation along with every call. The first message is the text of
+  `plan.md` (cut at 64 KiB, credentials redacted), where the file is, and
+  the instruction `/plan approve` gives; its `@words` attach nothing. The
+  planning session stays saved, and the note names the `/resume <id>` that
+  goes back to it. A `--max-cost` ceiling still counts what the planning
+  session spent. Everything else starts as `/clear` starts it: pins,
+  loops, subagents and `/usage` totals belong to the session left behind.
+  What the plan does not say, the new session has to find out again. It
+  needs the plan file and no turn running.
 
 Every step of the execution is a normal turn, so `/undo` walks it back.
 `/plan off` leaves without executing. Questions and changes can still be

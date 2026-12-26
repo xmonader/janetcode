@@ -110,6 +110,7 @@ func (a *Agent) SetLog(l session.Log) {
 	if a.budget != nil && a.budget.owner == a {
 		a.budget = nil // the next call seeds the new session's usage
 	}
+	a.carried = 0 // see KeepSpend
 	a.budgetMu.Unlock()
 }
 

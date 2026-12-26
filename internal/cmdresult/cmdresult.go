@@ -31,4 +31,7 @@ type Result struct {
 	// Handover, when set, is a prompt the front-end submits as the next
 	// turn, the same way a typed prompt starts one.
 	Handover string
+	// Fresh asks the front-end to start a new session before it submits
+	// Handover, and to render the notes into that new one.
+	Fresh bool
 }

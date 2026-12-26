@@ -202,3 +202,32 @@ func TestFinishedTurnTitlesTheSession(t *testing.T) {
 		t.Fatalf("a set title was replaced: %q", got)
 	}
 }
+
+func TestWebPlanApproveFreshStartsANewSessionWithThePlan(t *testing.T) {
+	s, root := planServer(t, &llm.Response{
+		Message:    llm.TextMessage(llm.RoleAssistant, "executed"),
+		StopReason: llm.StopEndTurn,
+	})
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	plan.Write(root, "## Plan\n1. rename Parser")
+	s.opts.Agent.SetPlanMode(true)
+	before := s.sess().Meta.ID
+	if err := s.runCommand("/plan approve fresh"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return !s.running
+	})
+	if s.sess().Meta.ID == before {
+		t.Fatal("still in the planning session")
+	}
+	msgs := s.opts.Agent.Messages
+	if len(msgs) != 2 || !strings.Contains(msgs[0].Text(), "1. rename Parser") {
+		t.Fatalf("new session holds %+v", msgs)
+	}
+	if notes := strings.Join(s.noticeTexts(), "\n"); !strings.Contains(notes, "/resume "+before) {
+		t.Fatalf("not told how to get back:\n%s", notes)
+	}
+}

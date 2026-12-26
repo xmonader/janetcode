@@ -59,7 +59,8 @@ type turnMonitor struct {
 	MaxCostUSD       float64
 	budgetMu         sync.Mutex
 	budget           *sharedBudget
-	requestSessionID string // usageMu guards the fallback ID for unsaved sessions
+	carried          float64 // spent in a session left behind; see KeepSpend
+	requestSessionID string  // usageMu guards the fallback ID for unsaved sessions
 	// loggedSystem and loggedTools are the digests of the system prompt
 	// and tool list the last request event carried in full (usageMu).
 	loggedSystem, loggedTools string

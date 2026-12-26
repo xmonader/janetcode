@@ -1158,7 +1158,13 @@ func (s *server) startTurn(text string) {
 }
 
 // runTurn sends text on a turn already begun with ctx.
-func (s *server) runTurn(ctx context.Context, text string) {
+func (s *server) runTurn(ctx context.Context, text string) { s.sendTurn(ctx, text, true) }
+
+// runFileTurn is runTurn for a message made from file text: its @words
+// attach nothing and its hosts are not hosts the user named.
+func (s *server) runFileTurn(ctx context.Context, text string) { s.sendTurn(ctx, text, false) }
+
+func (s *server) sendTurn(ctx context.Context, text string, typed bool) {
 	// A new prompt, typed or the harness's own, ends a wait for a limit.
 	s.cancelLimit()
 	s.statusSet("")
@@ -1169,11 +1175,15 @@ func (s *server) runTurn(ctx context.Context, text string) {
 	s.add(entry{Kind: "user", Text: text})
 	s.add(entry{Kind: "thinking"})
 	s.emitStatus()
-	if s.opts.Typed != nil {
+	if typed && s.opts.Typed != nil {
 		s.opts.Typed.Note(text)
 	}
 	blocks := []llm.Block{{Type: llm.BlockText, Text: text}}
-	expanded, atts := prompt.ExpandMentions(s.cwd(), text)
+	var expanded string
+	var atts []prompt.Attachment
+	if typed {
+		expanded, atts = prompt.ExpandMentions(s.cwd(), text)
+	}
 	agent.NoteMentions(s.opts.Workspace, s.sess(), prompt.Paths(atts))
 	if len(atts) > 0 {
 		names := make([]string, len(atts))
