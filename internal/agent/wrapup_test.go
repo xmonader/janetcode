@@ -115,18 +115,3 @@ func TestWrapUpOffAndInteractive(t *testing.T) {
 		t.Fatalf("%d notes in interactive mode, want 0", n)
 	}
 }
-
-// A step that carries the spec review's own wrap-up note is not stacked
-// on: the review's steps are neither counted nor given the note.
-func TestWrapUpStaysOutOfTheReview(t *testing.T) {
-	a := &Agent{WrapUp: true}
-	a.reviewSteps = 1
-	a.wrap.seen = true
-	a.wrap.calls = 20
-	if n := a.wrapUpNote([]llm.Block{{Type: llm.BlockToolUse, ID: "c", Name: "bash"}}, nil); n != "" {
-		t.Fatalf("note during a review: %q", n)
-	}
-	if a.wrap.calls != 20 {
-		t.Fatalf("review call counted: %d", a.wrap.calls)
-	}
-}

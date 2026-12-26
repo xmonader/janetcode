@@ -860,7 +860,7 @@ tells the change apart from the old code: it is frozen in harness state,
 where no edit can reach it, and replayed at every later gate; when a later
 edit breaks it the turn goes back with its output, at most twice a turn,
 and one left failing into the next turn is dropped as declined. One that
-passes on the old code too is vacuous, and the spec review is told so. A
+passes on the old code too is vacuous. A
 probe is rerun through the bash tool, under the session's sandbox, and
 only when the current mode and rules would let that call run without
 asking, so in the mode that asks, nothing is rerun unless a rule allows

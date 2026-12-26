@@ -287,18 +287,3 @@ func TestSubagentReportIsCheckedAgainstItsOwnCalls(t *testing.T) {
 		t.Errorf("switched off: %q", got)
 	}
 }
-
-func TestReviewSummaryClaimsAreReportedNotRewritten(t *testing.T) {
-	a := &Agent{Messages: call("c1", "bash", `{"command":"npm test"}`, "Tests: 1 failed, 3 passed\n[exit code 1]", false)}
-	var notices []string
-	emit := func(e Event) { notices = append(notices, e.Text) }
-	a.noteReviewClaims("Every requirement holds and all tests pass.", emit)
-	if len(notices) != 1 || !strings.Contains(notices[0], "dropped 1 contradicted") {
-		t.Fatalf("notices = %q", notices)
-	}
-	notices = nil
-	a.noteReviewClaims("Every requirement holds; I fixed the boundary check.", emit)
-	if len(notices) != 0 {
-		t.Fatalf("a summary with nothing checkable was flagged: %q", notices)
-	}
-}

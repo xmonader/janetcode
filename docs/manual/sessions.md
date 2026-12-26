@@ -621,8 +621,7 @@ notice. Facts of any other shape (judgements, descriptions) pass through
 as written. A subagent's report gets the same check against the
 subagent's own calls before the parent reads it (its transcript is
 archived so the pointers resolve, and only when the report claims
-something checkable), and the summary a spec review ends on gets a
-notice for what it claims that no call showed. None of this calls a
+something checkable). None of this calls a
 model, and none of it runs in a session that never compacts or delegates.
 `JANETCODE_OFF=claimcheck` turns it off.
 

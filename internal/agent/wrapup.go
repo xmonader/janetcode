@@ -43,12 +43,9 @@ type wrapState struct {
 // calls past the first green and returns the note when the count has
 // reached wrapUpAfter and the state is green now (the last check passed and
 // nothing was edited since), "" otherwise. It does not mark the note given:
-// the caller does that once it has a result to attach it to, so a step that
-// carries the review's own wrap-up note tries again on the next one. Steps
-// of a spec review are not counted: the review has its own budget and its
-// calls read code, they are not checks.
+// the caller does that once it has a result to attach it to.
 func (a *Agent) wrapUpNote(uses, results []llm.Block) string {
-	if !a.WrapUp || a.Off["wrapup"] || a.wrap.fired || a.reviewSteps >= 0 || a.DryRunOn() {
+	if !a.WrapUp || a.Off["wrapup"] || a.wrap.fired || a.DryRunOn() {
 		return ""
 	}
 	if a.wrap.seen {

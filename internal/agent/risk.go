@@ -8,7 +8,7 @@ import (
 )
 
 // Adaptive mode (on by default, JANETCODE_ADAPTIVE=0 turns it off): the checks that cost extra model rounds after a turn is already
-// green (the plan-carry note, the edge-rules note, the spec review, the
+// green (the plan-carry note, the edge-rules note, the
 // stale-check nudge) run only on turns shaped like the ones hero_agent's
 // effbench 2026-10-08 where-we-lose report found lean runs losing. Every
 // hidden-test miss lean took that regular did not came from one of two
@@ -24,7 +24,7 @@ import (
 // large change over 250 product lines. A brief over three times as long
 // is risky behind any change: a-build-incremental's 59-rule brief behind
 // 221 lines missed "with cache=None behaviour is exactly as today", the
-// kind of rule the spec review exists for. The plan-carry note under adaptive
+// kind of rule a second look is for. The plan-carry note under adaptive
 // fires only when the plan named product files not yet written
 // (plannedUnwritten), as hero_agent's narrow_note does.
 

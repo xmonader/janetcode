@@ -89,7 +89,7 @@ func turnSpecAndChecks(msgs []llm.Message) (spec string, checks []string) {
 				// A small repository attached whole: its brief and tests
 				// are read as if read_file had opened them, since the
 				// model is told not to (a-build-incremental's BRIEF.md
-				// never reached the spec, and the spec review stayed off).
+				// never reached the spec, and no review pass ran).
 				for _, f := range attachedFiles(b.Text) {
 					switch {
 					case isTestFile(f.path):
@@ -151,12 +151,6 @@ func (a *Agent) edgeRulesGate(outcome TurnOutcome, noted *bool, emit func(Event)
 	if note := edgeRulesNote("the brief", spec, checks); note != "" {
 		emit(Event{Kind: EvNotice, Text: "the checks passed; naming brief edge rules no test asserts at the edge"})
 		a.appendHarnessText(note)
-		// After a spec review the note gets steps of its own: on the
-		// review's leftover count d-cronexpr was told to add three
-		// asserts and, one step later, that the review was over.
-		if a.reviewSteps >= 0 {
-			a.reviewSteps = 0
-		}
 		return true
 	}
 	return false

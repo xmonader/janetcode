@@ -625,7 +625,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.ReasoningLast = d.cfg.ReasoningReplayLast
 	ag.ReasoningCeiling = d.cfg.ReasoningCeilingChars
 	ag.Workspace = b.ws
-	// The post-green checks (spec review, edge rules, the stale-check
+	// The post-green checks (edge rules, the stale-check
 	// correction, plan carry) run only on risky turns: on realrepo bug
 	// fixes they fired on 7 of 10 correct fixes, a round each.
 	// JANETCODE_ADAPTIVE=0 runs them on every turn.
@@ -638,12 +638,10 @@ func (b *agentBuilder) stepCore() error {
 	if b.d.headless {
 		// No plan budget and no edge-rules note: on Kimi (effbench
 		// syn-kimi-final, 8 tasks x 3 seeds) a run without them and
-		// without the spec review passed as often as master, 19/24, at
-		// 11.5 against 16.6 calls and 147k against 256k input. The spec
-		// review is opt-in (spec_review): a-catalog-paging, the task it
-		// was made for, now passes without it (an-ds/an-kimi 5/6).
+		// without a review pass of the finished change passed as often as
+		// with all of them, 19/24, at 11.5 against 16.6 calls and 147k
+		// against 256k input.
 		ag.NoEdgeRules = true
-		ag.SpecReview = d.cfg.SpecReview
 		ag.WrapUp = true
 		ag.WrapStop = true
 		ag.TestGuard = true

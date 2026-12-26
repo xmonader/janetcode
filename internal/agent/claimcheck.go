@@ -15,8 +15,8 @@ import (
 // Claim-checked handoffs. The verdict (verdict.go) holds the model's last
 // answer against what the turn's calls showed; this holds the text that
 // crosses a context boundary to the same standard: the facts in the
-// working-memory record written at compaction, a subagent's report to its
-// parent, and the summary a spec review ends on. Those are the texts a
+// working-memory record written at compaction and a subagent's report to
+// its parent. Those are the texts a
 // later context trusts without the evidence behind them, so a false
 // "tests pass" or "parse_row is defined in util.py" there costs more than
 // anywhere else: under forced compaction pressure the run that read it
@@ -32,9 +32,8 @@ import (
 // purpose, because a checker that marks every sentence unverified says
 // nothing.
 //
-// It runs only where a boundary is crossed: at compaction, when a
-// subagent returns and when a spec review ends, so a run that does none
-// of those pays nothing. JANETCODE_OFF=claimcheck turns it off.
+// It runs only where a boundary is crossed: at compaction and when a
+// subagent returns, so a run that does neither pays nothing. JANETCODE_OFF=claimcheck turns it off.
 
 // claimKind is what the check made of one claim.
 type claimKind int
@@ -597,18 +596,4 @@ func (a *Agent) checkSubagentReport(report, id string, child *Agent) string {
 		out += "\n\n[harness: " + claimLegend + "]"
 	}
 	return out
-}
-
-// noteReviewClaims checks the summary a spec review ends on against the
-// turn's calls. The summary is the model's answer to the user, so it is
-// not rewritten; what it claims that no call showed, or that a call
-// contradicts, is reported beside it, the way the verdict is.
-func (a *Agent) noteReviewClaims(text string, emit func(Event)) {
-	if a.Off["claimcheck"] || strings.TrimSpace(text) == "" {
-		return
-	}
-	c := &claimChecker{proofs: gatherProofs(a.Messages, ""), root: a.RootDir()}
-	if _, t := c.checkReport(text); t.changed() {
-		emit(Event{Kind: EvNotice, Text: "the review's summary: " + t.String()})
-	}
 }

@@ -21,7 +21,7 @@ const wrapStopMarker = "Stopped by the harness"
 // python check that fails), and a final "Done." that a stopped turn never
 // reaches. It returns the agent, how many model calls were made and the
 // error Run gave.
-func stopRun(t *testing.T, headless bool, off map[string]bool, review bool, steps ...string) (a *Agent, calls int, err error) {
+func stopRun(t *testing.T, headless bool, off map[string]bool, steps ...string) (a *Agent, calls int, err error) {
 	t.Helper()
 	root := t.TempDir()
 	os.WriteFile(filepath.Join(root, "go.mod"), []byte("module m\n\ngo 1.21\n"), 0o644)
@@ -47,7 +47,7 @@ func stopRun(t *testing.T, headless bool, off map[string]bool, review bool, step
 	rs = append(rs, text("Done."))
 	f := &fake{responses: rs}
 	a = &Agent{Provider: f, Model: "m", Log: &session.Memory{}, AutoApprove: true, WrapUp: headless, WrapStop: headless,
-		SpecReview: review, Off: off, Tools: tool.NewRegistry(tool.WriteFile{Root: root}, tool.Bash{Root: root})}
+		Off: off, Tools: tool.NewRegistry(tool.WriteFile{Root: root}, tool.Bash{Root: root})}
 	err = a.Run(context.Background(), "add A", nil)
 	return a, len(f.requests), err
 }
@@ -63,7 +63,7 @@ func stopped(a *Agent) bool {
 // model's reply to the tenth, and the run returns no error.
 func TestWrapStopEndsTheTurnAfterTenPostNoteCalls(t *testing.T) {
 	// 8 green calls bring the note on the eighth, 10 more are counted.
-	a, calls, err := stopRun(t, true, nil, false, greens(wrapUpAfter+wrapStopAfter)...)
+	a, calls, err := stopRun(t, true, nil, greens(wrapUpAfter+wrapStopAfter)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestWrapStopEndsTheTurnAfterTenPostNoteCalls(t *testing.T) {
 		t.Fatalf("closing text does not name the check: %q", a.Messages[len(a.Messages)-1].Text())
 	}
 	// One call fewer: not yet.
-	if a, _, _ := stopRun(t, true, nil, false, greens(wrapUpAfter+wrapStopAfter-1)...); stopped(a) {
+	if a, _, _ := stopRun(t, true, nil, greens(wrapUpAfter+wrapStopAfter-1)...); stopped(a) {
 		t.Fatal("stopped one call early")
 	}
 }
@@ -85,7 +85,7 @@ func TestWrapStopEndsTheTurnAfterTenPostNoteCalls(t *testing.T) {
 // The outcome is recorded as for any finished turn: a verdict line and a
 // turn/end the session can be resumed from.
 func TestWrapStopRecordsTheOutcome(t *testing.T) {
-	a, _, err := stopRun(t, true, nil, false, greens(wrapUpAfter+wrapStopAfter)...)
+	a, _, err := stopRun(t, true, nil, greens(wrapUpAfter+wrapStopAfter)...)
 	if err != nil || !stopped(a) {
 		t.Fatalf("err = %v, stopped = %v", err, stopped(a))
 	}
@@ -115,10 +115,10 @@ func TestWrapStopRecordsTheOutcome(t *testing.T) {
 // reports incomplete verification. An edit after the last run is not green.
 func TestWrapStopWaitsForGreen(t *testing.T) {
 	steps := append(greens(wrapUpAfter+wrapStopAfter-1), "red")
-	if a, _, _ := stopRun(t, true, nil, false, steps...); stopped(a) {
+	if a, _, _ := stopRun(t, true, nil, steps...); stopped(a) {
 		t.Fatal("stopped on a red state")
 	}
-	a, calls, err := stopRun(t, true, nil, false, append(steps, "green")...)
+	a, calls, err := stopRun(t, true, nil, append(steps, "green")...)
 	if !errors.Is(err, ErrVerification) || !stopped(a) {
 		t.Fatalf("err = %v, stopped = %v, want an incomplete stop at the next green step", err, stopped(a))
 	}
@@ -126,7 +126,7 @@ func TestWrapStopWaitsForGreen(t *testing.T) {
 		t.Fatalf("%d model calls, want %d", calls, want)
 	}
 	edited := append(greens(wrapUpAfter+wrapStopAfter-1), "edit")
-	if a, _, _ := stopRun(t, true, nil, false, edited...); stopped(a) {
+	if a, _, _ := stopRun(t, true, nil, edited...); stopped(a) {
 		t.Fatal("stopped with an edit after the last run")
 	}
 }
@@ -135,7 +135,7 @@ func TestWrapStopWaitsForGreen(t *testing.T) {
 // is the red one. VerifiedBy is empty then, the project run still counts.
 func TestWrapStopCountsProjectTestsOverAFailingOwnCheck(t *testing.T) {
 	steps := append(greens(wrapUpAfter), "own", "own", "own", "own", "own", "own", "own", "own", "own", "own")
-	a, _, err := stopRun(t, true, nil, false, steps...)
+	a, _, err := stopRun(t, true, nil, steps...)
 	if !errors.Is(err, ErrVerification) || !stopped(a) {
 		t.Fatalf("err = %v, stopped = %v; a failing own check must not report success", err, stopped(a))
 	}
@@ -143,46 +143,18 @@ func TestWrapStopCountsProjectTestsOverAFailingOwnCheck(t *testing.T) {
 
 func TestWrapStopNeedsTheNote(t *testing.T) {
 	// The note off: nothing to count from.
-	if a, _, _ := stopRun(t, true, map[string]bool{"wrapup": true}, false, greens(wrapUpAfter+wrapStopAfter+3)...); stopped(a) {
+	if a, _, _ := stopRun(t, true, map[string]bool{"wrapup": true}, greens(wrapUpAfter+wrapStopAfter+3)...); stopped(a) {
 		t.Fatal("stopped though the wrap-up note never fired")
 	}
 }
 
 func TestWrapStopOffAndInteractive(t *testing.T) {
 	steps := greens(wrapUpAfter + wrapStopAfter + 2)
-	if a, _, _ := stopRun(t, true, map[string]bool{"wrapstop": true}, false, steps...); stopped(a) {
+	if a, _, _ := stopRun(t, true, map[string]bool{"wrapstop": true}, steps...); stopped(a) {
 		t.Fatal("stopped with wrapstop off")
 	}
-	if a, _, _ := stopRun(t, false, nil, false, steps...); stopped(a) {
+	if a, _, _ := stopRun(t, false, nil, steps...); stopped(a) {
 		t.Fatal("stopped in interactive mode")
-	}
-}
-
-func TestWrapStopStaysOutOfTheReviewAndDryRun(t *testing.T) {
-	a := &Agent{WrapStop: true, Log: &session.Memory{}}
-	a.wrap.fired = true
-	a.wrapStop.calls = 50
-	a.reviewSteps = 1
-	if c := a.wrapStopCheck([]llm.Block{{}}, nil, true); c != "" || a.wrapStop.calls != 50 {
-		t.Fatalf("stopped or counted during a review: %q, %d", c, a.wrapStop.calls)
-	}
-}
-
-// A harness stop is not the model saying it is done: the spec review and
-// the edge rules, which fire in finishTurn, do not read the change after
-// it, and no review note is in the history.
-func TestWrapStopSkipsTheSpecReview(t *testing.T) {
-	a, _, err := stopRun(t, true, nil, true, greens(wrapUpAfter+wrapStopAfter)...)
-	if err != nil || !stopped(a) {
-		t.Fatalf("err = %v, stopped = %v", err, stopped(a))
-	}
-	if a.reviewSteps >= 0 {
-		t.Fatalf("a review began after the stop (reviewSteps = %d)", a.reviewSteps)
-	}
-	for _, m := range a.Messages {
-		if strings.Contains(m.Text(), specReviewNote) {
-			t.Fatal("the spec review note was sent after the stop")
-		}
 	}
 }
 
@@ -191,14 +163,14 @@ func TestWrapStopSkipsTheSpecReview(t *testing.T) {
 // Without the restart the stop lands on the first green run after it.
 func TestWrapStopRestartsAtAProductEdit(t *testing.T) {
 	steps := append(greens(wrapUpAfter+wrapStopAfter-2), "edit", "green")
-	if a, _, _ := stopRun(t, true, nil, false, steps...); stopped(a) {
+	if a, _, _ := stopRun(t, true, nil, steps...); stopped(a) {
 		t.Fatal("stopped two calls after a product edit")
 	}
-	if a, _, _ := stopRun(t, true, map[string]bool{"wrapstopedit": true}, false, steps...); !stopped(a) {
+	if a, _, _ := stopRun(t, true, map[string]bool{"wrapstopedit": true}, steps...); !stopped(a) {
 		t.Fatal("wrapstopedit off: want the stop at ten calls after the note")
 	}
 	// Ten green calls after the edit: stopped again.
-	if a, _, _ := stopRun(t, true, nil, false, append(steps, greens(wrapStopAfter-1)...)...); !stopped(a) {
+	if a, _, _ := stopRun(t, true, nil, append(steps, greens(wrapStopAfter-1)...)...); !stopped(a) {
 		t.Fatal("not stopped ten calls after the edit")
 	}
 }
@@ -211,7 +183,7 @@ func TestWrapStopRestartsAreBounded(t *testing.T) {
 		steps = append(steps, greens(wrapStopAfter-2)...)
 	}
 	steps = append(steps, "green")
-	a, _, _ := stopRun(t, true, nil, false, steps...)
+	a, _, _ := stopRun(t, true, nil, steps...)
 	if !stopped(a) {
 		t.Fatal("a turn that keeps editing was never stopped")
 	}

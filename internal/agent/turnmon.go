@@ -125,9 +125,6 @@ type turnMonitor struct {
 	effort         effortControl
 	effortIdleSaid bool
 	lastCallEffort string
-	// reviewSteps counts the tool steps since the spec review sent the
-	// turn back, -1 before it does (see specreview.go).
-	reviewSteps int
 	// wrap counts the calls made since the turn first passed its checks
 	// (see wrapup.go).
 	wrap wrapState

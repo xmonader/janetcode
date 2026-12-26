@@ -93,7 +93,7 @@ func projectGreen(events []session.Event, turn int, root string) string {
 // again after every step, so a red state at ten stops the first time it is
 // green again; nothing else bounds a red loop here, the other limits do.
 func (a *Agent) wrapStopCheck(uses, results []llm.Block, wasFired bool) string {
-	if !a.WrapStop || a.Off["wrapstop"] || !a.wrap.fired || a.reviewSteps >= 0 || a.DryRunOn() || a.Log == nil {
+	if !a.WrapStop || a.Off["wrapstop"] || !a.wrap.fired || a.DryRunOn() || a.Log == nil {
 		return ""
 	}
 	if wasFired {

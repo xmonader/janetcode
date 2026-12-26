@@ -132,7 +132,7 @@ func (a *Agent) testProbeGate(g *probeGateState) bool {
 }
 
 // A probe that fails on the old code and passes now is frozen; one that
-// passes on both is vacuous and reaches the spec review; one that passed
+// passes on both is vacuous; one that passed
 // for the model and fails on a harness rerun of the same tree is neither
 // frozen nor sent back (it depends on something besides the code).
 func TestProbeGateClassifies(t *testing.T) {
@@ -151,17 +151,6 @@ func TestProbeGateClassifies(t *testing.T) {
 	}
 	if len(a.probes.vacuous) != 1 || a.probes.vacuous[0] != probeB {
 		t.Fatalf("vacuous = %v", a.probes.vacuous)
-	}
-	facts := a.probeReviewFacts()
-	if !strings.Contains(facts, probeB) || strings.Contains(facts, probeA) {
-		t.Fatalf("review facts = %q", facts)
-	}
-	// The spec review carries them.
-	a.SpecReview = true
-	var reviewed bool
-	a.specReview(TurnOutcome{Verdict: VerdictVerified}, &reviewed, func(Event) {})
-	if got := lastHarnessText(a); !strings.Contains(got, "requirement by requirement") || !strings.Contains(got, probeB) {
-		t.Fatalf("spec review note = %q", got)
 	}
 	// No change since: the gate does not run again.
 	n := len(f.runs)
@@ -236,7 +225,7 @@ func TestProbeGateSwitches(t *testing.T) {
 		a := probeAgent(f, ev)
 		mut(a)
 		a.testProbeGate(&probeGateState{})
-		if len(f.runs) != 0 || a.probeReviewFacts() != "" {
+		if len(f.runs) != 0 || len(a.probes.vacuous) != 0 {
 			t.Errorf("%s: ran %q", name, f.runs)
 		}
 	}
@@ -270,7 +259,7 @@ func TestJudgeProbeRun(t *testing.T) {
 // End to end against a real repository, the real bash tool and the undo
 // snapshot: the model adds a function and checks it inline; the probe
 // fails on the old code and is frozen. A check of something the old code
-// already did is vacuous and reaches the spec review.
+// already did is vacuous.
 func TestProbeLedgerEndToEnd(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err != nil {
 		t.Skip("python3 not installed")
@@ -293,9 +282,8 @@ func TestProbeLedgerEndToEnd(t *testing.T) {
 		toolCall("t2", "bash", string(disc)),
 		toolCall("t3", "bash", string(vac)),
 		text("Done."),
-		text("Every requirement holds."),
 	}}
-	a := &Agent{Provider: f, Model: "m", Log: &session.Memory{}, AutoApprove: true, SpecReview: true, ProbeLedger: true,
+	a := &Agent{Provider: f, Model: "m", Log: &session.Memory{}, AutoApprove: true, ProbeLedger: true,
 		Tools: tool.NewRegistry(tool.WriteFile{Root: root}, tool.Bash{Root: root})}
 	a.Root = root
 	a.Snapshots = repo
@@ -305,11 +293,11 @@ func TestProbeLedgerEndToEnd(t *testing.T) {
 	if len(a.probes.frozen) != 1 || !strings.Contains(a.probes.frozen[0].key, "m.f(2)") {
 		t.Fatalf("frozen = %+v, want the probe of the new function", a.probes.frozen)
 	}
-	if len(f.requests) != 5 {
-		t.Fatalf("%d model calls, want 5", len(f.requests))
+	if len(f.requests) != 4 {
+		t.Fatalf("%d model calls, want 4", len(f.requests))
 	}
-	if got := diagLastText(f.requests[4]); !strings.Contains(got, "m.old() == 1") {
-		t.Fatalf("the spec review was not told about the vacuous probe: %q", got)
+	if len(a.probes.vacuous) != 1 || !strings.Contains(a.probes.vacuous[0], "m.old() == 1") {
+		t.Fatalf("vacuous = %v", a.probes.vacuous)
 	}
 }
 

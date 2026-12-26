@@ -33,8 +33,6 @@ import (
 //   - every frozen probe is replayed at each later gate. One that fails
 //     goes back to the model like a failed check, so fixing rule B cannot
 //     quietly break rule A that the model already showed holds.
-//   - the spec review is told which probes were vacuous, so it rereads
-//     the rules those were meant to check instead of trusting them.
 //
 // A session has it on; JANETCODE_OFF=probes turns it off. A probe is
 // rerun through the bash tool itself, so the sandbox holds it, and only
@@ -355,25 +353,6 @@ func (l *probeLedger) dispute(key string, turn int) {
 			l.frozen[i].disputedTurn = turn
 		}
 	}
-}
-
-// probeReviewFacts is what the spec review is told about this turn's
-// vacuous probes, or "" when there were none.
-func (a *Agent) probeReviewFacts() string {
-	led := &a.probes
-	if !a.ProbeLedgerOn() || led.turn != a.turnN || len(led.vacuous) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("[harness] These checks you ran after editing also pass on the code as it was before your first change, so they do not show that your change meets the rule each was meant to check. Hold those rules against the code when you read it:\n")
-	for i, k := range led.vacuous {
-		if i == 4 {
-			fmt.Fprintf(&b, "- and %d more\n", len(led.vacuous)-i)
-			break
-		}
-		b.WriteString("- " + textfmt.FirstLine(checkLabel(k), 160) + "\n")
-	}
-	return strings.TrimRight(b.String(), "\n")
 }
 
 // gateCommand reports whether cmd is one of the project's verify

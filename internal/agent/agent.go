@@ -409,9 +409,6 @@ type Agent struct {
 	// stream before it is cut as a runaway (thinkloop.go). Zero is
 	// defaultReasoningCeiling; negative is no ceiling.
 	ReasoningCeiling int
-	// SpecReview, when set, sends a turn that changed files and passed its
-	// checks back once to hold the change against the task (specreview.go).
-	SpecReview bool
 	// WrapUp, when set, tells a headless turn once to finish after it has
 	// spent wrapUpAfter calls checking a change that already passes
 	// (wrapup.go).
@@ -1019,7 +1016,6 @@ type turnGates struct {
 	imageRefusals             int
 	truncatedReplies          int
 	reasoningLoops            int
-	specReviewed              bool
 	edgeNoted                 bool
 	ledger                    ledgerState
 	difffuzz                  difffuzzGateState
@@ -1046,7 +1042,6 @@ func (a *Agent) openTurn(ctx context.Context, blocks []llm.Block, emit func(Even
 	a.thinkLowNext = false
 	a.pl.startTurn()
 	a.effort.start(a.Settings().Effort)
-	a.reviewSteps = -1
 	a.wrap = wrapState{}
 	a.wrapStop = wrapStopState{}
 	a.conflict = nil
@@ -1459,14 +1454,8 @@ func (a *Agent) finishTurn(ctx context.Context, resp *llm.Response, g *turnGates
 	if a.numclaimGate(resp.Message.Text(), g, emit) {
 		return false
 	}
-	if !g.conflicted && a.specReview(outcome, &g.specReviewed, emit) {
-		return false
-	}
 	if !g.conflicted && a.edgeRulesGate(outcome, &g.edgeNoted, emit) {
 		return false
-	}
-	if g.specReviewed {
-		a.noteReviewClaims(resp.Message.Text(), emit)
 	}
 	a.logOutcome(outcome)
 	// A goal closed in a turn whose checks came back red is put back to
@@ -1547,11 +1536,7 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 		results[len(results)-1].Text += "\n\n" + note
 		emit(Event{Kind: EvNotice, Text: "a large plan was just written; asking the model to re-read the brief before the next file"})
 	}
-	if note := a.reviewStepNote(); note != "" && len(results) > 0 {
-		results[len(results)-1].Text += "\n\n" + note
-		emit(Event{Kind: EvNotice, Text: "the review has used its calls; asking the model to wrap up"})
-	}
-	if wrapNote != "" && len(results) > 0 && a.reviewSteps < 0 {
+	if wrapNote != "" && len(results) > 0 {
 		results[len(results)-1].Text += "\n\n" + wrapNote
 		a.wrap.fired = true
 		emit(Event{Kind: EvNotice, Text: "the change passes and has been checked for a while; asking the model to finish"})
