@@ -1325,6 +1325,9 @@ pre.sheetbody.dc { padding-left: 0; padding-right: 0; }
 }
 .ask p { margin: 0 0 0.6rem; font-weight: 600; font-size: 0.92rem; }
 #ask-line code { font-weight: 500; overflow-wrap: anywhere; }
+.ask p.ask-keys { margin: 0.45rem 0 0; color: var(--mute); font-size: 0.72rem; font-weight: 400; }
+.ask-keys kbd { font-size: 0.66rem; }
+@media (pointer: coarse) and (hover: none) { .ask p.ask-keys { display: none; } }
 #ask-line .ask-warn { display: block; margin-top: 0.3rem; padding-left: 1.1rem; position: relative; color: var(--bad); font-size: 0.8rem; font-weight: 500; line-height: 1.4; }
 #ask-line .ask-warn::before { content: "!"; position: absolute; left: 0; top: 0.12rem; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--bad); color: var(--bg); font-size: 0.65rem; font-weight: 700; line-height: 0.8rem; text-align: center; }
 #ask-rule { font-weight: 400; font-family: var(--mono); font-size: 0.78rem; color: var(--mute); }

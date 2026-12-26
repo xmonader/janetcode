@@ -2,13 +2,12 @@
 // autocomplete, the unsent-draft store, auto-grow, the slash menu and every
 // key the textarea answers. Shared state: S.running (Ctrl+Enter steers a
 // running turn), S.pageSession (the draft's key), S.commands (the slash
-// menu's source), S.lastPrompt (what the retry button resends), S.pending
-// and S.connected (the y/a/r/n/c shortcuts, the connect gate). Everything
-// else here is private. app.js uses the returned helpers: attachments add
+// menu's source), S.lastPrompt (what the retry button resends) and
+// S.connected (the connect gate). Everything else here is private. app.js uses the returned helpers: attachments add
 // mentions, the boot restores the draft, the palette focuses the input.
 (function (global) {
   "use strict";
-  global.JanetComposer = function ({ S, esc, icon, post, input, form, openConnect, chosenRule }) {
+  global.JanetComposer = function ({ S, esc, icon, post, input, form, openConnect }) {
     const ac = document.getElementById("ac");
     let acItems = [];
     let acIdx = 0;
@@ -343,13 +342,6 @@
       if (ev.key === "Escape") {
         ev.preventDefault();
         await post("/api/cancel", {});
-      }
-      if (S.pending && input.value === "" && !ev.metaKey && !ev.ctrlKey) {
-        const map = { y: "allow", a: "session", r: "always", n: "deny", c: "cancel" };
-        if (map[ev.key.toLowerCase()]) {
-          ev.preventDefault();
-          await post("/api/permission", { decision: map[ev.key.toLowerCase()], rule: chosenRule(), id: S.pending.id });
-        }
       }
       if (ev.key === "s" && ev.ctrlKey && S.running) {
         ev.preventDefault();

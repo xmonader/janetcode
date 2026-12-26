@@ -194,7 +194,7 @@
     <button type="button" id="to-latest" class="to-latest" hidden title="Jump to the latest" aria-label="Jump to the latest"><svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg></button>
     <div class="dock">
     <div class="bottom">
-      <div id="ask" class="ask" role="alertdialog" aria-labelledby="ask-line" aria-describedby="ask-impact" tabindex="-1" hidden>
+      <div id="ask" class="ask" role="alertdialog" aria-labelledby="ask-line" aria-describedby="ask-impact ask-keys" tabindex="-1" hidden>
         <div class="ask-meta"><span id="ask-src" class="ask-src"></span><span id="ask-queue" class="ask-queue" hidden></span></div>
         <p id="ask-line"></p>
         <p id="ask-rule" hidden></p>
@@ -211,6 +211,7 @@
           <button type="button" class="deny" data-d="deny"><span class="lad-t">Deny</span><span class="lad-s">tell the model no</span></button>
           <button type="button" class="ghost" data-d="cancel">Stop</button>
         </div>
+        <p id="ask-keys" class="ask-keys">With this card focused (<kbd>Shift</kbd>+<kbd>Tab</kbd> from the message box): <kbd>y</kbd> once · <kbd>a</kbd> session · <kbd>r</kbd> remember · <kbd>n</kbd> deny · <kbd>c</kbd> stop</p>
       </div>
       <div id="hold-card" class="ask" data-testid="hold-card" role="alertdialog" aria-labelledby="hold-title" hidden>
         <p id="hold-title">Not sent yet: this looks like it holds a credential</p>

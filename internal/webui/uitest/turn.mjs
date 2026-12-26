@@ -545,6 +545,52 @@ await down();
 check('Down does not throw away an edited recall', (await draft()) === newest + '!', await draft());
 await compose('');
 
+// 15. A card is answered only from the card: what is typed for the
+// composer stays text, and a card does not take the focus from typing.
+const askUp = `!document.getElementById('ask').hidden`;
+const onCard = `document.getElementById('ask').contains(document.activeElement)`;
+const type = async (text) => { for (const c of text) await key(c, 'Key' + c.toUpperCase(), c.toUpperCase().charCodeAt(0), c); };
+const answered = () => sleep(500).then(() => js(`document.getElementById('ask').hidden`));
+await idle();
+await send('write keys.txt');
+await type('h');
+await until(askUp);
+check('a card arriving on a keystroke leaves the focus alone', await js(`document.activeElement.id === 'input'`), await js(`document.activeElement.id`));
+await compose('');
+await type('yarnc');
+check('letters in the composer type, and answer nothing', (await draft()) === 'yarnc' && !(await answered()), await draft());
+check('the card says which keys answer it', await js(`/Shift.*y once.*n deny/.test(document.getElementById('ask-keys').textContent)`));
+await compose('');
+const shiftTab = async () => { await cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 }); await cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 }); };
+await shiftTab();
+check('Shift+Tab reaches the card', await js(onCard), await js(`document.activeElement.outerHTML.slice(0, 100)`));
+await sleep(600);
+await type('n');
+check('…and there a letter answers', await until(`document.getElementById('ask').hidden`, 5000));
+check('…giving the composer the focus back', await until(`document.activeElement.id === 'input'`, 3000));
+await idle();
+await sleep(1100);
+await send('write settle.txt');
+await until(askUp);
+check('a card arriving while nobody types takes the focus', await js(onCard));
+await type('y');
+await sleep(200);
+await type('a');
+check('…and ignores letters typed just as it does', !(await answered()));
+await sleep(200);
+await type('y');
+check('…then takes its keys', await until(`document.getElementById('ask').hidden`, 5000) && await until(`document.getElementById('stop').hidden`, 15000) && existsSync(join(WORK, 'settle.txt')));
+// A secret or a question arriving mid-word takes neither focus nor keys.
+await compose('');
+await type('h');
+await js(`window.__es.onmessage({ data: JSON.stringify({ type: 'secret', secret: { id: 'sx', name: 'T', env_var: 'T' } }) })`);
+check('a secret card does not take the focus from typing', await js(`document.activeElement.id === 'input' && !document.getElementById('secret-card').hidden`));
+await js(`window.__es.onmessage({ data: JSON.stringify({ type: 'secret', secret: null }) })`);
+await js(`window.__es.onmessage({ data: JSON.stringify({ type: 'question', question_id: 'qx', questions: [{ prompt: 'Port?', recommended: '1', options: [{ label: '1' }] }] }) })`);
+check('…nor does a question', await js(`document.activeElement.id === 'input'`), await js(`document.activeElement.outerHTML.slice(0, 80)`));
+await js(`window.__es.onmessage({ data: JSON.stringify({ type: 'question' }) })`);
+await compose('');
+
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();
 model.close();

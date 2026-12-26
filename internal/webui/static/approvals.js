@@ -1,10 +1,11 @@
 // Approval card, model questions and the secret card: the three prompts
 // that stop a turn and wait for the person. S.pending (the permission
-// request on screen, or null) is shared: the composer's y/a/r/n/c shortcuts
-// and the queue counter in the transcript read it. The ?approve=1 link
+// request on screen, or null) is shared: the queue counter in the transcript
+// reads it. The y/a/r/n/c keys answer only while the focus is on the card,
+// never from a text field. The ?approve=1 link
 // (a notification's deep link) is consumed here. app.js passes the helpers
 // it shares and uses the returned showAsk/showQuestions/showSecret (event
-// stream and boot), paintAskQueue and chosenRule.
+// stream and boot), paintAskQueue.
 (function (global) {
   "use strict";
   global.JanetApprovals = function ({ S, esc, post, diffHTML, toolKind, markUnseen, announce, notifyAsk, input, statusEl }) {
@@ -88,12 +89,38 @@
     // may come up a moment after the page does (the hook fires just before
     // the card), so the request stays armed for a while. The parameter is
     // taken out of the address bar so a reload does not repeat it.
+    // A card can arrive while the user is typing, and what they type must
+    // not answer it: it does not take the focus within TYPING_MS of a
+    // keystroke in a text field, and once it has it, ignores keys for
+    // QUIET_MS, longer while they keep coming.
+    const TYPING_MS = 1000;
+    const QUIET_MS = 500;
+    let typedAt = -Infinity;
+    let quietUntil = 0;
+    const isField = (el) => !!el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable);
+    const noteTyped = (ev) => { if (ev.isTrusted && isField(ev.target)) typedAt = performance.now(); };
+    document.addEventListener("keydown", noteTyped, true);
+    document.addEventListener("input", noteTyped, true);
+    const mayTakeFocus = () => performance.now() - typedAt >= TYPING_MS &&
+      !(document.activeElement === input && input.value.trim() !== "");
+    const settle = () => { quietUntil = performance.now() + QUIET_MS; };
+    // quiet swallows a key that landed on a card which has only just taken
+    // the focus.
+    function quiet(ev) {
+      if (performance.now() >= quietUntil) return false;
+      if (ev.key.length !== 1 && ev.key !== "Enter") return false;
+      ev.preventDefault();
+      ev.stopPropagation();
+      settle();
+      return true;
+    }
     let wantApprove = false;
     function focusApproval() {
       if (!wantApprove || !S.pending) return false;
       wantApprove = false;
       ask.scrollIntoView({ block: "center" });
       ask.focus();
+      settle();
       return true;
     }
     try {
@@ -114,8 +141,14 @@
     function showAsk(p) {
       const was = ask.hidden ? null : S.pending;
       S.pending = p && p.name ? p : null;
+      // Answered from the card: the keyboard goes back to the composer, but
+      // a phone is not made to bring its own up.
+      const answered = !S.pending && ask.contains(document.activeElement);
       ask.hidden = !S.pending;
-      if (!S.pending) return;
+      if (!S.pending) {
+        if (answered && !matchMedia("(pointer: coarse)").matches) input.focus();
+        return;
+      }
       markUnseen();
       askQuestion(p);
       askSrc.textContent = toolKind(p.name || "").k + " · " + (p.name || "tool");
@@ -127,8 +160,8 @@
         notifyAsk(askLine.textContent);
         // Focus goes to the card, not to Allow: a stray Enter must not
         // approve a command. It stays put while the user is typing.
-        const typing = document.activeElement === input && input.value.trim() !== "";
-        if (!focusApproval() && !typing) ask.focus();
+        if (!focusApproval() && mayTakeFocus()) ask.focus();
+        if (ask.contains(document.activeElement)) settle();
       } else {
         focusApproval();
       }
@@ -179,6 +212,8 @@
         return;
       }
       renderQuestion();
+      // Not taken to the card, so a screen reader is told where it is.
+      if (!questionsEl.contains(document.activeElement)) announce("Question. " + qPrompt.textContent);
     }
 
     function renderQuestion() {
@@ -198,7 +233,9 @@
       qOtherText.value = "";
       showWait(q);
       const rec = qOpts.querySelector("button.recommended");
-      if (rec && !(document.activeElement === input && input.value.trim() !== "")) rec.focus();
+      // Enter and Space press the focused answer, so it waits like the
+      // approval card does.
+      if (rec && mayTakeFocus()) { rec.focus(); settle(); }
     }
 
     // showWait says how long the question still holds the turn ("no answer
@@ -276,7 +313,10 @@
       document.getElementById("secret-why").textContent = "Why: " + (s.purpose || "");
       document.getElementById("secret-use").textContent = "Use: " + (s.usage || "");
       document.getElementById("secret-env").textContent = "Available to commands as $" + (s.env_var || "") + " for this session only.";
-      secretInput.focus();
+      announce("Secret requested: " + (s.name || ""));
+      // What is being typed for the composer must not become the secret,
+      // nor its Enter send it.
+      if (mayTakeFocus()) { secretInput.focus(); settle(); }
     }
     async function answerSecret(declined) {
       const value = declined ? "" : secretInput.value;
@@ -293,8 +333,23 @@
     ask.addEventListener("click", async (ev) => {
       const b = ev.target.closest("button[data-d]");
       if (!b) return;
-      await post("/api/permission", { decision: b.dataset.d, rule: chosenRule(), id: S.pending && S.pending.id });
+      await decide(b.dataset.d);
     });
-    return { showAsk, showQuestions, showSecret, paintAskQueue, chosenRule };
+    function decide(decision) {
+      return post("/api/permission", { decision, rule: chosenRule(), id: S.pending && S.pending.id });
+    }
+    const keys = { y: "allow", a: "session", r: "always", n: "deny", c: "cancel" };
+    ask.addEventListener("keydown", async (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || ev.keyCode === 229) return;
+      if (ev.target.closest("input, select, textarea") || quiet(ev)) return;
+      const d = keys[ev.key.toLowerCase()];
+      if (!d || ev.repeat) return;
+      // The card has the key: n must not also step to the next prompt.
+      ev.preventDefault();
+      ev.stopPropagation();
+      await decide(d);
+    });
+    for (const card of [questionsEl, secretCard]) card.addEventListener("keydown", quiet, true);
+    return { showAsk, showQuestions, showSecret, paintAskQueue };
   };
 })(window);

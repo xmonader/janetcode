@@ -64,6 +64,14 @@ recalled prompt makes it your draft. A
 permission prompt floats as a card over the composer with a scrim, so the
 conversation behind it stays readable but inert until you answer.
 
+The card's keys (`y` allow once, `a` this session, `r` remember the rule,
+`n` deny, `c` stop the turn) work only while the focus is on the card:
+`Shift+Tab` from the message box reaches it, and letters typed in the box
+are always text. A card that arrives while you are not typing takes the
+focus itself and ignores keys for half a second; one that arrives within a
+second of a keystroke, or over a draft, leaves the focus where it is.
+Question and secret cards wait for a pause in your typing the same way.
+
 ```
 enter            send        ctrl+j / alt+enter   newline (shift+enter: see below)
 up / down        recall earlier prompts          tab   complete a /command

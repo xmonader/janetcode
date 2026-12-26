@@ -596,7 +596,7 @@
   }
 
   // The approval card, questions and the secret card live in approvals.js.
-  const { showAsk, showQuestions, showSecret, paintAskQueue, chosenRule } = JanetApprovals({
+  const { showAsk, showQuestions, showSecret, paintAskQueue } = JanetApprovals({
     S, esc, post, diffHTML, toolKind, markUnseen, announce, input, statusEl,
     notifyAsk: (line) => notifyAsk(line) });
 
@@ -760,7 +760,7 @@
 
   // The composer (send, history, @-complete, drafts, slash menu) lives in composer.js.
   const { resize, saveDraft, restoreDraft, mentionOf, slashEl, hideSlash } = JanetComposer({
-    S, esc, icon, post, input, form, chosenRule, openConnect: (...a) => openConnect(...a) });
+    S, esc, icon, post, input, form, openConnect: (...a) => openConnect(...a) });
 
   document.querySelector(".switches").addEventListener("click", async (ev) => {
     const b = ev.target.closest("button[data-cmd]");

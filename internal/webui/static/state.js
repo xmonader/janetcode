@@ -20,7 +20,7 @@
 //   pageSession   W app.js applyHello          R app.js (reset, JanetApp), composer.js (draft key)
 //   commands      W app.js (/api/commands)     R composer.js (slash menu), palette.js
 //   lastPrompt    W app.js reset, composer.js  R app.js (retry buttons)
-//   pending       W approvals.js showAsk       R app.js, composer.js (y/a/r/n/c)
+//   pending       W approvals.js showAsk       R app.js
 //   latest        W app.js render/reset        R app.js, workspacepane.js, approvals.js
 //   firstUserText W app.js stream/reset        R app.js (title), sessionsrail.js
 //   localNote     W app.js, sessionsrail.js    R app.js applyStatus
