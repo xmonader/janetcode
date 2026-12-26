@@ -159,4 +159,8 @@ func TestSideRefusesStatefulTools(t *testing.T) {
 	if got := side.kid.agent.Tools.Names(); len(got) != 1 || got[0] != "read_file" {
 		t.Errorf("runnable in a side conversation: %v", got)
 	}
+	// Providers may key the prompt cache on the session.
+	if got, want := side.kid.agent.sessionID(), a.sessionID(); got != want {
+		t.Errorf("session id %q, want the parent's %q", got, want)
+	}
 }
