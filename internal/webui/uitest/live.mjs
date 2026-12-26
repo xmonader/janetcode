@@ -208,7 +208,7 @@ try {
   // An earlier conversation, open live beside.
   await go('/');
   await js(`document.getElementById('new-chat').click()`);
-  check('a new conversation in the main session', await until(`!!document.querySelector('#sessions li[data-id] [data-sess-menu]') && !document.getElementById('log').innerText.includes('hold one')`));
+  check('a new conversation in the main session', await until(`[...document.querySelectorAll('#sessions li[data-id]')].some(li => li.innerText.includes('hold one') && li.querySelector('[data-sess-menu]')) && !document.getElementById('log').innerText.includes('hold one') && window.JanetLive.offered()`));
   const earlier = await js(`[...document.querySelectorAll('#sessions li[data-id]')].find(li => li.innerText.includes('hold one'))?.dataset.id || ''`);
   await js(`document.querySelector('#sessions li[data-id="${earlier}"] [data-sess-menu]').click()`);
   await js(`document.querySelector('.sess-menu [data-act="live"]').click()`);
