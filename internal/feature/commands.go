@@ -1,6 +1,11 @@
 package feature
 
-import "github.com/xmonader/janetcode/internal/slash"
+import (
+	"slices"
+	"strings"
+
+	"github.com/xmonader/janetcode/internal/slash"
+)
 
 // commandWhen is the "when it helps" line for each built-in command.
 var commandWhen = map[string]string{
@@ -128,52 +133,52 @@ var commandInvoke = map[string]string{
 // contain the word a user would search for. It is deliberately short:
 // the description already carries most of the vocabulary.
 var commandTopics = map[string][]string{
-	"/compact":         {"context", "full", "window", "summarise", "shrink", "long", "output", "forgot", "forget", "lost"},
+	"/compact":         {"context", "full", "window", "summarise", "shrink", "long", "output", "forgot", "forget", "lost", "too long"},
 	"/compact-fast":    {"context", "full", "window", "prune", "compress", "thinking", "cheap", "no summary"},
 	"/curator":         {"skill", "skills", "archive", "pin", "auto", "learned"},
-	"/recap":           {"summary", "summarize", "where", "was", "back", "break", "idle"},
+	"/recap":           {"summary", "summarize", "where", "was", "back", "break", "idle", "where was i", "catch me up", "what were we doing"},
 	"/import-claude":   {"claude", "migrate", "import", "settings", "mcp", "skills"},
-	"/team":            {"team", "agents", "handoff", "coordinator", "roles"},
+	"/team":            {"team", "agents", "handoff", "coordinator", "roles", "several agents", "group of agents", "reviewer", "together", "two agents", "three agents"},
 	"/personas":        {"persona", "subagent", "tone", "overlay", "contract"},
 	"/cua":             {"computer", "desktop", "driver", "accessibility", "screenshot", "click", "mcp"},
-	"/context":         {"window", "full", "tokens", "gauge", "budget"},
-	"/undo":            {"revert", "checkpoint", "snapshot", "mistake", "restore"},
+	"/context":         {"window", "full", "tokens", "gauge", "budget", "out of space", "running out", "too long", "memory full"},
+	"/undo":            {"revert", "checkpoint", "snapshot", "mistake", "restore", "go back", "take back", "put back", "before", "wrong", "broke", "cancel the last", "roll back"},
 	"/verify":          {"test", "tests", "build", "gate", "check", "ci", "lint"},
-	"/remember":        {"memory", "persist", "across", "sessions", "learn", "recall", "forgot", "forget"},
+	"/remember":        {"memory", "persist", "across", "sessions", "learn", "recall", "forgot", "forget", "always do", "from now on", "keep in mind", "next time", "save this for"},
 	"/memory":          {"remember", "persist", "across", "sessions", "learn", "recall", "forgot", "forget"},
 	"/dream":           {"memory", "consolidate", "merge", "overlap", "learn"},
 	"/flush":           {"memory", "capture", "inbox", "observations", "save", "session"},
 	"/sleep":           {"memory", "consolidate", "learn", "session", "record", "ledger", "evidence"},
-	"/resume":          {"session", "sessions", "continue", "yesterday", "reopen"},
-	"/jobs":            {"background", "long", "running", "kill"},
+	"/resume":          {"session", "sessions", "continue", "yesterday", "reopen", "old conversation", "earlier conversation", "previous", "last time", "history", "chat", "yesterday's"},
+	"/jobs":            {"background", "long", "running", "kill", "running commands", "still running"},
 	"/agents":          {"subagent", "subagents", "overlay", "task", "continue", "team", "teammate", "swarm", "fork", "start", "cancel", "stop", "kill"},
 	"/cd":              {"directory", "chdir", "move", "workspace", "root", "project"},
-	"/ssh":             {"remote", "host", "workspace", "server"},
+	"/ssh":             {"remote", "host", "workspace", "server", "run on a server", "another machine", "over ssh"},
 	"/docker":          {"container", "remote", "workspace"},
-	"/sandbox":         {"docker", "isolate", "container", "seatbelt", "landlock", "profile", "read-only", "strict"},
+	"/sandbox":         {"docker", "isolate", "container", "seatbelt", "landlock", "profile", "read-only", "strict", "isolated", "limit what commands"},
 	"/review":          {"diff", "pr", "subagent", "bugs", "tests"},
 	"/security-review": {"security", "vulnerability", "audit", "injection", "secrets", "diff"},
-	"/loop":            {"cron", "repeat", "schedule", "interval"},
+	"/loop":            {"cron", "repeat", "schedule", "interval", "every hour", "every day", "every minute", "again and again", "check every", "every 10 minutes"},
 	"/auto":            {"approve", "safe", "mode"},
-	"/permissions":     {"approve", "allow", "deny", "rule", "trust", "prompt"},
+	"/permissions":     {"approve", "allow", "deny", "rule", "trust", "prompt", "stop asking", "asking", "always allow", "permission", "permissions", "stop bothering", "questions", "bothering"},
 	"/pause":           {"hold", "wait", "resume", "stop", "suspend"},
-	"/goal":            {"autonomous", "loop", "rounds", "keep", "going"},
-	"/usage":           {"cost", "money", "price", "spend", "tokens", "budget"},
-	"/budget":          {"cost", "money", "spend", "ceiling", "limit", "max-cost"},
-	"/status":          {"verified", "checks", "evidence", "stale", "passed", "failed", "flaky", "tests"},
-	"/stats":           {"cost", "money", "tokens", "turns", "counts"},
-	"/perf":            {"slow", "time", "latency", "profile", "speed", "waiting"},
+	"/goal":            {"autonomous", "loop", "rounds", "keep", "going", "until it is done", "keep going", "keep working"},
+	"/usage":           {"cost", "money", "price", "spend", "tokens", "budget", "how much", "bill", "spent", "cents", "dollars", "so far", "spending"},
+	"/budget":          {"cost", "money", "spend", "ceiling", "limit", "max-cost", "stop at", "spending limit", "cap", "maximum", "cents", "dollars"},
+	"/status":          {"verified", "checks", "evidence", "stale", "passed", "failed", "flaky", "tests", "is it tested", "did the tests pass", "tested"},
+	"/stats":           {"cost", "money", "tokens", "turns", "counts", "how many", "totals"},
+	"/perf":            {"slow", "time", "latency", "profile", "speed", "waiting", "taking forever", "forever", "takes long"},
 	"/model":           {"switch", "provider", "cheaper", "faster", "stronger", "slot", "cheap", "strong", "advisor", "vision"},
 	"/features":        {"toggle", "slot", "cascade", "escalate", "advisor", "nudge", "on", "off"},
 	"/jev":             {"decisions", "jev", "typesafe", "triage", "intake", "outcome", "route"},
 	"/context-window":  {"window", "context", "compaction", "tokens", "1m", "bigger", "limit"},
-	"/worktree":        {"branch", "isolate", "checkout", "parallel", "sandbox"},
+	"/worktree":        {"branch", "isolate", "checkout", "parallel", "sandbox", "separate copy", "working copy"},
 	"/effort":          {"reasoning", "thinking", "harder", "budget", "tier", "max", "xhigh", "smarter", "faster"},
 	"/why":             {"explain", "reason", "intervention", "harness", "did"},
-	"/inspect":         {"state", "debug", "internals", "subject"},
-	"/plan":            {"planning", "design", "approve", "before"},
-	"/accept":          {"acceptance", "tdd", "test-first", "lock", "unlock", "approve", "gate", "tests"},
-	"/theme":           {"colour", "color", "palette", "dark", "light", "scheme", "contrast", "solarized", "gruvbox", "nord", "catppuccin", "dracula", "tokyo", "monokai", "kanagawa", "everforest", "matrix", "phosphor"},
+	"/inspect":         {"state", "debug", "internals", "subject", "under the hood"},
+	"/plan":            {"planning", "design", "approve", "before", "plan first", "before you start"},
+	"/accept":          {"acceptance", "tdd", "test-first", "lock", "unlock", "approve", "gate", "tests", "tests first"},
+	"/theme":           {"colour", "color", "palette", "dark", "light", "scheme", "contrast", "solarized", "gruvbox", "nord", "catppuccin", "dracula", "tokyo", "monokai", "kanagawa", "everforest", "matrix", "phosphor", "dark mode", "light mode", "colors", "colours", "change colors", "change colours"},
 	"/add-dir":         {"directory", "root", "extra", "monorepo"},
 	"/admit":           {"admission", "files", "allow", "explicit", "edit", "permit", "aider"},
 	"/attach":          {"context", "read-only", "readonly", "file"},
@@ -181,11 +186,11 @@ var commandTopics = map[string][]string{
 	"/side":            {"aside", "tangent", "discussion", "discard", "branch"},
 	"/copy":            {"clipboard", "paste"},
 	"/config":          {"setting", "key"},
-	"/settings":        {"setting", "config", "preferences", "options", "form"},
+	"/settings":        {"setting", "config", "preferences", "options", "form", "turn off", "turn on", "change a setting"},
 	"/doctor":          {"checkup", "health", "diagnose"},
 	"/eval":            {"regression", "test", "keep", "replay", "task"},
-	"/commit":          {"git", "commit", "message", "save", "stage"},
-	"/pr":              {"pull request", "github", "gh", "push", "review", "merge request"},
+	"/commit":          {"git", "commit", "message", "save", "stage", "save my work"},
+	"/pr":              {"pull request", "github", "gh", "push", "review", "merge request", "a pr", "open a pr"},
 	"/pr-comments":     {"pull request", "review", "comments", "github", "gh"},
 	"/issue":           {"github", "issue", "ticket", "gh"},
 	"/proof":           {"evidence", "commit", "notes", "attribution", "audit", "provenance"},
@@ -193,6 +198,68 @@ var commandTopics = map[string][]string{
 	"/voice":           {"voice", "speech", "microphone", "dictate", "dictation", "speak", "talk", "accessibility"},
 	"/retry":           {"retry", "again", "rerun", "failed", "error", "cancelled", "rate limit", "overloaded", "resend"},
 	"/recover":         {"crash", "crashed", "killed", "interrupted", "resume", "recover", "died", "power", "durable"},
+	"/trajectory":      {"trajectory", "timeline", "steps", "step by step", "history", "log", "record", "what you did", "what did you do", "what happened", "tool calls", "activity", "audit", "agent ran", "everything it did", "was doing"},
+	"/lsp":             {"error", "errors", "diagnostics", "compile", "type error", "language server", "what errors", "warnings", "red", "squiggles"},
+	"/redo":            {"redo", "undo the undo", "bring back"},
+	"/checkpoints":     {"restore", "earlier version", "older version", "snapshot", "checkpoint", "go back", "history", "rewind", "roll back to"},
+	"/dryrun":          {"preview", "dry run", "simulate", "pretend", "without making", "without changing", "what would"},
+	"/blame":           {"who wrote", "blame", "author", "which change", "wrote", "who changed"},
+	"/changes":         {"changes", "changed", "what changed", "modified", "edits", "files changed"},
+	"/diff":            {"diff", "difference", "what changed", "compare", "changes"},
+	"/tour":            {"walk me through", "walkthrough", "explain the changes", "review", "tour"},
+	"/connect":         {"api key", "key", "login", "sign in", "provider", "account", "token"},
+	"/yolo":            {"never ask", "everything", "without asking", "unattended"},
+	"/readonly":        {"read only", "look only", "no changes", "don't change"},
+	"/history":         {"search sessions", "old conversation", "past", "find a session"},
+	"/export":          {"export", "markdown", "save the conversation", "transcript", "download"},
+	"/find":            {"search the conversation", "find text", "search", "look for"},
+	"/queue":           {"queue", "waiting messages", "next messages"},
+	"/todos":           {"todo", "todos", "steps left", "progress", "checklist"},
+	"/init":            {"instructions", "agents.md", "claude.md", "project rules", "set up"},
+	"/help":            {"keys", "shortcuts", "what can you do", "commands"},
+	"/quit":            {"exit", "close", "leave"},
+	"/clear":           {"new conversation", "start over", "fresh", "reset", "new", "new chat", "start a new"},
+	"/fork":            {"branch", "copy the conversation", "try another way"},
+	"/skills":          {"skill", "skills"},
+	"/mcp":             {"mcp", "tools", "integration", "connect a tool", "server"},
+	"/hooks":           {"hook", "hooks", "after every edit", "run automatically"},
+	"/plugin":          {"plugin", "plugins", "extension", "marketplace"},
+	"/trust":           {"trust", "safe", "untrusted", "cloned"},
+	"/egress":          {"privacy", "what was sent", "leaves my machine", "network", "sent"},
+	"/open":            {"show a file", "view a file"},
+	"/vim":             {"vim", "vi", "keybindings"},
+	"/share":           {"share", "link", "teammate", "show someone", "colleague", "send this to"},
+	"/rules":           {"rules"},
+	"/pin":             {"pin", "always remember"},
+	"/afk":             {"away", "lunch", "unattended", "while i am away", "while i'm away"},
+}
+
+// ByWord names the commands one word is a topic of: how a menu finds /lsp
+// for someone who typed "/errors". Only whole topics count, so a word that
+// merely occurs in a description offers nothing.
+func ByWord(word string) []string {
+	var out []string
+	for _, c := range slash.Commands {
+		for _, v := range stems(strings.ToLower(word)) {
+			if len(v) >= 3 && slices.Contains(commandTopics[c.Name], v) {
+				out = append(out, c.Name)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// Words are the one-word topics of a command, for a menu that searches in
+// the browser.
+func Words(name string) []string {
+	var out []string
+	for _, t := range commandTopics[name] {
+		if !strings.Contains(t, " ") {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // Commands renders the slash command table as catalogue entries. It reads the

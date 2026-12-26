@@ -241,6 +241,13 @@ func score(f Feature, q string, words []string) int {
 		// /rsm finds /resume, the same rule the command menu uses.
 		s += 150
 	}
+	// A topic of several words is something people say: "step by step",
+	// "stop at". Said whole, it outweighs any single word.
+	for _, t := range f.Topics {
+		if strings.Contains(t, " ") && containsInflected(q, t, 1) {
+			s += 350
+		}
+	}
 	hay := strings.ToLower(f.What + " " + f.When + " " + strings.Join(f.Topics, " "))
 	for _, w := range words {
 		if len(w) < 3 || stopWords[w] {
