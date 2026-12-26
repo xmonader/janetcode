@@ -108,6 +108,24 @@ func dvHeadTree(ctx context.Context, top string) (string, error) {
 	return gitx.EmptyTree(ctx, top)
 }
 
+// dvMergeBase is the commit HEAD and base last shared. base is a name the
+// user typed: one that starts with a dash would be read as an option, and
+// only the object id rev-parse gives back goes to the next command.
+func dvMergeBase(ctx context.Context, top, base string) (string, error) {
+	if strings.HasPrefix(base, "-") {
+		return "", fmt.Errorf("%s: not a branch or commit", base)
+	}
+	id, err := gitx.Run(ctx, top, nil, "rev-parse", "--verify", "--quiet", base+"^{commit}")
+	if err != nil {
+		return "", fmt.Errorf("%s: not a branch or commit here", base)
+	}
+	mb, err := gitx.Run(ctx, top, nil, "merge-base", id, "HEAD")
+	if err != nil {
+		return "", fmt.Errorf("%s shares no history with HEAD", base)
+	}
+	return mb, nil
+}
+
 // dvFiles lists what differs between from and the work tree, the
 // untracked files included.
 func dvFiles(ctx context.Context, top, from string) ([]dvFile, error) {

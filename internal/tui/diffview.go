@@ -29,6 +29,7 @@ type diffView struct {
 	gen       int    // which load the messages in flight belong to
 	top, sub  string // the repository, and the project's path below it
 	from      string // what the work tree is compared with
+	base      string // the branch named to /diff view; "" is HEAD
 	loading   bool
 	files     []dvFile
 	file      int
@@ -77,13 +78,17 @@ type diffViewMsg interface{ apply(m *model) tea.Cmd }
 
 // openDiffView puts the viewer up and starts reading.
 func (m *model) openDiffView(args []string) tea.Cmd {
-	if len(args) > 0 {
-		m.transcript.errorf("usage: /diff view (/diff ./view shows a file of that name)")
+	base := ""
+	switch {
+	case len(args) > 1 || len(args) == 1 && strings.HasPrefix(args[0], "-"):
+		m.transcript.errorf("usage: /diff view [branch or commit] (/diff ./view shows a file of that name)")
 		m.refresh(false)
 		return nil
+	case len(args) == 1:
+		base = args[0]
 	}
 	m.dv.gen++
-	m.dv.view = &diffView{gen: m.dv.gen, loading: true}
+	m.dv.view = &diffView{gen: m.dv.gen, base: base, loading: true}
 	return m.dvList()
 }
 
@@ -137,13 +142,17 @@ func (m *model) dvList() tea.Cmd {
 	for k, hash := range m.dv.reviewed {
 		msg.seen[k] = hash
 	}
-	life, cwd := m.life, m.opts.Cwd
+	life, cwd, base := m.life, m.opts.Cwd, v.base
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(life, gitTimeout)
 		defer cancel()
 		msg.top, msg.sub, msg.err = dvRepo(ctx, cwd)
 		if msg.err == nil {
-			msg.from, msg.err = dvHeadTree(ctx, msg.top)
+			if base == "" {
+				msg.from, msg.err = dvHeadTree(ctx, msg.top)
+			} else {
+				msg.from, msg.err = dvMergeBase(ctx, msg.top, base)
+			}
 		}
 		if msg.err == nil {
 			msg.files, msg.err = dvFiles(ctx, msg.top, msg.from)
@@ -406,8 +415,17 @@ func (m *model) handleDiffViewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		v.keepLine(func() { m.dvRows() })
 	case "m":
 		m.dvMark()
-	case "c":
-		m.dvStartComment()
+	case "c", "x":
+		// /diff comment and /diff revert know lines and hunks of the
+		// diff against HEAD only.
+		switch {
+		case v.base != "":
+			v.note = "read-only against " + clean(v.base) + ": /diff view comments and reverts"
+		case k == "c":
+			m.dvStartComment()
+		default:
+			m.dvAskRevert()
+		}
 	case "s":
 		if len(m.opts.Agent.DiffComments()) == 0 {
 			v.note = "no comments to send: c writes one"
@@ -415,8 +433,6 @@ func (m *model) handleDiffViewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		}
 		m.closeDiffView()
 		return m.diffReviewCommand("send"), true
-	case "x":
-		m.dvAskRevert()
 	}
 	return nil, true
 }

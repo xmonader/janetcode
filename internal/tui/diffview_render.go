@@ -254,6 +254,14 @@ func (m *model) diffViewScreen() string {
 func (m *model) dvTitle() string {
 	v := m.dv.view
 	title := m.styles.key.Render("diff vs HEAD")
+	if v.base != "" {
+		from := v.from
+		if len(from) > 8 {
+			from = from[:8]
+		}
+		title = m.styles.key.Render("diff vs merge base with "+clean(v.base)) +
+			m.styles.dim.Render(" ("+from+") · read-only")
+	}
 	f, b := v.current()
 	if b == nil && len(v.files) == 0 {
 		return title
@@ -304,7 +312,11 @@ func (m *model) dvFooter() string {
 	if v.note != "" {
 		return m.styles.warn.Render(v.note)
 	}
-	keys := "? help · q close · ]/[ hunk · n/p file · c comment · x revert · v split · m reviewed · f files"
+	act := "c comment · x revert · "
+	if v.base != "" {
+		act = ""
+	}
+	keys := "? help · q close · ]/[ hunk · n/p file · " + act + "v split · m reviewed · f files"
 	if n := len(m.opts.Agent.DiffComments()); n > 0 {
 		keys = fmt.Sprintf("s sends %d comment(s) · ", n) + keys
 	}

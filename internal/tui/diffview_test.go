@@ -397,3 +397,51 @@ func TestDiffViewRefusesToCommentOnAChangedDiff(t *testing.T) {
 		t.Errorf("accepted:\n%s", v)
 	}
 }
+
+// /diff view <base> shows what the branch added since it left the base,
+// commits and uncommitted work, and takes no comment or revert.
+func TestDiffViewAgainstABase(t *testing.T) {
+	h := dvRepoHarness(t, map[string]string{"a.txt": "a\n"})
+	root := h.m.opts.Cwd
+	dvGit(t, root, "branch", "trunk")
+	dvGit(t, root, "checkout", "-qb", "topic")
+	dvWrite(t, root, "committed.txt", "on the branch\n")
+	dvGit(t, root, "add", "-A")
+	dvGit(t, root, "commit", "-qm", "topic")
+	dvGit(t, root, "checkout", "-q", "trunk")
+	dvWrite(t, root, "trunk-only.txt", "later\n")
+	dvGit(t, root, "add", "-A")
+	dvGit(t, root, "commit", "-qm", "moved on")
+	dvGit(t, root, "checkout", "-q", "topic")
+	dvWrite(t, root, "a.txt", "uncommitted\n")
+
+	dvOpen(h, "/diff view trunk")
+	v := dvFrame(h)
+	for _, want := range []string{"merge base with trunk", "read-only", "a.txt", "committed.txt"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("lacks %q:\n%s", want, v)
+		}
+	}
+	if strings.Contains(v, "trunk-only") {
+		t.Errorf("compared with the tip, not the merge base:\n%s", v)
+	}
+	dvType(h, "x")
+	if v = dvFrame(h); h.m.dv.view.confirm != nil || !strings.Contains(v, "read-only against trunk") {
+		t.Errorf("x offered:\n%s", v)
+	}
+	dvType(h, "c")
+	if h.m.dv.view.writing != nil {
+		t.Error("c offered")
+	}
+	dvType(h, "q")
+
+	for _, bad := range []string{"--output=owned", "-p", "nosuch", "HEAD:a.txt"} {
+		dvOpen(h, "/diff view "+bad)
+		if h.m.mode() != modePrompt {
+			t.Errorf("%q opened the viewer:\n%s", bad, dvFrame(h))
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "owned")); err == nil {
+		t.Error("the ref was read as an option")
+	}
+}

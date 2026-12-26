@@ -24,6 +24,8 @@ func (v *diffView) projectPath(f dvFile) (string, bool) {
 // dvComments are the unsent comments on f.
 func (m *model) dvComments(f dvFile) []agent.DiffComment {
 	path, ok := m.dv.view.projectPath(f)
+	// Their line numbers are the diff against HEAD's.
+	ok = ok && m.dv.view.base == ""
 	var out []agent.DiffComment
 	for _, c := range m.opts.Agent.DiffComments() {
 		if ok && c.Path == path {

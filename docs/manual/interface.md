@@ -886,7 +886,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /undo [preview | turn <n> | about <description> | apply]  /redo  /find [X]  /cost  /mcp [trust | auth <server> | logout <server>]
 /budget [usd | off] (stop the session once it has spent that much; alone reports it)
 /fork [stay] [title]  /title <text>  /history <words> (search every saved session)
-/open path[:line] (view a file inline)   /diff [view | path | revert path:n] (hunk review)
+/open path[:line] (view a file inline)   /diff [view [base] | path | revert path:n] (hunk review)
 /context   (what fills the window)   /pin <note or @file>   /unpin <n>
 /stash     (drafts put aside: take one back, or drop it)
 /export [file.md] (write the conversation as a Markdown transcript)
@@ -2641,6 +2641,11 @@ line. A reviewed mark lasts as long as the session is running and is
 dropped when that file's diff changes. The diff is as of when it was
 read: `r` reads it again. Long lines are cut at the edge, a file's patch is
 read up to 4 MB, and what looks like a secret is shown as `[redacted]`.
+`/diff view main` compares the work tree with the merge base of HEAD and
+`main` (or any branch or commit), so it shows what this branch added,
+uncommitted work included. It is read-only: comments and reverts need the
+line numbers of the diff against HEAD.
+
 `c` writes the same drafts as `/diff comment`, shown under their lines;
 on a removed line it names the line that follows, and on a deleted file
 the whole file. It is refused if the diff changed since it was read. `x`
