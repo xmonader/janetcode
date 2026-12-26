@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -175,6 +176,7 @@ func runEval(ctx context.Context, cfg *config.Config, prov llm.Provider, o evalO
 		return err
 	}
 	passed := eval.Report(os.Stdout, results)
+	current := eval.File{Model: cfg.Provider + "/" + cfg.Model, Variant: variant, Results: results, Prompt: promptRecord(o.prompt), Toggles: evalToggles(cfg, off, o.route)}
 	// Which tools the model actually reached for. A tool that is never
 	// called is not a feature however well it works, and only a set of
 	// runs can say so.
@@ -188,16 +190,44 @@ func runEval(ctx context.Context, cfg *config.Config, prov llm.Provider, o evalO
 		if o.runs < 3 || baseline.Runs < 3 {
 			fmt.Fprintln(os.Stdout, "note: fewer than 3 runs per task on one side; this set swings 21% between identical runs, so read the intervals, not the point estimates.")
 		}
-		eval.WriteComparison(os.Stdout, eval.Compare(baseline.Results, results))
+		c := eval.Compare(baseline.Results, results)
+		c.Exercise = eval.Exercised(*baseline, current)
+		eval.WriteComparison(os.Stdout, c)
 		eval.WriteSequential(os.Stdout, eval.CompareSequential(baseline.Results, results, 0.05))
 	}
 	if o.jsonOut != "" {
-		if err := eval.WriteFile(o.jsonOut, eval.File{Model: cfg.Provider + "/" + cfg.Model, Variant: variant, Results: results, Prompt: promptRecord(o.prompt)}); err != nil {
+		if err := eval.WriteFile(o.jsonOut, current); err != nil {
 			return err
 		}
 		fmt.Fprintln(os.Stderr, "wrote", o.jsonOut)
 	}
 	return evalVerdict(eval.Summarize(results), len(results), passed, o.strictProvenance)
+}
+
+// evalToggles records the switches and optional features of an arm, for a
+// later comparison to tell what differed.
+func evalToggles(cfg *config.Config, off map[string]bool, route string) *eval.Toggles {
+	t := &eval.Toggles{}
+	for name, on := range off {
+		if on {
+			t.Off = append(t.Off, name)
+		}
+	}
+	for name, on := range map[string]bool{
+		"test_contrast": cfg.TestContrast, "localize_failures": cfg.LocalizeFailures, "diff_fuzz": cfg.DiffFuzz > 0,
+		"probe_ledger": cfg.ProbeLedger, "probe_memory": cfg.ProbeMemory, "subagent_merge": cfg.SubagentMerge,
+		"numeric_claims_nudge": cfg.NumericClaimsNudge, "stale_check_nudge": cfg.StaleCheckNudge,
+		"effort_control": cfg.EffortControl, "scope_justify": cfg.ScopeJustify, "context_meter": cfg.ContextMeter,
+		"context_edit": cfg.ContextEdit, "cold_prune": cfg.ColdPrune, "outline_reads": cfg.OutlineReads,
+		"read_blame": cfg.ReadBlame, "route_cheap": route != "",
+	} {
+		if on {
+			t.On = append(t.On, name)
+		}
+	}
+	slices.Sort(t.Off)
+	slices.Sort(t.On)
+	return t
 }
 
 // evalVerdict is the eval's exit: an error when a scored run failed, when
@@ -244,7 +274,9 @@ func reportEval(path, base string) error {
 		blabel = filepath.Base(base)
 	}
 	fmt.Fprintf(os.Stdout, "\ncompared with %s (%s):\n", blabel, b.When.Format("2006-01-02 15:04"))
-	eval.WriteComparison(os.Stdout, eval.Compare(b.Results, f.Results))
+	c := eval.Compare(b.Results, f.Results)
+	c.Exercise = eval.Exercised(b, f)
+	eval.WriteComparison(os.Stdout, c)
 	eval.WriteSequential(os.Stdout, eval.CompareSequential(b.Results, f.Results, 0.05))
 	return nil
 }

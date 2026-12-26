@@ -26,8 +26,11 @@ type File struct {
 	// Prompt records a replaced or extended system prompt. Two runs that
 	// differ only in their prompt are otherwise indistinguishable in the
 	// file, which is the one comparison a prompt experiment needs.
-	Prompt  *PromptRecord `json:"prompt,omitempty"`
-	Results []Result      `json:"results"`
+	Prompt *PromptRecord `json:"prompt,omitempty"`
+	// Toggles records what was switched off and set on, so a comparison
+	// can tell which feature it is about; nil in older files.
+	Toggles *Toggles `json:"toggles,omitempty"`
+	Results []Result `json:"results"`
 }
 
 // PromptRecord identifies the prompt a run used: which file replaced the
@@ -331,6 +334,8 @@ func wilson(k, n int) (lo, hi float64) {
 
 // Comparison is a paired comparison of two result sets by task.
 type Comparison struct {
+	// Exercise is how often the features under test did something.
+	Exercise      []Exercise
 	Base, Current Summary
 	// Delta is the mean over shared tasks of (current rate − base rate);
 	// Lo and Hi bound it (95% paired bootstrap over tasks).
@@ -724,22 +729,23 @@ func bootstrapP(sorted []float64, null float64) float64 {
 func WriteComparison(w io.Writer, c Comparison) {
 	pct := func(x float64) string { return fmt.Sprintf("%+.1f%%", 100*x) }
 	fmt.Fprintf(w, "base    %s\ncurrent %s\n", summaryLine(c.Base), summaryLine(c.Current))
+	writeExercise(w, c.Exercise)
 	if c.Shared == 0 {
 		fmt.Fprintln(w, "no shared tasks to compare")
 		return
 	}
 	switch {
 	case c.Shared < 3:
-		fmt.Fprintf(w, "\npass-rate delta %s over %d shared task(s) · too few shared tasks to bootstrap an interval\n", pct(c.Delta), c.Shared)
+		fmt.Fprintf(w, "\npass-rate delta %s over %d shared task(s) · too few shared tasks to bootstrap an interval%s\n", pct(c.Delta), c.Shared, notExercised(c.Exercise))
 	case !c.DeltaInterval:
 		// The bootstrap collapsed to a point because every shared task
 		// moved by the same amount. Printing [x, x] read as certainty, so
 		// the line says what actually happened and what the exact test
 		// makes of it.
-		fmt.Fprintf(w, "\npass-rate delta %s over %d shared task(s) · every shared task moved the same way, so there is no interval; sign test p=%.3g · %s\n",
-			pct(c.Delta), c.Shared, c.DeltaP, deltaVerdict(c))
+		fmt.Fprintf(w, "\npass-rate delta %s over %d shared task(s) · every shared task moved the same way, so there is no interval; sign test p=%.3g · %s%s\n",
+			pct(c.Delta), c.Shared, c.DeltaP, deltaVerdict(c), notExercised(c.Exercise))
 	default:
-		fmt.Fprintf(w, "\npass-rate delta %s [%s, %s] over %d shared task(s) · %s\n", pct(c.Delta), pct(c.Lo), pct(c.Hi), c.Shared, deltaVerdict(c))
+		fmt.Fprintf(w, "\npass-rate delta %s [%s, %s] over %d shared task(s) · %s%s\n", pct(c.Delta), pct(c.Lo), pct(c.Hi), c.Shared, deltaVerdict(c), notExercised(c.Exercise))
 	}
 	if c.CostKnown {
 		sign := "+"

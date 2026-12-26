@@ -432,6 +432,28 @@ router is deliberately simple (no ML, a short list of named rules — see
 `internal/agent/steproute.go`), so a pass-rate drop on a specific task
 usually names the rule that let a step through it should not have.
 
+## Did the feature under test run
+
+A pass-rate delta says nothing about a feature that never acted. When the
+two arms differ in a switch (`--eval-off`, `--eval-route`) or in an
+optional feature the config sets, the comparison counts from each run's
+event log how often that feature did something, per arm:
+
+```
+test_contrast fired (found tests that pass on the old code): base 0 of 24 runs, 0 of 8 tasks · current 1 of 24 runs, 1 of 8 tasks
+pass-rate delta +4.2% ... · not exercised: fired in 1 of 24 runs
+```
+
+The second line's warning appears when it fired in under one run in ten
+in both arms. Countable are `test_contrast`, `test_ledger`,
+`localize_failures`, `diff_fuzz`, `probe_ledger`, `probe_memory`,
+`numeric_claims` (the notice), `subagent_merge`, `verify`, `decisions`,
+`conflict_exit` and `toolnudge`. Any other prints `fired: unknown`, as
+does a results file that kept no logs; it is never counted as zero.
+Results files record what differed. Older ones are read by their variant
+label (`off:<name>`, or a feature's name), and a label that says neither
+prints no count.
+
 ## Which model answered, and runs that never reached it
 
 A result belongs to the model that produced it, and a gateway is free to
