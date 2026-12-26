@@ -66,12 +66,8 @@ func (m *model) keyEditProposal() tea.Cmd {
 	argv := append(editorCommand(os.Getenv), f.Name())
 	c := exec.Command(argv[0], argv[1:]...)
 	path, reply := f.Name(), p.reply
-	run := m.runEditor
-	if run == nil {
-		run = tea.ExecProcess
-	}
 	m.turn.setPhase("waiting for your editor")
-	return run(c, func(err error) tea.Msg { return proposalEditedMsg{reply: reply, path: path, err: err} })
+	return m.handTerminal(c, func(err error) tea.Msg { return proposalEditedMsg{reply: reply, path: path, err: err} })
 }
 
 // proposalEdited takes the user's version into the prompt it came from.

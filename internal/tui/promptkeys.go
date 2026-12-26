@@ -194,11 +194,7 @@ func (m *model) keyExternalEditor(tea.KeyMsg) (tea.Cmd, bool) {
 	argv := append(editorCommand(os.Getenv), f.Name())
 	c := exec.Command(argv[0], argv[1:]...)
 	path := f.Name()
-	run := m.runEditor
-	if run == nil {
-		run = tea.ExecProcess
-	}
-	return run(c, func(err error) tea.Msg { return editorDoneMsg{path: path, err: err} }), true
+	return m.handTerminal(c, func(err error) tea.Msg { return editorDoneMsg{path: path, err: err} }), true
 }
 
 // editorDone takes the edited text back into the composer.

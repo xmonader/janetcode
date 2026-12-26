@@ -165,12 +165,8 @@ func (m *model) openInEditor(path, line string) tea.Cmd {
 	argv = append(argv, editorArgs(argv[0], path, line)...)
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir = m.opts.Cwd
-	run := m.runEditor
-	if run == nil {
-		run = tea.ExecProcess
-	}
 	what := displayRel(m.opts.Cwd, path)
-	return run(c, func(err error) tea.Msg { return openedMsg{what: what, err: err} })
+	return m.handTerminal(c, func(err error) tea.Msg { return openedMsg{what: what, err: err} })
 }
 
 // editorArgs is how an editor is told to open path at line. The +N most

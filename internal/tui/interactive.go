@@ -137,6 +137,16 @@ func (m *model) terminalRefusal() string {
 	return ""
 }
 
+// handTerminal runs c with the terminal handed over to it. bubbletea turns
+// the mouse off to do that and does not turn it back on, which left the
+// wheel and clicks dead after every visit to an editor.
+func (m *model) handTerminal(c *exec.Cmd, done tea.ExecCallback) tea.Cmd {
+	if m.runEditor != nil {
+		return m.runEditor(c, done)
+	}
+	return tea.Sequence(tea.ExecProcess(c, done), tea.EnableMouseCellMotion)
+}
+
 // interactive hands the terminal to cmdline and takes it back when the
 // program exits.
 func (m *model) interactive(cmdline string, private bool) tea.Cmd {
@@ -149,13 +159,9 @@ func (m *model) interactive(cmdline string, private bool) tea.Cmd {
 	m.transcript.apply(agent.Event{Kind: agent.EvToolRun, Call: &call})
 	c := shell.Command(context.Background(), cmdline)
 	c.Dir = m.opts.Cwd
-	run := m.runEditor
-	if run == nil {
-		run = tea.ExecProcess
-	}
 	m.repin()
 	m.refresh(false)
-	return run(c, func(err error) tea.Msg { return interactiveDoneMsg{call: call, cmd: cmdline, err: err} })
+	return m.handTerminal(c, func(err error) tea.Msg { return interactiveDoneMsg{call: call, cmd: cmdline, err: err} })
 }
 
 func (m *model) finishInteractive(msg interactiveDoneMsg) tea.Cmd {
@@ -182,7 +188,6 @@ func (m *model) finishInteractive(msg interactiveDoneMsg) tea.Cmd {
 		m.status = failed + " · the model is told only that it ran"
 	}
 	m.refresh(false)
-	// bubbletea turns the mouse off to hand over the terminal and does not
-	// turn it back on; the program may also have renamed the window.
-	return tea.Batch(tea.EnableMouseCellMotion, tea.SetWindowTitle(m.windowTitle()), m.checkDirty())
+	// The program may have renamed the window.
+	return tea.Batch(tea.SetWindowTitle(m.windowTitle()), m.checkDirty())
 }
