@@ -432,6 +432,9 @@ func ApplyKV(cfg *Config, key, val string) (any, error) {
 		return nil, fmt.Errorf("no config")
 	}
 	key = strings.TrimSpace(key)
+	if gone, ok := Retired(key); ok {
+		return gone, nil
+	}
 	set, ok := setters[key]
 	locked := key
 	if alias, is := strings.CutPrefix(key, AliasPrefix); is {

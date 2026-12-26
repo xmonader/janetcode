@@ -68,8 +68,12 @@ func loadConfig(o *options) (cfg *config.Config, needsConnect bool, err error) {
 			if !ok {
 				return cfg, needsConnect, headless.BadInput("--set wants key=value, got %q", kv)
 			}
-			if _, e := config.ApplyKV(cfg, strings.TrimSpace(key), strings.TrimSpace(val)); e != nil {
+			applied, e := config.ApplyKV(cfg, strings.TrimSpace(key), strings.TrimSpace(val))
+			if e != nil {
 				return cfg, needsConnect, headless.BadInput("--set %s: %v (janetcode --inspect config lists the keys)", key, e)
+			}
+			if gone, ok := applied.(config.Gone); ok {
+				fmt.Fprintln(os.Stderr, "--set: "+string(gone))
 			}
 		}
 		// A decisions block reached through --set is validated the same

@@ -1063,6 +1063,7 @@ func load(path string, getenv func(string) string, ov Overrides) (*Config, error
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil:
+		data = dropRetired(data)
 		dec := json.NewDecoder(strings.NewReader(string(data)))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(cfg); err != nil {
@@ -1348,6 +1349,12 @@ func applyManaged(cfg *Config, pol *managed.Policy, ov Overrides) error {
 	cfg.Managed = pol
 	if pol == nil {
 		return nil
+	}
+	// Dropped from the policy itself too, so it is not listed as locked.
+	for k := range pol.Settings {
+		if _, ok := Retired(k); ok {
+			delete(pol.Settings, k)
+		}
 	}
 	if len(pol.Settings) > 0 {
 		obj, err := json.Marshal(pol.Settings)
