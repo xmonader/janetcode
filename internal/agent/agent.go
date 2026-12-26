@@ -1116,7 +1116,7 @@ func (a *Agent) callStep(ctx context.Context, compactAt *int, emit func(Event)) 
 	resp, err := a.callRetryingStall(ctx, emit)
 	// A request whose input fits but leaves no room for max_tokens is sent
 	// again with less of it: the history is fine as it is.
-	if err != nil && ctx.Err() == nil && a.fitOutput(err, emit) {
+	if err != nil && ctx.Err() == nil && a.fitOutput(err, a.lastSentModel, emit) {
 		first := err
 		resp, err = a.call(ctx, emit)
 		if err != nil && ctx.Err() == nil && !isContextOverflow(err) && isBadRequest(err) {

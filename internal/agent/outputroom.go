@@ -38,7 +38,7 @@ func outputMargin(window int) int { return max(64, window/200) }
 // fitOutput reads err as a refusal for lack of output room and, when a
 // useful reply still fits, remembers the limit and reports that the request
 // is worth sending again.
-func (a *Agent) fitOutput(err error, emit func(Event)) bool {
+func (a *Agent) fitOutput(err error, model string, emit func(Event)) bool {
 	o, ok := llm.ParseOutputOverflow(llm.ClassifyText(err))
 	if !ok {
 		return false
@@ -47,7 +47,7 @@ func (a *Agent) fitOutput(err error, emit func(Event)) bool {
 	if room < outputFloor(o.Window) || room >= o.Output {
 		return false
 	}
-	a.outRoom = outputRoom{model: a.lastSentModel, window: o.Window, input: o.Input, msgs: len(a.Messages), asked: o.Output}
+	a.outRoom = outputRoom{model: model, window: o.Window, input: o.Input, msgs: len(a.Messages), asked: o.Output}
 	emit(Event{Kind: EvNotice, Text: fmt.Sprintf("the input and max_tokens were over the model's %s window; asking again with room for a reply of %s", textfmt.Tokens(o.Window), textfmt.Tokens(room))})
 	return true
 }

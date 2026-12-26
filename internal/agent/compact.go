@@ -438,7 +438,7 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 		// forward as they are instead of paying for a summary call.
 		summary = a.working.modelSections()
 	} else {
-		resp, err := a.summarise(ctx, head, instruction, schema)
+		resp, short, err := a.summarise(ctx, head, instruction, schema, emit)
 		if err != nil {
 			a.summaryFailedAt = time.Now()
 			if resp != nil { // a warm call answered before the retry failed
@@ -453,6 +453,9 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 			return errors.New("compact: model returned an empty summary")
 		}
 		usage = resp.Usage
+		if short {
+			emit(Event{Kind: EvNotice, Text: "the history did not fit the summary request; the summary was made from a shortened transcript (the full text is archived)"})
+		}
 	}
 	a.summaryFailedAt = time.Time{}
 	a.addUsage(a.Settings().Model, usage)
@@ -644,7 +647,11 @@ func sortedKeys(m map[string]bool) []string {
 // until the next turn. Sending a different array here moves the prefix
 // and re-bills the replayed head as fresh input, which is the one thing
 // this arrangement exists to avoid.
-func (a *Agent) summarise(ctx context.Context, head []llm.Message, instruction string, schema *llm.Schema) (*llm.Response, error) {
+//
+// short reports that the request did not fit and the summary was made from
+// a shortened transcript (see compactshrink.go). A response beside an
+// error carries only the usage of the calls that were paid for.
+func (a *Agent) summarise(ctx context.Context, head []llm.Message, instruction string, schema *llm.Schema, emit func(Event)) (_ *llm.Response, short bool, _ error) {
 	s := a.Settings()
 	// head starts the history, so it leaves out the images the turn's own
 	// requests do and stays a prefix of them.
@@ -653,22 +660,33 @@ func (a *Agent) summarise(ctx context.Context, head []llm.Message, instruction s
 	if s.Provider == nil {
 		// Every front-end can ask before a provider is connected; the
 		// TUI's /compact crashed here.
-		return nil, errors.New("compact: no provider (run /connect)")
+		return nil, false, errors.New("compact: no provider (run /connect)")
 	}
-	resp, err := a.stream(ctx, s.Provider, llm.Request{
-		Model:     s.Model,
-		System:    a.systemPrompt(),
-		Messages:  msgs,
-		Tools:     a.turnTools(),
-		MaxTokens: a.roomFor(s.Model, s.MaxTokens),
-		Effort:    s.Effort,
-		Schema:    schema,
-	}, nil)
+	warm := func() (*llm.Response, error) {
+		return a.stream(ctx, s.Provider, llm.Request{
+			Model:     s.Model,
+			System:    a.systemPrompt(),
+			Messages:  msgs,
+			Tools:     a.turnTools(),
+			MaxTokens: a.roomFor(s.Model, s.MaxTokens),
+			Effort:    s.Effort,
+			Schema:    schema,
+		}, nil)
+	}
+	resp, err := warm()
+	// Only the reply's room is short: the same request keeps the cache.
+	if err != nil && ctx.Err() == nil && a.fitOutput(err, s.Model, emit) {
+		resp, err = warm()
+	}
 	if err != nil {
-		return nil, err
+		if ctx.Err() != nil || !isContextOverflow(err) {
+			return nil, false, err
+		}
+		resp, err = a.summariseShort(ctx, head, instruction, schema, err)
+		return resp, err == nil, err
 	}
 	if strings.TrimSpace(resp.Message.Text()) != "" {
-		return resp, nil
+		return resp, false, nil
 	}
 	cold, err := a.stream(ctx, s.Provider, llm.Request{
 		Model:     s.Model,
@@ -677,13 +695,17 @@ func (a *Agent) summarise(ctx context.Context, head []llm.Message, instruction s
 		MaxTokens: a.roomFor(s.Model, s.MaxTokens),
 		Effort:    s.Effort,
 	}, nil)
+	if err != nil && ctx.Err() == nil && isContextOverflow(err) {
+		cold, err = a.summariseShort(ctx, head, instruction, schema, err)
+		short = err == nil
+	}
 	if err != nil {
 		// The warm call was paid for all the same: the response goes
 		// back with the error so the caller can bill it.
-		return &llm.Response{Usage: resp.Usage}, err
+		return &llm.Response{Usage: resp.Usage}, false, err
 	}
 	cold.Usage.Add(resp.Usage) // both calls were paid for
-	return cold, nil
+	return cold, short, nil
 }
 
 // renderMessages flattens messages to readable text for the archive:

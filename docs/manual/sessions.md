@@ -499,6 +499,14 @@ exactly, the history is compacted as above. The wordings read are
 Anthropic's, OpenAI's and OpenAI-compatible servers', vLLM's and Hugging
 Face TGI's.
 
+The summary request itself can be too large, as when a session is moved
+to a model with a smaller window. It is then made again from a transcript
+of the history with tool calls and results cut short, without tool
+schemas, sized to the window the error names or the model is known to
+have, and if need be once more at half that size. A notice says the
+summary was made from a shortened transcript. The archive still holds the
+full text.
+
 A summary is the last resort. Before paying for one, old tool results are
 deduplicated and trimmed, and then condensed into one-line
 placeholders in attention order (a command re-run later goes first, then
