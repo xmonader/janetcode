@@ -108,7 +108,7 @@ func (m *model) dvRows() {
 		shown[i] = true
 		c := comments[i]
 		if v.stale[dvCommentKey(c)] {
-			where += " (the diff changed since)"
+			where += "(the diff changed since) "
 		}
 		for _, l := range strings.Split(ansi.Wrap("● "+where+clean(c.Text), max(w-2, 1), ""), "\n") {
 			v.rows = append(v.rows, dvRow{kind: dvNote, hunk: hunk, left: -1, right: -1, text: l})
