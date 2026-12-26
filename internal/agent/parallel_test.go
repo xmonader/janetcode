@@ -30,6 +30,10 @@ func (s slowTool) Schema() json.RawMessage { return json.RawMessage(`{"type":"ob
 func (s slowTool) Mutating() bool          { return s.mutating }
 func (s slowTool) Run(ctx context.Context, in json.RawMessage) (string, error) {
 	n := atomic.AddInt32(s.active, 1)
+	if s.mutating && n != 1 {
+		atomic.AddInt32(s.active, -1)
+		return "", fmt.Errorf("%s ran beside %d other calls", s.name, n-1)
+	}
 	for {
 		m := atomic.LoadInt32(s.maxSeen)
 		if n <= m || atomic.CompareAndSwapInt32(s.maxSeen, m, n) {
@@ -67,15 +71,11 @@ func TestReadOnlyToolsRunInParallelThenMutatingInOrder(t *testing.T) {
 		text("ok"),
 	}}
 	a := &Agent{Provider: f, Tools: reg, Model: "m", AutoApprove: true}
-	start := time.Now()
 	if err := a.Run(context.Background(), "go", nil); err != nil {
 		t.Fatal(err)
 	}
-	elapsed := time.Since(start)
-	// 3 reads in parallel (~80ms) + 2 writes sequential (~160ms) < 5*80ms.
-	if elapsed > 350*time.Millisecond {
-		t.Fatalf("took %s; tools did not overlap", elapsed)
-	}
+	// Counted, not timed: a busy machine is slow without being serial. A
+	// write that overlapped anything fails its own call, checked below.
 	if atomic.LoadInt32(&maxSeen) < 2 {
 		t.Fatalf("max concurrent = %d; reads should overlap", maxSeen)
 	}
