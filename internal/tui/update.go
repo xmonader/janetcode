@@ -214,7 +214,11 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 			m.refresh(false)
 		}
 		m.followWatchAI()
-		return tea.Batch(tick(), m.runStatusLine(), m.pollQuota(), m.deliverAI()), true
+		return tea.Batch(tick(), m.runStatusLine(), m.pollQuota(), m.deliverAI(), m.limitTick()), true
+
+	case limitQuotaMsg:
+		m.limitFromQuota(msg)
+		return nil, true
 
 	case quotaMsg:
 		m.showQuota(msg)

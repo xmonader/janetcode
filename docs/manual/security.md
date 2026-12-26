@@ -81,7 +81,7 @@ Retention is local and manual. Sessions, memory notes and usage records live und
 | `api.deepseek.com` | DeepSeek preset | when selected | select another provider |
 | `api.z.ai`, `open.bigmodel.cn` | Z.ai and BigModel presets | when selected | select another provider |
 | `api.groq.com`, `api.mistral.ai`, `api.x.ai`, `api.together.xyz`, `api.fireworks.ai`, `api.cerebras.ai`, `api.moonshot.ai`, `api.minimax.io`, `dashscope-intl.aliyuncs.com` | other provider presets | when selected | select another provider |
-| `api.z.ai`, `open.bigmodel.cn`, `api.kimi.com`, `api.kimi.ai`, `api.deepseek.com`, `openrouter.ai` | what is left of your plan or balance: a GET with that provider's own key, only for a provider you configured on that host | on in `/usage` and the TUI status line | `"quota_status": false` (status line), `JANETCODE_OFFLINE=1` (all) |
+| `api.z.ai`, `open.bigmodel.cn`, `api.kimi.com`, `api.kimi.ai`, `api.deepseek.com`, `openrouter.ai` | what is left of your plan or balance: a GET with that provider's own key, only for a provider you configured on that host | on in `/usage`, the TUI status line and after a plan limit with no reset time | `"quota_status": false` (status line), `"limit_resume": false` (after a limit), `JANETCODE_OFFLINE=1` (all) |
 | `opencode.ai` | OpenCode Zen preset | when selected | select another provider |
 | `coding-intl.dashscope.aliyuncs.com` | DashScope coding preset | when selected | select another provider |
 | `github.com` | the daily update check (latest release tag), `--update`, and plugin and PR commands | update check on in the TUI | `"update_check": false` |

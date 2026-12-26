@@ -31,6 +31,7 @@ janetcode --init     # writes ~/.config/janetcode/config.json
   "proof_notes": true,
   "update_check": true,
   "quota_status": true,
+  "limit_resume": true,
   "sandbox": "off",
   "theme": "auto",
   "providers": {
@@ -723,6 +724,13 @@ been said is a small JSON file under the config directory, keyed by
 project — never in the project itself. `/hints off` silences them for one
 session, `/hints on` brings them back, and `/hints` alone says how many
 have been given.
+
+### Continuing after a plan limit
+
+`"limit_resume": false` leaves a turn that a used-up plan window stopped
+as a failed turn. On by default, the terminal waits for the reset and
+carries the turn on; see
+[sessions.md](sessions.md#a-turn-stopped-by-a-plan-limit).
 
 ### Plan and balance on the status line
 

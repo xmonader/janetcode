@@ -100,6 +100,7 @@ func (m *model) runRecipe(rest string) tea.Cmd {
 		m.transcript.errorf("recipe run: this project's recipes run once you trust it: /trust full (a dry run still works)")
 		return nil
 	}
+	m.cancelLimit()
 	m.startTurn("running recipe " + name)
 	ctx, cancel := context.WithCancel(m.life)
 	m.turn.cancel = cancel

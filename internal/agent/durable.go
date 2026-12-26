@@ -34,6 +34,7 @@ type resumeState struct {
 	turn  int
 	calls []session.PendingCall
 	note  string // the orphan notice, not yet in the history
+	ended bool   // the turn closed itself (see continuefailed.go)
 }
 
 // Interrupted is the turn this session died in, or nil.

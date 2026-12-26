@@ -192,6 +192,7 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 		"envrc":              "read via cfg.EnvrcEnabled() when the project environment is loaded, at start and after /cd",
 		"recap_idle_minutes": "read from cfg.RecapIdleMinutes by the terminal on the first key after a break",
 		"followup":           "read via cfg.FollowupEnabled() by the terminal after a turn",
+		"limit_resume":       "read via cfg.LimitResumeEnabled() by the terminal and web page at the failure and each tick",
 		"show_plan":          "read via cfg.PlanShown() by the terminal each time it lays out the plan strip",
 		"vim_mode":           "a terminal-only composer setting: the TUI reads cfg.VimMode at start and its /config applies it to the window",
 		"computer_use":       "read via cfg.ComputerUseEnabled() when MCP servers start",

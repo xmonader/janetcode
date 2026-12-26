@@ -148,6 +148,30 @@ janetcode --bg "fix the tests"
 Inside the TUI, `/resume` lists the sessions for the directory and
 `/resume 2` reopens one.
 
+## A turn stopped by a plan limit
+
+When a turn ends because a plan's usage window (5-hour, weekly and the
+like) is used up, and the provider says when it resets, the terminal
+waits for that time and then carries the turn on by itself. The turn
+still ends with its error; under it a note names the limit, the reset in
+local time and how to call the wait off, and the status line counts
+down. At the reset, plus a few seconds chosen at random, the refused
+request is sent again as it was: no new message from you, and calls that
+already answered are not run again. The permission mode is the one in
+force at that moment; continuing approves nothing.
+
+The reset time comes from the refusal (`Retry-After`, a reset field, or
+"resets in 3 hours"), or else from the provider's quota where `/usage`
+can ask it. With no known time, an empty balance or a rejected key, the
+error is all you get. A reset more than 24 hours away is only shown.
+With several keys, rotation is tried first.
+
+Esc, a new prompt, `/recover`, changing model or provider, `/clear`,
+switching session and quitting all call the wait off. If the limit is hit
+again after continuing, it waits again only for a later reset, and at
+most 3 times. `"limit_resume": false` (`/config limit_resume false`)
+turns this off. Headless `-p`, ACP and the SDK fail as before.
+
 ## A turn the session died in
 
 A janetcode that is killed, crashes or loses its machine in the middle

@@ -69,6 +69,8 @@ func (m *model) switchSession(sess *session.Session) {
 		m.leftSessions = append(kept, old)
 	}
 	m.opts.Session = sess
+	// A wait for a limit belongs to the session being left.
+	m.cancelLimit()
 	if m.opts.Agent != nil {
 		m.turnsAtSwitch = m.opts.Agent.Stats().Turns
 	}

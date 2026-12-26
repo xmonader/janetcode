@@ -416,6 +416,7 @@ func (m *model) keyEOF(tea.KeyMsg) (tea.Cmd, bool) {
 // then, so nothing it would have said is lost from the screen.
 func (m *model) quit() tea.Cmd {
 	m.quitting = true
+	m.cancelLimit()
 	m.endLife()
 	return tea.Quit
 }
@@ -423,6 +424,12 @@ func (m *model) quit() tea.Cmd {
 // keyEscape cancels the turn, leaves the history, or clears the input,
 // whichever applies first.
 func (m *model) keyEscape(tea.KeyMsg) (tea.Cmd, bool) {
+	waiting := m.cancelLimit()
+	if waiting && !m.turn.running {
+		m.status = "not continuing when the limit resets"
+		m.refresh(false)
+		return nil, true
+	}
 	if m.turn.running {
 		m.cancelTurn()
 		m.restoreQueued()

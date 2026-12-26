@@ -362,6 +362,8 @@ func (m *model) statusView() string {
 		}
 		hint += m.shellInputHint()
 		left = m.spinner.View() + " " + m.styles.dim.Render(m.turn.phaseText()+" · "+el+hint)
+	case m.limit.wait.Pending():
+		left = m.styles.warn.Render(m.limit.wait.Status())
 	case m.status != "":
 		left = m.styles.dim.Render(m.status)
 	case m.opts.Agent.Settings().Provider == nil:

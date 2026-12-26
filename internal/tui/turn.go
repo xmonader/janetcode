@@ -142,6 +142,8 @@ func (m *model) submitAs(text, note string) tea.Cmd {
 	// A message made from comments in files is not something the user
 	// typed: no paste chips, no @path attachments, and the hosts in it are
 	// not hosts the user named.
+	// A new prompt, typed or the harness's own, ends a wait for a limit.
+	m.cancelLimit()
 	disk := m.ai.disk[text]
 	if !disk {
 		text = m.inflatePastes(text)
@@ -365,6 +367,14 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 	})
 	m.reportCacheWaste()
 	m.reportTour()
+	var limitCmd tea.Cmd
+	switch {
+	case compacting:
+	case msg.err != nil:
+		limitCmd = m.offerLimitResume(msg.err)
+	default:
+		m.cancelLimit()
+	}
 	m.term.turnEnded(msg.err == nil, m.status)
 	if msg.err == nil && len(m.turn.queued) == 0 {
 		if cmd := m.goalRound(); cmd != nil {
@@ -375,13 +385,13 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 		}
 	}
 	if len(m.turn.queued) == 0 {
-		return nil
+		return limitCmd
 	}
 	if msg.err != nil {
 		// Do not fire queued prompts into a failed or cancelled turn; hand
 		// them back so nothing typed is lost.
 		m.restoreQueued()
-		return nil
+		return limitCmd
 	}
 	return m.sendQueued()
 }

@@ -967,6 +967,7 @@ func (m *model) cmdRecover(text string, fields []string) (tea.Cmd, bool) {
 		m.transcript.errorf("not connected to a provider yet: run /connect")
 		return nil, false
 	}
+	m.cancelLimit()
 	m.startTurn("thinking")
 	ctx, cancel := context.WithCancel(m.life)
 	m.turn.cancel = cancel

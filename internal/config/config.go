@@ -398,6 +398,10 @@ type Config struct {
 	// provider at most every five minutes. Default true; false leaves it
 	// to /usage.
 	QuotaStatus *bool `json:"quota_status,omitempty"`
+	// LimitResume carries an interrupted turn on when the plan window that
+	// stopped it resets (TUI and web; see internal/limitresume). Default
+	// true; false leaves the turn failed.
+	LimitResume *bool `json:"limit_resume,omitempty"`
 	// Sandbox names the sandbox profile a session in this project starts
 	// under: "workspace", "read-only" or "strict" (see internal/shell's
 	// profile catalogue). Empty, or "off", is the default: no sandbox,
@@ -690,6 +694,10 @@ func (c *Config) ProofNotesEnabled() bool { return c.ProofNotes == nil || *c.Pro
 // ConflictExitEnabled reports whether the CONFLICT: exit is offered:
 // unset means on.
 func (c *Config) ConflictExitEnabled() bool { return c.ConflictExit == nil || *c.ConflictExit }
+
+// LimitResumeEnabled reports whether a turn stopped by a plan limit is
+// carried on at the reset.
+func (c *Config) LimitResumeEnabled() bool { return c == nil || c.LimitResume == nil || *c.LimitResume }
 
 // QuotaStatusEnabled reports whether the status line follows the plan.
 func (c *Config) QuotaStatusEnabled() bool { return c.QuotaStatus == nil || *c.QuotaStatus }

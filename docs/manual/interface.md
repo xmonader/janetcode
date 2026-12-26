@@ -417,7 +417,9 @@ it knows how to ask what is left, and when it resets:
 No other provider is asked, a key is sent only to the host in that
 provider's own `base_url` (https, and no redirect is followed), and with
 several keys the first is the one asked about. `JANETCODE_OFFLINE=1`
-stops these requests.
+stops these requests. When a plan limit stops a turn and the refusal
+names no reset time, the same question is asked of that provider to learn
+it ([A turn stopped by a plan limit](sessions.md#a-turn-stopped-by-a-plan-limit)).
 
 The terminal status line shows the current provider's fullest window
 (`5h 12% used`) or its balance, and a warning is written once per window
