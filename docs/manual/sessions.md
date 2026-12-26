@@ -524,6 +524,15 @@ continues in a new session file. A "too long" error that names the model's
 real limit lowers the threshold for the rest of the session. `/compact`
 does this on demand.
 
+Text after the command says what that one summary must keep in detail:
+`/compact keep the migration order and the failing test names`. It goes at
+the end of the summary request only, so the provider's prompt cache is used
+as before, and it is not recorded as a message of yours. With it a summary is
+always written: neither pruning alone nor carrying the earlier record forward
+stands in for it. It is a request to the summarising model, not a guarantee;
+`/pin` keeps a note verbatim. Past 1000 characters it is cut, and you are
+told. A credential in it is held like one in a message.
+
 Not every "too long" refusal needs that. When the provider says the input
 fits but input plus `max_tokens` does not, and gives the numbers, the
 request is sent once more with `max_tokens` cut to the room left, and

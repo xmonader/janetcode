@@ -934,7 +934,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /cd [path]       (move this session's working directory; no argument says where it is)
 /ssh [user@host[:/path]|off]  (file tools and bash on a remote host; off returns here)
 /docker [container[:/path]|off]  (the same, in a running container)
-/connect   /model [cheap|strong|advisor|vision [name|off]]  /compact (summarise the context to free the window)
+/connect   /model [cheap|strong|advisor|vision [name|off]]  /compact [what to keep] (summarise the context to free the window)
 /features [name [on|off]]  (the model slots, the cascade, the forced advisor, the stale-check nudge and the decision consumers)
 /jev [on|off|model|provider|triage|intake|route|outcome [on|off]]  (the optional decision service)
 /compact-fast (also /compress-fast: prune old results and thinking, no summary call)
@@ -4875,7 +4875,8 @@ Each hook gets the event as JSON on stdin: `event`, `cwd`,
 auto_edits, plan, yolo, read_only), and what the event is about — `tool`
 and `input`, for `post_tool` the `output`/`is_error`, for `stop` the
 model's `text`, `prompt`, `source`, `reason`, `trigger`, `tokens`,
-`summary`, `notification_type`, `message` and `url` (a link to the waiting session, when a `--web` server runs in the process: see Approve from your phone), `error_type` and `error`
+`summary`, `custom_instructions` (what `/compact <what to keep>` asked for,
+`pre_compact` only), `notification_type`, `message` and `url` (a link to the waiting session, when a `--web` server runs in the process: see Approve from your phone), `error_type` and `error`
 (`loop_detected`, `max_turns`, `rate_limit`, `authentication_failed`,
 `billing_error`, `server_error`, `invalid_request`, `unknown`), `agent`
 and `agent_id`. `JANETCODE_EVENT`, `JANETCODE_TOOL` and `JANETCODE_CWD`
