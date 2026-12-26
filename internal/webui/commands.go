@@ -185,6 +185,15 @@ var webDispatch = map[string]webHandler{
 			s.diffReview(arg)
 			return false, nil
 		}
+		// The full-screen viewer is the terminal's; the sheet is what this
+		// front-end has, and it only compares with HEAD.
+		if f := strings.Fields(arg); len(f) > 0 && f[0] == "view" {
+			if len(f) > 1 {
+				s.errf("/diff view <base> is in the terminal only; /diff shows the changes against HEAD (/diff ./view shows a file of that name)")
+				return false, nil
+			}
+			arg = ""
+		}
 		s.diffSheetEntry(arg)
 		return false, nil
 	},
