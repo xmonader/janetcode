@@ -82,7 +82,7 @@
       const proto = location.protocol === "https:" ? "wss" : "ws";
       // Each handler talks to its own socket and terminal, and one that is
       // no longer current does nothing.
-      const ws = new WebSocket(`${proto}://${location.host}/api/term${query || ""}`);
+      const ws = new WebSocket(`${proto}://${location.host}${JanetPath("/api/term")}${query || ""}`);
       const t = term;
       termWS = ws;
       ws.onmessage = (ev) => {

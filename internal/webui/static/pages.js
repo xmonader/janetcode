@@ -21,7 +21,7 @@
     if (n.querySelector(".page-frame")) return;
     const d = e.data || {};
     n.className = "turn page-card";
-    const url = "/page/" + encodeURIComponent(d.sid || "") + "/" + encodeURIComponent(d.n) + "?theme=" + themeNow();
+    const url = JanetPath("/page/") + encodeURIComponent(d.sid || "") + "/" + encodeURIComponent(d.n) + "?theme=" + themeNow();
     n.innerHTML =
       `<div class="page-bar"><span class="page-title">${esc(d.title || e.name || "Page")}</span>` +
       `<button type="button" class="act page-full" aria-label="Expand page to full screen" title="Expand">${icon("maximize")}</button></div>` +
