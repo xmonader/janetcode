@@ -58,7 +58,9 @@ one-line acknowledgements (titled, forked, copied, sandbox, a loop armed)
 land here, not in the transcript. The composer grows with
 what you type (up to nine lines) and the transcript above it holds its
 scroll. While a turn runs the round send button becomes the stop button;
-Enter queues behind the running turn, Ctrl+Enter steers it. A
+Enter queues behind the running turn, Ctrl+Enter steers it. Up and Down recall earlier prompts from the first
+and last line of the box only (a wrapped line counts), and editing a
+recalled prompt makes it your draft. A
 permission prompt floats as a card over the composer with a scrim, so the
 conversation behind it stays readable but inert until you answer.
 

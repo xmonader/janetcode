@@ -46,6 +46,7 @@
       }
       const draft = input.value, attached = chips.slice();
       input.value = "";
+      hist.idx = -1;
       saveDraft();
       chips.length = 0;
       paintChips();
@@ -163,7 +164,34 @@
         if (d && !input.value) { input.value = d; resize(); }
       } catch (_) {}
     }
+    // Where on the screen the line holding position i starts. A textarea
+    // will not say, so a hidden copy of it with the same wrapping does.
+    let mirror = null;
+    function rowTop(i) {
+      if (!mirror) {
+        mirror = document.createElement("div");
+        mirror.setAttribute("aria-hidden", "true");
+        document.body.appendChild(mirror);
+      }
+      const cs = getComputedStyle(input);
+      for (const p of ["font", "letterSpacing", "wordSpacing", "lineHeight", "padding", "textIndent", "textTransform", "tabSize", "wordBreak", "overflowWrap"]) mirror.style[p] = cs[p];
+      Object.assign(mirror.style, { position: "absolute", visibility: "hidden", left: "-9999px", top: "0", boxSizing: "border-box", border: "0", whiteSpace: "pre-wrap", width: input.clientWidth + "px" });
+      const rest = document.createElement("span");
+      rest.textContent = input.value.slice(i) || ".";
+      mirror.replaceChildren(input.value.slice(0, i), rest);
+      return rest.offsetTop;
+    }
+    // Up recalls only from the first line and Down only from the last, a
+    // soft-wrapped line counting as one; anywhere else they move the caret.
+    function atEdge(up) {
+      const pos = input.selectionStart;
+      if (pos !== input.selectionEnd) return false;
+      if ((up ? input.value.slice(0, pos) : input.value.slice(pos)).includes("\n")) return false;
+      return rowTop(pos) === rowTop(up ? 0 : input.value.length);
+    }
     input.addEventListener("input", () => {
+      // An edited recall is the user's own draft: Down must not replace it.
+      hist.idx = -1;
       saveDraft();
       resize();
       slashIdx = 0;
@@ -292,27 +320,23 @@
         ev.preventDefault();
         form.requestSubmit();
       }
-      if (ev.key === "ArrowUp" && hist.items.length) {
+      const up = ev.key === "ArrowUp";
+      if ((up || ev.key === "ArrowDown") && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        // Changed by anything but recall (a quote, an attachment) ends it.
+        if (hist.idx !== -1 && input.value !== hist.items[hist.idx]) hist.idx = -1;
+        if (!(up ? hist.items.length : hist.idx !== -1) || !atEdge(up)) return;
         ev.preventDefault();
-        if (hist.idx === -1) {
-          hist.draft = input.value;
-          hist.idx = hist.items.length - 1;
-        } else if (hist.idx > 0) {
-          hist.idx--;
-        }
-        input.value = hist.items[hist.idx];
-        resize();
-        return;
-      }
-      if (ev.key === "ArrowDown" && hist.idx !== -1) {
-        ev.preventDefault();
-        hist.idx++;
-        if (hist.idx >= hist.items.length) {
+        if (up) {
+          if (hist.idx === -1) {
+            hist.draft = input.value;
+            hist.idx = hist.items.length - 1;
+          } else if (hist.idx > 0) {
+            hist.idx--;
+          }
+        } else if (++hist.idx >= hist.items.length) {
           hist.idx = -1;
-          input.value = hist.draft;
-        } else {
-          input.value = hist.items[hist.idx];
         }
+        input.value = hist.idx === -1 ? hist.draft : hist.items[hist.idx];
         resize();
         return;
       }
