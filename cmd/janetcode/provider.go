@@ -44,6 +44,13 @@ func (p *providerPool) For(model string) (llm.Provider, string, error) {
 	if _, bare, ref := config.OpenCodeModelRef(model); ref {
 		model = bare
 	}
+	// The managed policy is checked here, where every switch to another
+	// model passes, a subagent's among them.
+	if pol := p.cfg.Managed; !pol.ModelAllowed(model) {
+		return nil, "", pol.Refusal(fmt.Sprintf("model %q", model))
+	} else if !pol.ProviderAllowed(name, p.cfg.Providers[name].Type) {
+		return nil, "", pol.Refusal(fmt.Sprintf("provider %q", name))
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if prov, ok := p.by[name]; ok {

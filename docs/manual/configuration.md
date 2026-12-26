@@ -528,7 +528,8 @@ Every key is optional:
   than "unknown tool", so the model does not hunt for a workaround.
 - `allowed_providers` (by configured name or by type, `anthropic` or
   `openai`) and `allowed_models` (wildcards) are the only ones a session
-  may start on or switch to with `/model` or `/connect`.
+  may start on or switch to with `/model` or `/connect`, or run a
+  subagent on.
 - `sandbox` turns that sandbox profile on for every session, and
   `/sandbox off` or another profile is refused.
 - `disabled_modes` are the approval shortcuts that cannot be turned on:
