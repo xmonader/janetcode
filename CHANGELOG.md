@@ -7,6 +7,17 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ### Agents you can name (2026-12-26)
 
+- Agent teams: ask in plain words ("Maya coordinates, Ada writes the fix, Rex
+  reviews it and can send it back") and named agents with their own roles,
+  models and tools hand the work to each other. They share one checkout, one
+  edits at a time, and the changes come back as a patch. The order is fixed, or
+  one member coordinates. Rounds, cost and time are limited.
+- `/team` shows, pauses, resumes, stops and messages the team, dismisses or
+  retries a member, and saves a team as a file to run again.
+- Fixed: an editing subagent's commands now run under the session's sandbox,
+  with its own checkout as what they may write. They ran outside it before.
+- An editing subagent's command that would change the project itself, not its
+  checkout, is refused.
 - A subagent's model can be named the way people say it ("scout on glm 5.3
   flash"). A name that fits several models, or none, is an error listing the
   closest ones; it never runs another model instead. The report names the
