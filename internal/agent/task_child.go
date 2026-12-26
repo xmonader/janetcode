@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/xmonader/janetcode/internal/hook"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/perm"
 	agentprofile "github.com/xmonader/janetcode/internal/skill/profile"
@@ -65,11 +66,17 @@ func (t *Task) editingChild(wt *worktree, profile *agentprofile.Profile) (*Agent
 		child.Approver = bubbled{to: p.Approver, name: profile.Name}
 	}
 	child.Files = p.Files
+	child.Hooks = p.HookRunner().Guards(childHooks...)
 	inheritReasoningGuard(child, p)
 	child.OutlineReads = p.OutlineReadsOn()
 	withholdFromChild(child.Tools, profile)
 	return child, nil
 }
+
+// childHooks are the hooks that hold for a subagent too: those that can
+// refuse a call. Without them a command a hook forbids ran as soon as the
+// job was delegated.
+var childHooks = []string{hook.PreTool, hook.PermissionAsk}
 
 // inheritReasoningGuard gives a child the parent's limits on runaway
 // reasoning: the user's ceiling, and the switch that turns the
@@ -239,6 +246,7 @@ func (t *Task) child(only []string, profile *agentprofile.Profile) (*Agent, erro
 	child.away.Store(p.awayRef())
 	child.calls.Store(p.callsRef())
 	child.Files = p.Files
+	child.Hooks = p.HookRunner().Guards(childHooks...)
 	inheritReasoningGuard(child, p)
 	withholdFromChild(child.Tools, profile)
 	return child, nil
@@ -349,6 +357,7 @@ func (t *Task) forkChild() (*Agent, error) {
 	child.away.Store(p.awayRef())
 	child.calls.Store(p.callsRef())
 	child.Files = p.Files
+	child.Hooks = p.HookRunner().Guards(childHooks...)
 	inheritReasoningGuard(child, p)
 	withholdFromChild(child.Tools, nil)
 	if !ps.AutoApprove && p.Approver != nil {

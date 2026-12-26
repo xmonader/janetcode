@@ -71,6 +71,29 @@ func (r *Runner) FailClosed(event string) bool {
 	return false
 }
 
+// Guards is the runner's hooks for events, for an agent that works on the
+// session's behalf: they may refuse, rewrite or ask, but an allow is not
+// passed on, as the session's allow rules are not. They still run in the
+// session's directory, so a script named by a relative path is the
+// project's and not a copy the agent could have edited. Nil when there are
+// none.
+func (r *Runner) Guards(events ...string) *Runner {
+	if r == nil {
+		return nil
+	}
+	g := *r
+	g.Config.Hooks, g.noAllow = Hooks{}, true
+	for _, e := range events {
+		if hs := r.Config.For(e); len(hs) > 0 {
+			g.Config.Hooks[e] = hs
+		}
+	}
+	if len(g.Config.Hooks) == 0 {
+		return nil
+	}
+	return &g
+}
+
 // matches reports whether the hook is for this occurrence of its event.
 func (h Hook) matches(in Input) (bool, error) {
 	target := in.target()

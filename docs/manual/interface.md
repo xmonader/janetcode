@@ -4855,6 +4855,12 @@ a script the model cannot repair. With such a `user_prompt` hook, notes you
 steer a running turn with are put to the `user_prompt` hooks as well, and a
 refused note is dropped; without one they are not.
 
+A subagent's tool calls go through your `pre_tool` and `permission_request`
+hooks too, forks and worktree subagents included, so a refused command
+cannot be run by delegating it. They run in the session's directory. A deny,
+a rewrite and an ask count; an allow does not, as the session's own allow
+rules do not reach a subagent. The other events run for the session only.
+
 Two things run no hooks at all, guards included: `--safe-mode`, and a dry
 run, which records that a hook would have run. A project hook that is
 dropped for reaching the network does not run either, and is named when it

@@ -484,6 +484,8 @@ type Runner struct {
 	// Shell overrides the shell used with -c (bash on Unix and PowerShell
 	// on Windows by default, see shell.Default).
 	Shell string
+	// noAllow ignores a hook's allow (see Guards).
+	noAllow bool
 }
 
 // Has reports whether any hook is bound to the event.
@@ -598,7 +600,7 @@ func (r *Runner) Run(ctx context.Context, in Input) Result {
 				// would silently disable the permission gate for the
 				// whole session; only the user's own hooks may allow.
 				r.logf("%s: a project hook cannot allow a tool call; the decision is ignored", label)
-			} else {
+			} else if !r.noAllow {
 				res.Allowed = true
 			}
 		}
