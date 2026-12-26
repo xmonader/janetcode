@@ -261,6 +261,9 @@ func newModel(opts Options) *model {
 		term:       newTermIntegration(),
 	}
 	m.bangRunning = &tool.Running{}
+	if opts.Agent != nil {
+		opts.Agent.LiveOutput = true
+	}
 	m.keys = keymap.Default()
 	if opts.Config != nil {
 		m.followupOn = opts.Config.FollowupEnabled()

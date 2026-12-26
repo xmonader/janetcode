@@ -49,6 +49,9 @@ func toolStamp(e *entry, o renderOpts) string {
 	if e.liveWait != "" {
 		b.WriteString(" w" + e.liveWait)
 	}
+	if e.liveSeq > 0 {
+		fmt.Fprintf(&b, " o%d", e.liveSeq)
+	}
 	return b.String()
 }
 
@@ -173,6 +176,11 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(full, inputMax, !o.expand(e)), "  ")))
 		}
 		return t.finishTool(e, sb.String(), width, o)
+	}
+	if e.running && !e.done && e.liveRows > 0 {
+		for _, l := range liveBlock(e, width, o) {
+			sb.WriteString("\n" + t.styles.faint.Render(l))
+		}
 	}
 	if e.done && !e.isError && e.call.Preview != "" && !e.denied {
 		max := o.lines(12)

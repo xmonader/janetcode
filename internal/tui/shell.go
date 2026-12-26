@@ -53,6 +53,10 @@ func (m *model) shell(cmdline string) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.life)
 	m.turn.cancel = cancel
 	send, cwd, running := m.send, m.opts.Cwd, m.bangRunning
+	queue := m.queue
+	ctx = tool.WithLive(ctx, func(tail string) {
+		queue.push(agent.Event{Kind: agent.EvToolOutput, Call: &call, Text: tail})
+	})
 	m.repin()
 	m.refresh(false)
 	go func() {

@@ -81,6 +81,13 @@ type entry struct {
 	ended   time.Time
 	flashed bool
 
+	// live is the last lines of a command still running, liveRows the most
+	// it has had (the block only grows, so the screen below stays put) and
+	// liveSeq counts updates, for the render cache.
+	live     []string
+	liveRows int
+	liveSeq  int
+
 	// expanded shows this one entry in full, whatever the global
 	// /verbose flag says. ctrl+o sets it on the last turn's entries and a
 	// mouse click on a tool line sets it on that entry alone.
@@ -232,7 +239,7 @@ func (t *transcript) last(kind entryKind) *entry {
 // trade for a line that could simply not be drawn.
 func namesItsCall(ev agent.Event) bool {
 	switch ev.Kind {
-	case agent.EvToolStart, agent.EvToolRun, agent.EvToolResult:
+	case agent.EvToolStart, agent.EvToolRun, agent.EvToolResult, agent.EvToolOutput:
 		return ev.Call != nil
 	}
 	return true
@@ -279,6 +286,10 @@ func (t *transcript) apply(ev agent.Event) {
 		e.takeInput(ev.Call.Input)
 		e.running = true
 		e.started = time.Now()
+	case agent.EvToolOutput:
+		if e := t.findTool(ev.Call.ID); e != nil && e.running {
+			e.setLive(ev.Text)
+		}
 	case agent.EvToolResult:
 		if ev.Call != nil && ev.Call.Name == "goal_status" && !ev.IsError {
 			// The goal's end is the one line the user is waiting for; a
@@ -292,6 +303,7 @@ func (t *transcript) apply(ev agent.Event) {
 		}
 		e.call = *ev.Call
 		e.running = false
+		e.live, e.liveRows = nil, 0
 		e.done = true
 		e.ended = time.Now()
 		t.flashUntil = e.ended.Add(flashFor)

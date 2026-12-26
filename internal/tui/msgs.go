@@ -102,6 +102,10 @@ func (q *eventQueue) push(e agent.Event) {
 
 // appendLocked adds one event, coalescing and enforcing the bound.
 func (q *eventQueue) appendLocked(e agent.Event) {
+	if e.Kind == agent.EvToolOutput {
+		q.replaceOutputLocked(e)
+		return
+	}
 	if !coalescable(e.Kind) {
 		// A boundary. It is never dropped, so the entry cap can only be
 		// made room for by shedding queued stream text.
@@ -130,6 +134,21 @@ func (q *eventQueue) appendLocked(e agent.Event) {
 	}
 	q.bytes += len(e.Text)
 	q.events = append(q.events, e)
+}
+
+// replaceOutputLocked queues a running command's latest lines in place of
+// the ones still waiting for it: only the newest is worth drawing. A full
+// queue drops it; the next one is a quarter of a second behind.
+func (q *eventQueue) replaceOutputLocked(e agent.Event) {
+	for i := len(q.events) - 1; i >= 0; i-- {
+		if old := q.events[i]; old.Kind == e.Kind && old.Call.ID == e.Call.ID {
+			q.events[i] = e
+			return
+		}
+	}
+	if len(q.events) < queueMaxEvents {
+		q.events = append(q.events, e)
+	}
 }
 
 // dropOldestStreamLocked removes the oldest coalescable entry to make
