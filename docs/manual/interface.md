@@ -1684,6 +1684,17 @@ glob, or read with the `skill` tool. The heaviest come first, and the
 last line totals the index lines against the request prefix, which is
 what a directory of a hundred unused skills actually costs you.
 
+`/skills off <name>` turns a skill off without touching its file, and
+`/skills on <name>` turns it back; the list is saved in the config file as
+`disabled_skills`. A skill that is off is never attached on its own (by
+matching or by `paths`), the `skill` tool does not find it, and `/skills`
+shows it as `off`. Typing `/<name>` yourself still runs it. Its line in the
+system prompt's skill list is not removed at once, because changing the
+prompt mid-session re-sends it uncached: it goes at the next `/reload` or
+compaction (or when memory is edited, which rebuilds the list too), and
+comes back the same way. A session started with the skill off never lists
+it.
+
 Every skill's files are scanned, never run, when it is loaded: SKILL.md,
 its scripts and references, hidden files included. A skill that came
 with the repository (`.janetcode/skills`, `.agents/skills`,

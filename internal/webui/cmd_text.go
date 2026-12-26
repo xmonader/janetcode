@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/feature"
 	"github.com/xmonader/janetcode/internal/gitx"
 	"github.com/xmonader/janetcode/internal/llm"
@@ -362,7 +363,26 @@ func (s *server) skillsText() string {
 		c := s.opts.Agent.Context()
 		prefix = c.System + c.Extra + c.Pins + c.Tools
 	}
-	return skill.Report(skill.WithBuiltins(skill.Load(s.cwd(), s.opts.ConfigDir)), s.opts.Skills.Stats(), prefix, where).Sheet
+	return skill.Report(s.skills(), s.opts.Skills.Stats(), prefix, where).Sheet
+}
+
+func (s *server) skills() []skill.Skill {
+	return s.opts.Skills.Filter(skill.WithBuiltins(skill.Load(s.cwd(), s.opts.ConfigDir)))
+}
+
+// switchSkill is /skills off and on.
+func (s *server) switchSkill(arg string) {
+	msg, err := s.opts.Skills.Switch(s.skills(), arg, func(list []string) error {
+		if s.opts.ConfigPath == "" {
+			return nil
+		}
+		return config.UpdateKey(s.opts.ConfigPath, "disabled_skills", list)
+	})
+	if err != nil {
+		s.errf("%v", err)
+		return
+	}
+	s.notice(msg)
 }
 
 func (s *server) curator(arg string) {

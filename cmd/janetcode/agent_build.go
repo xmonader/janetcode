@@ -737,8 +737,10 @@ func (b *agentBuilder) stepKnowledge() error {
 	if b.d.safe {
 		project = func() string { return "" }
 	}
-	b.skills = func() []skill.Skill { return skill.WithBuiltins(skill.Load(project(), cfgDir)) }
-	b.skillIn = &skill.Injector{Skills: b.skills}
+	b.skillIn = &skill.Injector{}
+	b.skillIn.SetDisabled(b.d.cfg.DisabledSkills)
+	b.skills = func() []skill.Skill { return b.skillIn.Filter(skill.WithBuiltins(skill.Load(project(), cfgDir))) }
+	b.skillIn.Skills = b.skills
 	b.rules = func() []rules.Rule { return rules.Load(project(), cfgDir) }
 	b.ruleIn = &rules.Injector{Rules: b.rules}
 	ag.PathRules = b.ruleIn.For

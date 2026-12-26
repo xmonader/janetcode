@@ -846,8 +846,29 @@ func (m *model) cmdInit(text string, fields []string) (tea.Cmd, bool) {
 
 func (m *model) cmdSkills(text string, fields []string) (tea.Cmd, bool) {
 	where := "add .janetcode/skills/<name>/SKILL.md (or <name>.md) to the project, or skills/ under " + shortPath(m.opts.ConfigDir) + "; .claude/skills is read too"
-	m.showResult(skill.Report(skill.WithBuiltins(skill.Load(m.opts.Cwd, m.opts.ConfigDir)), m.opts.Skills.Stats(), m.prefixTokens(), where), nil)
+	skills := m.opts.Skills.Filter(skill.WithBuiltins(skill.Load(m.opts.Cwd, m.opts.ConfigDir)))
+	if arg := cmdArg(text, fields); arg != "" {
+		msg, err := m.opts.Skills.Switch(skills, arg, m.saveDisabledSkills)
+		if err != nil {
+			m.transcript.errorf("%v", err)
+		} else {
+			m.transcript.info(msg)
+		}
+		return nil, false
+	}
+	m.showResult(skill.Report(skills, m.opts.Skills.Stats(), m.prefixTokens(), where), nil)
 	return nil, false
+}
+
+// saveDisabledSkills keeps what /skills off and on decided.
+func (m *model) saveDisabledSkills(list []string) error {
+	if m.opts.Config != nil {
+		m.opts.Config.DisabledSkills = list
+	}
+	if m.opts.ConfigPath == "" {
+		return nil
+	}
+	return config.UpdateKey(m.opts.ConfigPath, "disabled_skills", list)
 }
 
 // prefixTokens estimates the part of the request that is the same every

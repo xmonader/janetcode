@@ -141,6 +141,10 @@ type Config struct {
 	// written "provider model" (see FavoriteRef). /model fav and the
 	// model picker's * edit it.
 	FavoriteModels []string `json:"favorite_models,omitempty"`
+	// DisabledSkills names skills that are turned off: left out of the
+	// prompt's skill list and never attached on their own. /skills off and
+	// /skills on edit it.
+	DisabledSkills []string `json:"disabled_skills,omitempty"`
 	// CAFile is a PEM file of extra certificate authorities every
 	// outbound HTTPS connection trusts beside the system's (a
 	// TLS-intercepting proxy, a private gateway). JANETCODE_CA_FILE adds

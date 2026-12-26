@@ -56,6 +56,8 @@ type Skill struct {
 	// it is neither attached, offered to the model nor run as /name.
 	Findings []Finding
 	Blocked  bool
+	// Off is set for a skill the user turned off (see Injector.Switch).
+	Off bool
 }
 
 // repoSupplied reports a skill that came with the working directory
@@ -389,6 +391,11 @@ type Injector struct {
 	Skills func() []Skill
 	// Max is the most skills per turn; zero means MaxSelected.
 	Max int
+
+	// off names the skills turned off. Its own lock: Skills is called
+	// under mu and filters through it.
+	offMu sync.Mutex
+	off   map[string]bool
 
 	mu   sync.Mutex
 	turn int

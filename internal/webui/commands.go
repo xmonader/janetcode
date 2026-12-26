@@ -44,6 +44,7 @@ var webArgs = map[string]string{
 	"/diff":          "[path | comment <file:line> <text> | comments | drop <n> | send]",
 	"/plan":          "[request | review | comment <line> <text> | changes | approve | off]",
 	"/loop":          "[duration] [prompt|off]",
+	"/skills":        "[off <name> | on <name>]",
 	"/jobs":          "[kill n | stdin n <text>]",
 	"/memory":        "[query | pending | approve <n|name|all> | reject <n|name|all> | expire <name> | confirm [on|off] | why | auto [on|off] [project]]",
 	"/remember":      "[-g] <fact>",
@@ -258,6 +259,10 @@ var webDispatch = map[string]webHandler{
 		return false, nil
 	},
 	"/skills": func(s *server, arg string) (bool, error) {
+		if arg != "" {
+			s.switchSkill(arg)
+			return false, nil
+		}
 		s.sheet("skills", s.skillsText())
 		return false, nil
 	},

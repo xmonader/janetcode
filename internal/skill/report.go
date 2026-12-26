@@ -39,6 +39,7 @@ type Row struct {
 	ModelInvocable bool
 	// Blocked and Findings are the scan's verdict (see Skill).
 	Blocked  bool
+	Off      bool
 	Findings []Finding
 	Path     string
 }
@@ -49,7 +50,7 @@ func Rows(skills []Skill, stats map[string]Stat) []Row {
 	for _, s := range skills {
 		r := Row{Name: s.Name, Description: s.Description, Source: s.Source,
 			Body: tokens.Estimate(s.Block().Text), ModelInvocable: s.ModelInvocable,
-			Blocked: s.Blocked, Findings: s.Findings, Path: s.Path}
+			Blocked: s.Blocked, Off: s.Off, Findings: s.Findings, Path: s.Path}
 		if s.ModelInvocable {
 			r.Index = tokens.Estimate(fmt.Sprintf("- %s: %s\n", s.Name, s.Description))
 		}
@@ -88,6 +89,8 @@ func Report(skills []Skill, stats map[string]Stat, prefixTokens int, where strin
 		switch {
 		case r.Blocked:
 			state = "blocked"
+		case r.Off:
+			state = "off"
 		case r.Injected:
 			state = "in context"
 		case r.Used > 0:

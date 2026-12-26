@@ -1631,6 +1631,16 @@ progress shows as the status line while it works.
 (`--json` events) or `text` (all of stdout is the answer, the default for
 any other name). An entry replaces only the fields it sets.
 
+## Turning skills off
+
+`"disabled_skills"` names skills that are not listed in the prompt or
+attached on their own; `/skills off <name>` and `/skills on <name>` edit it
+(see [Skills](interface.md#skills)).
+
+```json
+{ "disabled_skills": ["release"] }
+```
+
 ## Favorite models
 
 `/model fav` marks the current model as a favorite (again unmarks it), and

@@ -126,7 +126,7 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/flush", Args: "", Help: "capture everything useful from this session (decisions, context, debugging routes, fixes) into the memory inbox; /dream folds the inbox into entries. Never touches what you /remembered"},
 	{Name: "/sleep", Args: "", Help: "read this session's record and store what it established, with evidence; runs on its own when a goal finishes"},
 	{Name: "/init", Args: "[force]", Help: "write the project's starter instruction file from what this repository shows: languages, declared commands, layout; force overwrites an existing one"},
-	{Name: "/skills", Args: "", Help: "skill files available to the model, what each costs in tokens and which have fired this session"},
+	{Name: "/skills", Args: "[off <name> | on <name>]", Help: "skill files available to the model, what each costs in tokens and which have fired this session; off turns one off without touching its file (saved as disabled_skills), on turns it back"},
 	{Name: "/curator", Args: "[list | pin <name> | archive <name> | restore <name>]", Help: "pin, archive or restore auto-generated skills"},
 	{Name: "/followup", Args: "[on|off]", Help: "ghost-text next-prompt after a turn", KeyHelp: "; tab accepts"},
 	{Name: "/rules", Args: "", Help: "path-scoped project rules: what brings each in, and which have been sent this session"},
