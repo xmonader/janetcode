@@ -669,6 +669,9 @@ type Agent struct {
 	// Forked is true when this agent is a fork of a parent conversation
 	// and must not spawn another fork.
 	Forked bool
+	// side, on a side conversation, is the request prefix it sends in place
+	// of its own (side.go).
+	side *sidePrefix
 	// saveStep, on a subagent that can be resumed, saves its conversation
 	// between steps (see task_resume.go).
 	saveStep func()

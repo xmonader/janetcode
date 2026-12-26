@@ -41,6 +41,20 @@ func (a *Agent) sharedAccount() *sharedBudget {
 	return a.budget
 }
 
+// sessionID is what requests carry to tie them to one conversation; a
+// provider may key its prompt cache on it.
+func (a *Agent) sessionID() string {
+	if sess, ok := a.Log.(*session.Session); ok && sess.Meta.ID != "" {
+		return sess.Meta.ID
+	}
+	a.usageMu.Lock()
+	defer a.usageMu.Unlock()
+	if a.requestSessionID == "" {
+		a.requestSessionID = rand.Text()
+	}
+	return a.requestSessionID
+}
+
 // stream is the admission and billing point for main and auxiliary
 // model calls alike. Usage is charged here exactly once, independently
 // of when a child's transcript is later billed to its parent.
@@ -48,19 +62,7 @@ func (a *Agent) stream(ctx context.Context, p llm.Provider, req llm.Request, emi
 	if err := a.persistenceErr(); err != nil {
 		return nil, err
 	}
-	id := ""
-	if sess, ok := a.Log.(*session.Session); ok {
-		id = sess.Meta.ID
-	}
-	if id == "" {
-		a.usageMu.Lock()
-		if a.requestSessionID == "" {
-			a.requestSessionID = rand.Text()
-		}
-		id = a.requestSessionID
-		a.usageMu.Unlock()
-	}
-	ctx = llm.WithSessionID(ctx, id)
+	ctx = llm.WithSessionID(ctx, a.sessionID())
 	// The persistent cap is asked before any call, whichever agent makes
 	// it: this is the one place main, routed, advisor, side and subagent
 	// calls all pass. It is the same refusal --max-cost gives, so the

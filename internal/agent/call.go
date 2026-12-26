@@ -136,6 +136,9 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	var firstToken time.Time
 	system := a.systemPrompt()
 	defs := a.turnTools()
+	if a.side != nil {
+		system, defs = a.side.system, a.side.tools
+	}
 	if rt.kind == "route" {
 		defs = append([]llm.ToolDef(nil), defs...)
 		kept := defs[:0]
@@ -293,12 +296,16 @@ func (a *Agent) turnTools() []llm.ToolDef {
 	} else {
 		a.toolsAct = act
 	}
-	if a.readOnly() {
-		a.tools = a.Tools.DefsIf(func(t tool.Tool) bool { return !t.Mutating() })
-	} else {
-		a.tools = a.Tools.Defs()
-	}
+	a.tools = a.toolDefs()
 	return a.tools
+}
+
+// toolDefs is the tool list the next request would carry.
+func (a *Agent) toolDefs() []llm.ToolDef {
+	if a.readOnly() {
+		return a.Tools.DefsIf(func(t tool.Tool) bool { return !t.Mutating() })
+	}
+	return a.Tools.Defs()
 }
 
 // recoverToolCalls rescues a turn whose tool calls arrived as text. Some
