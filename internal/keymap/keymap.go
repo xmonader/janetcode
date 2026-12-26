@@ -51,6 +51,7 @@ const (
 	CopyCode       Action = "copy_code"
 	Palette        Action = "palette"
 	ShellInput     Action = "shell_input"
+	Stash          Action = "stash"
 )
 
 // Def is one action's entry in the table.
@@ -77,6 +78,7 @@ var Defs = []Def{
 	{Agents, []string{"ctrl+t"}, "open the subagents overlay (/agents)"},
 	{Effort, []string{"alt+e"}, "cycle how hard the model thinks (/effort)"},
 	{NextFavorite, []string{"alt+j"}, "switch to the next favorite model (/model fav marks one)"},
+	{Stash, []string{"alt+z"}, "put the draft aside; on an empty prompt bring the last one back (/stash lists them)"},
 	{PasteImage, []string{"ctrl+v"}, "paste a clipboard image into the prompt"},
 	{CopyCode, []string{"alt+y"}, "copy the last code block of the last reply (/copy code)"},
 	{Complete, []string{"tab"}, "complete a command, argument or @path; accept the suggested follow-up"},

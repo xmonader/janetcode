@@ -357,6 +357,7 @@ var dispatch = map[string]cmdHandler{
 		return nil, false
 	},
 	"/find": (*model).cmdFind, "/search": (*model).cmdFind,
+	"/stash":  (*model).cmdStash,
 	"/resume": (*model).cmdResume, "/sessions": (*model).cmdResume,
 	"/recover":      (*model).cmdRecover,
 	"/compact":      (*model).cmdCompact,

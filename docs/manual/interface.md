@@ -84,6 +84,7 @@ alt+j            switch to the next favorite model, this session only (/model fa
 ctrl+t           open the overlay of continuable subagents (/agents)
 alt+y            copy the last code block of the last reply (/copy code)
 ctrl+r           search the prompt history backwards as you type
+alt+z            stash the draft; on an empty prompt bring the last one back (/stash)
 ctrl+x ctrl+e    write the prompt in $VISUAL / $EDITOR
 ```
 
@@ -111,6 +112,15 @@ A terminal that already sends Shift+Enter as `ESC [13;2u` or
 `ESC [27;2;13~` is understood too. Inside tmux prefer ESC CR: tmux can turn
 the other two back into a plain Enter. In a dialog or an approval prompt
 those two sequences do nothing.
+
+### Stashing a draft: alt+z
+
+`alt+z` puts what you have typed aside and empties the prompt, so you can
+send something else first. On an empty prompt it brings the newest draft
+back. Several stack; `/stash` lists them, `enter` takes one, `ctrl+d` then
+`y` drops one. Paste chips and `@` attachments come back with the text. The
+drafts live only as long as this janetcode process and are never written to
+disk, since they may hold secrets.
 
 ### Finding an old prompt: ctrl+r
 
@@ -207,7 +217,7 @@ with the keys they have in your session (your changes included):
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
 `effort`, `next_favorite`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
-`history_search`, `external_editor`, `page_up`, `page_down`, `find`, `shell_input` and `voice`
+`history_search`, `stash`, `external_editor`, `page_up`, `page_down`, `find`, `shell_input` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is
 a key, a list of keys, or `""` to unbind the action; an action you name
@@ -861,6 +871,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /fork [stay] [title]  /title <text>  /history <words> (search every saved session)
 /open path[:line] (view a file inline)   /diff [path | revert path:n] (hunk review)
 /context   (what fills the window)   /pin <note or @file>   /unpin <n>
+/stash     (drafts put aside: take one back, or drop it)
 /export [file.md] (write the conversation as a Markdown transcript)
 /rules  (path-scoped project rules: what brings each in, and which have been sent this session; see Configuration)
 ```

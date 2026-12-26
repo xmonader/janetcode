@@ -344,6 +344,7 @@ var actionKeys = map[keymap.Action]keyAction{
 	keymap.Find:           (*model).keyFind,
 	keymap.Voice:          (*model).keyVoice,
 	keymap.CopyCode:       (*model).keyCopyCode,
+	keymap.Stash:          (*model).keyStash,
 }
 
 // fixedKeys are prompt keys that are not actions a user would move:

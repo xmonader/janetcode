@@ -29,6 +29,7 @@ var commandWhen = map[string]string{
 	"/title":           "a session you will want to find again by name",
 	"/history":         "you remember what was said but not which session said it",
 	"/find":            "the answer scrolled past and you want it back",
+	"/stash":           "you want to send something else first without losing what you have typed",
 	"/status":          "you are about to believe a success claim and want the checks behind it, with their statuses and whether the last edit outdated them",
 	"/stats":           "you want to know where the turns, the tool calls and the money went",
 	"/perf":            "a session felt slow and you want to know what was slow about it",
