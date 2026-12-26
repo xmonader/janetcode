@@ -108,7 +108,7 @@ ws.onmessage = (ev) => {
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
   if (m.method === 'Runtime.exceptionThrown') pageErrors.push(String(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split('\n')[0]);
 };
-const cmd = (method, params = {}) => new Promise(res => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+const cmd = (method, params = {}) => new Promise(res => { const id = ++seq; if (process.env.UI_TRACE === "2") console.error(">", id, method, String(params.expression || params.type || "").slice(0, 140)); pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
 await cmd('Runtime.enable');
 const js = async (expression) => {
   const r = await cmd('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -122,7 +122,7 @@ const until = async (expr, ms = 10000) => {
   return false;
 };
 const results = [];
-const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`);
+const check = (name, ok, extra = '') => { if (process.env.UI_TRACE) console.error(ok ? 'ok' : 'FAIL', name, ok ? '' : extra); results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
 const logText = () => js(`document.getElementById('log').innerText`);
 const send = (text) => js(`(() => { const i = document.getElementById('input'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', {bubbles:true})); document.getElementById('send').click(); })()`);
 const idle = () => until(`!document.body.classList.contains('busy') && !document.getElementById('cancel')?.offsetParent`, 15000);
@@ -344,6 +344,108 @@ check('…and comes back to the composer', await until(`document.getElementById(
 await js(`(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles:true})); })()`);
 release();
 await idle();
+
+// 9. Copy path and Open in editor, on tool rows, changed files and /diff
+// file headers. The link is caught instead of followed.
+await cmd('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+// The quoted draft would have the reload ask before leaving.
+await js(`(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles:true})); localStorage.removeItem('janetcode-editor'); localStorage.removeItem('janetcode-diff-view'); })()`);
+await reload();
+await send('write extra.txt');
+await until(`!document.getElementById('ask').hidden`);
+await js(`document.querySelector('#ask [data-d="allow"]').click()`);
+await until(`document.getElementById('log').innerText.includes('Wrote extra.txt.') && document.getElementById('stop').hidden`, 15000);
+await js(`window.__links = []; JanetEditor.go = (u) => window.__links.push(u); window.__copied = []; navigator.clipboard.writeText = async (t) => { window.__copied.push(t); }`);
+const toolRow = `[...document.querySelectorAll('#log .tool')].filter((n) => n.querySelector('.sum')?.textContent.includes('extra.txt')).pop()`;
+const wanted = join(WORK, 'extra.txt');
+check('a tool row naming a file offers copy and open', await until(`!!${toolRow}?.querySelector('.fa-copy') && !!${toolRow}.querySelector('.fa-open')?.offsetParent`, 5000));
+const wasOpen = await js(`${toolRow}.classList.contains('open')`);
+await js(`${toolRow}.querySelector('.fa-copy').click()`);
+check('Copy path copies the absolute path', await until(`window.__copied[0] === ${JSON.stringify(wanted)}`, 3000), await js(`JSON.stringify(window.__copied)`));
+check('…without opening or closing the row', (await js(`${toolRow}.classList.contains('open')`)) === wasOpen);
+await js(`${toolRow}.querySelector('.fa-open').click()`);
+check('Open with no editor picked asks for one', await js(`!document.getElementById('settings').hidden && !document.getElementById('editor-set').hidden && document.activeElement.matches('#editor-seg button') && document.getElementById('status').textContent.includes('Pick your editor')`), await js(`[document.getElementById('settings').hidden, document.getElementById('editor-set').hidden, document.activeElement.outerHTML.slice(0, 80), document.getElementById('status').textContent].join(' / ')`));
+await js(`document.querySelector('[data-editor-id="vscode"]').click()`);
+check('…and picking it opens the file at its line', await until(`window.__links[0] === 'vscode://file' + ${JSON.stringify(wanted)} + ':1'`, 3000), await js(`JSON.stringify(window.__links)`));
+check('…and the hint is gone', await js(`document.getElementById('settings').hidden && !document.getElementById('status').textContent.includes('Pick your editor')`), await js(`[document.getElementById('settings').hidden, document.getElementById('editor-set').hidden, document.activeElement.outerHTML.slice(0, 80), document.getElementById('status').textContent].join(' / ')`));
+await js(`document.getElementById('work-toggle').click(); document.querySelector('.work-tabs [data-pane="files"]').click()`);
+const fileRow = `[...document.querySelectorAll('#files li.frow')].find((li) => li.textContent.includes('extra.txt'))`;
+check('a changed-file row offers copy and open', await until(`!!${fileRow}?.querySelector('.fa-open') && !!${fileRow}.querySelector('.fa-copy')`, 5000));
+await js(`${fileRow}.querySelector('.fa-open').click()`);
+check('…which opens without unfolding the row', await js(`window.__links.length === 2 && !${fileRow}.classList.contains('open')`));
+await js(`document.getElementById('work-toggle').click()`);
+check('an editor link encodes what would end the path early', (await js(`JanetEditor.url('zed', '/a b/c#?%.go', 7)`)) === 'zed://file/a%20b/c%23%3F%25.go:7');
+check('…and keeps a Windows drive', (await js(`JanetEditor.url('cursor', 'C:\\\\x\\\\y.go', 0)`)) === 'cursor://file/C:/x/y.go:1');
+check('…and refuses what is not an absolute path', (await js(`JanetEditor.url('vscode', 'x/y.go', 1) + JanetEditor.url('vscode', '//host/y', 1) + JanetEditor.url('nope', '/x', 1)`)) === '');
+await js(`localStorage.setItem('janetcode-editor', 'none')`);
+await reload();
+check('with None picked there is no Open, but still Copy', await until(`!!${toolRow}?.querySelector('.fa-copy') && !${toolRow}.querySelector('.fa-open')?.offsetParent`, 8000));
+await js(`localStorage.setItem('janetcode-editor', 'vscode')`);
+await reload();
+
+// 10. The turn rail: a mark per prompt, and keys to step between them.
+const users = `document.querySelectorAll('#log > article.turn.you')`;
+const railMarks = `document.querySelectorAll('#turn-rail button')`;
+check('the rail has a mark for every prompt', await until(`${users}.length >= 3 && ${railMarks}.length === ${users}.length && !document.getElementById('turn-rail').hidden`, 8000), await js(`${users}.length + ' prompts, ' + ${railMarks}.length + ' marks'`));
+check('…named by the first line', await js(`${railMarks}[0].getAttribute('aria-label').startsWith('Prompt 1 of ') && ${railMarks}[0].getAttribute('aria-label').endsWith(${users}[0].querySelector('.bubble').textContent.split('\\n')[0])`));
+check('…with one tab stop', await js(`document.querySelectorAll('#turn-rail button[tabindex="0"]').length === 1`));
+const marked = `[...${railMarks}].findIndex((b) => b.getAttribute('aria-current') === 'true')`;
+await js(`${railMarks}[0].focus()`);
+check('focus shows the first line', await js(`!document.getElementById('turn-tip').hidden && document.getElementById('turn-tip').textContent === ${users}[0].querySelector('.bubble').textContent.split('\\n')[0]`));
+await key('ArrowDown', 'ArrowDown', 40);
+check('arrows walk the marks', await js(`document.activeElement === ${railMarks}[1]`));
+await js(`${railMarks}[0].click()`);
+const topOf = (i) => `Math.round(${users}[${i}].getBoundingClientRect().top - document.getElementById('chat-view').getBoundingClientRect().top)`;
+check('a mark jumps to its prompt and is current', await until(`${topOf(0)} >= 0 && ${topOf(0)} < 60 && ${marked} === 0`, 3000), await js(`${topOf(0)} + ' ' + ${marked}`));
+await js(`document.activeElement.blur()`);
+await key('n', 'KeyN', 78, 'n');
+check('n goes to the next prompt', await until(`${marked} === 1`, 3000), await js(marked));
+await key('p', 'KeyP', 80, 'p');
+check('p goes back', await until(`${marked} === 0`, 3000), await js(marked));
+await js(`(() => { const v = document.getElementById('chat-view'); v.scrollTop = v.scrollHeight; })()`);
+check('scrolling moves the current mark', await until(`${marked} === ${railMarks}.length - 1`, 3000), await js(marked));
+await cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+check('a phone has no rail', await until(`!document.getElementById('turn-rail').offsetParent`, 3000));
+await cmd('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+// 11. The /diff sheet side by side.
+writeFileSync(join(WORK, 'notes.txt'), 'one\nthe quick red fox\nthree\nfour\n');
+git('commit', '-qam', 'more');
+writeFileSync(join(WORK, 'notes.txt'), 'one\nthe quick brown fox\nthree\n');
+await enter('/diff notes.txt');
+const sheet = `[...document.querySelectorAll('#log pre.dc')].pop()`;
+const viewBtn = (as) => `${sheet}.previousElementSibling.querySelector('[data-view-as="${as}"]')`;
+check('a wide /diff sheet offers the two layouts', await until(`${sheet}?.textContent.includes('brown') && !${sheet}.previousElementSibling.querySelector('.dv-seg').hidden`, 8000));
+check('…and its file header offers copy and open', await js(`!!${sheet}.querySelector('.fa-copy') && !!${sheet}.querySelector('.fa-open')`));
+await js(`window.__links = []; JanetEditor.go = (u) => window.__links.push(u); ${sheet}.querySelector('.fa-open').click()`);
+check('…at the first changed line', (await js('window.__links[0]')) === 'vscode://file' + join(WORK, 'notes.txt') + ':2', await js('window.__links[0]'));
+const marks = `[...${sheet}.querySelectorAll('.mark')].map((n) => n.textContent).join('|')`;
+check('changed words are marked', (await js(marks)) === 'red|brown', await js(marks));
+const inSheet = (line, del) => `${sheet}.querySelector('.dl[data-line="${line}"]${del ? '.del' : ':not(.del)'} .dl-add')`;
+await js(`${inSheet(2)}.click(); document.activeElement.value = 'half typed'`);
+await js(`${viewBtn('split')}.click()`);
+check('Split puts the old line beside the new', await until(`${sheet}.classList.contains('split') && [...${sheet}.querySelectorAll('.dp')].some((p) => p.children[0].textContent.includes('red fox') && p.children[1].textContent.includes('brown fox'))`, 3000));
+check('…keeping what was being typed', await js(`${sheet}.querySelectorAll('.dc-box').length === 1 && ${sheet}.querySelector('.dc-box textarea').value === 'half typed'`));
+check('…and saying which is on', await js(`${viewBtn('split')}.getAttribute('aria-pressed') === 'true' && ${viewBtn('unified')}.getAttribute('aria-pressed') === 'false'`));
+check('…one tab stop', await js(`${sheet}.querySelectorAll('.dl-add[tabindex="0"]').length === 1`));
+await js(`${sheet}.querySelector('.dc-box .dc-save').click()`);
+check('a comment saves from the split view', await until(`${sheet}.querySelector('.dc-draft')?.textContent.includes('notes.txt:2') && !${sheet}.querySelector('.dc-box')`, 5000), await js(`document.getElementById('status').textContent`));
+await js(`${inSheet(4, true) }?.focus()`);
+await js(`[...${sheet}.querySelectorAll('.dl.del .dl-add')].pop().focus()`);
+await key('Enter', 'Enter', 13, '\r');
+check('the keyboard comments on a removed line', await until(`document.activeElement.matches('.dc-box textarea') && document.activeElement.getAttribute('aria-label').startsWith('Comment on notes.txt')`, 3000));
+await key('Escape', 'Escape', 27);
+check('…and Escape returns to it', await js(`!${sheet}.querySelector('.dc-box') && !!document.activeElement.closest('.dl.del')`));
+await reload();
+check('the layout is remembered, with its draft', await until(`!!${sheet}?.classList.contains('split') && !!${sheet}.querySelector('.dc-draft')`, 8000));
+await cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+check('a narrow sheet goes back to unified, without the toggle', await until(`!${sheet}.classList.contains('split') && ${sheet}.previousElementSibling.querySelector('.dv-seg').hidden && !!${sheet}.querySelector('.dc-draft')`, 3000));
+await cmd('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+await until(`${sheet}.classList.contains('split')`, 3000);
+await js(`${viewBtn('unified')}.click()`);
+check('Unified comes back', await js(`!${sheet}.classList.contains('split') && !!${sheet}.querySelector('.dc-draft')`));
+await js(`document.getElementById('draft-discard').click()`);
+await until(`document.getElementById('draft-tray').hidden`, 5000);
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();
