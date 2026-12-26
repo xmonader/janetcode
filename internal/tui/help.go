@@ -80,6 +80,7 @@ func (m *model) helpText() string {
 	}
 	helpLine(&sb, scroll,
 		keyed(k(keymap.Find), "%s or /find finds text in the transcript"),
+		keyed(m.keyPair(keymap.PromptPrev, keymap.PromptNext), "%s jumps to the previous or next prompt"),
 		keyed(k(keymap.Expand), "%s expand the last turn (again folds it)"),
 		"click a tool line or a thought to fold or unfold it",
 		"control+click opens a URL in the browser, or a file:line in $EDITOR",

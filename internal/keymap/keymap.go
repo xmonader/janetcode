@@ -46,6 +46,8 @@ const (
 	ExternalEditor Action = "external_editor"
 	PageUp         Action = "page_up"
 	PageDown       Action = "page_down"
+	PromptPrev     Action = "prompt_prev"
+	PromptNext     Action = "prompt_next"
 	Find           Action = "find"
 	Voice          Action = "voice"
 	CopyCode       Action = "copy_code"
@@ -93,6 +95,8 @@ var Defs = []Def{
 	{ExternalEditor, []string{"ctrl+x ctrl+e"}, "write the prompt in $VISUAL or $EDITOR"},
 	{PageUp, []string{"pgup", "ctrl+b", "ctrl+u"}, "scroll the transcript up (ctrl+b/u only on an empty prompt)"},
 	{PageDown, []string{"pgdown"}, "scroll the transcript down"},
+	{PromptPrev, []string{"alt+up"}, "scroll to the previous prompt in the transcript"},
+	{PromptNext, []string{"alt+down"}, "scroll to the next prompt, and past the last to the newest output"},
 	// ctrl+f is find everywhere else, so it is find here too rather than
 	// less's page down. With text in the prompt it stays the composer's
 	// readline key (forward a character), as ctrl+b and ctrl+u do.

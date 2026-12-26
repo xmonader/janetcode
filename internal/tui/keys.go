@@ -304,6 +304,14 @@ func (m *model) handlePendingKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		m.refresh(false)
 	case "pgup", "pgdown":
 		return m.scroll(msg), true
+	default:
+		// Reading back through the turn before answering.
+		switch a, _ := m.keys.Lookup(keyName(msg)); a {
+		case keymap.PromptPrev:
+			return m.keyPromptPrev(msg)
+		case keymap.PromptNext:
+			return m.keyPromptNext(msg)
+		}
 	}
 	return nil, true
 }
@@ -345,6 +353,8 @@ var actionKeys = map[keymap.Action]keyAction{
 	keymap.ExternalEditor: (*model).keyExternalEditor,
 	keymap.PageUp:         (*model).keyPageUp,
 	keymap.PageDown:       (*model).keyPageDown,
+	keymap.PromptPrev:     (*model).keyPromptPrev,
+	keymap.PromptNext:     (*model).keyPromptNext,
 	keymap.Find:           (*model).keyFind,
 	keymap.Voice:          (*model).keyVoice,
 	keymap.CopyCode:       (*model).keyCopyCode,

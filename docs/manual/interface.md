@@ -180,6 +180,16 @@ onto it unfolds it and moves to the match inside. `esc` (or `ctrl+c`)
 closes the bar, folds back what the search unfolded and returns the view
 to where it was. A bare `/find` opens the bar on the last query.
 
+### Jumping between prompts: alt+up, alt+down
+
+`alt+up` scrolls the transcript so the previous prompt is at the top, and
+`alt+down` the next one; past the last it returns to the newest output,
+which the view follows again. They work while a turn runs and at a
+permission prompt. They are the `prompt_prev` and `prompt_next` actions
+(some terminals keep alt with the arrows for themselves: give them other
+keys). The screen-reader interface has no scrolling of its own; use the
+terminal's.
+
 ### Writing the prompt in your editor: ctrl+x ctrl+e
 
 `ctrl+x ctrl+e`, as in bash, hands the prompt to `$VISUAL`, or `$EDITOR`,
@@ -228,7 +238,7 @@ with the keys they have in your session (your changes included):
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
 `effort`, `next_favorite`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
-`history_search`, `stash`, `undo_input`, `redo_input`, `external_editor`, `page_up`, `page_down`, `find`, `shell_input` and `voice`
+`history_search`, `stash`, `undo_input`, `redo_input`, `external_editor`, `page_up`, `page_down`, `prompt_prev`, `prompt_next`, `find`, `shell_input` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is
 a key, a list of keys, or `""` to unbind the action; an action you name
