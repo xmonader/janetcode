@@ -69,6 +69,45 @@ func TestApproverGateHoldsFreshScripts(t *testing.T) {
 	}
 }
 
+// Programs nobody listed, flags that load code, and writes over a file that
+// is there already: none of them is for a model to approve.
+func TestApproverGateRefusesWhatItDoesNotKnow(t *testing.T) {
+	root := t.TempDir()
+	for _, n := range []string{"README.md", "main.go", "x.py", "sub/x.py", "credentials.json"} {
+		p := filepath.Join(root, n)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []string{
+		"mytool generate", "tsx x.ts", "ts-node x.ts", "elixir x.exs", "rake", "cmake -P x.cmake", "ninja", "tox", "invoke build", "java -jar x.jar",
+		"docker-compose up", "rails db:drop", "createuser x", "pg_restore x", "hg push", "svn commit", "jj git push", "s3cmd put x", "Make test",
+		"rename a b x", "fd -x rm", "install -m 755 a b", "split x", "gzip x", "tar xf a.tar", "patch -p1 -i p", "shuf -o new x",
+		"go vet --vettool=./x.sh ./...", "go build --overlay=x.json ./...", "go test --modfile=x.mod ./...", "go build --C sub", "go test --exec ./x.sh ./...",
+		"go test -coverprofile=main.go ./...", "npm test --script-shell ./x.sh", "npm run build --script-sh=./x.sh", "bun run x.ts",
+		"eslint -c conf.js .", "eslint --rulesdir x .", "jest --config conf.js", "pytest -p x", "pytest -c x.ini", "prettier --plugin=x .",
+		"golangci-lint custom", "sort -o README.md x", "sort --comp=./x.sh x", "uniq x README.md", "tree -o README.md",
+		"echo hi > README.md", ": > README.md", "echo x >> main.go", "echo hi | tee README.md", "echo hi | tee -a README.md",
+		"cp x.py README.md", "mv x.py main.go", "cp x.py sub", "cp *.py sub", "cp -t sub x.py", "ln -sf x.py main.go", "git mv -f x.py main.go",
+		"cd sub && cp x.py x.py", "wc cred*",
+	} {
+		if approverGate(c, root, func(string) string { return "" }, func(string) bool { return false }) == "" {
+			t.Errorf("%q reaches the model", c)
+		}
+	}
+	for _, c := range []string{
+		"cp x.py new.py", "mv x.py old.py", "cp main.go sub", "echo hi > new.txt", "go test ./... > /dev/null", "sort -u x.py", "uniq -c x.py", "go test --race ./...",
+		"npm run build --silent", "npm test -- --coverage", "python3.11 x.py", "eslint src", "pytest -q", "wc *.go",
+	} {
+		if why := approverGate(c, root, func(string) string { return "" }, func(string) bool { return false }); why != "" {
+			t.Errorf("%q goes to the user: %s", c, why)
+		}
+	}
+}
+
 // The way in: auto mode writes the script unasked, then wants to run it.
 func TestApproverIsNotAskedAboutAScriptJustWritten(t *testing.T) {
 	r := newApproverRig(t)

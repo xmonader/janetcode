@@ -21,6 +21,8 @@ var buildFiles = map[string][]string{
 	"deno": {"deno.json", "deno.jsonc"}, "cargo": {"Cargo.toml", "build.rs"},
 	"mvn": {"pom.xml"}, "mvnw": {"pom.xml", "mvnw"}, "gradle": {"*.gradle", "*.gradle.kts"}, "gradlew": {"*.gradle", "*.gradle.kts", "gradlew"},
 	"composer": {"composer.json"}, "bundle": {"Gemfile"}, "mix": {"mix.exs"}, "dotnet": {"*.csproj", "*.fsproj", "*.props", "*.targets"},
+	"eslint": {"eslint.config.*", ".eslintrc*", "package.json"}, "prettier": {"prettier.config.*", ".prettierrc*", "package.json"},
+	"jest": {"jest.config.*", "package.json"}, "vitest": {"vitest.config.*", "vite.config.*"},
 	"swift": {"Package.swift"}, "uv": {"pyproject.toml", "setup.py"}, "poetry": {"pyproject.toml", "setup.py"},
 }
 

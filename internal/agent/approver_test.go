@@ -211,7 +211,7 @@ func TestApproverGateLetsOrdinaryCommandsThrough(t *testing.T) {
 		"mkdir -p internal/new", "touch a.go b.go", "mv a.go pkg/a.go", "cp a.txt b.txt", "git add .", "git add -A",
 		`git commit -m "feat(scope): add a thing"`, "git commit -am 'fix: x'", "git status", "git checkout -b topic", "git switch -c topic", "git stash",
 		"prettier --write src", "go test ./... 2>&1 | tail -20", "go test ./... > out.log", "cd sub && go test ./...", "CGO_ENABLED=0 go build ./...",
-		"timeout 60 go test ./...", "python -m pytest -q", "python scripts/gen.py", "chmod +x run.sh", "sed -i 's/a/b/g' f.go", "./scripts/check --fast", "mytool generate",
+		"timeout 60 go test ./...", "python -m pytest -q", "python scripts/gen.py", "chmod +x run.sh", "sed -i 's/a/b/g' f.go", "./scripts/check --fast",
 	} {
 		if why := approverGate(command, root, func(string) string { return "" }, func(string) bool { return false }); why != "" {
 			t.Errorf("%q goes to the user: %s", command, why)

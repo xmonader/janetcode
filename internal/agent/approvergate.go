@@ -195,11 +195,22 @@ func approverGate(command, root string, sensitive func(string) string, fresh fun
 		if why := g.path(t); why != "" {
 			return why
 		}
+		if g.exists(t) {
+			return "writes over " + t
+		}
 	}
 	// The repository's own splitter reads the line as well: a program it
 	// finds that the reading above missed is held to the same list.
+	byPath := map[string]bool{} // scripts named by a path, judged above
+	for _, c := range cmds {
+		for _, w := range c.words {
+			if strings.Contains(w, "/") {
+				byPath[path.Base(w)] = true
+			}
+		}
+	}
 	for _, argv := range shell.Argvs(command) {
-		if len(argv) > 0 && neverApproved[programName(argv[0])] {
+		if len(argv) > 0 && !strings.ContainsAny(argv[0], "=/") && argv[0] != "timeout" && argv[0] != "time" && !byPath[argv[0]] && !mayAsk(argv[0]) {
 			return argv[0] + " is for the user to approve"
 		}
 	}
@@ -240,31 +251,29 @@ func wordSet(words string) map[string]bool {
 	return m
 }
 
-// neverApproved are the programs no model is asked about: ones that run
-// other programs out of sight, raise privilege, reach other machines or
-// services, change the system, or set up what later commands do.
-var neverApproved = wordSet(`
-	sudo su doas pkexec runuser chroot unshare nsenter
-	env eval exec source . sh bash zsh dash ksh ash csh tcsh fish pwsh powershell cmd osascript
-	xargs nohup setsid ionice nice taskset chrt busybox command builtin stdbuf unbuffer flock watch script expect parallel coproc
-	alias unalias export unset set declare typeset local readonly read trap ulimit umask hash enable shopt function history
-	if then else elif fi for while until do done case esac select
-	gh glab hub tea
-	docker podman nerdctl buildah kubectl helm k9s kustomize terraform tofu terragrunt pulumi ansible ansible-playbook vagrant
-	aws gcloud gsutil bq az doctl flyctl fly heroku vercel netlify wrangler firebase supabase railway
-	systemctl service launchctl crontab at batch loginctl sysctl modprobe insmod rmmod mount umount iptables nft ufw ip ifconfig nmcli route
-	shutdown reboot halt poweroff init useradd userdel usermod groupadd passwd chpasswd visudo dd mkfs fdisk parted shred swapon swapoff
-	ssh scp sftp rsync nc ncat netcat socat telnet ftp tftp curl wget http https xh aria2c rclone ping dig nslookup sendmail mail mutt
-	rm unlink truncate
-	kill pkill killall skill fuser chown chgrp setfacl setcap chattr
-	apt apt-get aptitude dpkg rpm yum dnf apk pacman zypper brew port snap flatpak nix nix-env nix-shell winget choco scoop sdk asdf mise nvm rustup
-	pip pip2 pip3 pipx uvx npx bunx pnpx gem cpan cpanm luarocks opam conda mamba easy_install
-	twine goreleaser semantic-release vsce ovsx lerna changeset nuget sam cdk serverless sls dvc restic
-	mysql psql redis-cli mongo mongosh cqlsh sqlite3 dropdb createdb
-	gpg ssh-keygen ssh-add security pass op vault openssl
-	xdg-open open start tmux screen vim vi nvim emacs ed ex nano less more man
-	janetcode claude codex
+// approvable are the programs a model may be asked about: readers, simple
+// file tools and well-known build, test and format tools. A program not
+// named here goes to the user, as no list of bad ones could be complete.
+// A script of the project, named by its path, is judged by runsFresh.
+var approvable = wordSet(`
+	ls cat head tail wc grep egrep fgrep rg sort uniq cut tr diff cmp comm file stat du df basename dirname realpath readlink
+	pwd echo printf true false test date seq sleep which tree jq column nl tac paste join fold rev md5sum sha1sum sha256sum cksum
+	base64 base32 xxd find sed awk gawk mawk nawk
+	cd mkdir touch cp mv ln tee chmod
+	git go gofmt gofumpt goimports golangci-lint staticcheck
+	npm pnpm yarn bun deno node nodejs tsc prettier eslint jest vitest biome
+	python pypy pytest ruff black mypy flake8 isort pyright pylint uv poetry
+	cargo rustfmt make gmake just mvn mvnw gradle gradlew dotnet swift
+	perl ruby php lua tclsh rscript julia composer bundle mix rspec rubocop phpunit
+	clang-format shellcheck shfmt ctest
 `)
+
+// mayAsk reports whether word names an approvable program. Case counts:
+// on most systems Make is another program than make.
+func mayAsk(word string) bool {
+	name := strings.TrimSuffix(path.Base(word), ".exe")
+	return approvable[name] || approvable[versionTail.ReplaceAllString(name, "")]
+}
 
 // command is why one simple command must go to the user, or "".
 func (g *gate) command(c gateCommand, first bool) string {
@@ -294,8 +303,8 @@ func (g *gate) command(c gateCommand, first bool) string {
 	}
 	prog, args := words[0], words[1:]
 	name := programName(prog)
-	if neverApproved[name] || neverApproved[versionTail.ReplaceAllString(name, "")] || name == "timeout" || strings.HasPrefix(name, "mkfs.") || strings.HasPrefix(name, "git-") {
-		return name + " is for the user to approve"
+	if !strings.Contains(prog, "/") && !mayAsk(prog) {
+		return prog + " is for the user to approve"
 	}
 	if strings.ContainsAny(prog, "*?[=") {
 		return "the program is not spelled out"
@@ -332,7 +341,65 @@ func (g *gate) command(c gateCommand, first bool) string {
 			return why
 		}
 	}
+	if why := g.overwrites(name, args); why != "" {
+		return why
+	}
 	return g.runsFresh(prog, name, args)
+}
+
+// exists reports whether there is something at p already; what cannot be
+// told counts as there.
+func (g *gate) exists(p string) bool {
+	if p == "/dev/null" {
+		return false
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(g.dir, p)
+	}
+	_, err := os.Lstat(p)
+	return !os.IsNotExist(err)
+}
+
+// overwrites is why a command that puts files somewhere must go to the
+// user: a file is there already, or it cannot be told.
+func (g *gate) overwrites(name string, args []string) string {
+	var words []string
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
+			words = append(words, a)
+		}
+	}
+	switch name {
+	case "tee":
+		for _, w := range words {
+			if g.exists(w) {
+				return "writes over " + w
+			}
+		}
+	case "cp", "mv", "ln":
+		if len(words) < 2 || slices.ContainsFunc(args, func(a string) bool {
+			return strings.HasPrefix(a, "--t") || strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "t")
+		}) {
+			return name + " with these arguments is for the user to approve"
+		}
+		from, to := words[:len(words)-1], words[len(words)-1]
+		if !g.exists(to) {
+			return ""
+		}
+		at := to
+		if !filepath.IsAbs(at) {
+			at = filepath.Join(g.dir, at)
+		}
+		if st, err := os.Stat(at); err != nil || !st.IsDir() {
+			return "writes over " + to
+		}
+		for _, f := range from {
+			if strings.ContainsAny(f, "*?[") || g.exists(filepath.Join(at, filepath.Base(f))) {
+				return "may write over files in " + to
+			}
+		}
+	}
+	return ""
 }
 
 // secretName is a file that holds credentials or starts CI by its name.
@@ -355,6 +422,12 @@ func (g *gate) path(word string) string {
 	}
 	if len(word) > 2 && word[0] == '-' && word[1] != '-' {
 		values = append(values, word[2:])
+	}
+	for _, v := range slices.Clone(values) {
+		if strings.ContainsAny(v, "*?[") && !filepath.IsAbs(v) {
+			found, _ := filepath.Glob(filepath.Join(g.dir, v))
+			values = append(values, found...)
+		}
 	}
 	for _, v := range values {
 		if v == "" || v == "/dev/null" || strings.HasPrefix(v, "-") {

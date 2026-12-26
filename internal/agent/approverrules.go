@@ -14,6 +14,14 @@ import (
 // whether it reads another command's output.
 func programRule(name string, args []string, piped bool) string {
 	no := name + " with these arguments is for the user to approve"
+	if name == "go" { // which reads --flag as -flag
+		args = slices.Clone(args)
+		for i, a := range args {
+			if strings.HasPrefix(a, "--") && len(a) > 2 {
+				args[i] = a[1:]
+			}
+		}
+	}
 	// Flags that hand another program to the one being run.
 	for _, a := range args {
 		if a == "-exec" || strings.HasPrefix(a, "-exec=") || strings.HasPrefix(a, "--exec") || strings.Contains(a, "toolexec") ||
@@ -45,7 +53,17 @@ func programRule(name string, args []string, piped bool) string {
 			return no
 		}
 	case name == "npm" || name == "pnpm" || name == "yarn" || name == "bun":
-		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--glo") }) || has("-g", "--location", "--prefix", "--registry", "-e", "--eval", "-p", "--print") {
+		for _, a := range args {
+			if a == "--" {
+				break
+			}
+			// npm takes any setting as a flag, and one cut short: only
+			// these are known to change nothing about what runs.
+			if strings.HasPrefix(a, "-") && !npmFlags[a] {
+				return no
+			}
+		}
+		if p, _ := firstArg(rest); name == "bun" && strings.HasPrefix(sub, "run") && strings.ContainsAny(p, "./") {
 			return no
 		}
 		switch sub {
@@ -59,7 +77,7 @@ func programRule(name string, args []string, piped bool) string {
 			return no
 		}
 	case name == "go":
-		if has("-overlay", "-modfile", "-C") || slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "@") }) {
+		if has("-overlay", "-modfile", "-C", "-coverprofile", "-cpuprofile", "-memprofile", "-blockprofile", "-mutexprofile", "-trace", "-outputdir", "-test.coverprofile") || slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "@") }) {
 			return no
 		}
 		switch sub {
@@ -87,7 +105,7 @@ func programRule(name string, args []string, piped bool) string {
 		if !slices.Contains([]string{"run", "sync", "build", "lock", "install"}, sub) || piped {
 			return no
 		}
-		if p, _ := firstArg(rest); sub == "run" && (p == "" || neverApproved[programName(p)] || versionTail.ReplaceAllString(programName(p), "") == "python") {
+		if p, _ := firstArg(rest); sub == "run" && (p == "" || !strings.HasSuffix(p, ".py") && !mayAsk(p) || versionTail.ReplaceAllString(programName(p), "") == "python") {
 			return no
 		}
 	case name == "composer" || name == "bundle" || name == "mix":
@@ -99,6 +117,30 @@ func programRule(name string, args []string, piped bool) string {
 			return strings.Contains(a, "=") || strings.HasPrefix(a, "-f") || strings.HasPrefix(a, "-C") || strings.HasPrefix(a, "-I") ||
 				strings.HasPrefix(a, "-E") || strings.HasPrefix(a, "--file") || strings.HasPrefix(a, "--directory") || strings.HasPrefix(a, "--eval") || strings.HasPrefix(a, "--makefile")
 		}) {
+			return no
+		}
+	case name == "sort":
+		// -o writes a file, and long options may be cut short.
+		if slices.ContainsFunc(args, func(a string) bool {
+			return strings.HasPrefix(a, "--") || strings.HasPrefix(a, "-") && strings.Contains(a, "o")
+		}) {
+			return no
+		}
+	case name == "uniq":
+		// A second name is the file it writes.
+		if _, more := firstArg(args); len(more) > 0 {
+			return no
+		}
+	case name == "tree" || name == "xxd" && !has("-r"):
+		if has("-o") || name == "xxd" && len(args) > 1 {
+			return no
+		}
+	case name == "golangci-lint":
+		if !slices.Contains([]string{"run", "fmt", "linters", "version"}, sub) || configured(args) {
+			return no
+		}
+	case configTools[name]:
+		if configured(args) {
 			return no
 		}
 	case name == "find":
@@ -130,6 +172,23 @@ func programRule(name string, args []string, piped bool) string {
 		}
 	}
 	return ""
+}
+
+var npmFlags = wordSet("-s --silent --if-present --workspaces -ws --frozen-lockfile --immutable --production --omit=dev --ignore-scripts --prefer-offline --no-audit --no-fund --legacy-peer-deps")
+
+// configTools load code named by a configuration or plugin flag.
+var configTools = wordSet("prettier eslint jest vitest biome tsc pytest ruff black mypy flake8 isort pyright pylint rspec rubocop phpunit ctest")
+
+// configured reports a flag that names a configuration, plugin or module.
+func configured(args []string) bool {
+	return slices.ContainsFunc(args, func(a string) bool {
+		for _, p := range []string{"-c", "-p", "-r", "-S", "--co", "--pl", "--ru", "--re", "--par", "--pr", "--se", "--gl", "--boot", "--load", "--build", "--script", "--test-command", "--env", "--runner", "--transform", "--rootdir", "--override"} {
+			if strings.HasPrefix(a, p) && a != "--reverse" && a != "--coverage" {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // taskRunners run tasks the project names.
@@ -252,7 +311,11 @@ func gitRule(args []string) string {
 		return !slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "-") && !slices.Contains(flags, a) })
 	}
 	switch sub {
-	case "status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog", "cat-file", "mv":
+	case "status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog", "cat-file":
+	case "mv":
+		if short("f") || slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "--f") }) {
+			return no
+		}
 	case "grep":
 		if short("O") {
 			return no
