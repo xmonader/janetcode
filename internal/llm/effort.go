@@ -89,9 +89,7 @@ func HonoursEffort(prov Provider, model string) bool {
 // not key on the reasoning tier: a call asking for another tier than the
 // one before it still reads the prefix that call wrote. Anthropic does
 // not qualify — a change of thinking or effort settings invalidates the
-// cached messages — so a harness that moves the tier by itself (the
-// agent's effort controller) asks this first and leaves a provider that
-// does not say so alone.
+// cached messages.
 type EffortCacheNeutral interface {
 	EffortOutsideCacheKey() bool
 }

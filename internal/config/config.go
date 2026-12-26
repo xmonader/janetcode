@@ -242,12 +242,6 @@ type Config struct {
 	// evidence: a check older than the last edit cannot back a success
 	// claim), so the key is accepted and has no further effect.
 	StaleCheckNudge bool `json:"stale_check_nudge,omitempty"`
-	// EffortControl lets the harness set each call's reasoning tier from
-	// the turn's signals — low to start, a rung up after a failed edit, a
-	// red check or a loop, halved after progress — never above effort.
-	// Off by default, and idle on a provider that sends no tier or whose
-	// prompt cache keys on it (Anthropic).
-	EffortControl bool `json:"effort_control,omitempty"`
 	// SubagentMerge has the harness merge an editing subagent's work into
 	// the project when it finishes: its read-set is validated, edits that
 	// commute with what changed meanwhile are applied, and conflicts go

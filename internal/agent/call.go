@@ -155,8 +155,8 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 	plan := a.newPlanWatch()
 	burst := a.newBurstWatch()
 	think := a.newThinkWatch()
-	effort, steered := a.callEffort(prov, model, emit)
-	a.debugf("call effort: %q steered=%v", effort, steered)
+	effort := a.callEffort(prov, model)
+	a.debugf("call effort: %q", effort)
 	callCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	a.lastSentModel = model
@@ -248,10 +248,6 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 		a.lastCallSlot = rt.slot
 		a.lastCallRoute = rt.kind
 		a.lastCallWhy = rt.why
-		a.lastCallEffort = ""
-		if steered {
-			a.lastCallEffort = effort
-		}
 		a.lastCallProvider = ""
 		if prov != nil {
 			a.lastCallProvider = prov.Name()

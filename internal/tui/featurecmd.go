@@ -82,13 +82,6 @@ var featureSwitches = []featureSwitch{
 		value: func(_ *config.Config, on bool) string { return onOffWord(on) },
 	},
 	{
-		name:  "effort-ctl",
-		key:   "effort_control",
-		what:  "reasoning tier follows the turn: up on trouble, halved on progress",
-		on:    func(cfg *config.Config) bool { return cfg.EffortControl },
-		value: func(_ *config.Config, on bool) string { return onOffWord(on) },
-	},
-	{
 		name:  "subagent-merge",
 		key:   "subagent_merge",
 		what:  "the harness merges a subagent's edits, sends conflicts back once",

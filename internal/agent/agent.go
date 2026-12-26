@@ -495,11 +495,6 @@ type Agent struct {
 	NumericClaimsNudge bool
 	// DiffFuzz is how many seconds a refactor's changed Go functions are fuzzed against their pre-turn selves; zero is off (difffuzz.go).
 	DiffFuzz int
-	// EffortControl lets the effort controller set each call's reasoning
-	// tier from the turn's own signals, at or below Effort (effortctl.go).
-	// Off by default: it changes what every call asks for, and it acts
-	// only on a provider whose prompt cache does not key on the tier.
-	EffortControl bool
 	// SubagentMerge has the harness merge an editing subagent's work
 	// back into the project when it finishes, instead of handing the
 	// patch to the model to apply: its read-set is validated and its
@@ -926,7 +921,6 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 			return err
 		}
 		a.noteCut(resp)
-		a.noteEffort(replyEffortSignal(resp, a.planCutNow))
 		if a.refuseTruncatedCalls(resp, emit) {
 			gates.truncatedReplies++
 			if gates.truncatedReplies > maxCutReplies {
@@ -1010,7 +1004,6 @@ func (a *Agent) openTurn(ctx context.Context, blocks []llm.Block, emit func(Even
 	a.planCuts, a.planCutNow = 0, false
 	a.thinkLowNext = false
 	a.pl.startTurn()
-	a.effort.start(a.Settings().Effort)
 	a.wrap = wrapState{}
 	a.wrapStop = wrapStopState{}
 	a.conflict = nil
@@ -1186,7 +1179,7 @@ func (a *Agent) recordReply(resp *llm.Response, emit func(Event)) (repeatNote st
 	a.logEvent(session.Event{Type: session.TypeAssistant, Turn: a.turnN, Step: a.stepN, Surface: true,
 		Message: &msg, Usage: &u, Model: a.lastCallModel, Served: served, Mismatch: mismatch,
 		Slot: a.lastCallSlot, Provider: a.lastCallProvider, Route: a.lastCallRoute, RouteWhy: a.lastCallWhy,
-		TTFTMs: a.lastTTFT.Milliseconds(), DecodeMs: a.lastDecode.Milliseconds(), Effort: a.lastCallEffort})
+		TTFTMs: a.lastTTFT.Milliseconds(), DecodeMs: a.lastDecode.Milliseconds()})
 	emit(Event{Kind: EvTextBlockDone})
 	if err := a.persistenceErr(); err != nil {
 		a.answerUnrun(resp.Message.ToolUses(), "session persistence failed", emit)
@@ -1370,7 +1363,6 @@ func (a *Agent) finishTurn(ctx context.Context, resp *llm.Response, g *turnGates
 	}
 	if !g.conflicted && !a.Off["verify"] && a.verifyGate(ctx, &g.verify, emit) {
 		a.stepRoute.taint("a verification check failed and was sent back")
-		a.noteEffort(effortTrouble)
 		return false
 	}
 	if ctx.Err() != nil {
@@ -1378,7 +1370,6 @@ func (a *Agent) finishTurn(ctx context.Context, resp *llm.Response, g *turnGates
 	}
 	if !g.conflicted && a.probeGate(ctx, &g.probes, emit) {
 		a.stepRoute.taint("a probe the model had passed failed and was sent back")
-		a.noteEffort(effortTrouble)
 		return false
 	}
 	if ctx.Err() != nil {
@@ -1386,7 +1377,6 @@ func (a *Agent) finishTurn(ctx context.Context, resp *llm.Response, g *turnGates
 	}
 	if !g.conflicted && a.acceptVerifyGate(ctx, &g.accept, emit) {
 		a.stepRoute.taint("an acceptance check failed and was sent back")
-		a.noteEffort(effortTrouble)
 		return false
 	}
 	if ctx.Err() != nil {
@@ -1499,9 +1489,6 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 		results[len(results)-1].Text += "\n\n" + wrapNote
 		a.wrap.fired = true
 		emit(Event{Kind: EvNotice, Text: "the change passes and has been checked for a while; asking the model to finish"})
-	}
-	if a.EffortControlOn() {
-		a.noteEffort(stepEffortSignal(uses, results, a.effort.edited))
 	}
 	if len(folded) > 0 {
 		extra := strings.TrimPrefix(results[len(results)-1].Text, lastOrig)

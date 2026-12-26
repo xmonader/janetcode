@@ -179,7 +179,6 @@ func (a *Agent) reasoningRunaway(cause error, g *turnGates, emit func(Event)) (r
 	if g.reasoningLoops == 0 {
 		g.reasoningLoops++
 		a.thinkLowNext = true
-		a.noteEffort(effortOverthink)
 		emit(Event{Kind: EvNotice, Text: "the model's reasoning " + what + "; stopped that reply and asked for a concise one"})
 		a.appendHarnessText(reasoningLoopNote)
 		return true, nil

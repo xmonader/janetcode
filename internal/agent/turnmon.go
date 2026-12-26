@@ -118,13 +118,6 @@ type turnMonitor struct {
 	// pl is the per-turn state of the loop behaviours ported from
 	// hero_agent (planCarry, stepdedup, edgerules, steplimit, risk).
 	pl portLoop
-	// effort is the effort controller's state for this turn;
-	// effortIdleSaid keeps its "on but idle" notice to one a session;
-	// lastCallEffort is the tier the controller gave the latest call,
-	// for its assistant event (see effortctl.go).
-	effort         effortControl
-	effortIdleSaid bool
-	lastCallEffort string
 	// wrap counts the calls made since the turn first passed its checks
 	// (see wrapup.go).
 	wrap wrapState

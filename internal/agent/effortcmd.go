@@ -114,3 +114,20 @@ func (a *Agent) effortSheet(cur Settings) string {
 	sb.WriteString("/effort <tier> changes this session · /effort up and /effort down step the ladder · /config effort=<tier> also writes it to the config file")
 	return sb.String()
 }
+
+// effortFloorTier is what the calls after a runaway-reasoning cut ask for.
+const effortFloorTier = "low"
+
+// callEffort is the tier the next call on prov asks for: the session's,
+// except after a runaway-reasoning cut.
+func (a *Agent) callEffort(prov llm.Provider, model string) string {
+	// The calls after a cut, to the end of the turn (startTurn clears
+	// it), ask for the floor even where the provider keys its cache on
+	// the tier: the session's tier just produced a loop on this history,
+	// and a second loop ends the turn, which costs more than one prompt
+	// billed uncached.
+	if a.thinkLowNext && prov != nil && llm.HonoursEffort(prov, model) {
+		return effortFloorTier
+	}
+	return a.Settings().Effort
+}

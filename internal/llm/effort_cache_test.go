@@ -10,8 +10,8 @@ import (
 	"github.com/xmonader/janetcode/internal/llm/responses"
 )
 
-// Which providers the effort controller may move the tier on: only one
-// that both sends a tier and keeps its cache across a change. Anthropic
+// Which providers keep their cache across a change of tier: only one
+// that says so. Anthropic
 // sends one but re-bills the history when it changes, and Gemini's cache
 // is not documented either way, so both stay out; an OpenAI-compatible
 // server is not sent a tier at all.

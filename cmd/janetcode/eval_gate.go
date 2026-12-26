@@ -83,9 +83,6 @@ func wireEvalGate(ag *agent.Agent, root string, cfg *config.Config, off map[stri
 	// measured arm once while the eval agent never set it, so an arm that
 	// turns it on in the config now actually gets it.
 	ag.StaleCheckNudge = cfg.StaleCheckNudge
-	// The effort controller likewise, so an arm that sets
-	// effort_control is the arm it says it is.
-	ag.EffortControl = cfg.EffortControl
 	// Localization rides the gate too, and is measured the same way.
 	ag.LocalizeFailures = true
 	ag.Localize = tree.Run

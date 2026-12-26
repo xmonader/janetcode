@@ -125,8 +125,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		ApplyAskWait(cfg, a)
 	case "stale_check_nudge":
 		a.SetStaleCheckNudge(cfg.StaleCheckNudge)
-	case "effort_control":
-		a.SetEffortControl(cfg.EffortControl)
 	case "subagent_merge":
 		a.SetSubagentMerge(cfg.SubagentMerge)
 	case "scope_justify":
