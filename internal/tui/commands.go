@@ -267,6 +267,9 @@ var dispatch = map[string]cmdHandler{
 		if agent.DiffCommentVerb(fields[1:]) {
 			return m.diffReviewCommand(cmdArg(text, fields)), true
 		}
+		if len(fields) > 1 && fields[1] == "view" {
+			return m.openDiffView(fields[2:]), true
+		}
 		m.diffCommand(fields[1:])
 		return nil, false
 	},

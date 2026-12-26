@@ -886,7 +886,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /undo [preview | turn <n> | about <description> | apply]  /redo  /find [X]  /cost  /mcp [trust | auth <server> | logout <server>]
 /budget [usd | off] (stop the session once it has spent that much; alone reports it)
 /fork [stay] [title]  /title <text>  /history <words> (search every saved session)
-/open path[:line] (view a file inline)   /diff [path | revert path:n] (hunk review)
+/open path[:line] (view a file inline)   /diff [view | path | revert path:n] (hunk review)
 /context   (what fills the window)   /pin <note or @file>   /unpin <n>
 /stash     (drafts put aside: take one back, or drop it)
 /export [file.md] (write the conversation as a Markdown transcript)
@@ -2610,6 +2610,36 @@ comment is refused: run `/diff` again. Only the `/diff` sheet takes
 clicks. The diffs on tool cards, the Files tab and `/tour` number lines
 as of one edit, and a file with a space in its name cannot be named; the
 terminal has no key for commenting on a line.
+
+### Diff viewer
+
+`/diff view` shows the diff against HEAD on the whole screen (terminal
+only): the changed files on the left with their status letter (M, A, D, R
+for renamed, `?` for untracked) and added and removed line counts, the
+chosen file's hunks on the right with the same numbering and colours as
+`/diff`. It opens during a running turn too. A file named `view` is shown
+by `/diff ./view`.
+
+| Key | Does |
+| --- | --- |
+| `]` `[` | next and previous hunk, crossing into the next file |
+| `n` `p` | next and previous file |
+| `j` `k`, arrows | move the cursor a line |
+| PgDn PgUp, space, `b` | a page; `ctrl+d` `ctrl+u` half a page; `g` `G` the ends |
+| `v` | unified or side by side; side by side needs a diff pane of 100 columns |
+| `m` | mark the file reviewed (or unmark it) |
+| `f` | show or hide the file list; under 90 columns it starts hidden |
+| `r` | read the diff again |
+| `?` | the key list |
+| `q`, `esc` | close |
+
+The mouse wheel scrolls, and a click picks a file or puts the cursor on a
+line. A reviewed mark lasts as long as the session is running and is
+dropped when that file's diff changes. The diff is as of when it was
+read: `r` reads it again. Long lines are cut at the edge, a file's patch is
+read up to 4 MB, and what looks like a secret is shown as `[redacted]`.
+A permission prompt or a question closes the viewer so that it is never
+hidden behind it; keys typed as it closes are ignored until they pause.
 
 ### Repository map
 

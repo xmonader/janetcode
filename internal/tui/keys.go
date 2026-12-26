@@ -79,6 +79,9 @@ func keyName(msg tea.KeyMsg) string {
 // table below says what a key does, and a key with no entry falls
 // through to the textarea.
 func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if m.dvHeld(msg) {
+		return nil, true
+	}
 	if mode := m.mode(); mode != modePrompt {
 		cmd, ok := modeKeys[mode](m, msg)
 		if ok || mode != modeSearch || m.hsearch != nil {
@@ -158,6 +161,7 @@ var modeKeys = map[uiMode]keyAction{
 	modeSearch:  (*model).handleSearchKey,
 	modeFind:    (*model).handleFindKey,
 	modeShell:   (*model).handleShellInputKey,
+	modeDiff:    (*model).handleDiffViewKey,
 }
 
 // chipPaste turns a file dropped into the prompt into one chip. It is

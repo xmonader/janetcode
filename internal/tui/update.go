@@ -25,6 +25,8 @@ import (
 // else is a message from somewhere that finished, and is routed to one
 // of the three handlers below.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	// Last of all: whatever this message put up outranks /diff view.
+	defer m.yieldDiffView()
 	var cmds []tea.Cmd
 	if isShiftEnter(msg) {
 		m.shiftEnter()
@@ -168,6 +170,9 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 
 	case tea.MouseMsg:
+		if m.mode() == modeDiff {
+			return m.diffViewMouse(msg), true
+		}
 		// ctrl+click first: it opens what is under the pointer and must
 		// never also start a selection or fold the entry it lands on.
 		if cmd, handled := m.ctrlMouse(msg); handled {
@@ -393,6 +398,9 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 // commands that answer with a report.
 func (m *model) updateBackground(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
+	case diffViewMsg:
+		return msg.apply(m), true
+
 	case modelsMsg:
 		m.handleModels(msg)
 		return nil, true

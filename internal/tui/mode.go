@@ -54,6 +54,8 @@ const (
 	// modeShell is the one-line field typing into a running command
 	// (see shellinput.go). It replaces the composer, not the window.
 	modeShell
+	// modeDiff is /diff view, which has the whole screen and keyboard.
+	modeDiff
 )
 
 func (k uiMode) String() string {
@@ -82,6 +84,8 @@ func (k uiMode) String() string {
 		return "find"
 	case modeShell:
 		return "shell"
+	case modeDiff:
+		return "diff"
 	}
 	return "unknown"
 }
@@ -111,6 +115,8 @@ func (m *model) mode() uiMode {
 		return modeDeny
 	case m.pending != nil:
 		return modeApprove
+	case m.dv.view != nil:
+		return modeDiff
 	case m.shin != nil:
 		return modeShell
 	case m.hsearch != nil:

@@ -227,59 +227,29 @@ func renderDiff(sty *styles, hunks []diffHunk, width, maxLines int, expandable b
 			hiDel, hiAdd = d, a
 		}
 		oldN, newN := h.oldStart, h.newStart
-		tinted := sty.diffTint && !sty.ansiOnly
 		for j, l := range h.lines {
 			if l.marker() {
-				// Faint, under the text column, and with no number: it
-				// says the line above has no newline; it is not a line.
-				gutter := fmt.Sprintf("  %s │  ", strings.Repeat(" ", gw))
-				out = append(out, fitLine(sty.faint.Render(gutter)+sty.faint.Render(`\`+l.text), width-2))
+				out = append(out, renderDiffLine(sty, l, 0, gw, width, "  ", nil, whole))
 				continue
 			}
 			n := newN
-			style, hi := sty.dim, lipgloss.NewStyle().Reverse(true)
 			switch l.kind {
 			case '+':
-				style, newN = sty.diffAdd, newN+1
-				if tinted {
-					style, hi = sty.diffAddBg, sty.diffAddHi
-				}
+				newN++
 			case '-':
-				n, style, oldN = oldN, sty.diffDel, oldN+1
-				if tinted {
-					style, hi = sty.diffDelBg, sty.diffDelHi
-				}
+				n = oldN
+				oldN++
 			default:
 				oldN, newN = oldN+1, newN+1
 			}
-			if !tinted {
-				hi = style.Reverse(true)
-			}
-			text := l.text
-			avail := diffTextWidth(width, gw)
-			if whole {
-				avail = 0 // nothing is skipped to bring a change into view
-			}
+			var other *string
 			switch j {
 			case hiDel:
-				text = highlightChanged(l.text, h.lines[hiAdd].text, style, hi, avail)
+				other = &h.lines[hiAdd].text
 			case hiAdd:
-				text = highlightChanged(l.text, h.lines[hiDel].text, style, hi, avail)
-			default:
-				text = style.Render(text)
+				other = &h.lines[hiDel].text
 			}
-			gutter := sty.faint.Render(fmt.Sprintf("  %*d │ ", gw, n))
-			line := gutter + style.Render(string(l.kind)) + text
-			if !whole {
-				line = fitLine(line, width-2)
-			}
-			if tinted && l.kind != ' ' {
-				// The tint runs to the edge, so a change reads as a band.
-				if pad := width - 2 - lipgloss.Width(line); pad > 0 {
-					line += style.Render(strings.Repeat(" ", pad))
-				}
-			}
-			out = append(out, line)
+			out = append(out, renderDiffLine(sty, l, n, gw, width, "  ", other, whole))
 		}
 		prevEnd = newN
 	}
@@ -291,6 +261,58 @@ func renderDiff(sty *styles, hunks []diffHunk, width, maxLines int, expandable b
 		out = append(out, sty.faint.Render("  "+moreNote(hidden, expandable)))
 	}
 	return strings.Join(out, "\n")
+}
+
+// renderDiffLine is one row of a diff: lead (two columns), the line number
+// n, the +/- mark and the text, cut to width-2 columns unless whole. other
+// is the line it was paired with, to pick out what differs; nil for none.
+// /diff view draws its rows with it too.
+func renderDiffLine(sty *styles, l diffLine, n, gw, width int, lead string, other *string, whole bool) string {
+	if l.marker() {
+		// Faint, under the text column, and with no number: it says the
+		// line above has no newline; it is not a line.
+		gutter := fmt.Sprintf("%s%s │  ", lead, strings.Repeat(" ", gw))
+		return fitLine(sty.faint.Render(gutter)+sty.faint.Render(`\`+l.text), width-2)
+	}
+	tinted := sty.diffTint && !sty.ansiOnly
+	style, hi := sty.dim, lipgloss.NewStyle().Reverse(true)
+	switch l.kind {
+	case '+':
+		style = sty.diffAdd
+		if tinted {
+			style, hi = sty.diffAddBg, sty.diffAddHi
+		}
+	case '-':
+		style = sty.diffDel
+		if tinted {
+			style, hi = sty.diffDelBg, sty.diffDelHi
+		}
+	}
+	if !tinted {
+		hi = style.Reverse(true)
+	}
+	avail := diffTextWidth(width, gw)
+	if whole {
+		avail = 0 // nothing is skipped to bring a change into view
+	}
+	var text string
+	if other != nil {
+		text = highlightChanged(l.text, *other, style, hi, avail)
+	} else {
+		text = style.Render(l.text)
+	}
+	gutter := sty.faint.Render(fmt.Sprintf("%s%*d │ ", lead, gw, n))
+	line := gutter + style.Render(string(l.kind)) + text
+	if !whole {
+		line = fitLine(line, width-2)
+	}
+	if tinted && l.kind != ' ' {
+		// The tint runs to the edge, so a change reads as a band.
+		if pad := width - 2 - lipgloss.Width(line); pad > 0 {
+			line += style.Render(strings.Repeat(" ", pad))
+		}
+	}
+	return line
 }
 
 // highlightChanged renders line with the run of characters that differs

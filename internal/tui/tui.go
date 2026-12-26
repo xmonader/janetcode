@@ -162,6 +162,7 @@ type model struct {
 	connect        *connect                 // open provider/model dialog
 	wiz            *wizard                  // open step dialog (/mcp add)
 	ov             overlayState             // live panel over the transcript; empty kind is closed
+	dv             diffViewState            // /diff view (diffview.go)
 	settings       *settingsForm            // the /settings form; non-nil while its overlay is up
 	traj           trajBrowse               // the trajectory overlay's own state: mode, filter, ordering
 	planH          int                      // last reserved plan-strip height, so a rewrite relayouts
@@ -454,6 +455,9 @@ func (m *model) view() string {
 	}
 	if m.quitting {
 		return ""
+	}
+	if m.mode() == modeDiff {
+		return m.diffViewScreen()
 	}
 	if mode := m.mode(); mode.modal() {
 		// A modal is the input: give it the body plus the reserved
