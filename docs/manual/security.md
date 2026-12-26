@@ -19,6 +19,28 @@ What stands between a steered model and your machine, in the order a request mee
 
 What this does not give you, stated plainly: with no sandbox, a command you approve runs with your permissions. An MCP server you grant `connect` is a process that can do anything your user can; the staged grants control what the agent may ask of it, not what the process does. The model sees whatever the file tools and the shell return.
 
+## The approver model
+
+`"approver_model": "<model>"` lets a second, cheap model answer some permission prompts for you. It is off unless you set it. It is convenience, not a safety boundary: a model can be wrong, and it can be talked into an answer by what it is shown.
+
+**When it acts.** Only in `/auto`, only where you would otherwise be prompted, only for `bash` in a local workspace, and only in a turn you typed yourself in the terminal or the web page. Not for subagents, `-p` and other headless runs, ACP, `--bg`, `/goal` rounds or a turn while a goal is active, `/loop` firings, away mode, a guest's prompt, a turn made by a command (`/plan approve`, a custom command, a skill), or on Windows.
+
+**What it can do.** Approve that one call. It cannot deny, save or widen a rule, allow anything for the session, or add to the "approved N times" count, which stays a record of your own answers. Anything else it says, an error, a truncated or malformed reply, or 8 seconds without one, leaves you the prompt. After 20 approvals in one turn you are asked again. A notice says `approved by <model>: <reason>`, the audit log names the model as what allowed the call, its calls are counted under its own name in the session cost and obey `--max-cost`, and `/permissions` says it is on.
+
+**The floor, decided in code.** These reach you whatever a model would say, and no model is asked:
+
+- anything a tool's own guard, an ask rule, a hook (asking or rewriting the input), the egress policy, a protected path or the taint labels put to you, and any call with a warning on it;
+- every call once the session has read untrusted content, or with `JANETCODE_OFF=taint`;
+- commands the classifier grades destructive, outside the workspace or unreadable, and any syntax beyond plain words, quotes, pipes, `&&`, `||`, `;` and output redirection: no `$`, backticks, backslashes, subshells, groups, `&`, input redirection, here-documents, comments, newlines, non-ASCII, or more than 1000 bytes;
+- `sudo` and wrappers, shells, `eval`, `source`, inline interpreter code and pipes into an interpreter, `rm`, `unlink` and `truncate`, git commands that push, pull, reset, restore, clean, tag, configure or rewrite history, forge, container, cloud, service, remote-shell and download tools, `kill`, package installs outside the project and new dependencies, publishing and release commands of the common package managers and build tools;
+- any path that leaves the workspace (through a link too) or names a dot file (`.git`, `.env`, shell startup files, CI, `.janetcode`), a key or credential file, or a `hooks` directory; a command holding a credential; `PATH=`, `LD_PRELOAD=`, `GIT_…=` and other environment settings.
+
+**What it does not protect against.** The model sees the command, the project directory's name and your last typed prompt, nothing else. It does not see what a script, a `make` target, an npm script or a test does. `/auto` already lets the agent edit files without asking, so a test, a build script or a `Makefile` it has just written can run whatever it likes once `go test` or `make` is approved. A command can delete or overwrite files by means the floor does not know (`cp`, `mv`, `sed -i`, `>`, a program of your own); those are left to the model. If that matters, leave `approver_model` empty, or run with a [sandbox](#sandbox-backends-and-fallback).
+
+**What is sent.** The command, the directory name and your prompt (credentials redacted, pasted blocks left out) go to the approver model's provider.
+
+**Who can turn it on.** You, in your config or with `/config approver_model <model>`. A repository's files cannot. `--safe-mode` keeps it off. A managed policy forbids it with `"disabled_modes": ["approver"]`, `"settings": {"approver_model": ""}`, by disabling `auto`, with `managed_permission_rules_only`, or through `allowed_models`.
+
 ## Sandbox backends and fallback
 
 `--sandbox`, `/sandbox on` or `"sandbox"` in the config wrap local `bash` in one of four backends, chosen for the machine unless you force one:

@@ -532,8 +532,9 @@ Every key is optional:
 - `sandbox` turns that sandbox profile on for every session, and
   `/sandbox off` or another profile is refused.
 - `disabled_modes` are the approval shortcuts that cannot be turned on:
-  `yolo` (`--yolo`, `/yolo`, `auto_approve`), `auto` (`--auto`, `/auto`)
-  and `edits` (`--auto-edits`, `/edits`). A flag asking for one is a
+  `yolo` (`--yolo`, `/yolo`, `auto_approve`), `auto` (`--auto`, `/auto`),
+  `edits` (`--auto-edits`, `/edits`) and `approver` (the
+  [`approver_model`](#the-approver-model) key). A flag asking for one is a
   usage error (exit 42); `auto_approve: true` in the user's file is
   switched off with a note.
 - `allowed_mcp_servers` are the only MCP servers that may start, from
@@ -577,6 +578,15 @@ consults (resolved through the same provider routing as `/model`). Empty
 uses the session model. Setting it also activates the `advisor` tool for
 that session. A cheap executor plus a stronger advisor looks like
 `"model": "inception/mercury-2.5"` with that `advisor_model`.
+
+### The approver model
+
+`"approver_model": "deepseek/deepseek-v4-flash"` lets that model approve
+low-risk shell commands in `/auto` where you would otherwise be prompted
+(resolved through the same provider routing as `/model`; `/config
+approver_model` with no value turns it off again). Empty, the default, is
+off. Read [what it does and does not protect
+against](security.md#the-approver-model) first.
 
 ### The forced advisor
 
