@@ -175,3 +175,18 @@ func TestPauseTakenBackBeforeItHolds(t *testing.T) {
 		t.Fatalf("calls = %d", len(f.requests))
 	}
 }
+
+// A pause that outlasts the provider's cache says so, for an endpoint that
+// was seen to cache.
+func TestPauseStatusSaysTheCacheExpired(t *testing.T) {
+	a := &Agent{Model: "m"}
+	a.pause.active, a.pause.state = true, Paused
+	a.clock = cacheClock{used: time.Now().Add(-2 * cacheTTLUnknown)}
+	if got := a.PauseStatus(); got != "paused · /pause resumes" {
+		t.Fatalf("an endpoint that never cached: %q", got)
+	}
+	a.clock.reports = true
+	if got := a.PauseStatus(); got != "paused · /pause resumes · prompt cache likely expired" {
+		t.Fatalf("status %q", got)
+	}
+}
