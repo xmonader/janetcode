@@ -27,6 +27,7 @@ func (s Spec) Render() (string, error) {
 	if s.FlowGiven {
 		line("flow", s.Flow())
 	}
+	line("coordinator", s.Coordinator)
 	if s.MaxRounds > 0 {
 		line("max_rounds", strconv.Itoa(s.MaxRounds))
 	}

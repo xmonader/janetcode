@@ -68,6 +68,7 @@ func TestParseErrorsSayWhere(t *testing.T) {
 		{"---\nflow: a & b\n---\n## a\nedit: yes\nx\n## b\nedit: yes\ny", "only one may"},
 		{"## a\nsends back to: b\nx\n## b\ny", "must work in an earlier step"},
 		{"---\nflow: a\n---\n## a\nx\n## b\ny", "member b: it is not in the flow"},
+		{"---\ncoordinator: z\n---\n## a\nx", `coordinator: no member is called "z"`},
 		{"---\nmax_cost: NaN\n---\n## a\nx", "line 2, max_cost: want an amount"},
 		{"---\nflow: a\n## a\nx", "no closing ---"},
 		{"---\n---\n", "at least one member"},

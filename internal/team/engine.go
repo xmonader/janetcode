@@ -44,6 +44,8 @@ const (
 	// Answer is one turn to answer a teammate's question. It must not edit:
 	// others may be reading the shared tree.
 	Answer
+	// Coordinate is the coordinator deciding what happens next.
+	Coordinate
 )
 
 // Turn is one run of one member.
@@ -342,7 +344,8 @@ const (
 	maxMessages     = 32
 )
 
-// Message sends text to a member. A working member reads it before its next model call, another at its
+// Message sends text to a member, or to the coordinator when name is "".
+// A working member reads it before its next model call, another at its
 // next turn. fromUser says whose words they are.
 func (e *Engine) Message(name, text string, fromUser bool) (string, error) {
 	text = strings.TrimSpace(text)
@@ -353,7 +356,9 @@ func (e *Engine) Message(name, text string, fromUser bool) (string, error) {
 		return "", fmt.Errorf("the message is over %d KB", maxMessageBytes>>10)
 	}
 	if name == "" {
-		return "", errors.New("say which member the message is for")
+		if name = e.spec.Coordinator; name == "" {
+			return "", errors.New("say which member the message is for: this team has no coordinator")
+		}
 	}
 	from := "the parent agent"
 	if fromUser {
@@ -404,6 +409,8 @@ func (e *Engine) Dismiss(name string, force bool) error {
 		return errOver
 	case m.state == Dismissed:
 		return fmt.Errorf("%s was already dismissed", m.spec.Name)
+	case m.spec.Name == e.spec.Coordinator:
+		return fmt.Errorf("%s is the coordinator: without it nothing decides what happens next; stop the team instead", m.spec.Name)
 	case work:
 		return fmt.Errorf("%s is the only member who edits and its changes are not in the project; add force to dismiss it (the changes stay in the team's patch)", m.spec.Name)
 	}
@@ -476,7 +483,8 @@ type Status struct {
 	State State
 	// Outcome is the sentence on why it ended, or why it paused by itself.
 	Outcome string
-	// Report is the reports of the last step that ran.
+	// Report is the coordinator's final report, or the reports of the last
+	// step that ran.
 	Report string
 	Rounds int
 	// Held is what was still being sent back at the round limit.

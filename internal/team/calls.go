@@ -12,10 +12,14 @@ import (
 // returns what to tell the member, or why it was refused.
 type Calls interface {
 	// HandOff reports the turn's end: status "done" (the default), "back"
-	// with a member to return the work to.
+	// with a member to return the work to, or, under a coordinator,
+	// "blocked".
 	HandOff(to, message, status string) (string, error)
 	// Ask runs one turn of an idle teammate and returns its answer.
 	Ask(ctx context.Context, name, question string) (string, error)
+	// Assign and Finish are the coordinator's.
+	Assign(to, message string) (string, error)
+	Finish(report string) (string, error)
 }
 
 // turn is one member's turn and what it said through its tools. Its
@@ -27,7 +31,15 @@ type turn struct {
 	over bool
 
 	message string
+	blocked bool
 	backs   []back
+
+	// The coordinator's.
+	assigned []back // to is who, message is what
+	finished bool
+	final    string
+	lastTurn bool // no rounds are left, so nothing can be assigned
+	wanted   bool // an assign was refused for that
 }
 
 var errTurnOver = errors.New("that turn is over; the team tools work only during a team's turn")
@@ -57,16 +69,27 @@ func (t *turn) HandOff(to, message, status string) (string, error) {
 	switch {
 	case t.kind == Answer:
 		return "", errors.New("you are answering a question: just answer it")
+	case me == e.spec.Coordinator:
+		return "", errors.New("a coordinator ends with finish, not hand_off")
 	case message == "":
 		return "", errors.New("hand_off needs a message: it is your report")
 	}
 	switch status {
 	case "", "done":
-		t.message, t.backs = message, nil
+		t.message, t.blocked, t.backs = message, false, nil
 		return "recorded; end your turn now", nil
+	case "blocked":
+		if e.spec.Coordinator == "" {
+			return "", errors.New("status is done or back")
+		}
+		t.message, t.blocked, t.backs = message, true, nil
+		return "recorded as blocked; end your turn now", nil
 	case "back":
 	default:
 		return "", fmt.Errorf("unknown status %q", status)
+	}
+	if e.spec.Coordinator != "" {
+		return "", errors.New("this team has a coordinator: report done or blocked and it decides what happens next")
 	}
 	allowed := t.m.spec.SendsBack
 	i := slices.IndexFunc(allowed, func(n string) bool { return strings.EqualFold(n, strings.TrimSpace(to)) })
@@ -158,4 +181,68 @@ func (t *turn) Ask(ctx context.Context, name, question string) (string, error) {
 		return "", fmt.Errorf("%s could not answer: %s", name, e.opt.Clean(err.Error()))
 	}
 	return e.frame(note{from: "teammate " + name, text: e.opt.Clean(reply.Text)}), nil
+}
+
+// Assign implements Calls.
+func (t *turn) Assign(to, message string) (string, error) {
+	unlock, err := t.lock()
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	e := t.e
+	message = strings.TrimSpace(message)
+	m := e.member(to)
+	switch {
+	case t.kind != Coordinate:
+		return "", errors.New("only the coordinator assigns work")
+	case t.finished:
+		return "", errors.New("you have already finished")
+	case t.lastTurn:
+		t.wanted = true
+		return "", errors.New("the round limit is reached: nothing more can be assigned; call finish")
+	case m == nil:
+		return "", fmt.Errorf("no member is called %q; the team is %s", to, strings.Join(e.names(), ", "))
+	case m == t.m:
+		return "", errors.New("you cannot assign work to yourself")
+	case m.state == Dismissed:
+		return "", fmt.Errorf("%s was dismissed", m.spec.Name)
+	case message == "":
+		return "", errors.New("say what it should do")
+	}
+	name := m.spec.Name
+	if i := slices.IndexFunc(t.assigned, func(b back) bool { return b.to == name }); i >= 0 {
+		t.assigned[i].message += "\n\n" + message
+		return "added to " + name + "'s assignment", nil
+	}
+	for _, b := range t.assigned {
+		other := e.member(b.to)
+		if m.spec.Edit && other.spec.Edit {
+			return "", fmt.Errorf("%s and %s both edit; only one editor may work at a time, so assign %s after %s has reported", other.spec.Name, name, name, other.spec.Name)
+		}
+		if m.spec.Edit || other.spec.Edit {
+			return "", fmt.Errorf("an editor cannot work beside readers, who would read a moving tree; assign %s after %s has reported", name, other.spec.Name)
+		}
+	}
+	t.assigned = append(t.assigned, back{from: t.m.spec.Name, to: name, message: message})
+	return name + " starts when your turn ends; end it once you have assigned everything for now", nil
+}
+
+// Finish implements Calls.
+func (t *turn) Finish(report string) (string, error) {
+	unlock, err := t.lock()
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	switch {
+	case t.kind != Coordinate:
+		return "", errors.New("only the coordinator finishes the team")
+	case strings.TrimSpace(report) == "":
+		return "", errors.New("finish needs the final report")
+	case len(t.assigned) > 0:
+		return "", errors.New("you have assigned work that has not run; end your turn and finish after its report")
+	}
+	t.finished, t.final = true, strings.TrimSpace(report)
+	return "the team finishes when your turn ends", nil
 }

@@ -19,9 +19,12 @@ const (
 	MaxAsks = 5
 	// DefaultRounds is how many times a flow may jump back.
 	DefaultRounds = 3
-	maxRounds     = 30
-	maxTurns      = 200
-	maxFileBytes  = 64 << 10
+	// DefaultCoordinatorRounds is how many turns a coordinator has after
+	// its first.
+	DefaultCoordinatorRounds = 8
+	maxRounds                = 30
+	maxTurns                 = 200
+	maxFileBytes             = 64 << 10
 )
 
 // Member is one agent of a team, as its author described it.
@@ -55,11 +58,12 @@ type Spec struct {
 	Stages [][]string
 	// FlowGiven says the author wrote the flow; otherwise it is the
 	// members in file order.
-	FlowGiven  bool
-	MaxRounds  int
-	MaxCost    float64
-	MaxMinutes int
-	Members    []Member
+	FlowGiven   bool
+	Coordinator string
+	MaxRounds   int
+	MaxCost     float64
+	MaxMinutes  int
+	Members     []Member
 
 	lines map[string]int
 }
@@ -86,10 +90,13 @@ func (s *Spec) Editors() []string {
 	return out
 }
 
-// Rounds is the limit on jumps back.
+// Rounds is the limit on jumps back, or on a coordinator's further turns.
 func (s *Spec) Rounds() int {
-	if s.MaxRounds > 0 {
+	switch {
+	case s.MaxRounds > 0:
 		return s.MaxRounds
+	case s.Coordinator != "":
+		return DefaultCoordinatorRounds
 	}
 	return DefaultRounds
 }

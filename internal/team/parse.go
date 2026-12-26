@@ -67,6 +67,8 @@ func Parse(name, text string) (Spec, error) {
 				s.Description = v
 			case "flow":
 				flow = v
+			case "coordinator":
+				s.Coordinator = v
 			case "max_rounds":
 				s.MaxRounds, err = positive(v, maxRounds)
 			case "max_cost":
@@ -74,7 +76,7 @@ func Parse(name, text string) (Spec, error) {
 			case "max_minutes":
 				s.MaxMinutes, err = positive(v, 24*60)
 			default:
-				return s, &Error{Line: i + 1, Key: strings.TrimSpace(k), Msg: "unknown setting; a team has description, flow, max_rounds, max_cost and max_minutes"}
+				return s, &Error{Line: i + 1, Key: strings.TrimSpace(k), Msg: "unknown setting; a team has description, flow, coordinator, max_rounds, max_cost and max_minutes"}
 			}
 			if err != nil {
 				return s, &Error{Line: i + 1, Key: key, Msg: err.Error()}
@@ -228,15 +230,16 @@ func (n *NameList) UnmarshalJSON(b []byte) error {
 
 // Inline is a team described in a tool call.
 type Inline struct {
-	Members   []ToolMember
-	Flow      string
-	MaxRounds int
+	Members     []ToolMember
+	Flow        string
+	MaxRounds   int
+	Coordinator string
 }
 
 // Build makes the Spec of a team described in a tool call, checked as a
 // file is.
 func (in Inline) Build(name string) (Spec, error) {
-	s := Spec{Name: name, lines: map[string]int{}}
+	s := Spec{Name: name, Coordinator: strings.TrimSpace(in.Coordinator), lines: map[string]int{}}
 	if in.MaxRounds < 0 || in.MaxRounds > maxRounds {
 		return s, &Error{Key: "max_rounds", Msg: fmt.Sprintf("want 1 to %d", maxRounds)}
 	}

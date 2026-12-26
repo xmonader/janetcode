@@ -39,6 +39,16 @@ func (s *Spec) Validate() error {
 	if strings.ContainsAny(s.Description, "\n\r") {
 		return s.errorf(nil, "description", "must be one line")
 	}
+	if s.Coordinator != "" {
+		m, ok := s.Member(s.Coordinator)
+		if !ok {
+			return s.errorf(nil, "coordinator", "no member is called %q", s.Coordinator)
+		}
+		s.Coordinator = m.Name
+		if len(s.Members) == 1 {
+			return s.errorf(nil, "coordinator", "a coordinator needs somebody to coordinate")
+		}
+	}
 	for i := range s.Members {
 		m := &s.Members[i]
 		for key, names := range map[string][]string{"sends_back_to": m.SendsBack, "can_ask": m.CanAsk} {
@@ -81,6 +91,10 @@ func (s *Spec) validateFlow() error {
 		if len(editors) == 1 && len(stage) > 1 {
 			return s.errorf(nil, "flow", "%s edits while others work in the same step and would read a moving tree; give it a step of its own", editors[0])
 		}
+	}
+	// With a coordinator the flow is only its suggestion.
+	if s.Coordinator != "" {
+		return nil
 	}
 	for i := range s.Members {
 		m := &s.Members[i]

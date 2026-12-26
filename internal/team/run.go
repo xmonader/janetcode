@@ -25,7 +25,11 @@ func (e *Engine) Run(ctx context.Context) Status {
 		e.startClockLocked()
 	}
 	e.mu.Unlock()
-	e.follow(ctx)
+	if e.spec.Coordinator != "" {
+		e.coordinate(ctx)
+	} else {
+		e.follow(ctx)
+	}
 	e.mu.Lock()
 	if ctx.Err() != nil {
 		e.endLocked(Stopped, "cancelled")
@@ -252,6 +256,9 @@ func (e *Engine) job(ctx context.Context, name string, kind TurnKind, extra stri
 			if report == "" {
 				report = "(no report)"
 			}
+			if t.blocked {
+				report = "(blocked) " + report
+			}
 			m.limit = reply.Limit
 			if reply.Limit != "" {
 				report = "(cut short by " + reply.Limit + "; the work may be unfinished)\n" + report
@@ -365,7 +372,7 @@ func (e *Engine) startLocked(m *member, kind TurnKind, cancel context.CancelFunc
 	if kind != Answer {
 		m.asks = 0
 	}
-	return &turn{e: e, m: m, kind: kind}
+	return &turn{e: e, m: m, kind: kind, lastTurn: e.rounds >= e.spec.Rounds()}
 }
 
 func (e *Engine) finishLocked(m *member, t *turn) {
