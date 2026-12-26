@@ -143,3 +143,52 @@ func TestForksAndReadOnlyChildrenShareTheSessionSandbox(t *testing.T) {
 		t.Errorf("read-only child has a shell, or no sandbox: %v", ro.Sandbox)
 	}
 }
+
+// With the sandbox off, the commonest mistake is still stopped: a write
+// into the project by name. The file tools never could.
+func TestEditingSubagentIsKeptOutOfTheProject(t *testing.T) {
+	root := gitProject(t)
+	task := &Task{Parent: &Agent{Model: "m", System: "sys"}, Root: root}
+	wt, run := childBash(t, task)
+	_, err := run("echo x > " + filepath.Join(root, "a.txt"))
+	if err == nil || !strings.Contains(err.Error(), "use "+filepath.Join(wt.Dir, "a.txt")) {
+		t.Fatalf("err = %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "a.txt")); string(b) != "alpha\n" {
+		t.Fatalf("the project changed: %q", b)
+	}
+	if out, err := run("cat " + filepath.Join(root, "a.txt") + " && echo y > a.txt"); err != nil || !strings.HasPrefix(out, "alpha") {
+		t.Fatalf("%q %v", out, err)
+	}
+	child, err := task.editingChild(wt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(root, filepath.Join(wt.Dir, "way")); err != nil {
+		t.Fatal(err)
+	}
+	for name, input := range map[string]map[string]string{
+		"write_file":    {"path": filepath.Join(root, "new.txt"), "content": "x"},
+		"edit_file":     {"path": filepath.Join(root, "a.txt"), "old_string": "alpha", "new_string": "x"},
+		"notebook_edit": {"path": filepath.Join(root, "n.ipynb"), "source": "x", "action": "insert"},
+		"read_file":     {"path": filepath.Join(root, "a.txt")},
+	} {
+		tl, ok := child.Tools.Get(name)
+		if !ok {
+			t.Fatal("no " + name)
+		}
+		for _, path := range []string{input["path"], filepath.Join("way", filepath.Base(input["path"]))} {
+			input["path"] = path
+			in, err := json.Marshal(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tl.Run(context.Background(), in); err == nil || !strings.Contains(err.Error(), "outside the working directory") {
+				t.Errorf("%s %s: %v", name, path, err)
+			}
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "a.txt")); string(b) != "alpha\n" {
+		t.Fatalf("the project changed: %q", b)
+	}
+}

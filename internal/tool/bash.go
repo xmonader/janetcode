@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -42,6 +43,9 @@ type Bash struct {
 	// environment: what a subagent's shell in a checkout of its own has.
 	SandboxDirs []string
 	SandboxEnv  []string
+	// Keep is a tree a command must not change, the project a checkout at
+	// Root was made from (see shell.Changes).
+	Keep string
 	// NoIdleBound disables the idle bound on inline interpreter checks
 	// (JANETCODE_OFF=idlebound); see shell_idle.go.
 	NoIdleBound bool
@@ -139,6 +143,9 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	root := rootOf(t.Root, t.WS)
 	if risk, why := shell.Classify(in.Command, root); risk == shell.RiskCatastrophic {
 		return "", fmt.Errorf("refused: this command %s. janetcode never runs it, not even with auto-approve; do not retry it in another form", why)
+	}
+	if err := t.keep(in.Command, root); err != nil {
+		return "", err
 	}
 	if in.Background || in.Interactive {
 		if t.Jobs == nil {
@@ -638,4 +645,21 @@ func tailString(s string, n int) string {
 		s = s[i+1:]
 	}
 	return s
+}
+
+// keep refuses a command that would change the project this shell's
+// checkout was made from, and says where the same file is in it.
+func (t Bash) keep(command, root string) error {
+	if t.Keep == "" || (t.WS != nil && !t.WS.Local()) {
+		return nil
+	}
+	path, ok := shell.Changes(command, root, t.Keep)
+	if !ok {
+		return nil
+	}
+	here := root
+	if rel, err := filepath.Rel(t.Keep, path); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		here = filepath.Join(root, rel)
+	}
+	return fmt.Errorf("refused: this command would change %s, which is in the project itself, not in your checkout. You work in %s: use %s instead, or a relative path. Reading the project and running programs from it are fine", path, root, here)
 }

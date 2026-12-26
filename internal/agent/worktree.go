@@ -139,7 +139,7 @@ func (w *worktree) tools(p *Agent) []tool.Tool {
 // sandbox itself, not a copy, so /sandbox on and off and a managed policy
 // hold here as they do there, with the checkout as the root it may write.
 func (w *worktree) bash(p *Agent) tool.Bash {
-	b := tool.Bash{Root: w.Dir, Cache: &tool.ShellCache{}, Sandbox: p.Sandbox}
+	b := tool.Bash{Root: w.Dir, Cache: &tool.ShellCache{}, Sandbox: p.Sandbox, Keep: w.Root}
 	if p.Sandbox == nil {
 		return b
 	}

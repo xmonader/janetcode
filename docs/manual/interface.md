@@ -2534,6 +2534,16 @@ patch inline, and the patch saved to a file so it can be applied with
 your deny rules still apply inside the worktree. This needs a git
 repository.
 
+The file tools refuse any path outside the checkout. Its `bash` also refuses a
+command that names the project itself as the thing to change: `cd` or
+`git -C` into it, or a redirect, `cp`, `mv`, `rm`, `sed -i`, `tee` or output
+option aimed inside it, links and `..` resolved; the refusal names the same
+path in the checkout. Reading the project and running programs from it
+(`.venv/bin/python`, `node_modules`) are allowed. This is a guard against
+mistakes, not a boundary: a script, a program, or a path built at run time
+writes wherever your account can. The [sandbox](security.md#sandbox-backends-and-fallback)
+is the boundary.
+
 The subagent's `bash` is under the session's [sandbox](security.md#sandbox-backends-and-fallback):
 `/sandbox on` or `off` mid-session reaches a running subagent, a managed
 policy holds it on, and an egress policy applies. The writable root is the
@@ -2930,7 +2940,7 @@ previous team's members from `/agents`.
 
 **The result** names each member with the model it really used, its turns
 and cost, the outcome, the last report and, when anything was edited, the
-patch file. Members are told to work only in their checkout; the report says
+patch file. Members are kept to their checkout as any [editing subagent](#editing-subagents-in-a-worktree) is; the report says
 so if files in your project changed meanwhile. Test caches (`__pycache__`,
 `.pytest_cache`) are left out of the patch. Your project is not touched until you (or the model) apply the
 patch. In `-p` the team runs inside the call and the report is its result.
