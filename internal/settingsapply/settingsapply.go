@@ -131,8 +131,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetSubagentMerge(cfg.SubagentMerge)
 	case "scope_justify":
 		a.SetScopeJustify(cfg.ScopeJustify)
-	case "outline_reads":
-		a.SetOutlineReads(cfg.OutlineReads)
 	case "probe_memory":
 		a.SetProbeMemory(cfg.ProbeMemory)
 	case "numeric_claims_nudge":

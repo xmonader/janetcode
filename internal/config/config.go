@@ -281,11 +281,6 @@ type Config struct {
 	// recorded as the edit's justification. Off by default: it adds a
 	// line to a tool result. The scope report itself is always kept.
 	ScopeJustify bool `json:"scope_justify,omitempty"`
-	// OutlineReads answers a whole-file read_file of a long source file
-	// (400+ lines) with an outline of its definitions; the model reads the
-	// parts it needs, or asks again for the text. Off by default: an
-	// experiment whose effect is unmeasured.
-	OutlineReads bool `json:"outline_reads,omitempty"`
 	// Preresolve sends, with a fresh session's first message in a
 	// repository too big to inline whole, the definitions of the files
 	// and identifiers the request names and the tests that exercise them

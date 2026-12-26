@@ -89,13 +89,6 @@ var featureSwitches = []featureSwitch{
 		value: func(_ *config.Config, on bool) string { return onOffWord(on) },
 	},
 	{
-		name:  "outline-reads",
-		key:   "outline_reads",
-		what:  "a whole-file read of a long source file returns its outline first",
-		on:    func(cfg *config.Config) bool { return cfg.OutlineReads },
-		value: func(_ *config.Config, on bool) string { return onOffWord(on) },
-	},
-	{
 		name:  "subagent-merge",
 		key:   "subagent_merge",
 		what:  "the harness merges a subagent's edits, sends conflicts back once",

@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/xmonader/janetcode/internal/repomap"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
@@ -34,9 +33,6 @@ type ReadFile struct {
 	// Cache, when set, is shared with subagents so a second read of the
 	// same unchanged file does not hit disk.
 	Cache *IOCache
-	// Symbols is the grammar-backed parser an outline lists definitions
-	// with; nil uses the built-in ones (see outline.go).
-	Symbols repomap.Parser
 }
 
 func (ReadFile) Name() string { return "read_file" }
@@ -146,12 +142,6 @@ func (t ReadFile) run(ctx context.Context, input json.RawMessage, dataOut *json.
 	lines := strings.Split(text, "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
-	}
-	if in.Offset == 0 && in.Limit == 0 && !in.Anchors && outlineAllowed(ctx) && t.Seen != nil {
-		// Before RecordRead: the lines an outline leaves out are unread.
-		if out := outline(in.Path, []byte(text), lines, t.Symbols); out != "" && t.Seen.firstOutline(p, data) {
-			return out, nil
-		}
 	}
 	t.Seen.RecordRead(p, data)
 	if in.Offset < 0 {
