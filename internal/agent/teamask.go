@@ -30,16 +30,13 @@ func (a *Agent) AskedBy(words string) {
 func (a *Agent) withTeamNote(blocks []llm.Block) []llm.Block {
 	a.approver.mu.Lock()
 	words := a.asked
-	a.asked = ""
+	a.asked, a.askedTeam = "", ""
 	a.approver.mu.Unlock()
-	if words == "" || a.forSubagent || a.Forked || a.Tools == nil || a.Tools.Loaded("team") {
+	if words == "" || a.forSubagent || a.Forked || a.Tools == nil {
 		return blocks
 	}
 	task := a.TaskTool()
-	if _, search := a.Tools.Get("tool_search"); !search || task == nil || task.liveTeam() != nil {
-		return blocks
-	}
-	if _, refused := a.Tools.Withheld("team"); refused || !slices.Contains(a.Tools.Loadable(), "team") {
+	if task == nil {
 		return blocks
 	}
 	var saved []string
@@ -50,9 +47,26 @@ func (a *Agent) withTeamNote(blocks []llm.Block) []llm.Block {
 	if !asked {
 		return blocks
 	}
+	a.approver.mu.Lock()
+	a.askedTeam = words
+	a.approver.mu.Unlock()
+	if _, search := a.Tools.Get("tool_search"); !search || task.liveTeam() != nil || a.Tools.Loaded("team") {
+		return blocks
+	}
+	if _, refused := a.Tools.Withheld("team"); refused || !slices.Contains(a.Tools.Loadable(), "team") {
+		return blocks
+	}
 	note := `[The user asks for a team of agents. Load the team tool with tool_search {"query":"team"} and start one with it; do not use task or do the work yourself.]`
 	if name != "" {
 		note = fmt.Sprintf(`[The user asks for the saved team %q. Load the team tool with tool_search {"query":"team"} and start it with {"team":%q,"task":...}.]`, name, name)
 	}
 	return append(blocks[:len(blocks):len(blocks)], llm.Block{Type: llm.BlockText, Text: note, Synthetic: true})
+}
+
+// askedForTeam is what the user wrote, when this turn's message of theirs
+// asks for a team: the job to give one that was started without saying it.
+func (a *Agent) askedForTeam() string {
+	a.approver.mu.Lock()
+	defer a.approver.mu.Unlock()
+	return a.askedTeam
 }

@@ -31,8 +31,8 @@ func TestTeamToolRunsADescribedTeamAndSaveWritesIt(t *testing.T) {
 	for input, want := range map[string]string{
 		`{"task":"go","members":[{"name":"a","does":"x","tools":"all"}]}`: "unknown field",
 		`{"task":"go","team":"nobody"}`:                                   `no team is called "nobody"`,
-		`{"task":"go"}`:                                                   "give task with team or members",
-		`{"action":"stop","task":"go"}`:                                   "either an action",
+		`{"task":"go"}`:                                                   `give "task" and "members"`,
+		`{"action":"stop","task":"go"}`:                                   "a team is running",
 		`{"action":"pause"}`:                                              "has ended",
 		`{"action":"nap"}`:                                                "unknown action",
 		`{"task":"go","members":[{"name":"a","does":"x","edit":true},{"name":"b","does":"y"}],"flow":"a & b"}`: "step of its own",

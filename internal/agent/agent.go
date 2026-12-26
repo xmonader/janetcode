@@ -684,7 +684,9 @@ type Agent struct {
 	// answers a teammate's question and so may change nothing.
 	teamGate func(context.Context) error
 	// asked is what the user wrote for the next turn (see AskedBy).
-	asked     string
+	asked string
+	// askedTeam is those words when they ask for a team.
+	askedTeam string
 	answering atomic.Bool
 	// UndoOwner, when set, is the agent whose checkpoints this one's
 	// changes belong to. A fork edits the parent's own workspace while

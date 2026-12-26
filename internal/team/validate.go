@@ -100,12 +100,12 @@ func (s *Spec) validateFlow() error {
 		m := &s.Members[i]
 		mine := s.stagesOf(m.Name)
 		if !used[m.Name] {
-			return s.errorf(m, "", "it is not in the flow, so it would never work; add it or remove it")
+			return s.errorf(m, "", "it is not in the flow, so it would never work; add it to the flow, or if it coordinates the others set coordinator to its name and leave flow out")
 		}
 		for _, t := range m.SendsBack {
 			theirs := s.stagesOf(t)
 			if len(theirs) == 0 || theirs[0] >= slices.Max(mine) {
-				return s.errorf(m, "sends_back_to", "%s must work in an earlier step than %s (flow: %s)", t, m.Name, s.Flow())
+				return s.errorf(m, "sends_back_to", "%s must work in an earlier step than %s (flow: %s); only the member that reviews or tests needs sends_back_to, naming whose work it checks", t, m.Name, s.Flow())
 			}
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/cmdresult"
@@ -25,28 +26,28 @@ func (*TeamTool) Name() string     { return "team" }
 func (*TeamTool) Mutating() bool   { return false }
 func (*TeamTool) ParentOnly() bool { return true }
 func (*TeamTool) Description() string {
-	return "Run a team of named agents on one task, each with its own role, concerns and optionally model, handing work to each other: give task with team (a saved one) or members. Or control the team that is running with action. Use it when the user asks for a team or for agents working together, not otherwise. It runs in the background and its report arrives when it ends; members who edit share one git worktree and the changes come back as a patch to review and apply."
+	return "Run a team of named agents on one task, each with its own role, concerns and optionally model, handing work to each other: give task with team (a saved one) or members. Or control the team that is running with action. Use it when the user asks for a team or for agents working together, not otherwise. It runs in the background and its report arrives when it ends; members who edit share one git worktree and the changes come back as a patch to review and apply. To start one give task and members (or team) and leave action, member and text out."
 }
 func (*TeamTool) Schema() json.RawMessage {
 	return json.RawMessage(`{"type":"object","properties":{
-"task":{"type":"string","description":"What the team is to do, with what it needs to know"},
+"task":{"type":"string","description":"Required to start: what the team is to do, with what it needs to know"},
 "team":{"type":"string","description":"Name of a saved team, instead of members"},
 "members":{"type":"array","description":"At most 8","items":{"type":"object","properties":{
 "name":{"type":"string"},
 "does":{"type":"string","description":"Its role and concerns"},
 "model":{"type":"string","description":"Optional: only when the user names one, in their words; never guess an id"},
-"agent":{"type":"string","description":"Optional: an agent profile"},
-"persona":{"type":"string"},
+"agent":{"type":"string","description":"Optional: an agent profile, only if the user names one"},
+"persona":{"type":"string","description":"Optional: a saved persona, only if the user names one"},
 "edit":{"type":"boolean","description":"Needed to change files or run any command, tests included"},
-"sends_back_to":{"type":"array","items":{"type":"string"},"description":"Earlier members it may return work to"},
+"sends_back_to":{"type":"array","items":{"type":"string"},"description":"For a reviewer or tester: earlier members it may return faulty work to. Not who it hands on to, which is the flow"},
 "can_ask":{"type":"array","items":{"type":"string"},"description":"Members it may ask a question"}},
 "required":["name","does"],"additionalProperties":false}},
-"flow":{"type":"string","description":"e.g. \"ada -> rex & uma -> ada\": steps joined by ->, & works at the same time; an editor needs a step of its own. Default: members in order"},
-"coordinator":{"type":"string","description":"Optional, only if the user wants one: the member who assigns the work instead of a fixed flow"},
+"flow":{"type":"string","description":"e.g. \"ada -> rex & uma -> ada\": steps joined by ->, & works at the same time; an editor needs a step of its own. Names only: do not spell out send-backs. Default: members in order"},
+"coordinator":{"type":"string","description":"Set when the user says somebody coordinates or leads: that name, listed in members too. It assigns the work, so leave flow out"},
 "max_rounds":{"type":"integer","description":"Times work may be sent back (default 3)"},
 "action":{"type":"string","enum":["status","pause","resume","stop","message","dismiss","retry"]},
 "member":{"type":"string","description":"For message, dismiss and retry"},
-"text":{"type":"string","description":"For message"}},
+"text":{"type":"string","description":"For message only; the job to start goes in task"}},
 "additionalProperties":false}`)
 }
 
@@ -88,14 +89,39 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 	if err := dec.Decode(&in); err != nil {
 		return "", fmt.Errorf("bad input: %w", err)
 	}
+	starts := len(in.Members) > 0 || in.Team != ""
+	// The user's own request is the job of a team they asked for, when the
+	// call that starts it says none.
+	said := t.Parent.askedForTeam()
+	if starts && t.liveTeam() == nil && strings.TrimSpace(in.Task+in.Text) == "" {
+		in.Task = said
+	}
+	// A model filling in every field sends an action along with a team to
+	// start; with none running there is nothing for it to act on.
+	if in.Action != "" && starts && t.liveTeam() == nil {
+		if strings.TrimSpace(in.Task+in.Text) == "" {
+			return "", fmt.Errorf(`no team is running, so there is nothing to %s. To start this one, give "task" (what it should do) and leave "action" out`, in.Action)
+		}
+		in.Action, in.Member = "", ""
+	}
 	if in.Action != "" {
-		if len(in.Members) > 0 || in.Team != "" || in.Task != "" {
-			return "", errors.New("give either an action on the running team, or a task with a team to start")
+		if len(in.Members) > 0 || in.Task != "" {
+			return "", errors.New(`a team is running: give "action" alone to control it, or stop it before starting another`)
 		}
 		return t.TeamAction(in.Action, in.Member, in.Text, false, false)
 	}
 	var spec team.Spec
 	var err error
+	if starts && strings.TrimSpace(in.Task+in.Text) == "" {
+		return "", errors.New(`say what the team should do in "task", and send the whole call again with it`)
+	}
+	if in.Coordinator == "" {
+		for _, m := range in.Members {
+			if coordinates.MatchString(m.Does) {
+				return "", fmt.Errorf(`%s is described as coordinating: send the whole call again with "coordinator":%q and no "flow" (or reword what it does)`, m.Name, m.Name)
+			}
+		}
+	}
 	// A model filling in every field gives the task as the text.
 	if strings.TrimSpace(in.Task) == "" {
 		in.Task = in.Text
@@ -107,8 +133,9 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 		if spec, err = t.SavedTeam(in.Team); err != nil {
 			return "", err
 		}
-		if in.Flow != "" || in.Coordinator != "" {
-			return "", errors.New("flow and coordinator describe members; a saved team has its own")
+		if in.Flow != "" && strings.Join(strings.Fields(in.Flow), " ") != spec.Flow() ||
+			in.Coordinator != "" && !strings.EqualFold(in.Coordinator, spec.Coordinator) {
+			return "", fmt.Errorf(`the saved team %s has its own flow (%s): leave "flow" and "coordinator" out`, spec.Name, spec.Flow())
 		}
 		// Fewer rounds than the file allows may be asked for, not more.
 		if in.MaxRounds > 0 && in.MaxRounds < spec.Rounds() {
@@ -123,10 +150,13 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 		t.adhoc = &spec
 		t.mu.Unlock()
 	default:
-		return "", errors.New("give task with team or members, or an action")
+		return "", errors.New(`send the whole call again. To start a team give "task" and "members", one for each name, such as [{"name":"ada","does":"writes the fix","edit":true},{"name":"rex","does":"reviews it","sends_back_to":["ada"]}], or "team" for a saved one`)
 	}
 	return t.StartTeam(ctx, spec, in.Task, t.TeamForeground)
 }
+
+// coordinates matches a member described as the one who hands out the work.
+var coordinates = regexp.MustCompile(`(?i)^\s*(?:the |a |team )?(?:coordinat|leads? the team)`)
 
 // teamFiles are the team files this session may use.
 func (t *Task) teamFiles() []team.File {

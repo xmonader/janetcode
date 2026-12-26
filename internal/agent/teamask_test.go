@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -87,5 +88,37 @@ func TestAskingForATeamInOnesOwnWordsAddsANoteToThatMessageOnly(t *testing.T) {
 	parent.Tools = tool.NewRegistry(task)
 	if note, _ := sent(t, ask, ask, true); note != "" {
 		t.Errorf("with no team tool: %q", note)
+	}
+}
+
+// What cheap models get wrong when they start one: they leave the job out,
+// send an action along, or describe a coordinator without naming it one.
+func TestTeamToolForgivesAndExplainsAModelsSlips(t *testing.T) {
+	prov := &teamProvider{}
+	parent, task, _ := teamSession(t, prov)
+	task.TeamForeground = true
+	task.Teams = func() []team.File {
+		spec, err := team.Parse("review", "## ada\nLooks.")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []team.File{{Name: "review", Spec: spec}}
+	}
+	tl := &TeamTool{Task: task}
+	run := func(input string) (string, error) { return tl.Run(context.Background(), json.RawMessage(input)) }
+	if _, err := run(`{"team":"review","action":"status"}`); err == nil || !strings.Contains(err.Error(), `give "task"`) {
+		t.Errorf("status of nothing, nobody having asked: %v", err)
+	}
+	parent.AskedBy("run the review team on the bug")
+	parent.withTeamNote(nil)
+	if out, err := run(`{"team":"review","action":"status"}`); err != nil || !strings.Contains(out, `team "review" finished`) {
+		t.Errorf("asked for, and no job said: %q %v", out, err)
+	}
+	if first := prov.request(t, "ada", 0).Messages[0]; !strings.Contains(first.Text(), "run the review team on the bug") {
+		t.Errorf("the member was not given the user's words as the job: %s", first.Text())
+	}
+	_, err := run(`{"task":"go","members":[{"name":"maya","does":"Coordinates the others"},{"name":"bo","does":"x"}]}`)
+	if err == nil || !strings.Contains(err.Error(), `"coordinator":"maya"`) {
+		t.Errorf("coordinator not named: %v", err)
 	}
 }
