@@ -749,7 +749,7 @@ and `voice.api_key_env` point it elsewhere, and `voice.model` names the
 model (`whisper-1` by default; many gateways call it `whisper`). When
 `language` is set it is passed along as a hint.
 
-## Full-screen programs from `!`
+## Editors, pagers and monitors from `!`
 
 A program that needs the whole terminal gets it: janetcode steps aside,
 you work in the program, and the session comes back when it exits. The
