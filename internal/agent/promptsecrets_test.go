@@ -71,7 +71,7 @@ func TestSecretByReferenceKeepsOtherValues(t *testing.T) {
 func TestSetupCommandsAreNotAskedAbout(t *testing.T) {
 	key := "ghp_" + strings.Repeat("z9Y8", 9)
 	var p PromptSecrets
-	for _, line := range []string{"/mcp add gh npx server --token " + key, "/MCP add gh https://x.test?t=" + key, "/config x=" + key} {
+	for _, line := range []string{"/mcp add gh npx server --token " + key, "/MCP add gh https://x.test?t=" + key, "/config x=" + key, "!!curl -H t:" + key, "! !echo " + key} {
 		if found := FindSecrets(t.TempDir(), line, true); len(found) != 0 {
 			t.Errorf("%.12s…: asked about %s", line, secret.Kinds(found))
 		}

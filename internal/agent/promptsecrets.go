@@ -31,7 +31,7 @@ const (
 // those typed or pasted into text and, when its @mentions are to be
 // expanded from cwd, those in the files it would attach.
 func FindSecrets(cwd, text string, attach bool) []secret.Finding {
-	if setupCommand(text) {
+	if staysLocal(text) {
 		return nil
 	}
 	if attach {
@@ -40,13 +40,17 @@ func FindSecrets(cwd, text string, attach bool) []secret.Finding {
 	return secret.Confident(text)
 }
 
-// setupCommand reports whether text is a command whose arguments stay on
-// this machine and may well hold a credential: an MCP server's token goes
-// into its config entry. Asking what the model may see of it would be
+// staysLocal reports whether text is a line none of which is given to the
+// model: a "!!command", or a command whose arguments may well hold a
+// credential, as an MCP server's token goes into its config entry. Asking what the model may see of it would be
 // beside the point, and a variable that lives for one session, saved in its
 // place, would break the entry at the next start.
-func setupCommand(text string) bool {
-	name, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+func staysLocal(text string) bool {
+	text = strings.TrimSpace(text)
+	if rest, ok := strings.CutPrefix(text, "!"); ok && strings.HasPrefix(strings.TrimSpace(rest), "!") {
+		return true
+	}
+	name, _, _ := strings.Cut(text, " ")
 	switch strings.ToLower(name) {
 	case "/mcp", "/config", "/ssh":
 		return true
@@ -119,7 +123,7 @@ func exportSecret(name, value string) string {
 // Written is text as it may be written down, in the prompt history say:
 // Apply, and for a command that was not asked about, its credentials out.
 func (p *PromptSecrets) Written(text string) string {
-	if setupCommand(text) {
+	if staysLocal(text) {
 		for _, f := range secret.Confident(text) {
 			text = strings.ReplaceAll(text, f.Value, secret.Placeholder)
 		}

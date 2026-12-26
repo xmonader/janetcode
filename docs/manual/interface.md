@@ -1837,8 +1837,10 @@ random-looking string is not held, so this is a net for the common accident,
 not a guarantee. It does not read images, and it does not cover answers to
 the model's questions, the reason typed with a denial, diff comments, a
 guest's messages, or `-p` and ACP, which send what they are given.
-`/mcp`, `/config` and `/ssh` run as typed: what they are given stays on this
-machine, and a credential in it is left out of the prompt history.
+
+`!!command`, `/mcp`, `/config` and `/ssh` run as typed: what they are given
+is not shared with the model, and a credential in it is left out of the
+prompt history.
 
 ### When the model needs a secret: `request_secret`
 

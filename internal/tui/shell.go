@@ -51,7 +51,9 @@ func (m *model) shell(cmdline string) tea.Cmd {
 	m.opts.Typed.Note(cmdline)
 	// It also says what the project's check command is: somebody running
 	// the tests by hand twice is somebody who has not met /verify.
-	m.observeBang(m.promptSafe(cmdline))
+	if !private {
+		m.observeBang(m.promptSafe(cmdline))
+	}
 	m.noteUse("!command")
 	if tty || fullScreen(cmdline) {
 		return m.interactive(cmdline, private)
