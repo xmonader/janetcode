@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/features/delegation.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subagents | janetcode</title>
+<meta name="description" content="Send jobs to subagents, give them profiles, and use extra models for particular work.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html">Guide</a>
+<a href="../features/index.html" aria-current="true">Features</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Features pages">
+<ul>
+<li><a href="../features/index.html"><span class="t">Overview</span></a></li>
+<li><a href="../features/safety.html"><span class="t">Safety</span></a></li>
+<li><a href="../features/undo.html"><span class="t">Undo and history</span></a></li>
+<li><a href="../features/verification.html"><span class="t">Verification</span></a></li>
+<li><a href="../features/context.html"><span class="t">Context and memory</span></a></li>
+<li><a href="../features/sessions.html"><span class="t">Sessions and jobs</span></a></li>
+<li><a href="../features/delegation.html" aria-current="page"><span class="t">Subagents</span></a></li>
+<li><a href="../features/extending.html"><span class="t">Extending</span></a></li>
+<li><a href="../features/interfaces.html"><span class="t">Interfaces</span></a></li>
+</ul>
+</nav>
+<main id="main">
+<h1>Subagents</h1>
+<p class="lede">A subagent does one job in its own context and returns only its report.</p>
+<h2>Kinds</h2>
+<p>The built-in <code>explore</code> agent only reads. Several run at once. An editing subagent works in its own git checkout and returns a patch.</p>
+<h2>Commands</h2>
+<p><code>/review</code> and <code class="nw">/security-review</code> send two subagents over your current diff. <code>/agents new &lt;brief&gt;</code> starts one; <code>/agents steer &lt;id&gt; &lt;note&gt;</code> adds a note to it.</p>
+<h2>Profiles</h2>
+<p><code>.janetcode/agents/&lt;name&gt;.md</code> sets instructions, tools, model and limits. See the <a href="../guide/models.html">guide</a>.</p>
+<h2>Extra models</h2>
+<p>Besides the main model you can name a cheaper one for routine steps, a stronger one for when checks keep failing, an advisor, and one that reads images for a model that cannot. <code>/features</code> shows which are on.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../features/sessions.html"><small>Previous</small>Sessions and jobs</a>
+<a class="next" href="../features/extending.html" rel="next"><small>Next</small>Extending</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

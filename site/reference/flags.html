@@ -1,0 +1,228 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/reference/flags.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flags and exit codes | janetcode</title>
+<meta name="description" content="Every command-line flag of janetcode and the exit codes a headless run returns.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html">Guide</a>
+<a href="../features/index.html">Features</a>
+<a href="../reference/index.html" aria-current="true">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Reference pages">
+<ul>
+<li><a href="../reference/index.html"><span class="t">Overview</span></a></li>
+<li><a href="../reference/commands.html"><span class="t">Commands and keys</span></a></li>
+<li><a href="../reference/flags.html" aria-current="page"><span class="t">Flags and exit codes</span></a></li>
+<li><a href="../reference/configuration.html"><span class="t">Configuration</span></a></li>
+<li><a href="../reference/environment.html"><span class="t">Environment</span></a></li>
+<li><a href="../reference/files.html"><span class="t">Files and tools</span></a></li>
+</ul>
+</nav>
+<main id="main">
+<h1>Flags and exit codes</h1>
+<p class="lede">Run <code>janetcode [flags] [prompt]</code>. <code class="nw">janetcode --help</code> shows the few you need most; <code class="nw">janetcode --help all</code> prints every one.</p>
+<p><a href="#exit-codes">Exit codes</a></p>
+<h2 id="session">Session</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code class="nw">--model</code> <code>id</code></td><td>model id (default claude-opus-5 for anthropic)</td></tr>
+<tr><td><code class="nw">--provider</code> <code>name</code></td><td>configured provider or preset name, e.g. anthropic, openai, openrouter, ollama</td></tr>
+<tr><td><code class="nw">--effort</code> <code>level</code></td><td>anthropic effort: low, medium, high, xhigh, max</td></tr>
+<tr><td><code class="nw">-c</code></td><td>short for <code class="nw">--continue</code></td></tr>
+<tr><td><code class="nw">--continue</code></td><td>resume the latest session for this directory</td></tr>
+<tr><td><code class="nw">-r</code> <code>id</code></td><td>short for <code class="nw">--resume</code> &lt;id&gt;</td></tr>
+<tr><td><code class="nw">--resume</code> <code>id</code></td><td>resume the session with this id</td></tr>
+<tr><td><code class="nw">--sessions</code></td><td>list saved sessions for this directory and exit</td></tr>
+<tr><td><code class="nw">--search</code> <code>string</code></td><td>search every saved session's conversation for these words (all of them, any case) and exit: the matching sessions, newest first, with the turn and the line that matched</td></tr>
+<tr><td><code class="nw">--show</code> <code>string</code></td><td>print a saved session's conversation as Markdown and exit, without opening it: safe while another janetcode has it open</td></tr>
+<tr><td><code class="nw">--fork</code></td><td>with <code class="nw">--resume</code> or <code class="nw">--continue</code>: continue in a copy of the session, leaving the original as it was -- the way on when another janetcode has it open</td></tr>
+<tr><td><code class="nw">--recover</code></td><td>with -c or <code class="nw">--resume</code>: carry on the turn the session died in (crash, kill, power loss) instead of sending a prompt; works with <code class="nw">--bg</code></td></tr>
+<tr><td><code class="nw">--web</code></td><td>serve the session in a browser instead of the terminal</td></tr>
+<tr><td><code class="nw">--web-addr</code> <code>host:port</code></td><td>listen address for <code class="nw">--web</code></td></tr>
+<tr><td><code class="nw">--worktree</code> <code>branch</code></td><td>run the session in a git worktree on this branch, in a checkout under .git: the real tree is untouched, two sessions can work on one repository at once, and the result is a branch to review and merge; a trusted .janetcode/worktree.json copies files and runs setup when the worktree is first created</td></tr>
+<tr><td><code class="nw">-w</code> <code>name</code></td><td>short for <code class="nw">--worktree</code> &lt;name&gt;</td></tr>
+<tr><td><code class="nw">--add-dir</code> <code>dir</code></td><td>additional local directory file tools may read and edit (repeatable)</td></tr>
+<tr><td><code class="nw">--file-mode</code> <code>mode</code></td><td>which files the model may edit: workspace (the default: anything under the working directory the other rules allow) or explicit (only what <code class="nw">--admit</code> and /admit name; reads are unchanged)</td></tr>
+<tr><td><code class="nw">--admit</code> <code>path</code></td><td>admit a file or directory for editing (repeatable); with <code class="nw">--file-mode</code> explicit, edits to any other file are refused with the command that admits it</td></tr>
+<tr><td><code class="nw">--attach</code> <code>path</code></td><td>attach a file or directory as read-only context (repeatable): the model is told it was sent, and it cannot be edited until admitted</td></tr>
+<tr><td><code class="nw">--watch-ai</code></td><td>in the terminal session, act on comments saved in the project's files: "// add a test AI!" asks for the change, "# why this? AI?" for an answer (also the watch_ai config key)</td></tr>
+<tr><td><code class="nw">--theme</code> <code>name</code></td><td>colour theme for this run: auto, dark, light, or the name of a builtin or user theme (<code class="nw">--inspect</code> themes lists them)</td></tr>
+<tr><td><code class="nw">--plain</code></td><td>draw the terminal interface in ASCII with no animation, for the Linux console, a font without box drawing, or a quieter screen (JANETCODE_PLAIN=1; on by itself when TERM=linux)</td></tr>
+<tr><td><code class="nw">--screen-reader</code></td><td>a line-by-line interface for screen readers: no redraws, animation or colour; permission is typed as y, a, r or n</td></tr>
+</tbody>
+</table></div>
+<h2 id="headless">Headless, with -p</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code class="nw">-p</code> <code>prompt</code></td><td>run this prompt headless and exit</td></tr>
+<tr><td><code class="nw">--output-format</code> <code>format</code></td><td>with -p: how the run reports itself. text prints the answer on stdout and activity on stderr; json prints one result object on stdout (answer, usage, cost and where the figure came from, turns, tool calls, permission denials, verdict, session id, duration); stream-json prints one JSON object per line as things happen, ending with that result</td></tr>
+<tr><td><code class="nw">--input-format</code> <code>string</code></td><td>headless input. text: one prompt from -p. stream-json: a conversation on stdin, one JSON object per line ({"type":"user","text":...} or {"type":"control","subtype":"interrupt"}), a turn per message and a result line after each, until EOF; needs <code class="nw">--output-format</code> stream-json, and -p becomes optional (default "text")</td></tr>
+<tr><td><code class="nw">--json-schema</code> <code>string</code></td><td>with -p: answer with JSON matching this schema (inline, or @file)</td></tr>
+<tr><td><code class="nw">--bg</code></td><td>run the prompt in the background, print the session id, and return; reopen with <code class="nw">--resume</code> &lt;id&gt;. What its permission mode asks about waits for <code class="nw">--answer</code>; add <code class="nw">--yolo</code> to allow everything</td></tr>
+<tr><td><code class="nw">--answer</code> <code>id</code></td><td>answer a <code class="nw">--bg</code> run waiting for permission or with an open question: <code class="nw">--answer</code> &lt;id&gt; shows it, <code class="nw">--answer</code> &lt;id&gt; allow|session|deny settles a permission request, <code class="nw">--answer</code> &lt;id&gt; &lt;choice&gt; answers a question (an option number, its label, or your own words), then exit</td></tr>
+<tr><td><code class="nw">--follow</code> <code>string</code></td><td>watch a session another janetcode runs (a terminal, <code class="nw">--web</code>, <code class="nw">--acp</code>, a <code class="nw">--bg</code> run) as a read-only observer: prints who holds it and its events as they are appended, never takes the session's lease, and ends when the holder is gone</td></tr>
+<tr><td><code class="nw">--max-turns</code> <code>int</code></td><td>cap the model calls one turn may make (0: the configured max_iterations)</td></tr>
+<tr><td><code class="nw">--max-cost</code> <code>float</code></td><td>with -p: stop once the run has spent this much in USD (exit 55), checked after every model call</td></tr>
+<tr><td><code class="nw">--max-tool-calls</code> <code>int</code></td><td>with -p: stop before the tool call that would take the run past this many (exit 57); the calls of the batch that would cross it are answered, not run</td></tr>
+<tr><td><code class="nw">--max-wall-time</code> <code>duration</code></td><td>with -p: stop the run once it has taken this long (e.g. 10m), whatever it is doing (exit 56)</td></tr>
+<tr><td><code class="nw">--no-wait-background</code></td><td>with -p: do not wait for background jobs the session started once the last turn ends; they are killed on exit</td></tr>
+<tr><td><code class="nw">--until</code> <code>command</code></td><td>with -p: shell command that must exit 0 before the run is done (re-loops up to 5 times)</td></tr>
+<tr><td><code class="nw">--watch</code> <code>command</code></td><td>watch mode: re-run this shell command whenever files change and have the model fix failures (use with <code class="nw">--yolo</code>)</td></tr>
+</tbody>
+</table></div>
+<h2 id="permissions">Permissions</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code class="nw">--auto</code></td><td>auto mode: in-workspace edits and known-safe reads run; other commands ask (/auto toggles it)</td></tr>
+<tr><td><code class="nw">--auto-edits</code></td><td>auto-accept file edits; commands still ask (/edits toggles it)</td></tr>
+<tr><td><code class="nw">--readonly</code></td><td>read-only: no edits or commands, the model can only inspect</td></tr>
+<tr><td><code class="nw">--dry-run</code></td><td>dry run: the model plans and edits a preview, and commands that change things are recorded instead of run; nothing reaches the disk until /dryrun apply</td></tr>
+<tr><td><code class="nw">--yolo</code></td><td>auto-approve every tool call</td></tr>
+<tr><td><code class="nw">--allow</code> <code>rules</code></td><td>comma-separated permission rules to allow for this run, e.g. 'bash(go test *),edit_file'</td></tr>
+<tr><td><code class="nw">--deny</code> <code>rules</code></td><td>comma-separated permission rules to refuse for this run</td></tr>
+<tr><td><code class="nw">--ask</code> <code>rules</code></td><td>comma-separated sensitive-call rules for this run: what they match always asks, in every mode, e.g. '*(touches:**/.env)'</td></tr>
+<tr><td><code class="nw">--core-tools</code> <code>string</code></td><td>comma-separated tools the model is shown, and no others (globs allowed, e.g. 'read_file,grep,mcp__github__*')</td></tr>
+<tr><td><code class="nw">--exclude-tools</code> <code>string</code></td><td>comma-separated tools the model is never shown (globs allowed); unlike <code class="nw">--deny</code>, they are not in the request at all</td></tr>
+<tr><td><code class="nw">--safe-mode</code></td><td>start with nothing from the project or your extensions: no hooks, MCP servers, verify gates, project permission rules, project instructions, skills, rules or agent profiles, and no auto-approval</td></tr>
+<tr><td><code class="nw">--sandbox</code></td><td>run shell commands in the workspace sandbox profile; file tools stay on the host</td></tr>
+<tr><td><code class="nw">--trust</code> <code>string</code></td><td>project trust for this run only: untrusted, instructions (skills, agents, commands, rules) or full (also hooks, MCP, verify, allow rules, recipes, worktree setup); JANETCODE_TRUST does the same</td></tr>
+</tbody>
+</table></div>
+<h2 id="setup">Setup and diagnostics</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code class="nw">--init</code></td><td>write an example config file and exit</td></tr>
+<tr><td><code class="nw">--init-project</code></td><td>write a starter instruction file (the one read at the start of every session here) from what this repository shows -- languages, the commands it declares, its layout -- and exit; an existing one is never overwritten</td></tr>
+<tr><td><code class="nw">--doctor</code></td><td>check config, credentials, a live model call and tools, then exit; "<code class="nw">--doctor</code> mcp" and "<code class="nw">--doctor</code> security" narrow it</td></tr>
+<tr><td><code class="nw">--fix</code></td><td>with <code class="nw">--doctor</code>: carry out the safe repairs it lists (a misspelled config key, a missing config directory, an expired MCP login that cannot refresh, a directory of ours the owner cannot read) and print each change; anything needing judgement is still only reported, including an untrusted .janetcode/verify.json, which is listed with the /verify trust step for you to take</td></tr>
+<tr><td><code class="nw">--backup</code> <code>file</code></td><td>write the config and data directories (config, permission rules, MCP logins, sessions, memory) to one tar.gz readable only by you, then exit</td></tr>
+<tr><td><code class="nw">--restore</code> <code>file</code></td><td>put a <code class="nw">--backup</code> archive back, then exit</td></tr>
+<tr><td><code class="nw">--mcp-auth</code> <code>server</code></td><td>log in to the named remote MCP server with OAuth (browser flow) and exit</td></tr>
+<tr><td><code class="nw">--plugin</code> <code>string</code></td><td>manage plugins from the shell, with the arguments /plugin takes</td></tr>
+<tr><td><code class="nw">--update</code></td><td>replace this binary with the latest release, checked against its SHA256SUMS, then exit</td></tr>
+<tr><td><code class="nw">--uninstall</code></td><td>remove this binary if janetcode installed it (install.sh or a release build), print what was removed, then exit; the config and data directories stay unless <code class="nw">--purge</code> is given</td></tr>
+<tr><td><code class="nw">--purge</code></td><td>with <code class="nw">--uninstall</code>: also remove the config directory (settings, API keys, permission rules, MCP logins) and the data directory (sessions, memory, archives)</td></tr>
+<tr><td><code class="nw">--version</code></td><td>print version and exit</td></tr>
+<tr><td><code class="nw">--debug</code> <code>string</code></td><td>append a timestamped timeline of model calls (duration, stop reason, usage), stream and tool events and MCP traffic to this file (the same as JANETCODE_DEBUG=&lt;file&gt;)</td></tr>
+<tr><td><code class="nw">--list-models</code></td><td>print the models the configured provider (or <code class="nw">--provider</code>) serves, with their context windows, then exit; <code class="nw">--output-format</code> json for a script</td></tr>
+</tbody>
+</table></div>
+<h2 id="advanced">Advanced</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code class="nw">--ab-replay</code> <code>string</code></td><td>with -p: replay the first <code class="nw">--ab-replay-calls</code> model replies of this recorded session file (paths moved to this directory) at no cost, then run live: both arms of an A/B branched from one recording share their start exactly</td></tr>
+<tr><td><code class="nw">--ab-replay-calls</code> <code>int</code></td><td>with <code class="nw">--ab-replay</code>: how many recorded model calls to replay before going live</td></tr>
+<tr><td><code class="nw">--acp</code></td><td>serve the Agent Client Protocol on stdin/stdout, for an ACP editor that launches janetcode as a subprocess (nothing but protocol messages goes to stdout)</td></tr>
+<tr><td><code class="nw">--append-system-prompt</code> <code>text</code></td><td>text (or @file) appended to the system prompt; JANETCODE_SYSTEM_MD=&lt;file&gt; replaces the base prompt</td></tr>
+<tr><td><code class="nw">--audit</code> <code>string</code></td><td>check a session's audit log (the hash-chained record of every event: tool calls, what authorized each, the files they changed, model calls) against the session, print what it did turn by turn without running anything, then exit; exits 1 when the two do not agree</td></tr>
+<tr><td><code class="nw">--audit-export</code> <code>string</code></td><td>write a session's portable audit bundle (JSON: the record, the audit chain and replay verdicts) to stdout, with API keys and configured secret values removed</td></tr>
+<tr><td><code class="nw">--audit-replay</code> <code>string</code></td><td>rebuild every model request of a recorded session offline from its log (system prompt, tool schemas, messages, each tool call with its authorization, result and file changes) and report any divergence from what was sent; runs no model, tool or network call and needs no credentials; exits 1 on divergence</td></tr>
+<tr><td><code class="nw">--compact-at</code> <code>int</code></td><td>compact the history at this many estimated tokens instead of the configured value; the same knob <code class="nw">--eval-compact-at</code> applies to an eval run</td></tr>
+<tr><td><code class="nw">--decisions-annotate</code> <code>string</code></td><td>label recorded sessions offline with the decisions model (a session .jsonl or a directory of them) and exit</td></tr>
+<tr><td><code class="nw">--decisions-annotate-out</code> <code>string</code></td><td>directory for <code class="nw">--decisions-annotate</code>'s annotations.jsonl and critic-train.json (default: the working directory)</td></tr>
+<tr><td><code class="nw">--decisions-replay</code> <code>string</code></td><td>calibrate the optional verify-triage decisions model against a labeled state corpus (one JSON per line: name, truth, state) and exit</td></tr>
+<tr><td><code class="nw">--from-turn</code> <code>int</code></td><td>with <code class="nw">--what-if</code>: the first turn (1-based) to run live instead of from the recording</td></tr>
+<tr><td><code class="nw">--inspect</code> <code>subject</code></td><td>print one part of the session state and exit: context, events, archive, retrieval, compaction, tools, config, lsp, mcp, jobs, skills, repomap and more; <code class="nw">--inspect</code> list names them all</td></tr>
+<tr><td><code class="nw">--json</code></td><td>with <code class="nw">--what-if</code>: write the comparison report as JSON to stdout instead of text</td></tr>
+<tr><td><code class="nw">--mcp-serve</code></td><td>serve janetcode as an MCP server on stdin/stdout: one tool, janetcode_task, runs a prompt here and returns the answer, session id, verdict and usage</td></tr>
+<tr><td><code class="nw">--off</code> <code>names</code></td><td>with <code class="nw">--what-if</code>: comma-separated behaviours to disable for the live part (same names as <code class="nw">--eval-off</code> / JANETCODE_OFF)</td></tr>
+<tr><td><code class="nw">--off-peak-by</code> <code>string</code></td><td>wait for the cheapest off-peak hours that still finish by this deadline, then run -p or <code class="nw">--eval</code></td></tr>
+<tr><td><code class="nw">--off-peak-estimate</code> <code>duration</code></td><td>with <code class="nw">--off-peak-by</code>: how long the run is expected to take, so it finishes by the deadline (default 30m0s)</td></tr>
+<tr><td><code class="nw">--prompt</code> <code>text</code></td><td>with <code class="nw">--what-if</code>: replacement text for <code class="nw">--from-turn</code>'s prompt, instead of the session's own recorded one</td></tr>
+<tr><td><code class="nw">--proof</code> <code>[commit]</code></td><td>print the proof note of a commit; also push, fetch, verify and key</td></tr>
+<tr><td><code class="nw">--recipe</code> <code>name</code></td><td>replay a saved recipe with no model call, then exit</td></tr>
+<tr><td><code class="nw">--replay</code> <code>session</code></td><td>re-run a saved session against the current code, with the model's replies read from the recording instead of bought: reports the tool calls it makes now against the ones recorded, and needs no API key</td></tr>
+<tr><td><code class="nw">--session-profile</code> <code>path</code></td><td>classify the calls of recorded runs offline (an <code class="nw">--eval-json</code> result file, a session .jsonl, or a directory of either) as explore/edit/verify/other, report input-token growth and the share of context that is stale tool output, and exit</td></tr>
+<tr><td><code class="nw">--session-profile-stale</code> <code>int</code></td><td>with <code class="nw">--session-profile</code>: how many model calls old an unreferenced tool result has to be before it counts as stale (default 6)</td></tr>
+<tr><td><code class="nw">--session-ref</code></td><td>keep sessions in the repository as git refs (save, list, show, open, push, fetch, probes)</td></tr>
+<tr><td><code class="nw">--set</code> <code>key=value</code></td><td>set a config key for this run only (repeatable), e.g. <code class="nw">--set</code> escalate_after=1</td></tr>
+<tr><td><code class="nw">--what-if</code> <code>session</code></td><td>replay a session in a separate git worktree with one thing changed, and compare</td></tr>
+<tr><td><code class="nw">--what-if-keep</code></td><td>with <code class="nw">--what-if</code>: leave the worktree on disk instead of removing it, and print its path</td></tr>
+<tr><td><code class="nw">--why-broke</code> <code>&lt;test&gt; [session]</code></td><td>find the change in a session after which a named test started failing</td></tr>
+</tbody>
+</table></div>
+<h2 id="eval">Eval and benchmark</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code class="nw">--eval</code> <code>string</code></td><td>run the eval tasks in this file or directory against the configured provider and exit</td></tr>
+<tr><td><code class="nw">--eval-compact-at</code> <code>int</code></td><td>compact the history at this many estimated tokens instead of the default: a low value forces compaction on tasks that would not otherwise reach it, to measure what it costs and what it loses</td></tr>
+<tr><td><code class="nw">--eval-compare</code> <code>string</code></td><td>results file of a baseline run to compare against (paired by task, bootstrap interval)</td></tr>
+<tr><td><code class="nw">--eval-facts</code> <code>int</code></td><td>after each run that compacted, probe up to N facts mined from what compaction removed (exit codes, output lines, file lines) and record how many the model still recalls</td></tr>
+<tr><td><code class="nw">--eval-facts-blind</code></td><td>probe without expand_output: what the compacted context alone retains</td></tr>
+<tr><td><code class="nw">--eval-gate</code></td><td>run eval tasks under a verification gate: the work directory's .janetcode/verify.json, or the checks for its project type, run after a turn that changed something, and the configured decision provider (config "decisions", off with <code class="nw">--eval-off</code> decisions) may triage a failure</td></tr>
+<tr><td><code class="nw">--eval-jobs</code> <code>int</code></td><td>eval tasks to run at once (default 2)</td></tr>
+<tr><td><code class="nw">--eval-json</code> <code>string</code></td><td>write eval results to this JSON file</td></tr>
+<tr><td><code class="nw">--eval-keep</code></td><td>keep eval work directories</td></tr>
+<tr><td><code class="nw">--eval-label</code> <code>string</code></td><td>name recorded in the results file for this variant</td></tr>
+<tr><td><code class="nw">--eval-max-turns</code> <code>int</code></td><td>cap model calls per task run (0: the default of 300)</td></tr>
+<tr><td><code class="nw">--eval-no-tool-limit</code></td><td>ignore the tasks' max_tool_calls, which other harnesses do not enforce</td></tr>
+<tr><td><code class="nw">--eval-off</code> <code>string</code></td><td>comma-separated behaviours to switch off for an ablation run; the names are listed by <code class="nw">--help</code> all</td></tr>
+<tr><td><code class="nw">--eval-only</code> <code>string</code></td><td>comma-separated task names or tags to run</td></tr>
+<tr><td><code class="nw">--eval-report</code> <code>string</code></td><td>re-read a saved results file and print its report and tool adoption, without running anything; with <code class="nw">--eval-compare</code> it prints the paired comparison of two saved files</td></tr>
+<tr><td><code class="nw">--eval-route</code> <code>string</code></td><td>set route_cheap for this run: send a turn's mechanical steps (reads, greps, checks that already passed) to this model instead of the session's, and record the variant in the results file so a comparison shows what it bought (see docs/manual/evals.md, "Measuring step routing")</td></tr>
+<tr><td><code class="nw">--eval-runs</code> <code>int</code></td><td>repeat every eval task this many times (rates instead of coin flips)</td></tr>
+<tr><td><code class="nw">--eval-sandbox</code> <code>string</code></td><td>run the eval agent's bash under a sandbox profile: workspace, read-only or strict (strict: writes only in the work dir and temp, .git off limits, no network)</td></tr>
+<tr><td><code class="nw">--eval-sequential</code> <code>string</code></td><td>with <code class="nw">--eval-compare</code> and <code class="nw">--eval-runs</code> N: run the rounds one at a time and stop as soon as the always-valid (mSPRT) test against the baseline's same task and run is decisive on this gate: pass, output or any</td></tr>
+<tr><td><code class="nw">--eval-strict-provenance</code></td><td>fail the whole eval when any run was answered by another vendor's model than the one requested, instead of leaving those runs out of the scores</td></tr>
+<tr><td><code class="nw">--eval-timeout</code> <code>duration</code></td><td>replace every task's timeout with this wall budget (benchmarks give each harness the same)</td></tr>
+<tr><td><code class="nw">--eval-train</code> <code>string</code></td><td>train the trajectory critic from these eval result files (comma-separated files or directories) and exit</td></tr>
+</tbody>
+</table></div>
+<h2 id="exit-codes">Exit codes</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Code</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>the run finished</td></tr>
+<tr><td><code>1</code></td><td>anything else, including output that could not all be written</td></tr>
+<tr><td><code>41</code></td><td>no API key, or the endpoint rejected it (HTTP 401 or 403)</td></tr>
+<tr><td><code>42</code></td><td>the flags or the prompt do not make sense</td></tr>
+<tr><td><code>52</code></td><td>the configuration file cannot be used</td></tr>
+<tr><td><code>53</code></td><td>the turn hit its model-call cap</td></tr>
+<tr><td><code>54</code></td><td>no answer matched <code class="nw">--json-schema</code></td></tr>
+<tr><td><code>55</code></td><td>the run reached <code class="nw">--max-cost</code> or a daily or monthly spend cap</td></tr>
+<tr><td><code>56</code></td><td>the run reached <code class="nw">--max-wall-time</code></td></tr>
+<tr><td><code>57</code></td><td>the run reached <code class="nw">--max-tool-calls</code></td></tr>
+<tr><td><code>58</code></td><td>the run ended on a confirmed CONFLICT: the task and a test contradict each other (only with conflict_exit)</td></tr>
+<tr><td><code>59</code></td><td>the model could not be reached: refused connection, DNS failure, timeout, or 5xx/429 that outlasted the retries</td></tr>
+<tr><td><code>130</code></td><td>interrupted</td></tr>
+</tbody>
+</table></div>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../reference/commands.html"><small>Previous</small>Commands and keys</a>
+<a class="next" href="../reference/configuration.html" rel="next"><small>Next</small>Configuration</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+<script src="../js/filter.js"></script>
+</body>
+</html>

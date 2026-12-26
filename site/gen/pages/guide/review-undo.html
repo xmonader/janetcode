@@ -1,0 +1,43 @@
+title: Review and undo
+desc: Read the diff, deny an edit with a reason, and revert a turn with /undo and /redo.
+---
+<h1>Review and undo</h1>
+<p class="lede">At the end, you can see exactly what changed and put it back.</p>
+
+<h2 id="diff">See what changed</h2>
+<pre class="ask"><code>/diff</code></pre>
+<pre class="out"><code># changes against HEAD
+  greet.go  (1 hunk, +3 -0)
+/diff &lt;path&gt; shows the hunks · /diff revert &lt;path&gt;:&lt;n&gt; reverts one · /undo reverts a…</code></pre>
+<p>A <em>hunk</em> is one block of changed lines. <code>/diff greet.go</code> shows them; <code>/diff revert greet.go:1</code> throws away the first.</p>
+
+<h2 id="undo">Undo a whole turn</h2>
+<p>A <em>turn</em> is one request and everything done to answer it. Look first, then revert:</p>
+<pre class="ask"><code>/undo preview</code></pre>
+<pre class="out"><code>/undo would revert 1 file:
+  restore  greet.go</code></pre>
+<pre class="ask"><code>/undo</code></pre>
+<pre class="out"><code>↶ restored greet.go</code></pre>
+<p>Changed your mind? <code>/redo</code> puts it back:</p>
+<pre class="ask"><code>/redo</code></pre>
+<pre class="out"><code>↷ restored greet.go</code></pre>
+
+<h2 id="deny">Say no before it happens</h2>
+<p>At a permission prompt, these are your answers:</p>
+<dl>
+<dt><kbd>y</kbd></dt><dd>allow this one call</dd>
+<dt><kbd>a</kbd></dt><dd>allow this tool for the rest of the session</dd>
+<dt><kbd>r</kbd></dt><dd>save the rule shown, so matching calls never ask again</dd>
+<dt><kbd>e</kbd></dt><dd>change the proposed edit in your editor first</dd>
+<dt><kbd>n</kbd></dt><dd>deny, then type why if you like; the model reads it and tries another way. <kbd>esc</kbd> skips the reason</dd>
+<dt><kbd>c</kbd></dt><dd>cancel the whole turn</dd>
+</dl>
+<p>You keep the last word on commits too: janetcode commits when you ask, with <code>/commit</code> or your usual git commands.</p>
+
+<h2 id="trouble">If it goes wrong</h2>
+<dl>
+<dt>A shell command's side effects were not undone</dt>
+<dd>Inside git, <code>/undo</code> restores the work tree from a snapshot. Outside git it can only revert edits made with the file tools. Nothing can undo what a command did elsewhere, such as a push or a database write.</dd>
+<dt>You only want some of it gone</dt>
+<dd><code>/changes</code> numbers each change and <code>/undo 2</code> reverts that one. <code>/undo about &lt;description&gt;</code> previews the changes that match, and <code>/undo apply</code> reverts them.</dd>
+</dl>

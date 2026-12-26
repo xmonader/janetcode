@@ -1,0 +1,43 @@
+title: Give it context
+desc: Tell janetcode about your project with an instructions file, attached files and memory.
+---
+<h1>Give it context</h1>
+<p class="lede">At the end, janetcode starts each session knowing your project's commands and house rules.</p>
+<p>The <em>context</em> is everything the model can see on a call: your messages, files it read and standing instructions.</p>
+
+<h2 id="init">Write an instructions file</h2>
+<pre class="ask"><code>/init</code></pre>
+<p>It writes <code>JANETCODE.md</code> from what the repository shows. In the small project from step 3 it contains:</p>
+<pre class="file" data-name="JANETCODE.md (part)"><code>## What this is
+
+A Go project: 2 Go files, 1 Markdown file.
+
+Say here what it is *for* — the counts cannot.
+
+## Commands
+
+- `go build ./...` — go.mod
+- `go test ./...` — go.mod
+
+## Conventions</code></pre>
+<p>Fill in <strong>Conventions</strong> yourself: what must pass before a commit, what not to touch. The file is read at the start of every session. An existing <code>AGENTS.md</code> or <code>CLAUDE.md</code> is read too.</p>
+
+<h2 id="attach">Point at files</h2>
+<pre class="ask"><code>what does this package do @greet.go</code></pre>
+<pre class="out"><code>» attached greet.go (159B)</code></pre>
+<p><code>@</code> attaches a file, an image or a directory listing; <kbd>tab</kbd> completes the name. <code>!git log --oneline</code> runs a command and shows its output to you and the model.</p>
+
+<h2 id="memory">Remember a fact</h2>
+<pre class="ask"><code>/remember run go test ./... before saying a change is done</code></pre>
+<pre class="ask"><code>/memory</code></pre>
+<p><em>Memory</em> is a set of small Markdown files kept across sessions. A later request that overlaps one gets it attached:</p>
+<pre class="out"><code>» memory recalled: test-before-saying-change-done</code></pre>
+<p>janetcode can also save memories by itself after a change. <code>/forget &lt;number&gt;</code> removes one, and <code>/memory auto off</code> stops the automatic ones.</p>
+
+<h2 id="trouble">If it goes wrong</h2>
+<dl>
+<dt><code>/init</code> says the file exists</dt>
+<dd>It never overwrites by itself. Edit the file, or use <code>/init force</code>.</dd>
+<dt>You want to know what the model sees</dt>
+<dd><code>/context</code> lists what fills the window.</dd>
+</dl>

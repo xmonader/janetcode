@@ -1,0 +1,60 @@
+title: Connect a model
+desc: Connect janetcode to Anthropic, OpenRouter, another OpenAI-compatible server or a local model.
+---
+<h1>Connect a model</h1>
+<p class="lede">At the end, janetcode is running in a project and its status line names your model.</p>
+<p>janetcode is the program; a <em>model</em> is the language model that does the thinking. A <em>provider</em> is the service that runs it. You need an API key from one, or a model running on your machine.</p>
+
+<h2 id="dialog">The connect dialog</h2>
+<p>Start janetcode in any directory:</p>
+<pre class="sh"><code>janetcode</code></pre>
+<p>With no key set, it opens a dialog. Later, <code>/connect</code> opens it again.</p>
+<pre class="out"><code>Connect to a provider  provider › url › keys › model
+› search providers
+ADD A PROVIDER
+▸ anthropic         Anthropic
+  openai            OpenAI                      api.openai.com
+  openai-responses  OpenAI (Responses API, ke…  api.openai.com
+  openrouter        OpenRouter                  openrouter.ai
+  ...
+↑↓ move · enter select · esc close</code></pre>
+<ol>
+<li>Type to search, move with the arrows, press <kbd>enter</kbd>.</li>
+<li>Press <kbd>enter</kbd> to keep the URL.</li>
+<li>Paste your key and press <kbd>enter</kbd>. It is hidden as you type. A local server needs none.</li>
+<li>Pick a model from the list and press <kbd>enter</kbd>.</li>
+</ol>
+<p>The status line then says <code>connected to ...</code> and the choice is saved, so you do this once.</p>
+
+<h2 id="env">Or set it in your shell</h2>
+<p>Anthropic:</p>
+<pre class="sh"><code>export ANTHROPIC_API_KEY=sk-ant-...
+janetcode</code></pre>
+<p>OpenRouter, or any server that speaks the OpenAI chat API. Name the model too:</p>
+<pre class="sh"><code>export OPENAI_API_KEY=sk-or-...
+export OPENAI_BASE_URL=https://openrouter.ai/api/v1
+janetcode --model deepseek/deepseek-v4-flash</code></pre>
+
+<h2 id="local">A local model</h2>
+<p>With <a href="https://ollama.com">Ollama</a> running and a model downloaded, choose <code>ollama</code> in the dialog, or:</p>
+<pre class="sh"><code>export OPENAI_BASE_URL=http://localhost:11434/v1
+janetcode --model qwen3-coder</code></pre>
+<p>For another local server, choose <strong>custom</strong> (OpenAI-compatible) in the dialog. It asks for a short name, then the URL.</p>
+
+<h2 id="check">Check it</h2>
+<pre class="sh"><code>janetcode --doctor</code></pre>
+<p>It checks the config file, the keys and one live call to your model, and ends like this when all is well:</p>
+<pre class="out"><code>[ok  ] model call   demo-model answered in 2ms (44 in / 60 out tokens)
+...
+all checks passed</code></pre>
+
+<h2 id="trouble">If it goes wrong</h2>
+<dl>
+<dt><code>janetcode: no API key.</code></dt>
+<dd>No key is set and nothing is saved. Run <code>janetcode</code> in a terminal and use the dialog.</dd>
+<dt><code>Authentication failed (HTTP 401)</code></dt>
+<dd>The provider rejected the key. Run <code>/connect</code> and paste it again.</dd>
+<dt><code>provider "openai" needs a model</code></dt>
+<dd>Add <code>--model</code>, or set <code>JANETCODE_MODEL</code>.</dd>
+</dl>
+<p>Other presets, several keys and every setting are under <a href="@reference/configuration.html">configuration</a>.</p>

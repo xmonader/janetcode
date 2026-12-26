@@ -1,277 +1,73 @@
 <!doctype html>
+<!-- Written by site/gen from site/gen/pages/index.html. Edit that, then: go run ./site/gen -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>janetcode</title>
-<meta name="description" content="janetcode is a terminal coding agent in a single Go binary: it reads and edits code, runs commands, and shows every mutating action as a diff before it happens.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>janetcode, a coding agent for your terminal</title>
+<meta name="description" content="janetcode is a terminal coding agent in a single Go binary. It reads your project, shows each edit as a diff and asks before it changes anything.">
 <link rel="stylesheet" href="css/style.css">
-<script>(function(){try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
-<header class="site-header">
-<div class="header-left">
-  <a class="brand" href="index.html">janetcode</a>
-  <nav class="site-nav" aria-label="Primary">
-    <a href="index.html" aria-current="page">Home</a>
-    <a href="features.html">Features</a>
-    <a href="how-it-works.html">How it works</a>
-    <a href="reference.html">Reference</a>
-    <a href="https://github.com/xmonader/janetcode">GitHub</a>
-  </nav>
-</div>
-<div class="header-right">
-<button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme">&#9789;</button>
-</div>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="guide/index.html">Guide</a>
+<a href="features/index.html">Features</a>
+<a href="reference/index.html">Reference</a>
+<a href="how-it-works.html">How it works</a>
+<a href="help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
 </header>
+<div class="page home">
+<main id="main">
+<h1>A coding agent that shows you each change before it makes it.</h1>
+<p class="lede">janetcode runs in your terminal as a single Go binary. You say what you want in plain words; it reads your project, proposes edits as diffs and runs commands once you say yes.</p>
 
-<main>
-  <section class="hero" aria-labelledby="hero-heading">
-    <p class="eyebrow">Terminal coding agent</p>
-    <h1 id="hero-heading">janetcode</h1>
-    <p class="lede">A terminal coding agent in a single Go binary. It reads and
-    edits code, runs commands, and iterates on the result, with every
-    mutating action shown to you as a diff before it happens.</p>
+<pre class="out screen" data-name="The moment before an edit, from a real session with a scripted stand-in for the model"><code><span class="dim">❯</span> make Greet greet a stranger when name is empty
 
-    <div class="hero-terminal-wrap">
-      <span class="sr-only">Example janetcode session, showing a prompt, an edit proposed as a diff, the permission prompt, and the resulting verdict:</span>
-      <div class="terminal" aria-hidden="true">
-        <div class="terminal-bar">
-          <span class="terminal-dot dot-red"></span>
-          <span class="terminal-dot dot-yellow"></span>
-          <span class="terminal-dot dot-green"></span>
-          <span class="terminal-title">janetcode &mdash; ~/project</span>
-        </div>
-        <pre class="terminal-body"><code><span class="t-prompt">$</span> janetcode -p <span class="t-out">"add a --verbose flag"</span> \
-  --yolo
+<span class="dim">✓ read_file greet.go 1ms
+  read greet.go: 6 lines</span>
 
-<span class="t-tool">&rarr; edit_file</span> cmd/server/main.go
-      18   func main() {
-<span class="t-del">      19 -     flag.Parse()</span>
-<span class="t-add">      19 +     verbose := flag.Bool(
-        "verbose", false, "verbose")</span>
-<span class="t-add">      20 +     flag.Parse()</span>
-      21       srv := server.New()
+⚙ edit_file greet.go
+<span class="dim">   3</span>   // Greet returns a greeting for name.
+<span class="dim">   4</span>   func Greet(name string) string {
+<span class="dim">   5</span> <span class="add">+     if name == "" {</span>
+<span class="dim">   6</span> <span class="add">+         name = "stranger"</span>
+<span class="dim">   7</span> <span class="add">+     }</span>
+<span class="dim">   8</span>       return "Hello, " + name + "!"
+<span class="dim">   9</span>   }
 
-  Allow this edit?
-  <span class="t-key">(y)</span>es  <span class="t-key">(a)</span>lways  <span class="t-key">(n)</span>o  <span class="t-key">(r)</span>ule
+<span class="ask-line">ask · ● approval needed</span>
+  allow edit_file greet.go
+<span class="dim">  changes Greet (func) · uses not known · tests: greet_test.go</span>
+<span class="ask-line">❯ y  a session  r save edit_file ←→ 2/2  e edit  n deny  c cancel</span></code></pre>
 
-<span class="t-tool">&rarr; bash</span> go test ./...
-  ok    cmd/server    0.412s
-
-<span class="t-verdict">&check; verified</span><span class="t-dim">: go test ./...
-  &mdash; tests ran and passed</span></code></pre>
-      </div>
-    </div>
-
-    <div class="hero-actions">
-      <div class="code-block hero-install">
-        <pre><code>git clone https://github.com/xmonader/janetcode
+<div class="actions">
+<pre class="sh"><code>git clone https://github.com/xmonader/janetcode
 cd janetcode
 make install</code></pre>
-      </div>
-      <a class="btn" href="#quick-start">60-second quick start &rarr;</a>
-    </div>
-  </section>
+<p><a class="button" href="guide/install.html">Start here</a></p>
+<p>The guide takes you from install to your first reviewed change, one step at a time. No Go? <a href="guide/install.html#release">Install a released binary</a>.</p>
+</div>
 
-  <section id="what-it-is">
-    <h2>What it is</h2>
-    <p>janetcode is a command-line program you run inside a project
-    directory. You give it a task in plain language; it reads files,
-    searches the code, proposes edits, runs shell commands, and checks its
-    own work, going back and forth with a language model until the task is
-    done or it needs your input. It works with Anthropic's Messages API and
-    with any OpenAI-compatible endpoint &mdash; OpenAI, xAI, Qwen, DeepSeek,
-    OpenRouter, vLLM, Ollama and others &mdash; so it is not tied to one
-    model provider.</p>
-    <p>Everything that changes a file or runs a command is shown to you
-    first, as a diff or the command itself, before it happens (unless you
-    have explicitly told it not to ask). Nothing is hidden after the fact:
-    every change, every command and every model call is written to a local
-    session log you can read, search and undo.</p>
-  </section>
-
-  <section id="why">
-    <h2>Why</h2>
-    <p>Most of what makes an agent trustworthy is not the model &mdash; it
-    is the harness around it: what it asks permission for, what it
-    remembers, what it can undo, and whether it tells the truth about what
-    a change actually demonstrated. janetcode's design leans on a few
-    ideas:</p>
-    <ul>
-      <li><strong>Ask before acting.</strong> Editing a file, running a
-      shell command, fetching a URL &mdash; each is a permission prompt
-      with a diff or the exact command, until you decide it does not need
-      to ask any more (see <a href="features.html#permissions">permission
-      rules</a>).</li>
-      <li><strong>Verdicts, not claims.</strong> When the model says
-      &ldquo;done, tests pass&rdquo;, janetcode checks: it watched which
-      commands actually ran and what they returned, and reports a
-      <a href="features.html#verdicts">verdict</a> based on that, not on
-      the model's own words.</li>
-      <li><strong>Nothing is silently lost.</strong> When the context
-      window (the amount of conversation a model call can carry) fills up,
-      the old part is summarised rather than deleted &mdash; a step called
-      <em>compaction</em> &mdash; and the full text stays on disk so a fact
-      the model needs later can still be looked up
-      (see <a href="features.html#sessions">sessions and compaction</a>).</li>
-      <li><strong>Everything is local and readable.</strong> Sessions,
-      memory and permission rules are plain files on your machine. There is
-      no account and no telemetry endpoint.</li>
-    </ul>
-    <div class="callout caution">
-      <p><strong>On the numbers below:</strong> janetcode's own benchmark
-      report found a 21% spread between three identical runs of one task
-      set, and warns that a single-run comparison is not evidence. Anything
-      cited here names what was measured and points at the report that
-      measured it; treat any single figure as an estimate, not a
-      guarantee.</p>
-    </div>
-    <p>A few measured results, each with what it measured and where the
-    run lives in the repository:</p>
-    <ul>
-      <li>Against Claude Code, on the same Claude models, all twelve test
-      cells passed for both; on Haiku janetcode read 2.6M tokens against
-      Claude Code's 4.2M and cost $0.54 against $1.49 (<code>docs/benchmarks/harnesses/claude/</code>).</li>
-      <li>Across eleven models and five harnesses, three runs each (3,300
-      task runs, 2026-09-10), janetcode passed 651/660 &mdash; the most of
-      the five &mdash; at the lowest cost per solved task
-      (<code>docs/benchmarks/harnesses/eleven-models/</code>).</li>
-      <li>Compaction (summarising the conversation when it grows large) lost
-      no tasks in an eval that forced it on early: 11/11 passed either way.</li>
-    </ul>
-    <p class="small">See <a href="how-it-works.html#verification">verification
-    gates and verdicts</a> for what &ldquo;passed&rdquo; means here, and the
-    repository's <code>docs/benchmarks/</code> directory for every run behind
-    these numbers.</p>
-  </section>
-
-  <section id="install">
-    <h2>Install</h2>
-    <p>Requires Go 1.25 or newer. Linux and macOS are where janetcode is
-    developed and tested; Windows support is best effort (the cheapest path
-    there today is WSL).</p>
-    <div class="code-block">
-      <pre><code>git clone https://github.com/xmonader/janetcode
-cd janetcode
-make install        # builds and installs to ~/.local/bin/janetcode (BINDIR=... overrides)</code></pre>
-    </div>
-    <p class="small">There is no pre-built binary download: installing means
-    cloning the source and building it with the Go toolchain you already
-    have.</p>
-  </section>
-
-  <section id="quick-start">
-    <h2>60-second quick start</h2>
-    <p>Set a key for a provider, then run <code>janetcode</code> inside a
-    project. With Anthropic:</p>
-    <div class="code-block">
-      <pre><code>export ANTHROPIC_API_KEY=sk-ant-...
-cd your/project
-janetcode</code></pre>
-    </div>
-    <p>Or point it at any OpenAI-compatible endpoint. Alibaba's Qwen coding
-    plan and OpenRouter are both tested live:</p>
-    <div class="code-block">
-      <pre><code># Alibaba Model Studio (Qwen coding plan)
-export OPENAI_API_KEY=sk-...
-export OPENAI_BASE_URL=https://coding-intl.dashscope.aliyuncs.com/v1
-janetcode --model qwen3.7-plus
-
-# OpenRouter
-export OPENAI_API_KEY=sk-or-...
-export OPENAI_BASE_URL=https://openrouter.ai/api/v1
-janetcode --model deepseek/deepseek-v4-flash
-
-# Ollama (local, no key needed)
-export OPENAI_BASE_URL=http://localhost:11434/v1
-janetcode --model qwen3-coder</code></pre>
-    </div>
-    <p>Or skip the environment variables entirely and run
-    <code>/connect</code> inside the program: pick a preset provider, paste a
-    key, choose a model, and the choice is saved to the config file.</p>
-    <p>A prompt given as an argument starts the session with it, and
-    <code>-p</code> runs one prompt non-interactively (&ldquo;headless&rdquo;)
-    and exits &mdash; the shape you would use from a script or CI:</p>
-    <div class="code-block">
-      <pre><code>janetcode "explain how requests flow through this service"
-
-# one-shot, scriptable: assistant text on stdout, tool activity on stderr
-janetcode -p "add a --verbose flag to cmd/server" --yolo</code></pre>
-    </div>
-    <p><code>--yolo</code> means &ldquo;run mutating tools without asking&rdquo;
-    &mdash; use it once you trust the task and the sandbox you are running
-    it in. Without it, a headless run with no terminal to ask simply denies
-    anything that would change a file or run a command.</p>
-    <p>Run <code>janetcode --web</code> to get the same session in a browser
-    on <code>127.0.0.1:8787</code> instead of the terminal, or
-    <code>janetcode --doctor</code> to check your configuration, provider
-    keys, git, local tools and language servers in one pass.</p>
-  </section>
-
-  <section id="features-overview">
-    <h2>Features, in brief</h2>
-    <p>Every card links to a worked example &mdash; what you type, what
-    janetcode prints back &mdash; on the <a href="features.html">features
-    page</a>.</p>
-    <div class="index-feature-grid">
-      <a class="index-feature" href="features.html#permissions">
-        <span class="index-feature-title">Permission prompt &amp; modes <span class="chip">shift+tab</span></span>
-        Ask, plan, auto or yolo &mdash; save a rule once and stop being
-        asked the same question.
-      </a>
-      <a class="index-feature" href="features.html#sessions">
-        <span class="index-feature-title">Sessions: resume &amp; fork <span class="chip">--resume</span></span>
-        Every conversation is saved, resumable and forkable; long ones are
-        summarised rather than truncated.
-      </a>
-      <a class="index-feature" href="features.html#undo">
-        <span class="index-feature-title">Undo &amp; provenance <span class="chip">/undo</span></span>
-        Revert a whole turn or one change, and see which turn wrote which
-        line of a file.
-      </a>
-      <a class="index-feature" href="features.html#verdicts">
-        <span class="index-feature-title">Verdicts, not claims <span class="chip">/verify set</span></span>
-        The project defines what &ldquo;done&rdquo; means; janetcode
-        reports what actually ran, not what the model claimed.
-      </a>
-      <a class="index-feature" href="features.html#recipes">
-        <span class="index-feature-title">Recipes &amp; evals <span class="chip">/recipe run</span></span>
-        Replay a turn's tool calls for free, or turn a real session into a
-        regression test.
-      </a>
-      <a class="index-feature" href="features.html#subagents">
-        <span class="index-feature-title">Subagents <span class="chip">/review</span></span>
-        A second, bounded conversation does one side task in its own
-        context, optionally on a cheaper model.
-      </a>
-      <a class="index-feature" href="features.html#extending">
-        <span class="index-feature-title">MCP, hooks &amp; skills <span class="chip">/mcp trust</span></span>
-        Plug in extra tools, house procedures and enforced checks, all
-        through plain project files.
-      </a>
-      <a class="index-feature" href="features.html#cost">
-        <span class="index-feature-title">Cost control <span class="chip">/budget</span></span>
-        See tokens and spend as you go, and set a hard ceiling for a
-        session or a headless run.
-      </a>
-    </div>
-  </section>
+<div class="why">
+<div><h2>Nothing changes unseen</h2><p>Edits and commands stop and ask first, with the diff or the exact command. You choose how often: <a href="guide/permissions.html">permissions and safety</a>.</p></div>
+<div><h2>You can take it back</h2><p><code>/undo</code> reverts everything the last turn changed, and <code>/redo</code> puts it back: <a href="guide/review-undo.html">review and undo</a>.</p></div>
+<div><h2>"Done" is checked</h2><p>janetcode watches which checks ran and what they returned, and says so under the answer: <a href="features/verification.html">verification</a>.</p></div>
+<div><h2>Bring your own model</h2><p>Anthropic, any OpenAI-compatible endpoint, or a model on your own machine: <a href="guide/connect.html">connect a model</a>.</p></div>
+</div>
 </main>
-
-<footer class="site-footer">
-  <p>janetcode is a terminal coding agent. Source and issues:
-  <a href="https://github.com/xmonader/janetcode">github.com/xmonader/janetcode</a>.
-  This site is generated from the project's own manual in
-  <code>docs/manual/</code> &mdash; see <a href="reference.html">the reference
-  page</a> for commands, flags and configuration keys.</p>
-  <nav class="footer-links" aria-label="Footer">
-    <a href="index.html">Home</a>
-    <a href="features.html">Features</a>
-    <a href="how-it-works.html">How it works</a>
-    <a href="reference.html">Reference</a>
-    <a href="https://github.com/xmonader/janetcode">GitHub</a>
-  </nav>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="help.html">Help</a>
 </footer>
 <script src="js/theme.js"></script>
 <script src="js/copy.js"></script>

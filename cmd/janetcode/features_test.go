@@ -260,13 +260,23 @@ func TestFeatureFlagsUseTheHelpSpelling(t *testing.T) {
 	}
 }
 
+// sitePage reads one page of the published reference. A missing page fails:
+// skipping would let the lists below go unchecked after a rename.
+func sitePage(t *testing.T, name string) string {
+	t.Helper()
+	page, err := os.ReadFile(filepath.Join("..", "..", "site", "reference", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The generator marks some code as not to be wrapped; the lists below
+	// care only about the text.
+	return strings.ReplaceAll(string(page), ` class="nw"`, "")
+}
+
 // The site's reference lists every slash command; it fell 13 behind
 // before anything checked.
 func TestSiteReferenceListsEverySlashCommand(t *testing.T) {
-	page, err := os.ReadFile(filepath.Join("..", "..", "site", "reference.html"))
-	if err != nil {
-		t.Skip("no site/ in this checkout")
-	}
+	page := sitePage(t, "commands.html")
 	fs, _ := newFlagSet()
 	seen := map[string]bool{}
 	for _, f := range buildCatalog(fs, nil).OfKind(feature.KindCommand) {
@@ -275,8 +285,8 @@ func TestSiteReferenceListsEverySlashCommand(t *testing.T) {
 			continue
 		}
 		seen[name] = true
-		if !strings.Contains(string(page), "<code>"+name+"</code>") {
-			t.Errorf("site/reference.html does not list %s", name)
+		if !strings.Contains(page, "<code>"+name+"</code>") {
+			t.Errorf("site/reference/commands.html does not list %s", name)
 		}
 	}
 	if len(seen) < 40 {

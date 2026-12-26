@@ -1,0 +1,38 @@
+title: Install and check it
+desc: Install janetcode from source or from a release on Linux or macOS and check that it runs.
+---
+<h1>Install and check it</h1>
+<p class="lede">At the end, typing <code>janetcode --version</code> prints a version.</p>
+<p>You need Linux or macOS. On Windows, the easiest way is WSL.</p>
+
+<h2 id="source">From source (matches this guide)</h2>
+<p>You need <code>git</code>, <code>make</code> and Go. The project asks for Go 1.26.12; a recent Go fetches that version by itself.</p>
+<pre class="sh"><code>git clone https://github.com/xmonader/janetcode
+cd janetcode
+make install</code></pre>
+<p><code>make install</code> builds the program and puts it in <code>~/.local/bin/janetcode</code>.</p>
+
+<h2 id="release">Or a released binary (no Go)</h2>
+<pre class="sh"><code>curl -fsSL https://raw.githubusercontent.com/xmonader/janetcode/master/install.sh | sh</code></pre>
+<p>The script downloads the latest release for your machine, checks it against the release's <code>SHA256SUMS</code> file, and installs it to the same place.</p>
+<pre class="out"><code>downloading janetcode v0.3.0 for linux/amd64
+installed /home/you/.local/bin/janetcode (v0.3.0)
+to remove it later: janetcode --uninstall (add --purge to remove settings and sessions too)</code></pre>
+<p class="note">A release can be much older than this site, which describes the current source. If a command or flag in a later step is missing, install from source.</p>
+
+<h2 id="check">Check it</h2>
+<pre class="sh"><code>janetcode --version</code></pre>
+<pre class="out"><code>janetcode v0.3.0</code></pre>
+<p>A source build prints a longer version that ends in the commit it was built from.</p>
+
+<h2 id="trouble">If it goes wrong</h2>
+<dl>
+<dt><code>command not found</code></dt>
+<dd><code>~/.local/bin</code> is not on your <code>PATH</code>. Add it, then open a new terminal:
+<pre class="sh"><code>echo 'export PATH="$HOME/.local/bin:$PATH"' &gt;&gt; ~/.profile</code></pre></dd>
+<dt><code>go.mod requires go &gt;= 1.26.12 (running go ...; GOTOOLCHAIN=local)</code></dt>
+<dd>Your Go is set not to fetch newer versions. Run <code>GOTOOLCHAIN=auto make install</code>, or update Go.</dd>
+<dt>The script says there is no release build for your system</dt>
+<dd>Releases cover Linux and macOS on amd64 and arm64 through this script. Build from source.</dd>
+</dl>
+<p>To remove it later, see <a href="@help.html#uninstall">uninstall</a>.</p>

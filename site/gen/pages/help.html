@@ -1,0 +1,34 @@
+title: Help and troubleshooting
+desc: Common questions and fixes for installing, connecting and using janetcode.
+---
+<h1>Help</h1>
+<p class="lede">Start with <code>janetcode --doctor</code>. It checks the setup and names what is wrong.</p>
+<h2>Questions</h2>
+<dl>
+<dt>Does it need a particular model?</dt>
+<dd>No. It works with Anthropic, Gemini and OpenAI-compatible servers. The model needs to support tool calls.</dd>
+<dt>Does it work on Windows?</dt>
+<dd>Best effort; it is developed on Linux and macOS. Use WSL if you can.</dd>
+<dt>Does it send data anywhere else?</dt>
+<dd>There is no telemetry. It does check for a new release once a day (<code>"update_check": false</code> stops that) and fetches a public price table.</dd>
+<dt>Can I get an answer without leaving janetcode?</dt>
+<dd><code>/help undo one file</code> searches the features and the manual.</dd>
+</dl>
+<h2 id="problems">Problems</h2>
+<dl>
+<dt>Install problems</dt>
+<dd>See <a href="@guide/install.html#trouble">step 1</a>.</dd>
+<dt>No key, a rejected key, a missing model</dt>
+<dd>See <a href="@guide/connect.html#trouble">step 2</a>.</dd>
+<dt>The config file is refused (exit 52)</dt>
+<dd><code>janetcode --doctor --fix</code> repairs a misspelled key; the message names the rest.</dd>
+<dt>Something a project added misbehaves</dt>
+<dd>Start with <code>janetcode --safe-mode</code>, which loads nothing from the project or your extensions.</dd>
+<dt>Box characters look broken</dt>
+<dd><code>janetcode --plain</code>.</dd>
+<dt>You need to report a bug</dt>
+<dd>Run with <code>--debug janetcode.log</code> and open an <a href="https://github.com/xmonader/janetcode/issues">issue</a>. Read the log first: it can contain what tools returned.</dd>
+</dl>
+<h2 id="uninstall">Uninstall</h2>
+<pre class="sh"><code>janetcode --uninstall</code></pre>
+<p>This removes a binary the install script put there. Settings and sessions stay; <code>--purge</code> removes them too. A source build is left alone: delete <code>~/.local/bin/janetcode</code> yourself.</p>

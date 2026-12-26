@@ -1,0 +1,39 @@
+title: janetcode, a coding agent for your terminal
+desc: janetcode is a terminal coding agent in a single Go binary. It reads your project, shows each edit as a diff and asks before it changes anything.
+---
+<h1>A coding agent that shows you each change before it makes it.</h1>
+<p class="lede">janetcode runs in your terminal as a single Go binary. You say what you want in plain words; it reads your project, proposes edits as diffs and runs commands once you say yes.</p>
+
+<pre class="out screen" data-name="The moment before an edit, from a real session with a scripted stand-in for the model"><code><span class="dim">❯</span> make Greet greet a stranger when name is empty
+
+<span class="dim">✓ read_file greet.go 1ms
+  read greet.go: 6 lines</span>
+
+⚙ edit_file greet.go
+<span class="dim">   3</span>   // Greet returns a greeting for name.
+<span class="dim">   4</span>   func Greet(name string) string {
+<span class="dim">   5</span> <span class="add">+     if name == "" {</span>
+<span class="dim">   6</span> <span class="add">+         name = "stranger"</span>
+<span class="dim">   7</span> <span class="add">+     }</span>
+<span class="dim">   8</span>       return "Hello, " + name + "!"
+<span class="dim">   9</span>   }
+
+<span class="ask-line">ask · ● approval needed</span>
+  allow edit_file greet.go
+<span class="dim">  changes Greet (func) · uses not known · tests: greet_test.go</span>
+<span class="ask-line">❯ y  a session  r save edit_file ←→ 2/2  e edit  n deny  c cancel</span></code></pre>
+
+<div class="actions">
+<pre class="sh"><code>git clone https://github.com/xmonader/janetcode
+cd janetcode
+make install</code></pre>
+<p><a class="button" href="@guide/install.html">Start here</a></p>
+<p>The guide takes you from install to your first reviewed change, one step at a time. No Go? <a href="@guide/install.html#release">Install a released binary</a>.</p>
+</div>
+
+<div class="why">
+<div><h2>Nothing changes unseen</h2><p>Edits and commands stop and ask first, with the diff or the exact command. You choose how often: <a href="@guide/permissions.html">permissions and safety</a>.</p></div>
+<div><h2>You can take it back</h2><p><code>/undo</code> reverts everything the last turn changed, and <code>/redo</code> puts it back: <a href="@guide/review-undo.html">review and undo</a>.</p></div>
+<div><h2>"Done" is checked</h2><p>janetcode watches which checks ran and what they returned, and says so under the answer: <a href="@features/verification.html">verification</a>.</p></div>
+<div><h2>Bring your own model</h2><p>Anthropic, any OpenAI-compatible endpoint, or a model on your own machine: <a href="@guide/connect.html">connect a model</a>.</p></div>
+</div>

@@ -1,0 +1,20 @@
+title: Sessions and jobs
+desc: Resume, fork and search saved conversations, run commands in the background and repeat prompts.
+---
+<h1>Sessions and jobs</h1>
+<p class="lede">Every conversation is saved on your machine as it happens.</p>
+<h2>Find one again</h2>
+<p><code>/resume</code> lists this directory's sessions. <code>/history &lt;words&gt;</code> searches them all, as does <code>janetcode --search</code>. <code>/export</code> writes one as Markdown.</p>
+<h2>Try two ways</h2>
+<p><code>/fork</code> copies the conversation. <code>--worktree &lt;branch&gt;</code> runs a session in a separate git checkout.</p>
+<h2>Background commands</h2>
+<p><kbd>ctrl+g</kbd> moves a long command to the background; the model is told when it ends. <code>/jobs</code> shows, stops or types into them.</p>
+<h2>Background runs</h2>
+<pre class="sh"><code>janetcode --bg "fix the failing test"
+janetcode --sessions
+janetcode --answer &lt;id&gt; allow</code></pre>
+<p>A background run waits when it needs permission; <code>--sessions</code> shows it waiting.</p>
+<h2>Goals and loops</h2>
+<p><code>/goal &lt;objective&gt;</code> keeps working round after round until done, blocked or out of rounds. <code>/loop 10m &lt;prompt&gt;</code> repeats a prompt while the session is open.</p>
+<h2>Looking back</h2>
+<p><code>--replay</code> re-runs a saved session with recorded model replies. <code>--what-if</code> replays it with one thing changed and compares.</p>

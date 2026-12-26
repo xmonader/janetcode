@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/features/safety.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety | janetcode</title>
+<meta name="description" content="How janetcode asks before acting, saves rules, confines shell commands and treats untrusted projects.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html">Guide</a>
+<a href="../features/index.html" aria-current="true">Features</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Features pages">
+<ul>
+<li><a href="../features/index.html"><span class="t">Overview</span></a></li>
+<li><a href="../features/safety.html" aria-current="page"><span class="t">Safety</span></a></li>
+<li><a href="../features/undo.html"><span class="t">Undo and history</span></a></li>
+<li><a href="../features/verification.html"><span class="t">Verification</span></a></li>
+<li><a href="../features/context.html"><span class="t">Context and memory</span></a></li>
+<li><a href="../features/sessions.html"><span class="t">Sessions and jobs</span></a></li>
+<li><a href="../features/delegation.html"><span class="t">Subagents</span></a></li>
+<li><a href="../features/extending.html"><span class="t">Extending</span></a></li>
+<li><a href="../features/interfaces.html"><span class="t">Interfaces</span></a></li>
+</ul>
+</nav>
+<main id="main">
+<h1>Safety</h1>
+<p class="lede">The model proposes. You, your rules and a few fixed guards decide.</p>
+<h2>Approvals</h2>
+<p>Edits, shell commands and web requests ask first, with the diff or the exact command and a line saying why it asked. The <a href="../guide/permissions.html">guide</a> covers the four modes.</p>
+<h2>Rules</h2>
+<p><code>bash(go test *)</code> or <code>edit_file(internal/*)</code> lets matching calls through. Deny rules win. A compound command is allowed only if every part is. <code>/permissions check &lt;command&gt;</code> says which rule decides.</p>
+<h2>Fixed guards</h2>
+<p>Commands that would wreck the machine are refused in every mode. Writing to protected paths, such as shell startup files, git hooks and keys, always asks, except under yolo chosen by you at the terminal; a headless run refuses those writes. All tools' paths stay inside the project unless you add a directory with <code class="nw">/add-dir</code>.</p>
+<h2>Sandbox</h2>
+<p><code>/sandbox</code> confines shell commands with bubblewrap, Docker, Landlock or macOS seatbelt. It is off by default and does not cover the file tools.</p>
+<h2>Project trust</h2>
+<p>A repository's hooks, MCP servers, verify commands and allow rules are unused until you <code>/trust</code> them, and editing those files asks again.</p>
+<h2>Untrusted content</h2>
+<p>After the session reads something such as a web page, network commands and credential changes ask even if a rule allows them.</p>
+<h2>What leaves your machine</h2>
+<p>There is no telemetry. <code>/egress</code> shows what the last turn sent and to which hosts. The <a href="https://github.com/xmonader/janetcode/blob/master/docs/manual/security.md">security manual</a> lists every host janetcode can contact, including the daily update check.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../features/index.html"><small>Previous</small>Overview</a>
+<a class="next" href="../features/undo.html" rel="next"><small>Next</small>Undo and history</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

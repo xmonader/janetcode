@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/guide/automation.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation and other ways in | janetcode</title>
+<meta name="description" content="Run janetcode from scripts and CI, use it in a browser or an editor, and extend it with hooks and MCP.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html" aria-current="true">Guide</a>
+<a href="../features/index.html">Features</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Guide pages">
+<ol>
+<li><a href="../guide/index.html"><span class="n" aria-hidden="true">&#8801;</span> <span class="t">Overview</span></a></li>
+<li><a href="../guide/install.html"><span class="n">1</span> <span class="t">Install</span></a></li>
+<li><a href="../guide/connect.html"><span class="n">2</span> <span class="t">Connect a model</span></a></li>
+<li><a href="../guide/first-task.html"><span class="n">3</span> <span class="t">First task</span></a></li>
+<li><a href="../guide/review-undo.html"><span class="n">4</span> <span class="t">Review and undo</span></a></li>
+<li><a href="../guide/permissions.html"><span class="n">5</span> <span class="t">Permissions and safety</span></a></li>
+<li><a href="../guide/context.html"><span class="n">6</span> <span class="t">Give it context</span></a></li>
+<li><a href="../guide/long-work.html"><span class="n">7</span> <span class="t">Long work</span></a></li>
+<li><a href="../guide/models.html"><span class="n">8</span> <span class="t">Subagents and models</span></a></li>
+<li><a href="../guide/automation.html" aria-current="page"><span class="n">9</span> <span class="t">Automation</span></a></li>
+</ol>
+</nav>
+<main id="main">
+<p class="step-of">Step 9 of 9</p>
+<h1>Automation and other ways in</h1>
+<p class="lede">At the end, you can run janetcode without the full-screen interface.</p>
+
+<h2 id="headless">One prompt and exit</h2>
+<pre class="sh"><code>janetcode -p "what does this package do"</code></pre>
+<p>The answer goes to standard output, tool activity to standard error. There is no interface to ask you, so at a terminal it asks <code>[y]es / [a]lways this session / [r]ule ... / [n]o</code>, and without one it refuses:</p>
+<pre class="out"><code>[permission] edit_file denied: stdin is not a terminal (use --yolo to auto-approve)</code></pre>
+<p class="note">A refused call does not fail the run: it can still exit 0. In scripts, read <code>permission_denials</code> and <code>verdict</code> from the JSON.</p>
+<pre class="sh"><code>janetcode -p "make the tests pass" --yolo --max-cost 1 \
+  --until "go test ./..." --output-format json</code></pre>
+<p><code class="nw">--until</code> repeats until the command exits 0, at most five rounds. <code class="nw">--max-cost</code> needs a model with a known price. See <a href="../reference/flags.html#exit-codes">exit codes</a>.</p>
+
+<h2 id="web">In a browser</h2>
+<pre class="sh"><code class="nw">janetcode --web</code></pre>
+<p>Open the whole link it prints, including <code>?token=...</code>. It listens only on your own machine.</p>
+
+<h2 id="editor">In an editor</h2>
+<p>Editors that speak the Agent Client Protocol start <code class="nw">janetcode --acp</code> themselves. A small VS Code extension is in <code>editors/vscode</code>.</p>
+
+<h2 id="hooks">Hooks</h2>
+<p>A <em>hook</em> is your command run at a fixed point, here after every edit:</p>
+<pre class="file" data-name=".janetcode/hooks.json"><code>{"post_tool": [{"match": "write_file|edit_file",
+                "command": "gofmt -l ."}]}</code></pre>
+<p>Enable it with <code>/hooks trust</code>.</p>
+
+<h2 id="mcp">MCP servers</h2>
+<p><em>MCP</em> is a standard way to give an agent more tools. Add one by name and command:</p>
+<pre class="ask"><code>/mcp add &lt;name&gt; &lt;command&gt;</code></pre>
+<p>A new server may only use its read-only tools until you run <code>/mcp enable &lt;name&gt; mutate</code>.</p>
+
+<h2 id="ci">On GitHub</h2>
+<p>The repository is also an action that reviews pull requests read-only:</p>
+<pre class="file" data-name="workflow step"><code>- uses: xmonader/janetcode@master
+  with:
+    anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+    max-cost: "1.00"</code></pre>
+<p>Copy a <a href="https://github.com/xmonader/janetcode/tree/master/docs/examples/github">complete workflow</a>.</p>
+
+<h2 id="trouble">If it goes wrong</h2>
+<dl>
+<dt><code>127.0.0.1:8787 is busy</code></dt>
+<dd>Nothing to do: it picks another port and prints the new link.</dd>
+<dt><code>.janetcode/hooks.json is not trusted yet</code></dt>
+<dd>Open janetcode there and run <code>/hooks trust</code>.</dd>
+</dl>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../guide/models.html"><small>Previous</small>Subagents and models</a>
+<a class="next" href="../features/index.html"><small>Where to go now</small>Features</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

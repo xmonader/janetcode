@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/guide/first-task.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your first task | janetcode</title>
+<meta name="description" content="Ask janetcode for a small change in a project, approve the edit and the test run, and read the verdict.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html" aria-current="true">Guide</a>
+<a href="../features/index.html">Features</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Guide pages">
+<ol>
+<li><a href="../guide/index.html"><span class="n" aria-hidden="true">&#8801;</span> <span class="t">Overview</span></a></li>
+<li><a href="../guide/install.html"><span class="n">1</span> <span class="t">Install</span></a></li>
+<li><a href="../guide/connect.html"><span class="n">2</span> <span class="t">Connect a model</span></a></li>
+<li><a href="../guide/first-task.html" aria-current="page"><span class="n">3</span> <span class="t">First task</span></a></li>
+<li><a href="../guide/review-undo.html"><span class="n">4</span> <span class="t">Review and undo</span></a></li>
+<li><a href="../guide/permissions.html"><span class="n">5</span> <span class="t">Permissions and safety</span></a></li>
+<li><a href="../guide/context.html"><span class="n">6</span> <span class="t">Give it context</span></a></li>
+<li><a href="../guide/long-work.html"><span class="n">7</span> <span class="t">Long work</span></a></li>
+<li><a href="../guide/models.html"><span class="n">8</span> <span class="t">Subagents and models</span></a></li>
+<li><a href="../guide/automation.html"><span class="n">9</span> <span class="t">Automation</span></a></li>
+</ol>
+</nav>
+<main id="main">
+<p class="step-of">Step 3 of 9</p>
+<h1>Your first task</h1>
+<p class="lede">At the end, you will have made one change, approved it and seen it tested.</p>
+
+<h2 id="project">Pick a project</h2>
+<p>Use a git repository with your work committed; that makes undo reliable. To follow along exactly, make this tiny one (it needs Go):</p>
+<pre class="sh"><code>mkdir greet
+cd greet
+git init
+printf 'module example.com/greet\n\ngo 1.22\n' &gt; go.mod
+cat &gt; greet.go &lt;&lt;'END'
+package greet
+
+// Greet returns a greeting for name.
+func Greet(name string) string {
+	return "Hello, " + name + "!"
+}
+END
+cat &gt; greet_test.go &lt;&lt;'END'
+package greet
+
+import "testing"
+
+func TestGreet(t *testing.T) {
+	if got := Greet("Ada"); got != "Hello, Ada!" {
+		t.Errorf("Greet(Ada) = %q", got)
+	}
+}
+END
+git add -A
+git commit -m initial</code></pre>
+
+<h2 id="ask">Ask</h2>
+<pre class="sh"><code>janetcode</code></pre>
+<pre class="ask"><code>make Greet greet a stranger when name is empty</code></pre>
+<p>Reading files happens without asking. An edit stops and waits, showing the diff:</p>
+<pre class="out"><code>⚙ edit_file greet.go
+   4 │  func Greet(name string) string {
+   5 │ <span class="add">+    if name == "" {</span>
+   6 │ <span class="add">+        name = "stranger"</span>
+   7 │ <span class="add">+    }</span>
+   8 │      return "Hello, " + name + "!"
+
+<span class="ask-line">ask · ● approval needed</span>
+  allow edit_file greet.go
+<span class="ask-line">❯ y  a session  r save edit_file ←→ 2/2  e edit  n deny  c cancel</span></code></pre>
+<p>Press <kbd>y</kbd> to allow this one edit. When the model wants to run the tests, it asks again:</p>
+<pre class="out"><code>  allow bash go test ./...
+<span class="ask-line">❯ y  a session  r save bash(go test *) ←→ 2/3  n deny  c cancel</span></code></pre>
+<p>Press <kbd>y</kbd>. Then you get the answer, and below it janetcode's own verdict:</p>
+<pre class="out"><code>✓ bash go test ./... 405ms
+  ok      example.com/greet    0.003s
+
+  Greet("") now returns "Hello, stranger!". go test ./... passes.
+
+<span class="add">✓ verified: 1 file edited and tests ran and passed afterwards</span></code></pre>
+<p>The <em>verdict</em> is based on what ran, not on what the model said.</p>
+
+<h2 id="trouble">If it goes wrong</h2>
+<dl>
+<dt>It is heading the wrong way</dt>
+<dd>Press <kbd>esc</kbd> to stop the turn, then say what you meant.</dd>
+<dt>The status line says <code>retrying · connection failed</code></dt>
+<dd>janetcode cannot reach the provider. Press <kbd>esc</kbd> and check the URL with <code class="nw">janetcode --doctor</code>.</dd>
+<dt><code>⚠ unverified</code></dt>
+<dd>Files changed but nothing was run against them. Ask it to run the tests.</dd>
+</dl>
+<p>Leave with <code>/quit</code>, or keep janetcode open for the next step.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../guide/connect.html"><small>Previous</small>Connect a model</a>
+<a class="next" href="../guide/review-undo.html" rel="next"><small>Next</small>Review and undo</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+title: Undo and history
+desc: Revert turns or single changes, trace each line to the turn that wrote it and keep proof with a commit.
+---
+<h1>Undo and history</h1>
+<p class="lede">Every change is recorded with the turn that made it.</p>
+<h2>Undo</h2>
+<p><code>/undo</code> reverts the last turn, up to 30 turns back; <code>/redo</code> reapplies. <code>/undo preview</code> only lists. <code>/undo turn &lt;n&gt;</code> previews going back to before a turn. See the <a href="@guide/review-undo.html">guide</a>.</p>
+<h2>Undo by description</h2>
+<p><code>/undo about the rename</code> previews only the matching changes and warns when another change depends on them. <code>/undo apply</code> carries it out.</p>
+<h2>Who wrote this line</h2>
+<p><code>/changes</code> groups edits by turn with the reason for each. <code>/blame &lt;path&gt;</code> attributes each line to a change. <code>/tour</code> walks a turn's changes, riskiest first.</p>
+<h2>Proof in the commit</h2>
+<p>A commit made in a session gets a git note saying which turn wrote each file and what showed it worked. Read it with <code>/proof</code>. Notes stay local until you run <code>/proof push</code>.</p>
+<h2>Checkpoints</h2>
+<p><code>/checkpoints</code> lists restore points to compare, export as a patch or commit.</p>

@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/features/sessions.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessions and jobs | janetcode</title>
+<meta name="description" content="Resume, fork and search saved conversations, run commands in the background and repeat prompts.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html">Guide</a>
+<a href="../features/index.html" aria-current="true">Features</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Features pages">
+<ul>
+<li><a href="../features/index.html"><span class="t">Overview</span></a></li>
+<li><a href="../features/safety.html"><span class="t">Safety</span></a></li>
+<li><a href="../features/undo.html"><span class="t">Undo and history</span></a></li>
+<li><a href="../features/verification.html"><span class="t">Verification</span></a></li>
+<li><a href="../features/context.html"><span class="t">Context and memory</span></a></li>
+<li><a href="../features/sessions.html" aria-current="page"><span class="t">Sessions and jobs</span></a></li>
+<li><a href="../features/delegation.html"><span class="t">Subagents</span></a></li>
+<li><a href="../features/extending.html"><span class="t">Extending</span></a></li>
+<li><a href="../features/interfaces.html"><span class="t">Interfaces</span></a></li>
+</ul>
+</nav>
+<main id="main">
+<h1>Sessions and jobs</h1>
+<p class="lede">Every conversation is saved on your machine as it happens.</p>
+<h2>Find one again</h2>
+<p><code>/resume</code> lists this directory's sessions. <code>/history &lt;words&gt;</code> searches them all, as does <code class="nw">janetcode --search</code>. <code>/export</code> writes one as Markdown.</p>
+<h2>Try two ways</h2>
+<p><code>/fork</code> copies the conversation. <code class="nw">--worktree &lt;branch&gt;</code> runs a session in a separate git checkout.</p>
+<h2>Background commands</h2>
+<p><kbd>ctrl+g</kbd> moves a long command to the background; the model is told when it ends. <code>/jobs</code> shows, stops or types into them.</p>
+<h2>Background runs</h2>
+<pre class="sh"><code>janetcode --bg "fix the failing test"
+janetcode --sessions
+janetcode --answer &lt;id&gt; allow</code></pre>
+<p>A background run waits when it needs permission; <code class="nw">--sessions</code> shows it waiting.</p>
+<h2>Goals and loops</h2>
+<p><code>/goal &lt;objective&gt;</code> keeps working round after round until done, blocked or out of rounds. <code>/loop 10m &lt;prompt&gt;</code> repeats a prompt while the session is open.</p>
+<h2>Looking back</h2>
+<p><code class="nw">--replay</code> re-runs a saved session with recorded model replies. <code class="nw">--what-if</code> replays it with one thing changed and compares.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../features/context.html"><small>Previous</small>Context and memory</a>
+<a class="next" href="../features/delegation.html" rel="next"><small>Next</small>Subagents</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

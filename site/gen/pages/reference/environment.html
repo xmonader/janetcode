@@ -1,0 +1,34 @@
+title: Environment
+desc: The environment variables janetcode reads.
+---
+<h1>Environment</h1>
+<p class="lede">Flags beat these, and these beat the config file. A key from the environment is never written to the file.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Variable</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>ANTHROPIC_API_KEY</code></td><td>Anthropic key; several, separated by commas, are rotated on rate limits</td></tr>
+<tr><td><code>ANTHROPIC_AUTH_TOKEN</code></td><td>the Anthropic key sent as a bearer token, for gateways</td></tr>
+<tr><td><code>ANTHROPIC_BASE_URL</code></td><td>a different Messages API server</td></tr>
+<tr><td><code>OPENAI_API_KEY</code></td><td>key for an OpenAI-compatible server</td></tr>
+<tr><td><code>OPENAI_BASE_URL</code></td><td>that server's address</td></tr>
+<tr><td><code>GEMINI_API_KEY</code>, <code>GEMINI_BASE_URL</code></td><td>Google Gemini</td></tr>
+<tr><td><code>ZAI_CODING_PLAN_API_KEY</code>, <code>ZAI_API_KEY</code>, <code>ZAI_CODING_PLAN</code></td><td>Z.ai Coding Plan, first one set wins</td></tr>
+<tr><td><code>OPENCODE_API_KEY</code>, <code>OPENCODE_GO_API_KEY</code>, <code>OPENCODE_ZEN_API_KEY</code></td><td>OpenCode Go and Zen</td></tr>
+<tr><td><code>JANETCODE_PROVIDER</code>, <code>JANETCODE_MODEL</code></td><td>which backend and model</td></tr>
+<tr><td><code>JANETCODE_EFFORT</code></td><td>how hard the model thinks</td></tr>
+<tr><td><code>JANETCODE_THEME</code></td><td>colour theme</td></tr>
+<tr><td><code>JANETCODE_TRUST</code></td><td>project trust for one run</td></tr>
+<tr><td><code>JANETCODE_OFF</code></td><td>behaviours to switch off, comma-separated</td></tr>
+<tr><td><code>JANETCODE_OFFLINE</code></td><td><code>1</code> stops the plan and balance lookups</td></tr>
+<tr><td><code>JANETCODE_SHELL</code></td><td>the shell commands run through</td></tr>
+<tr><td><code>JANETCODE_SYSTEM_MD</code></td><td>a file that replaces the base system prompt</td></tr>
+<tr><td><code>JANETCODE_DEBUG</code></td><td>a file to append a timeline of calls to</td></tr>
+<tr><td><code>JANETCODE_PLAIN</code></td><td><code>1</code> for an ASCII interface</td></tr>
+<tr><td><code>JANETCODE_SCREEN_READER</code></td><td><code>1</code> for the screen-reader interface</td></tr>
+<tr><td><code>JANETCODE_NOTIFY</code></td><td>in a session, <code>0</code> turns desktop notifications off; for a <code>--bg</code> run, a command to run when it waits for you</td></tr>
+<tr><td><code>JANETCODE_WEB_TOKEN</code></td><td>a fixed token for <code>--web</code></td></tr>
+<tr><td><code>JANETCODE_CA_FILE</code></td><td>an extra certificate authority to trust</td></tr>
+<tr><td><code>BRAVE_API_KEY</code>, <code>TAVILY_API_KEY</code>, <code>SERPER_API_KEY</code>, <code>EXA_API_KEY</code></td><td>web search services</td></tr>
+<tr><td><code>JANETCODE_INSTALL_DIR</code>, <code>JANETCODE_VERSION</code>, <code>JANETCODE_RELEASES</code></td><td>for the install script and <code>--update</code></td></tr>
+</tbody>
+</table></div>

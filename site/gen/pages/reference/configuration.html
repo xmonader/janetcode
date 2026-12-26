@@ -1,0 +1,178 @@
+title: Configuration
+desc: Every key of janetcode's config file, what it does, and where the file lives.
+---
+<h1>Configuration</h1>
+<p class="lede">Settings live in <code>~/.config/janetcode/config.json</code> (under <code>$XDG_CONFIG_HOME</code> if you set it). A flag beats an environment variable, which beats the file.</p>
+<p>Inside janetcode, <code>/settings</code> opens a form and <code>/config key=value</code> sets one key. <code>janetcode --init</code> writes a starter file.</p>
+<pre class="file" data-name="config.json"><code>{
+  "provider": "openrouter",
+  "model": "deepseek/deepseek-v4-flash",
+  "providers": {
+    "openrouter": { "type": "openai", "base_url": "https://openrouter.ai/api/v1", "api_key": "sk-or-..." },
+    "ollama":     { "type": "openai", "base_url": "http://localhost:11434/v1" }
+  }
+}</code></pre>
+<p>A provider's <code>type</code> is <code>anthropic</code>, <code>openai</code> (any OpenAI-compatible server), <code>gemini</code> or <code>responses</code>. The <a href="https://github.com/xmonader/janetcode/blob/master/docs/manual/configuration.md">configuration manual</a> has each key in detail.</p>
+<h2 id="model">Model and provider</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>provider</code></td><td>which backend to talk to</td></tr>
+<tr><td><code>model</code></td><td>the model id used when nothing overrides it</td></tr>
+<tr><td><code>providers</code></td><td>the backends by name, with base urls and keys</td></tr>
+<tr><td><code>models</code></td><td>context window, output limit and price learned by /connect</td></tr>
+<tr><td><code>model_aliases</code></td><td>your own names for models, used when a subagent's model is named; /config model_aliases.fast=ID, empty removes</td></tr>
+<tr><td><code>routes</code></td><td>send a model name, or a prefix, to the provider that serves it</td></tr>
+<tr><td><code>favorite_models</code></td><td>models alt+j and /model next cycle through, as "provider model" entries</td></tr>
+<tr><td><code>fallback_models</code></td><td>models tried, in order, when a call fails in a way another model could survive</td></tr>
+<tr><td><code>max_tokens</code></td><td>cap on one reply's output tokens</td></tr>
+<tr><td><code>effort</code></td><td>Anthropic thinking effort: low to max</td></tr>
+<tr><td><code>effort_control</code></td><td>experimental: set each call's reasoning tier from the turn itself — low to start, a rung up after a failed edit, a red check or a loop, halved after progress, never above effort</td></tr>
+<tr><td><code>thinking</code></td><td>whether to ask for reasoning at all</td></tr>
+<tr><td><code>show_thinking</code></td><td>render the model's reasoning in the terminal</td></tr>
+<tr><td><code>embedding_model</code></td><td>model asked of /embeddings so memory recall ranks by meaning</td></tr>
+<tr><td><code>fingerprint</code></td><td>experimental: send six canary prompts with known answers at the start of a session and compare the replies with the fingerprint stored for the route, to catch another model or a quantised build served under the requested name</td></tr>
+<tr><td><code>prices</code></td><td>prices per million tokens by model name or prefix</td></tr>
+<tr><td><code>anthropic</code></td><td>legacy single-provider section, folded into providers</td></tr>
+<tr><td><code>openai</code></td><td>legacy single-provider section, folded into providers</td></tr>
+<tr><td><code>stream_idle_timeout</code></td><td>seconds a streamed call may produce nothing before it is given up on</td></tr>
+<tr><td><code>subagent_stream_idle_timeout</code></td><td>seconds a read-only subagent's streamed call may produce nothing (default 120); never longer than stream_idle_timeout</td></tr>
+<tr><td><code>stream_max_duration</code></td><td>longest one streamed call may take</td></tr>
+</tbody>
+</table></div>
+<h2 id="slots">Extra models</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>route_cheap</code></td><td>experimental: send a turn's mechanical steps (reads, greps, checks that already passed) to this model instead</td></tr>
+<tr><td><code>strong_model</code></td><td>the strong slot of the cheap/default/strong trio: the model a turn escalates to when its verification gate keeps failing</td></tr>
+<tr><td><code>escalate_after</code></td><td>verification rounds the session's own model may fail before the rest of the turn runs on strong_model; 0 is off</td></tr>
+<tr><td><code>advisor_model</code></td><td>model the deferred advisor tool consults when the executor is stuck; empty is the session model</td></tr>
+<tr><td><code>advisor_mode</code></td><td>whether the harness forces advisor consults ("always", or the experimental "triggered", only on a repeated or green-to-red check failure or a reverted edit) or leaves the advisor as a tool the model may press ("off", the default)</td></tr>
+<tr><td><code>advisor_max_consults</code></td><td>forced advisor consults one turn may buy; 0 is two</td></tr>
+<tr><td><code>advisor_turn_start_style</code></td><td>what the consult at the start of a turn asks for</td></tr>
+<tr><td><code>vision_model</code></td><td>a model that reads images for a session model that cannot: each image is sent to it and its description goes to the session's model</td></tr>
+<tr><td><code>approver_model</code></td><td>a model that may approve a low-risk bash command in auto mode in place of the prompt; empty is off</td></tr>
+<tr><td><code>decisions</code></td><td>optional TypeSafe Jev decision client for advisory triage of verification failures; states are sent to its API, scrubbed of credential-shaped text</td></tr>
+<tr><td><code>delegates</code></td><td>let the model hand a task to an installed claude or codex CLI, which runs on its own login and terms</td></tr>
+<tr><td><code>personas</code></td><td>named behavioural overlays for subagents</td></tr>
+</tbody>
+</table></div>
+<h2 id="safety">Permissions and safety</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>auto_approve</code></td><td>approve every tool call without asking</td></tr>
+<tr><td><code>permissions</code></td><td>persistent allow and deny rules</td></tr>
+<tr><td><code>protected_paths</code></td><td>extra paths a write always asks about, appended to the built-in set</td></tr>
+<tr><td><code>sandbox</code></td><td>the sandbox profile a session in this project starts under: off, workspace, read-only or strict</td></tr>
+<tr><td><code>egress</code></td><td>which hosts a turn may send data to (default allow|ask|block, and an allow list); model requests are always allowed</td></tr>
+<tr><td><code>envrc</code></td><td>load the project's .envrc (direnv export json</td></tr>
+<tr><td><code>ca_file</code></td><td>PEM file of extra certificate authorities every HTTPS connection trusts (JANETCODE_CA_FILE adds one from the environment)</td></tr>
+<tr><td><code>conflict_exit</code></td><td>let the model end a turn with CONFLICT: &lt;test&gt; | &lt;task quote&gt; | &lt;why&gt; when a test contradicts the task; a confirmed one (the test exists and fails) ends the turn, and a -p run with exit 58</td></tr>
+<tr><td><code>ask_timeout</code></td><td>how long a question from the model waits for your answer in an interactive turn before the turn goes on with the model's recommended choice: 90s, 5m, 0, or forever (the default); a late answer still reaches the model</td></tr>
+<tr><td><code>ask_timeout_unattended</code></td><td>the same wait for a turn nobody is necessarily watching (a <code>--bg</code> run, a goal round, a /loop firing); default 2m, 0 goes on at once</td></tr>
+<tr><td><code>scope_justify</code></td><td>after an edit outside the scope the task names (its files, their package, importers and tests) that stated no reason, ask the model for one line why; the answer is recorded as the edit's justification</td></tr>
+</tbody>
+</table></div>
+<h2 id="cost">Cost and context</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>spend</code></td><td>persistent daily and monthly USD caps across every run (spend.daily_usd, spend.monthly_usd; 0 is off); a model call is refused, and -p exits 55, once a cap is reached</td></tr>
+<tr><td><code>compact_at</code></td><td>estimated token count that triggers compaction</td></tr>
+<tr><td><code>compaction_policies</code></td><td>per-model compaction threshold, floor and a lean-context prompt line, keyed by model-id glob</td></tr>
+<tr><td><code>cache_warming</code></td><td>while a tool call runs longer than cache_warming_interval, send a minimal request with the same prefix so the Anthropic prompt cache (5 minutes) does not lapse; at most 3 per turn, billed to the session</td></tr>
+<tr><td><code>cache_warming_interval</code></td><td>how long a tool runs before the cache is warmed, and the gap between warms (default 4m)</td></tr>
+<tr><td><code>cache_ttl</code></td><td>Anthropic prompt-cache lifetime: 5m (default) or 1h; 1h writes cost 2x base input instead of 1.25x, reads are unchanged; also settable per provider; cache_warming does not run with 1h</td></tr>
+<tr><td><code>cold_prune</code></td><td>experimental: when a turn starts after the prompt cache has expired (idle past its lifetime, or a resumed session), trim old tool results first, if that reclaims at least about 16k tokens; expand_output reads the originals</td></tr>
+<tr><td><code>outline_reads</code></td><td>experimental: answer the model's whole-file read of a source file of 400 lines or more with an outline of its definitions; it then reads the lines it needs, and a second whole-file read returns the text</td></tr>
+<tr><td><code>context_meter</code></td><td>after every tool step, append one line to its results with the context size against the window, the session's cost so far and the turn's elapsed time, so the model can pace itself and trim what it no longer needs</td></tr>
+<tr><td><code>context_edit</code></td><td>offer the model a context_edit tool: it names earlier tool calls and says what to keep of each result, and the rest leaves its context from the next request</td></tr>
+<tr><td><code>preresolve</code></td><td>with a fresh session's first message in a repository too big to send whole, include the definitions of the files and identifiers the request names, and the tests that exercise them, within 12 KB</td></tr>
+<tr><td><code>lean_tools</code></td><td>defer the search tools behind tool_search</td></tr>
+<tr><td><code>quota_status</code></td><td>show what is left of the current provider's plan or balance on the status line, warning at 80% and 95%</td></tr>
+<tr><td><code>limit_resume</code></td><td>continue a turn that a used-up plan window stopped, once the provider's stated reset passes (24 hours at most, three times in a row); esc or a new prompt cancels, and false turns it off</td></tr>
+<tr><td><code>max_iterations</code></td><td>cap on model calls in one turn</td></tr>
+</tbody>
+</table></div>
+<h2 id="checks">Checks on the work</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>localize_failures</code></td><td>when a test run goes red after the turn changed several hunks, rerun the failing tests on subsets of those hunks in a throwaway worktree and attach the fewest that still fail them, plus the functions the failing tests ran ranked by Ochiai (`go test` and `pytest`)</td></tr>
+<tr><td><code>subagent_merge</code></td><td>merge an editing subagent's work into the project when it finishes: edits that commute with what changed meanwhile are applied, read-set conflicts and overlaps go back to the subagent for one repair round</td></tr>
+<tr><td><code>stale_check_nudge</code></td><td>send a turn back once when its checks passed, it edited again afterwards and it then said it was done</td></tr>
+<tr><td><code>probe_memory</code></td><td>keep the probe ledger's discriminating probes in the repository under refs/janetcode/probes and replay them at later sessions' gates</td></tr>
+<tr><td><code>probe_ledger</code></td><td>keep the inline checks the model runs after editing</td></tr>
+<tr><td><code>read_blame</code></td><td>when read_file shows lines an earlier agent turn wrote with a stated intent, add one line per range saying which turn or commit wrote them, why, and the check that passed</td></tr>
+<tr><td><code>test_contrast</code></td><td>when a turn changed both source and tests and the new or changed tests pass, run just those tests in a throwaway copy with the source changes put back</td></tr>
+<tr><td><code>numeric_claims_nudge</code></td><td>send a turn back once when its answer states a number ("40% faster", "allocations halved", "coverage 85%") that no benchmark, profile or coverage run in the session backs, or a speed change with no run before the edits</td></tr>
+<tr><td><code>diff_fuzz</code></td><td>seconds to fuzz a refactor's changed exported Go functions against the code before the turn, when the task says behaviour must not change; the first input they disagree on sends the turn back once; 0 is off</td></tr>
+<tr><td><code>verify_baseline</code></td><td>run the verify commands at turn start, before the first change, so the gate sends a turn back only for failures the turn caused; pre-existing ones are reported, not repaired in a loop</td></tr>
+<tr><td><code>spec_review</code></td><td>send a headless turn that changed files back once to re-read the task</td></tr>
+<tr><td><code>plan_check</code></td><td>note names in a plan that the repo neither defines nor uses</td></tr>
+<tr><td><code>plan_file</code></td><td>send the user's edits to .janetcode/plan.md to the model before its next call, only the change</td></tr>
+<tr><td><code>proof_notes</code></td><td>attach evidence of this session's changes to a commit it makes, as a git note</td></tr>
+<tr><td><code>lsp</code></td><td>language servers consulted for diagnostics after edits</td></tr>
+<tr><td><code>intent</code></td><td>ask the model for a one-line reason on every tool call</td></tr>
+</tbody>
+</table></div>
+<h2 id="memory">Memory and skills</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>memory</code></td><td>extract project memory automatically after turns that changed something</td></tr>
+<tr><td><code>memory_confirm</code></td><td>hold what the model or the extractor saves to memory until you approve it with /memory pending</td></tr>
+<tr><td><code>disabled_skills</code></td><td>skills left out of the prompt and never attached; /skills off &lt;name&gt; edits it</td></tr>
+<tr><td><code>followup</code></td><td>cheap next-prompt ghost text after a turn; tab accepts</td></tr>
+<tr><td><code>recap_idle_minutes</code></td><td>minutes of idle time after which the next keypress writes a /recap into the transcript (a cheap side call; never added to the conversation); 0 is off</td></tr>
+</tbody>
+</table></div>
+<h2 id="interface">Interface</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>theme</code></td><td>auto, dark, light or a named palette</td></tr>
+<tr><td><code>themes</code></td><td>user-defined palettes by name, each a role→colour map with an optional base</td></tr>
+<tr><td><code>language</code></td><td>the language the model answers in and the interface is shown in (Spanish and French are catalogued; others fall back to English for the interface)</td></tr>
+<tr><td><code>keybindings</code></td><td>move the prompt's keys: action name to a key, a list of keys, or "" to unbind ("effort": "f2", "external_editor": "ctrl+x ctrl+e"); /help keys lists the actions</td></tr>
+<tr><td><code>vim_mode</code></td><td>start the composer in vim mode: esc for normal mode (hjkl, w/b/e, 0/$, x, dd, cw, ciw), i/a/I/A/o back to insert; /vim toggles it</td></tr>
+<tr><td><code>screen_reader</code></td><td>start every session in the screen-reader line interface (<code>--screen-reader</code>)</td></tr>
+<tr><td><code>status_line</code></td><td>a command whose output is shown under the input</td></tr>
+<tr><td><code>statusLine</code></td><td>status_line, under the name Claude Code and Qwen Code give it</td></tr>
+<tr><td><code>show_plan</code></td><td>draw the model's todo plan as a strip under the header (/todos shows it either way)</td></tr>
+<tr><td><code>hints</code></td><td>one-time hints about features you have not used</td></tr>
+<tr><td><code>voice</code></td><td>where /voice records with and sends recordings to: model, endpoint, api_key_env, recorder</td></tr>
+<tr><td><code>watch_ai</code></td><td>act on AI! and AI? comments saved in the project's files: AI! asks for the change, AI? for an answer (<code>--watch-ai</code> for one run)</td></tr>
+<tr><td><code>update_check</code></td><td>say in the TUI when a newer release is out, asking GitHub at most once a day</td></tr>
+<tr><td><code>keep_awake</code></td><td>stop idle sleep while a turn, goal round or loop round runs (systemd-inhibit <code>--what</code>=idle on Linux, caffeinate -i -w on macOS), releasing as soon as nothing runs; manual suspend and lid close still work, and false turns it off</td></tr>
+</tbody>
+</table></div>
+<h2 id="extend">Extending</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>mcp_servers</code></td><td>MCP servers started for every project</td></tr>
+<tr><td><code>hooks</code></td><td>commands run around tool calls and turns</td></tr>
+<tr><td><code>search</code></td><td>the web_search backend: DuckDuckGo, or Brave with a key</td></tr>
+<tr><td><code>computer_use</code></td><td>start Cua Driver as an MCP server when cua-driver is on PATH</td></tr>
+<tr><td><code>snapshot_keep_days</code></td><td>how many days an unreferenced undo-checkpoint ref is kept before session start deletes it (default 7)</td></tr>
+<tr><td><code>snapshot_keep_count</code></td><td>how many of the younger unreferenced undo-checkpoint refs survive session start (default 200)</td></tr>
+<tr><td><code>snapshot_session_days</code></td><td>how recently a session must have been used for its undo checkpoints to be kept regardless of age and count (default 30)</td></tr>
+</tbody>
+</table></div>
+<h2 id="quirks">Per-model adjustments</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>patch_models</code></td><td>extra model-id globs that are offered the apply_patch tool</td></tr>
+<tr><td><code>turn_note_models</code></td><td>model-id globs that get a note on each user message that a reply without a tool call ends the turn</td></tr>
+<tr><td><code>batch_note_models</code></td><td>model-id globs that get a system-prompt line to send every known tool call in one response</td></tr>
+<tr><td><code>replay_models</code></td><td>model-id globs that replay reasoning by default, besides Inkling</td></tr>
+<tr><td><code>reasoning_replay</code></td><td>send the model's earlier reasoning back on OpenAI-compatible providers</td></tr>
+<tr><td><code>reasoning_replay_chars</code></td><td>cap each replayed reasoning block at this many characters, keeping the tail (0 = unlimited)</td></tr>
+<tr><td><code>reasoning_replay_last</code></td><td>replay reasoning only on the last N assistant messages (0 = all)</td></tr>
+<tr><td><code>reasoning_ceiling_chars</code></td><td>cut a reply whose reasoning streams past this many characters and retry it once (0 = 250000, negative = off)</td></tr>
+</tbody>
+</table></div>

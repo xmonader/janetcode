@@ -1,0 +1,205 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/reference/commands.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commands and keys | janetcode</title>
+<meta name="description" content="Every slash command and keyboard shortcut of the janetcode terminal interface.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html">Guide</a>
+<a href="../features/index.html">Features</a>
+<a href="../reference/index.html" aria-current="true">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Reference pages">
+<ul>
+<li><a href="../reference/index.html"><span class="t">Overview</span></a></li>
+<li><a href="../reference/commands.html" aria-current="page"><span class="t">Commands and keys</span></a></li>
+<li><a href="../reference/flags.html"><span class="t">Flags and exit codes</span></a></li>
+<li><a href="../reference/configuration.html"><span class="t">Configuration</span></a></li>
+<li><a href="../reference/environment.html"><span class="t">Environment</span></a></li>
+<li><a href="../reference/files.html"><span class="t">Files and tools</span></a></li>
+</ul>
+</nav>
+<main id="main">
+<h1>Commands and keys</h1>
+<p class="lede">Type <code>/</code> inside janetcode to search them. <code>/help all</code> lists every one, and <code>/help &lt;topic&gt;</code> searches the manual.</p>
+<p><a href="#keys">Keys</a></p>
+<h2 id="everyday">Everyday commands</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>/model</code> <code>[name | cheap|strong|advisor|vision [name|off]]</code></td><td>switch the model</td></tr>
+<tr><td><code>/plan</code> <code>[request | review | comment &lt;line&gt; &lt;text&gt; | changes | approve [fresh] | off]</code></td><td>write a plan before changing anything</td></tr>
+<tr><td><code>/undo</code> <code>[preview | n | turn &lt;n&gt; [--files-only] | about &lt;description&gt; | apply [--force]]</code></td><td>revert what the last turn changed</td></tr>
+<tr><td><code>/diff</code> <code>[view|path|comment|send|…]</code></td><td>what changed against HEAD</td></tr>
+<tr><td><code>/review</code> <code>[focus]</code></td><td>have subagents review the current diff</td></tr>
+<tr><td><code>/commit</code> <code>[message]</code></td><td>commit the files this session changed</td></tr>
+<tr><td><code>/jobs</code> <code>[id|kill &lt;n&gt;|stdin &lt;n&gt; &lt;text&gt;]</code></td><td>background jobs: watch, stop or type into them</td></tr>
+<tr><td><code>/clear</code><br>also <code>/new</code></td><td>start a new session</td></tr>
+<tr><td><code>/resume</code> <code>[n|id] [fork]</code><br>also <code>/sessions</code></td><td>reopen an earlier session</td></tr>
+<tr><td><code>/compact</code></td><td>summarise the conversation to free context</td></tr>
+<tr><td><code>/context</code><br>also <code>/ctx</code></td><td>what is filling the context window</td></tr>
+<tr><td><code>/usage</code><br>also <code>/cost</code></td><td>tokens and cost for this session</td></tr>
+<tr><td><code>/fork</code> <code>[stay] [title]</code></td><td>copy this conversation into a new session</td></tr>
+<tr><td><code>/copy</code> <code>[n | &lt;file&gt; | code [n] | all]</code></td><td>copy the last reply to the clipboard</td></tr>
+<tr><td><code>/auto</code></td><td>edits and safe reads run without asking</td></tr>
+<tr><td><code>/yolo</code></td><td>every tool runs without asking</td></tr>
+<tr><td><code>/permissions</code> <code>[allow|deny|ask &lt;rule&gt;|check &lt;command&gt;|why|trust]</code><br>also <code>/perms</code></td><td>what runs without asking, and your rules</td></tr>
+<tr><td><code>/connect</code></td><td>pick a provider and paste a key</td></tr>
+<tr><td><code>/effort</code> <code>[tier|up|down]</code></td><td>how hard the model thinks</td></tr>
+<tr><td><code>/settings</code></td><td>change settings in a form</td></tr>
+<tr><td><code>/mcp</code> <code>[search &lt;words&gt;|add [&lt;name&gt; &lt;command|url&gt;]|remove &lt;server&gt;|reconnect [server]|trust|auth &lt;server&gt;|logout &lt;server&gt;]</code></td><td>MCP servers and their tools</td></tr>
+<tr><td><code>/theme</code> <code>[name]</code></td><td>change the colour theme</td></tr>
+<tr><td><code>/init</code> <code>[force]</code></td><td>write the project&#39;s instruction file</td></tr>
+<tr><td><code>/help</code><br>also <code>/?</code></td><td>these commands; /help all lists every one</td></tr>
+<tr><td><code>/quit</code><br>also <code>/exit /q</code></td><td>exit</td></tr>
+</tbody>
+</table></div>
+<h2 id="others">All the others</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code class="nw">/compact-fast</code><br>also <code class="nw">/compress-fast</code></td><td>prune old tool results and thinking without a summary call</td></tr>
+<tr><td><code>/recover</code></td><td>carry on the turn this session died in: finished tool results kept, running reads rerun, running changes described, not repeated</td></tr>
+<tr><td><code>/retry</code></td><td>run the last turn again after a provider error or a cancel: the prompt is not sent twice and finished tool calls are not run again</td></tr>
+<tr><td><code>/open</code> <code>&lt;path[:line]&gt;</code></td><td>show a file inline, centred on a line</td></tr>
+<tr><td><code class="nw">/add-dir</code> <code>&lt;path&gt;</code></td><td>grant file tools another local directory for this session</td></tr>
+<tr><td><code>/admit</code> <code>[path...|mode explicit|workspace|remove path|clear]</code></td><td>file admission: which files the model may edit; alone shows the mode and what is admitted, a path admits it, mode explicit refuses edits to anything else</td></tr>
+<tr><td><code>/attach</code> <code>&lt;path...&gt;</code></td><td>attach files or directories as read-only context; they cannot be edited until admitted</td></tr>
+<tr><td><code>/btw</code> <code>&lt;question&gt;</code></td><td>ask a side question that is not stored as a user turn; /side is for a conversation of several turns</td></tr>
+<tr><td><code>/side</code> <code>[question | done | keep]</code></td><td>a side conversation that starts from this one, can only read, and leaves no trace: done discards it, keep brings its last answer back</td></tr>
+<tr><td><code>/recap</code></td><td>a short &#34;where was I&#34; summary of the session so far; shown to you only, never added to the conversation (recap_idle_minutes writes one on its own when you return from a break)</td></tr>
+<tr><td><code>/config</code> <code>[key=value]</code></td><td>set a catalogued config key, or list settable keys</td></tr>
+<tr><td><code>/doctor</code></td><td>run a setup checkup; reports facts, changes nothing</td></tr>
+<tr><td><code>/title</code> <code>&lt;text&gt;</code></td><td>name this session (titles are generated after the first turn)</td></tr>
+<tr><td><code>/history</code> <code>&lt;words&gt;</code></td><td>find earlier sessions in any directory whose conversation mentions the words</td></tr>
+<tr><td><code>/find</code> <code>[text]</code><br>also <code>/search</code></td><td>find text in the transcript: matches highlighted, enter/n next, N previous, esc back</td></tr>
+<tr><td><code>/stash</code></td><td>drafts put aside this session: take one back or drop it</td></tr>
+<tr><td><code>/status</code></td><td>is the work verified right now: every check the session ran with its status (passed, failed, not_run, cancelled, environmental, flaky, inconclusive), exit code, timing and whether it still counts or predates the latest edit, and the final status that decides whether a success claim is backed</td></tr>
+<tr><td><code>/stats</code> <code>[history [all]]</code></td><td>session statistics: turns, model calls, tool calls per tool, tokens, cost; history totals saved sessions per day and month</td></tr>
+<tr><td><code>/perf</code></td><td>where the time went: model, tools, waiting on you, the harness itself</td></tr>
+<tr><td><code>/changes</code> <code>[n]</code></td><td>this session&#39;s file changes grouped by turn and intent; n shows one change&#39;s hunks</td></tr>
+<tr><td><code>/tour</code> <code>[turn] [all]</code></td><td>review a turn&#39;s changes riskiest hunk first, each with its stated intent; reformatting and renames collapsed behind a count (all shows them); ends with the comprehension debt</td></tr>
+<tr><td><code>/blame</code> <code>&lt;path&gt;</code></td><td>which change wrote each line of a file changed this session</td></tr>
+<tr><td><code>/redo</code></td><td>reapply what the last /undo reverted (until the next change)</td></tr>
+<tr><td><code class="nw">/import-claude</code> <code>[mcp|permissions|skills|agents ...] | apply &lt;id&gt;</code></td><td>bring over what Claude Code has set up (~/.claude.json MCP servers, permission rules from settings.json, ~/.claude skills and agents): alone it previews and prints a plan id; apply &lt;id&gt; writes exactly that; nothing existing is replaced and secrets are never printed</td></tr>
+<tr><td><code>/cua</code> <code>[on|off|doctor]</code></td><td>start Cua Driver as an MCP desktop server when cua-driver is installed; doctor checks the binary</td></tr>
+<tr><td><code>/egress</code></td><td>what the last turn sent off this machine: hosts, bytes, files and tool output in the model requests, memory and skills attached, values redacted; and the egress policy</td></tr>
+<tr><td><code>/trust</code> <code>[full | instructions | untrusted] [session]</code></td><td>how far this project&#39;s own skills, agents, commands, rules, hooks, MCP servers, verify commands, allow rules, recipes and worktree setup are let in; session holds the level only until exit</td></tr>
+<tr><td><code>/hooks</code> <code>[trust]</code></td><td>hooks in effect; trust enables the project&#39;s .janetcode/hooks.json</td></tr>
+<tr><td><code>/verify</code> <code>[set &lt;cmd&gt;|add &lt;cmd&gt;|mutate &lt;test cmd&gt;|clear|trust]</code></td><td>run the project&#39;s checks now; set replaces .janetcode/verify.json&#39;s commands with one, add appends one; mutate requires tests to catch mutations of changed lines</td></tr>
+<tr><td><code>/lsp</code></td><td>language servers and the diagnostics they reported</td></tr>
+<tr><td><code>/queue</code></td><td>live list of what waits behind the running turn: edit, delete, reorder or send now; esc closes</td></tr>
+<tr><td><code>/pause</code></td><td>hold the running turn before its next model call, or let it go on; the model call and tools running now finish, nothing is added to the conversation, esc still cancels</td></tr>
+<tr><td><code>/todos</code><br>also <code>/todo</code></td><td>live overlay of the plan: every step and its status; esc closes</td></tr>
+<tr><td><code>/inspect</code> <code>[subject]</code><br>also <code>/i</code></td><td>look at any part of the session: context, events, archive, retrieval, config, tools, lsp, mcp, jobs, repomap… (no subject lists them)</td></tr>
+<tr><td><code>/reload</code></td><td>rebuild the memory and skill indexes in the prompt now instead of at compaction</td></tr>
+<tr><td><code>/pin</code> <code>[note or @file]</code></td><td>keep a note in the system prompt for the whole session; alone lists pins</td></tr>
+<tr><td><code>/unpin</code> <code>&lt;n&gt;</code></td><td>remove a pin</td></tr>
+<tr><td><code>/accept</code> <code>[&lt;request&gt; | approve | lock | unlock | command &lt;cmd&gt; | off]</code></td><td>acceptance tests you approve first: writes tests for a request and stops; approve locks them so no tool call can weaken them and their command gates the session; unlock/lock and off manage the mode; command replaces the verify command when the stated or inferred one is wrong</td></tr>
+<tr><td><code>/trajectory</code> <code>[n | all | turns | turn &lt;n&gt; | slow [n] | grep &lt;words&gt; | raw]</code></td><td>browse the session as a ledger with a timing strip; an argument asks for one view in text</td></tr>
+<tr><td><code>/why</code> <code>[n]</code></td><td>explain the last thing the harness did on its own, in plain words; n goes further back</td></tr>
+<tr><td><code>/feedback</code> <code>up|down [note]</code></td><td>rate the last assistant message (not sent to the model)</td></tr>
+<tr><td><code>/goal</code> <code>[objective|rounds=N objective|rounds N|pause|resume|done]</code></td><td>set a goal and start on it now; the model keeps going round after round until it is complete, blocked, or out of rounds (8 by default; rounds=N sets the budget, rounds N gives a stopped goal more)</td></tr>
+<tr><td><code>/agents</code> <code>[id|new &lt;brief&gt;|fork &lt;brief&gt;|cancel &lt;id&gt;|steer &lt;id&gt; &lt;note&gt;]</code></td><td>live overlay of continuable subagents; enter (or /agents &lt;id&gt;) opens one child&#39;s transcript; new starts a general subagent, fork inherits this conversation, cancel stops a running one, steer injects a note before its next model call</td></tr>
+<tr><td><code>/personas</code></td><td>subagent personas: behavioural overlays (tone, output format, contract) the task tool applies with persona: &lt;name&gt;; lists them with where each came from</td></tr>
+<tr><td><code>/worktree</code> <code>new &lt;name&gt; | list | remove &lt;name&gt; [--force] | trust</code></td><td>managed git worktrees: new makes one (or reuses it) on a branch under .git and moves the session there, running a trusted .janetcode/worktree.json&#39;s copy and setup on creation; list shows them; remove runs teardown first and deletes the checkout but keeps the branch, refusing uncommitted changes or failed teardown unless --force; trust approves worktree.json</td></tr>
+<tr><td><code>/cd</code> <code>[path]</code></td><td>move this session&#39;s working directory without restarting; no argument says where it is</td></tr>
+<tr><td><code>/ssh</code> <code>[user@host[:/path]|off]</code></td><td>run file tools and bash on a remote host over ssh; off returns here</td></tr>
+<tr><td><code>/docker</code> <code>[container[:/path]|off]</code></td><td>run file tools and bash in a docker container; off returns here</td></tr>
+<tr><td><code>/readonly</code></td><td>toggle read-only mode (no edits or commands)</td></tr>
+<tr><td><code>/checkpoints</code> <code>[diff &lt;a&gt; [&lt;b&gt;|now] | export &lt;a&gt; [&lt;b&gt;|now] [path] | commit &lt;n&gt; [message] | commit apply]</code></td><td>the restore points: each turn that changed something, what its checkpoint covers (whole tree or file copies), whether it is complete; enter previews restoring to before it. diff compares two checkpoints or one with the work tree, export writes that as a patch, commit previews a git commit of one turn&#39;s files (attribution shown first) and commit apply makes it; nothing is committed unless you ask</td></tr>
+<tr><td><code>/dryrun</code> <code>[on|off|show|apply [n,m…]|discard]</code></td><td>dry run: the model plans and edits a preview, commands that change things are recorded but not run; show reviews it with diffs, apply writes the files (undoable), discard drops them</td></tr>
+<tr><td><code>/memory</code> <code>[words | show &lt;name&gt; | about &lt;path&gt; | history &lt;name&gt; | current | why | pending | auto [on|off] [project]]</code></td><td>what janetcode remembers about this project</td></tr>
+<tr><td><code>/dream</code></td><td>consolidate overlapping auto-memory entries; does not touch what you /remembered</td></tr>
+<tr><td><code>/flush</code></td><td>capture everything useful from this session (decisions, context, debugging routes, fixes) into the memory inbox; /dream folds the inbox into entries. Never touches what you /remembered</td></tr>
+<tr><td><code>/sleep</code></td><td>read this session&#39;s record and store what it established, with evidence; runs on its own when a goal finishes</td></tr>
+<tr><td><code>/skills</code> <code>[off &lt;name&gt; | on &lt;name&gt;]</code></td><td>skill files available to the model, what each costs in tokens and which have fired this session; off turns one off without touching its file (saved as disabled_skills), on turns it back</td></tr>
+<tr><td><code>/curator</code> <code>[list | pin &lt;name&gt; | archive &lt;name&gt; | restore &lt;name&gt;]</code></td><td>pin, archive or restore auto-generated skills</td></tr>
+<tr><td><code>/followup</code> <code>[on|off]</code></td><td>ghost-text next-prompt after a turn</td></tr>
+<tr><td><code>/rules</code></td><td>path-scoped project rules: what brings each in, and which have been sent this session</td></tr>
+<tr><td><code>/remember</code> <code>&lt;fact&gt;</code></td><td>add a fact to the project memory</td></tr>
+<tr><td><code>/forget</code> <code>&lt;n&gt;</code></td><td>remove memory entry n</td></tr>
+<tr><td><code>/afk</code> <code>[on|off]</code></td><td>away mode: tools run as under Allow all and the model&#39;s questions get &#34;the user is away&#34; back; they are listed when you return, and off restores the previous mode</td></tr>
+<tr><td><code>/edits</code></td><td>toggle auto-accept edits: file changes go through, commands still ask</td></tr>
+<tr><td><code>/sandbox</code> <code>[on|off|workspace|read-only|strict|backend|image]</code></td><td>run local bash under a sandbox profile (docker, seatbelt or Landlock); off by default</td></tr>
+<tr><td><code>/plugin</code> <code>[list|show &lt;name&gt;|install &lt;git url|dir|name@market&gt;|trust &lt;name&gt;|enable &lt;name&gt;|disable &lt;name&gt;|update [name]|remove &lt;name&gt;|marketplace add|list|update|remove|browse]</code></td><td>plugins: bundles of commands, skills, agent profiles, hooks and MCP servers (Claude Code&#39;s layout); install fetches one, its hooks and servers stay off until trust; marketplace add registers an index to browse and install name@market from</td></tr>
+<tr><td><code class="nw">/security-review</code> <code>[focus]</code></td><td>fan out two read-only subagents over the current diff with a security brief (injection, path traversal, request forgery, access checks, secrets, crypto) and rank what they find by severity</td></tr>
+<tr><td><code class="nw">/pr-comments</code> <code>[n]</code></td><td>fetch a pull request&#39;s description, reviews and comments with gh (the current branch&#39;s by default) and share them with the model</td></tr>
+<tr><td><code>/issue</code> <code>&lt;n&gt;</code></td><td>fetch a GitHub issue with gh and share it with the model</td></tr>
+<tr><td><code>/loop</code> <code>[--isolated] [duration] [prompt|off|cancel id]</code></td><td>session-scoped repeating prompt; restored on resume of this session; --isolated runs each firing in a fresh read-only subagent, so it does not re-send the conversation</td></tr>
+<tr><td><code>/settle</code></td><td>mark this session done with (or active again); settled sessions list last in /resume</td></tr>
+<tr><td><code>/routing</code></td><td>toggle step routing for this session: while off, every model call goes to the session&#39;s own model</td></tr>
+<tr><td><code class="nw">/context-window</code> <code>[size|default]</code></td><td>choose the context window for this session (200k, 1m): compaction runs at three quarters of it and the context meter counts against it; alone it reports the window; default goes back to the model&#39;s own</td></tr>
+<tr><td><code>/budget</code> <code>[usd|off]</code></td><td>stop the session once it has spent this much; alone says what the ceiling is and what is left</td></tr>
+<tr><td><code>/export</code> <code>[file.md]</code></td><td>write this session as a Markdown transcript</td></tr>
+<tr><td><code>/verbose</code></td><td>toggle expanded tool output for the whole transcript</td></tr>
+<tr><td><code>/vim</code> <code>[on|off]</code></td><td>toggle vim mode for the prompt: esc for normal mode (hjkl, w/b/e, 0/^/$, x, dd, dw, cw, ciw, D, C, p, u), i/a/I/A/o/O to insert; vim_mode in the config starts every session in it</td></tr>
+<tr><td><code>/hints</code> <code>[on|off]</code></td><td>one-time hints about features this session could have used; alone says how many have been given</td></tr>
+<tr><td><code>/eval</code> <code>keep [name] [--check cmd] [--base rev] [--self-contained]</code></td><td>keep turns this session into a regression eval task under .janetcode/evals, runnable later with janetcode --eval; --check sets its check command, else the project&#39;s verify.json</td></tr>
+<tr><td><code>/recipe</code> <code>[list | show &lt;name&gt; | save &lt;name&gt; [--turn n] [k=v...] | run &lt;name&gt; [--dry-run] [k=v...]]</code></td><td>crystallise a turn&#39;s tool calls into a replayable program under .janetcode/recipes and run it later with no model call; a failed step hands over to the model</td></tr>
+<tr><td><code>/pr</code> <code>[base]</code></td><td>push this branch and open a GitHub pull request onto base (default: the remote&#39;s default branch) with a drafted title and description; needs gh</td></tr>
+<tr><td><code>/proof</code> <code>[commit | push [remote] | fetch [remote] | verify [commit] | key]</code></td><td>which session, turn and intent wrote each file of a commit, and what actually demonstrated it worked (mutation score included when logged); attaches one from this session first if the commit (default HEAD) has none yet; push/fetch move notes to/from a remote, since they are local only until pushed; verify checks the commit&#39;s signed evidence (janetcode --proof verify also re-runs its commands); key prints this machine&#39;s evidence public key</td></tr>
+<tr><td><code>/features</code> <code>[name [on|off]]</code></td><td>the extra models janetcode can call on (a cheaper one for simple steps, a stronger one when stuck, a reviewer) and the features that use them; a name and on|off switches one and saves it</td></tr>
+<tr><td><code>/jev</code> <code>[on|off|model|provider|triage|intake|route|outcome [on|off]]</code></td><td>the optional Jev decision service, which judges failed checks and routes simple requests: its settings, what it has cost, and which of its uses are on; on|off switches it, model and provider open a list</td></tr>
+<tr><td><code>/voice</code> <code>[stop]</code></td><td>record a prompt from the microphone and put its transcript in the input; /voice again stops and transcribes. Needs arecord, sox or ffmpeg, and an OpenAI-compatible /audio/transcriptions endpoint (the voice.* config keys)</td></tr>
+<tr><td><code>/share</code> <code>[stop]</code></td><td>in the browser page: make a read-only guest link for this session that expires in 24 hours (a new one replaces the last); their messages wait for you to send or dismiss them; stop ends it now</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="keys">Keys</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><kbd>enter</kbd></td><td>send; while a turn runs, queue</td></tr>
+<tr><td><kbd>ctrl+j</kbd>, <kbd>alt+enter</kbd></td><td>new line</td></tr>
+<tr><td><kbd>ctrl+s</kbd></td><td>hand what you typed to the running turn</td></tr>
+<tr><td><kbd>esc</kbd></td><td>cancel the turn, or clear the input</td></tr>
+<tr><td><kbd>ctrl+c</kbd></td><td>cancel the turn; twice when idle, quit</td></tr>
+<tr><td><kbd>shift+tab</kbd></td><td>cycle ask, plan, auto, yolo</td></tr>
+<tr><td><code>@path</code></td><td>attach a file, image or directory listing</td></tr>
+<tr><td><code>!command</code>, <code>!!command</code></td><td>run a shell command; <code>!!</code> shows it only to you</td></tr>
+<tr><td><kbd>ctrl+v</kbd></td><td>paste an image</td></tr>
+<tr><td><kbd>ctrl+r</kbd></td><td>search earlier prompts</td></tr>
+<tr><td><kbd>ctrl+f</kbd></td><td>find text in the transcript</td></tr>
+<tr><td><kbd>ctrl+o</kbd></td><td>expand the last turn's output</td></tr>
+<tr><td><kbd>ctrl+g</kbd></td><td>move the running command to the background</td></tr>
+<tr><td><kbd>ctrl+t</kbd></td><td>show subagents</td></tr>
+<tr><td><kbd>ctrl+x ctrl+e</kbd></td><td>write the prompt in your editor</td></tr>
+<tr><td><kbd>alt+p</kbd></td><td>command palette</td></tr>
+<tr><td><kbd>alt+e</kbd></td><td>change how hard the model thinks</td></tr>
+<tr><td><kbd>alt+j</kbd></td><td>next favourite model</td></tr>
+<tr><td><kbd>r</kbd> at a prompt</td><td>save a permission rule</td></tr>
+</tbody>
+</table></div>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../reference/index.html"><small>Previous</small>Overview</a>
+<a class="next" href="../reference/flags.html" rel="next"><small>Next</small>Flags and exit codes</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+<script src="../js/filter.js"></script>
+</body>
+</html>

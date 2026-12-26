@@ -1,0 +1,52 @@
+title: Files and tools
+desc: Where janetcode keeps its files, which project files it reads, and the tools the model can call.
+---
+<h1>Files and tools</h1>
+<h2 id="yours">Your files</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Path</th><th scope="col">Holds</th></tr></thead>
+<tbody>
+<tr><td><code>~/.config/janetcode/config.json</code></td><td>settings, saved providers and keys</td></tr>
+<tr><td><code>~/.config/janetcode/commands/</code></td><td>your commands, for every project</td></tr>
+<tr><td><code>~/.config/janetcode/skills/</code></td><td>your skills</td></tr>
+<tr><td><code>~/.local/share/janetcode/sessions/</code></td><td>saved conversations</td></tr>
+<tr><td><code>~/.local/share/janetcode/memory/</code></td><td>memory</td></tr>
+</tbody>
+</table></div>
+<p><code>XDG_CONFIG_HOME</code> and <code>XDG_DATA_HOME</code> move these.</p>
+<h2 id="project">Project files</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Path</th><th scope="col">Holds</th></tr></thead>
+<tbody>
+<tr><td><code>JANETCODE.md</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code></td><td>instructions, read every session</td></tr>
+<tr><td><code>.aiignore</code></td><td>files the agent stays out of</td></tr>
+<tr><td><code>.mcp.json</code></td><td>MCP servers</td></tr>
+<tr><td><code>.janetcode/hooks.json</code></td><td>hooks</td></tr>
+<tr><td><code>.janetcode/permissions.json</code></td><td>rules</td></tr>
+<tr><td><code>.janetcode/verify.json</code></td><td>checks that must pass</td></tr>
+<tr><td><code>.janetcode/commands/</code></td><td>custom commands</td></tr>
+<tr><td><code>.janetcode/skills/</code></td><td>skills</td></tr>
+<tr><td><code>.janetcode/rules/</code></td><td>path rules</td></tr>
+<tr><td><code>.janetcode/agents/</code>, <code>.janetcode/personas/</code></td><td>subagent profiles and personas</td></tr>
+<tr><td><code>.janetcode/recipes/</code>, <code>.janetcode/evals/</code></td><td>saved recipes and evals</td></tr>
+<tr><td><code>.janetcode/worktree.json</code></td><td>setup for new worktrees</td></tr>
+<tr><td><code>.janetcode/plan.md</code></td><td>the current plan</td></tr>
+</tbody>
+</table></div>
+<h2 id="tools">Tools the model can call</h2>
+<p>Some are loaded only when the model looks for them, to keep each request small.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>read_file</code>, <code>list_dir</code>, <code>glob</code>, <code>grep</code></td><td>read and search, without asking</td></tr>
+<tr><td><code>repo_map</code>, <code>symbols</code>, <code>diagnostics</code></td><td>find definitions, uses and errors</td></tr>
+<tr><td><code>edit_file</code>, <code>write_file</code>, <code>apply_patch</code></td><td>change files; asks with a diff</td></tr>
+<tr><td><code>bash</code>, <code>terminal</code></td><td>run commands; asks</td></tr>
+<tr><td><code>fetch_url</code>, <code>web_search</code></td><td>use the web; asks</td></tr>
+<tr><td><code>execute_code</code>, <code>run_code</code></td><td>chain several calls in one step; asks</td></tr>
+<tr><td><code>task</code>, <code>workflow</code></td><td>start subagents</td></tr>
+<tr><td><code>job</code></td><td>manage background commands; asks to kill or type</td></tr>
+<tr><td><code>todo</code>, <code>ask</code>, <code>memory</code>, <code>skill</code></td><td>keep a plan, question you, remember, load a skill</td></tr>
+<tr><td><code>expand_output</code>, <code>inspect</code>, <code>tool_search</code>, <code>goal_status</code></td><td>read archived output, look at the session, load tools, report a goal</td></tr>
+</tbody>
+</table></div>

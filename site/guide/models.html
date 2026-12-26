@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/guide/models.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subagents and models | janetcode</title>
+<meta name="description" content="Switch models, give short names to them, and send part of a job to a subagent on another model.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html" aria-current="true">Guide</a>
+<a href="../features/index.html">Features</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Guide pages">
+<ol>
+<li><a href="../guide/index.html"><span class="n" aria-hidden="true">&#8801;</span> <span class="t">Overview</span></a></li>
+<li><a href="../guide/install.html"><span class="n">1</span> <span class="t">Install</span></a></li>
+<li><a href="../guide/connect.html"><span class="n">2</span> <span class="t">Connect a model</span></a></li>
+<li><a href="../guide/first-task.html"><span class="n">3</span> <span class="t">First task</span></a></li>
+<li><a href="../guide/review-undo.html"><span class="n">4</span> <span class="t">Review and undo</span></a></li>
+<li><a href="../guide/permissions.html"><span class="n">5</span> <span class="t">Permissions and safety</span></a></li>
+<li><a href="../guide/context.html"><span class="n">6</span> <span class="t">Give it context</span></a></li>
+<li><a href="../guide/long-work.html"><span class="n">7</span> <span class="t">Long work</span></a></li>
+<li><a href="../guide/models.html" aria-current="page"><span class="n">8</span> <span class="t">Subagents and models</span></a></li>
+<li><a href="../guide/automation.html"><span class="n">9</span> <span class="t">Automation</span></a></li>
+</ol>
+</nav>
+<main id="main">
+<p class="step-of">Step 8 of 9</p>
+<h1>Subagents and models</h1>
+<p class="lede">At the end, you can switch models and send a side job to a cheaper one.</p>
+<p>A <em>subagent</em> is a second, separate conversation that does one job and reports back. Its reading does not fill your main one.</p>
+
+<h2 id="switch">Switch model</h2>
+<pre class="ask"><code>/model</code></pre>
+<p>Type to filter the list and press <kbd>enter</kbd>. <code class="nw">/model z-ai/glm-5.3</code> sets one directly. <code>/model</code> takes exact ids, not loose names.</p>
+
+<h2 id="send">Send a job away</h2>
+<p>Say it in your request, naming the model the way you would say it aloud:</p>
+<pre class="ask"><code>scout on glm 5.3 flash: what is in this repository?</code></pre>
+<pre class="out"><code>✓ task {"prompt": "List the Go files and say what each does.", "model": "glm… 31ms
+  ...
+  [subagent "" id=task-1 on z-ai/glm-5.3-flash: 0 tool calls, 30ms, 5.2k in / 60 out;
+  continue with task continue=task-1]</code></pre>
+<p>The line <code class="nw">on z-ai/glm-5.3-flash</code> says which model ran. Every word must be in the model's id, and version numbers must match exactly. If nothing fits, or several do, you get an error, never a different model.</p>
+
+<h2 id="alias">Give a model your own name</h2>
+<pre class="ask"><code>/config model_aliases.fast=z-ai/glm-5.3-flash</code></pre>
+<p>Now "scout on the fast one" means that model.</p>
+
+<h2 id="watch">Watch them</h2>
+<pre class="ask"><code>/agents</code></pre>
+<p>It lists subagents; <kbd>enter</kbd> opens one and <kbd>esc</kbd> goes back. <kbd>ctrl+c</kbd> closes the list. <code>/review</code> sends two subagents over your current diff to look for bugs and missing tests.</p>
+
+<h2 id="own">Define your own</h2>
+<p>A file like this gives a subagent its own instructions, tools and model:</p>
+<pre class="file" data-name=".janetcode/agents/reviewer.md"><code>---
+description: Reviews a change for correctness and missing tests
+tools: read_file, grep, glob
+---
+You are a strict reviewer. Report concrete defects with file:line.</code></pre>
+<p>It comes with the project, so it needs <code>/trust instructions</code> first.</p>
+
+<h2 id="trouble">If it goes wrong</h2>
+<dl>
+<dt><code>provider "glm" is not configured</code></dt>
+<dd>You gave <code>/model</code> a loose name. Use the list, or the exact id.</dd>
+<dt>The model is not found</dt>
+<dd>The error names real ids. Use one, or set an alias.</dd>
+</dl>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../guide/long-work.html"><small>Previous</small>Long work</a>
+<a class="next" href="../guide/automation.html" rel="next"><small>Next</small>Automation</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>

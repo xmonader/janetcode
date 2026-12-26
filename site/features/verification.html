@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Written by site/gen from site/gen/pages/features/verification.html. Edit that, then: go run ./site/gen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verification | janetcode</title>
+<meta name="description" content="Verdicts based on what ran, required checks, approved acceptance tests and language server diagnostics.">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("janetcode-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="../index.html">janetcode</a>
+<nav aria-label="Site">
+<a href="../guide/index.html">Guide</a>
+<a href="../features/index.html" aria-current="true">Features</a>
+<a href="../reference/index.html">Reference</a>
+<a href="../how-it-works.html">How it works</a>
+<a href="../help.html">Help</a>
+<a href="https://github.com/xmonader/janetcode">GitHub</a>
+</nav>
+<button type="button" id="theme-toggle" hidden></button>
+</header>
+<div class="page with-side">
+<nav class="side" aria-label="Features pages">
+<ul>
+<li><a href="../features/index.html"><span class="t">Overview</span></a></li>
+<li><a href="../features/safety.html"><span class="t">Safety</span></a></li>
+<li><a href="../features/undo.html"><span class="t">Undo and history</span></a></li>
+<li><a href="../features/verification.html" aria-current="page"><span class="t">Verification</span></a></li>
+<li><a href="../features/context.html"><span class="t">Context and memory</span></a></li>
+<li><a href="../features/sessions.html"><span class="t">Sessions and jobs</span></a></li>
+<li><a href="../features/delegation.html"><span class="t">Subagents</span></a></li>
+<li><a href="../features/extending.html"><span class="t">Extending</span></a></li>
+<li><a href="../features/interfaces.html"><span class="t">Interfaces</span></a></li>
+</ul>
+</nav>
+<main id="main">
+<h1>Verification</h1>
+<p class="lede">A model saying "tests pass" is a claim. janetcode reports what it watched.</p>
+<h2>Verdicts</h2>
+<p>A turn that changed code ends with one:</p>
+<dl>
+<dt>verified</dt><dd>tests ran and passed afterwards</dd>
+<dt>self-checked</dt><dd>they passed, but were edited in the same turn</dd>
+<dt>not demonstrated</dt><dd>a check passed without exercising anything</dd>
+<dt>unverified</dt><dd>nothing was run against the change</dd>
+<dt>check failed</dt><dd>something ran and failed</dd>
+<dt>vacuous</dt><dd>a check found no tests to run</dd>
+<dt>tests written</dt><dd>new acceptance tests fail, as they should before the code exists</dd>
+</dl>
+<h2>Required checks</h2>
+<p><code>/verify set go test ./...</code> writes <code>.janetcode/verify.json</code>. The commands run after a turn that changed something; a failure goes back to the model, for up to three rounds. A file that came with a clone needs <code>/verify trust</code>.</p>
+<h2>Tests first</h2>
+<p><code>/accept &lt;request&gt;</code> has the model write failing tests and stop. <code>/accept approve</code> then protects them from being edited and makes them the gate.</p>
+<h2>Diagnostics</h2>
+<p>If a language server such as <code>gopls</code> is installed, compile and type errors are added to the result of the edit that caused them.</p>
+<h2>Before you approve</h2>
+<p>An edit prompt names the symbols it changes and the tests that cover them.</p>
+<nav class="pager" aria-label="Previous and next">
+<a class="prev" href="../features/undo.html"><small>Previous</small>Undo and history</a>
+<a class="next" href="../features/context.html" rel="next"><small>Next</small>Context and memory</a>
+</nav>
+</main>
+</div>
+<footer>
+<span>janetcode, a coding agent for the terminal.</span>
+<a href="https://github.com/xmonader/janetcode">Source and issues</a>
+<a href="../help.html">Help</a>
+</footer>
+<script src="../js/theme.js"></script>
+<script src="../js/copy.js"></script>
+</body>
+</html>
