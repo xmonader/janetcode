@@ -77,6 +77,7 @@ func (a *Agent) RunRecipe(ctx context.Context, r recipe.Recipe, args map[string]
 		return "", nil, err
 	}
 
+	defer a.keepAwakeStart()()
 	a.beginTurn(ctx, llm.Block{Type: llm.BlockText, Text: run.Label(r.Name, args), Synthetic: true})
 	defer a.endTurn(ctx)
 

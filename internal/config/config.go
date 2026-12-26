@@ -435,6 +435,9 @@ type Config struct {
 	// Envrc turns the project's .envrc loading off ("envrc": false). It
 	// loads by default, but only for a project trusted at the full level.
 	Envrc *bool `json:"envrc,omitempty"`
+	// KeepAwake stops idle sleep while a turn runs ("keep_awake": false
+	// turns it off). It never blocks a manual suspend or lid close.
+	KeepAwake *bool `json:"keep_awake,omitempty"`
 	// Personas are named behavioural overlays for subagents (tone, output
 	// format, a contract of inputs and outputs), selected with the task
 	// tool's persona parameter. Files in .janetcode/personas/ add to them.
@@ -1419,6 +1422,12 @@ func (c *Config) PlanShown() bool {
 // on unless the config says false.
 func (c *Config) EnvrcEnabled() bool {
 	return c == nil || c.Envrc == nil || *c.Envrc
+}
+
+// KeepAwakeEnabled reports whether idle sleep is prevented while a turn
+// runs: on unless the config says false.
+func (c *Config) KeepAwakeEnabled() bool {
+	return c == nil || c.KeepAwake == nil || *c.KeepAwake
 }
 
 // ComputerUseEnabled reports whether the Cua Driver MCP server should start.

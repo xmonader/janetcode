@@ -738,6 +738,32 @@ for the reset and carry the turn on; see
 left of your plan or balance; `/usage` still asks when you run it. See
 [interface.md](interface.md#what-is-left-of-your-plan-or-balance).
 
+### Keeping the machine awake during a turn
+
+`keep_awake` (default on, `"keep_awake": false` or `/config keep_awake=false`
+to turn off; `/config` changes it live) stops the machine from sleeping on
+its own while a turn, a goal round or a `/loop` round runs, and releases as
+soon as nothing runs. Overlapping turns and sessions in one process share
+one reference-counted inhibitor, and subagents never start their own.
+
+Only *idle* sleep is blocked, so a deliberate suspend (`systemctl suspend`)
+or closing the lid still works:
+
+- Linux: `systemd-inhibit --what=idle --mode=block --who=janetcode --why=… cat`.
+  The `cat` child reads a pipe only janetcode holds open, so it never
+  outlives janetcode — even `kill -9` closes the pipe and `cat` exits,
+  which releases systemd's lock. A lock needs `systemd-inhibit` on `PATH`
+  and systemd running.
+- macOS: `caffeinate -i -w <janetcode pid>`, which also exits when
+  janetcode's pid exits. Elsewhere it does nothing.
+
+The inhibitor starts in the background so a turn never waits for it, gets
+only a minimal environment (no API keys, tokens or terminal settings) and
+writes nothing to the transcript. It is held for the whole turn, including
+while a permission prompt is open. A missing binary, missing systemd or a
+refusal by the system is silent in the session; `/doctor` (and
+`janetcode --doctor`) reports what works on its `keep-awake` line.
+
 ### Release notice
 
 `"update_check": false` stops the TUI saying when a newer release is out.

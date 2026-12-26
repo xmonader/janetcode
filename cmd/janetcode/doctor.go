@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/cmdresult"
+	"github.com/xmonader/janetcode/internal/awake"
 	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/cua"
 	"github.com/xmonader/janetcode/internal/doctorfix"
@@ -236,6 +237,13 @@ func doctor(ctx context.Context, w io.Writer, ov config.Overrides, fix bool) err
 		} else {
 			warn("cua", "computer_use is on but no driver is on PATH")
 		}
+	}
+	if cfg != nil && !cfg.KeepAwakeEnabled() {
+		doctorLine(w, "info", "keep-awake", "off in config (\"keep_awake\": false)")
+	} else if detail, ok := awake.Default().Report(ctx); ok {
+		doctorLine(w, "ok  ", "keep-awake", detail)
+	} else {
+		warn("keep-awake", detail)
 	}
 	ts := trust.Store{Path: filepath.Join(filepath.Dir(cfgPath), "mcp-trust.json")}
 	gate := &trust.Gate{Store: ts}

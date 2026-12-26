@@ -157,6 +157,8 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetTurnStartStyle(cfg.AdvisorTurnStartStyle)
 	case "verify_baseline":
 		a.SetVerifyBaseline(cfg.VerifyBaselineEnabled())
+	case "keep_awake":
+		a.KeepAwake = cfg.KeepAwakeEnabled()
 	case "sandbox":
 		// The key is the project's default profile, so setting it
 		// changes what a running sandbox enforces but does not turn one

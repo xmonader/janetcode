@@ -270,6 +270,11 @@ type Agent struct {
 	// first change, so the gate can tell a failure the turn caused from
 	// one that was already there. See baseline.go.
 	VerifyBaseline bool
+	// KeepAwake asks Awake (when set) to hold idle-sleep prevention for
+	// the length of a top-level turn. Only session agents set it; subagents
+	// leave it false so each child never starts its own inhibitor.
+	KeepAwake bool
+	Awake     AwakeKeeper
 	// baseline is this turn's pre-edit verification run.
 	baseline *baselineRun
 	// LocalizeFailures attaches causal patch minimisation and a ranked
@@ -779,6 +784,7 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 	if a.Settings().Provider == nil {
 		return errors.New("no provider")
 	}
+	defer a.keepAwakeStart()()
 	ctx, endEgress := a.egressTurn(ctx, blocks)
 	ctx = a.taintTurn(ctx)
 	a.fingerprintSession(ctx, emit)

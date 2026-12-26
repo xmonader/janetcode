@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/awake"
 	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/cron"
 	"github.com/xmonader/janetcode/internal/impact"
@@ -572,6 +573,8 @@ func (b *agentBuilder) stepCore() error {
 	ag.AdvisorMaxConsults = d.cfg.AdvisorMaxConsults
 	ag.TurnStartStyle = d.cfg.AdvisorTurnStartStyle
 	ag.VerifyBaseline = d.cfg.VerifyBaselineEnabled()
+	ag.KeepAwake = d.cfg.KeepAwakeEnabled()
+	ag.Awake = awake.Default()
 	ag.StrongModel = d.cfg.StrongModel
 	ag.SetVisionModel(d.cfg.VisionModel)
 	ag.SetLanguage(d.cfg.Language)

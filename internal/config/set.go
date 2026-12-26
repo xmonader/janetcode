@@ -36,6 +36,7 @@ var setters = map[string]setter{
 	"intent":        boolPtr(func(c *Config) **bool { return &c.Intent }),
 	"hints":         boolPtr(func(c *Config) **bool { return &c.Hints }),
 	"envrc":         boolPtr(func(c *Config) **bool { return &c.Envrc }),
+	"keep_awake":    boolPtr(func(c *Config) **bool { return &c.KeepAwake }),
 	"followup":      boolPtr(func(c *Config) **bool { return &c.Followup }),
 	"limit_resume":  boolPtr(func(c *Config) **bool { return &c.LimitResume }),
 	"show_plan":     boolPtr(func(c *Config) **bool { return &c.ShowPlan }),
