@@ -12,7 +12,7 @@ import (
 // /retry runs a turn that failed or was cancelled again, as ContinueFailed
 // does: the model is sent the history as it stands, so the prompt is not
 // added a second time and a call that already answered is not run again.
-// Unlike limit_resume, which knows the turn it is waiting on just failed,
+// Unlike the resume after a usage limit, which knows the turn it is waiting on just failed,
 // a person can ask at any time, so the session log has to show that the
 // last turn ended that way and the conversation still ends with it.
 

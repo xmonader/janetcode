@@ -93,8 +93,8 @@ func (a *Agent) planReplayed(m llm.Message) bool {
 }
 
 // replayOpenAI is the effective setting: reasoning goes back to
-// OpenAI-compatible providers only when reasoning_replay is on and
-// JANETCODE_OFF=reasoning is not set.
+// OpenAI-compatible providers unless
+// JANETCODE_OFF=reasoning is set.
 func (a *Agent) replayOpenAI() bool {
 	if a.Off["reasoning"] {
 		return false

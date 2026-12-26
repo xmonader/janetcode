@@ -18,7 +18,7 @@ const NudgeMarker = "\n(tip: use the "
 // so it costs a line, not a nag. A nil Nudge is off.
 type Nudge struct {
 	// Loaded reports whether a tool's schema is in the request. A tool
-	// that is deferred (lean_tools, headless) is named with the way to
+	// that is deferred (a session defers some) is named with the way to
 	// load it; nil means every tool is listed.
 	Loaded func(name string) bool
 

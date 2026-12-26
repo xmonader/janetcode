@@ -63,7 +63,7 @@ type CLIResult struct {
 	// exit code, which stays authoritative. Omitted when nothing was
 	// edited or checked.
 	Evidence *evidence.Report `json:"evidence,omitempty"`
-	// Conflict is the CONFLICT the last turn ended on (conflict_exit):
+	// Conflict is the CONFLICT the last turn ended on:
 	// the cited test, the task's words, why, and whether the harness
 	// confirmed the test exists and fails. Only a confirmed one sets
 	// exit status 58.

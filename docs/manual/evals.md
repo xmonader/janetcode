@@ -446,9 +446,9 @@ pass-rate delta +4.2% ... · not exercised: fired in 1 of 24 runs
 
 The second line's warning appears when it fired in under one run in ten
 in both arms. Countable are `test_contrast`, `test_ledger`,
-`localize_failures`, `diff_fuzz`, `probe_ledger`,
-`numeric_claims` (the notice), `subagent_merge`, `verify`, `decisions`,
-`conflict_exit` and `toolnudge`. Any other prints `fired: unknown`, as
+`diff_fuzz`, `probe_ledger`,
+`numeric_claims` (the notice), `subagent_merge`, `verify`, `decisions`
+and `toolnudge`. Any other prints `fired: unknown`, as
 does a results file that kept no logs; it is never counted as zero.
 Results files record what differed. Older ones are read by their variant
 label (`off:<name>`, or a feature's name), and a label that says neither

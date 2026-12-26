@@ -12,7 +12,7 @@
 // noisy. A rule fires at most once per project, ever. Only one rule
 // fires per evaluation. Nothing fires while the user is answering a
 // permission prompt or reading a picker. A feature the user already
-// uses is never hinted at. And "hints": false turns the whole thing off.
+// uses is never hinted at. And /hints off silences a session.
 //
 // The engine is a pure function of a State the caller fills in. It has
 // no goroutines, no timers and no clock of its own, it reads no files
@@ -172,7 +172,7 @@ func (r Rule) usage() string {
 // every field here is read and written from there.
 type Engine struct {
 	Rules []Rule
-	// Off disables every hint ("hints": false, or /hints off).
+	// Off disables every hint (/hints off).
 	Off bool
 
 	shown map[string]bool

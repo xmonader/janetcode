@@ -81,8 +81,8 @@ var ErrBudget = agent.ErrBudget
 // ErrToolLimit is returned when a run reaches --max-tool-calls.
 var ErrToolLimit = agent.ErrToolLimit
 
-// ErrConflict ends a run whose last turn ended on a confirmed CONFLICT
-// (conflict_exit): the cited test exists and fails, and the model says
+// ErrConflict ends a run whose last turn ended on a confirmed CONFLICT:
+// the cited test exists and fails, and the model says
 // the task contradicts it. It is a terminal state, not a failure: the
 // result object carries it as "conflict" with is_error false.
 var ErrConflict = errors.New("the task and a test contradict each other")

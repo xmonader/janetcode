@@ -52,9 +52,6 @@ func typed(t string) func(session.Event) bool {
 var traces = map[string]trace{
 	"test_contrast": {"found tests that pass on the old code", notice("testcontrast", flagged)},
 	"test_ledger":   {"flagged the tests", func(e session.Event) bool { return e.Type == session.TypeTestLedger && e.IsError }},
-	"localize_failures": {"localized a failure", notice("localize", func(e session.Event) bool {
-		return !strings.HasPrefix(e.Output, "localize skipped")
-	})},
 	"diff_fuzz": {"fuzzed a change", notice("difffuzz", func(e session.Event) bool {
 		return !strings.HasPrefix(e.Output, "differential fuzz skipped")
 	})},
@@ -63,7 +60,6 @@ var traces = map[string]trace{
 	"subagent_merge": {"merged a subagent's work", notice("subagent/merge", nil)},
 	"verify":         {"ran a check", typed(session.TypeGate)},
 	"decisions":      {"recorded a decision", typed(session.TypeDecision)},
-	"conflict_exit":  {"ended on a conflict", typed(session.TypeConflict)},
 	"toolnudge": {"hinted at a tool", func(e session.Event) bool {
 		return e.Type == session.TypeToolResult && strings.Contains(e.Output, tool.NudgeMarker)
 	}},

@@ -82,7 +82,7 @@ status rather than a TODO elsewhere.
 | Compaction with retrieval | ✅ |
 | Two processes on one session | ✅ OS lease; `--fork` / `--show` for a held one |
 | Search across sessions | ✅ `--search`, `/history`, web filter |
-| Memory, confirmed memory | ✅ `/remember` entries safe from the model's forget; `memory_confirm` |
+| Memory, confirmed memory | ✅ `/remember` entries safe from the model's forget; what a tainted session learns waits for approval |
 
 ## 9. Honesty and verification
 | Expectation | Status |
