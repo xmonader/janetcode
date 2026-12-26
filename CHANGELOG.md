@@ -21,6 +21,18 @@ Safety:
 - `approver_model` (off by default) lets a cheap model approve low-risk
   commands in `/auto`, one call at a time. Code decides first what it may be
   asked about; every doubt is yours to answer. See the security page.
+- Web: typing in the composer can no longer answer an approval, a question or
+  a secret request that appears meanwhile. `y` `a` `r` `n` `c` work only with
+  the card focused. "Deny and say why" (`w`) tells the model the reason;
+  credentials in it are redacted, in the terminal too.
+- Web: Retry carries the failed turn on, as `/retry` does, instead of sending
+  the prompt again, and still works after a reload.
+- Web: Up and Down recall prompts only from the first and last line and keep
+  an edited one; Enter while composing with an input method does not send; on
+  a touch screen Enter is a new line; Esc over a draft stops the turn only
+  when pressed twice.
+- Web: the header and tab title count other live sessions that need you, and
+  `Alt+N` goes to the next.
 - What a `!command` prints has its credentials hidden, on screen and in what
   the model gets. `!!command` still shows them, to you only.
 - A subagent's tool calls go through your `pre_tool` and
