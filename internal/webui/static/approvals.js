@@ -16,6 +16,14 @@
     const askRung = document.getElementById("ask-rung");
     const askImpact = document.getElementById("ask-impact");
     const askPreview = document.getElementById("ask-preview");
+    const askWhy = document.getElementById("ask-why");
+    const askWhyText = document.getElementById("ask-why-text");
+    const askWhyOpen = document.getElementById("ask-why-open");
+    function showWhy(open) {
+      askWhy.hidden = !open;
+      askWhyOpen.setAttribute("aria-expanded", String(open));
+      if (!open) askWhyText.value = "";
+    }
     const questionsEl = document.getElementById("questions");
     const qPrompt = document.getElementById("q-prompt");
     const qDetail = document.getElementById("q-detail");
@@ -156,6 +164,8 @@
       // A new request, not the same one sent again on a reconnect.
       const same = was && was.name === p.name && was.summary === p.summary && was.preview === p.preview;
       if (!same) {
+        // A reason half typed for one call is not sent with another.
+        showWhy(false);
         announce("Approval needed. " + askLine.textContent + (p.impact ? " " + p.impact : ""));
         notifyAsk(askLine.textContent);
         // Focus goes to the card, not to Allow: a stray Enter must not
@@ -331,26 +341,45 @@
     document.getElementById("secret-decline").addEventListener("click", () => answerSecret(true));
 
     ask.addEventListener("click", async (ev) => {
+      if (ev.target.closest("#ask-why-open")) { openWhy(); return; }
       const b = ev.target.closest("button[data-d]");
       if (!b) return;
       await decide(b.dataset.d);
     });
     function decide(decision) {
-      return post("/api/permission", { decision, rule: chosenRule(), id: S.pending && S.pending.id });
+      // Deny takes along whatever reason has been typed.
+      const reason = decision === "deny" ? askWhyText.value.trim() : "";
+      return post("/api/permission", { decision, reason, rule: chosenRule(), id: S.pending && S.pending.id });
     }
+    function openWhy() {
+      const was = askWhy.hidden;
+      showWhy(true);
+      if (was) askWhy.scrollIntoView({ block: "nearest" });
+      askWhyText.focus();
+    }
+    askWhy.addEventListener("submit", (ev) => { ev.preventDefault(); decide("deny"); });
+    askWhyText.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape" || ev.isComposing || ev.keyCode === 229) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      showWhy(false);
+      ask.focus();
+    });
     const keys = { y: "allow", a: "session", r: "always", n: "deny", c: "cancel" };
     ask.addEventListener("keydown", async (ev) => {
       if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || ev.keyCode === 229) return;
       if (ev.target.closest("input, select, textarea") || quiet(ev)) return;
-      const d = keys[ev.key.toLowerCase()];
-      if (!d || ev.repeat) return;
+      const k = ev.key.toLowerCase();
+      const d = keys[k];
+      if ((!d && k !== "w") || ev.repeat) return;
       // The card has the key: n must not also step to the next prompt.
       ev.preventDefault();
       ev.stopPropagation();
-      await decide(d);
+      if (d) await decide(d);
+      else openWhy();
     });
-    for (const card of [questionsEl, secretCard]) {
-      card.addEventListener("keydown", quiet, true);
+    for (const card of [questionsEl, secretCard, askWhy]) {
+      if (card !== askWhy) card.addEventListener("keydown", quiet, true);
       // The Enter that commits composed text must not send the form.
       card.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" && (ev.isComposing || ev.keyCode === 229)) ev.preventDefault();

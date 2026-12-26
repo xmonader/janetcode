@@ -209,9 +209,14 @@
           <button type="button" data-d="session"><span class="lad-t">Always this session</span><span class="lad-s">until you close it</span></button>
           <button type="button" data-d="always"><span class="lad-t">Remember this rule</span><span class="lad-s">this project</span></button>
           <button type="button" class="deny" data-d="deny"><span class="lad-t">Deny</span><span class="lad-s">tell the model no</span></button>
+          <button type="button" class="ghost" id="ask-why-open" aria-controls="ask-why" aria-expanded="false">Deny and say why…</button>
           <button type="button" class="ghost" data-d="cancel">Stop</button>
         </div>
-        <p id="ask-keys" class="ask-keys">With this card focused (<kbd>Shift</kbd>+<kbd>Tab</kbd> from the message box): <kbd>y</kbd> once · <kbd>a</kbd> session · <kbd>r</kbd> remember · <kbd>n</kbd> deny · <kbd>c</kbd> stop</p>
+        <form id="ask-why" class="q-other" hidden>
+          <input id="ask-why-text" type="text" placeholder="Why not? The model is told." aria-label="Why the call is denied" autocomplete="off">
+          <button type="submit">Deny</button>
+        </form>
+        <p id="ask-keys" class="ask-keys">With this card focused (<kbd>Shift</kbd>+<kbd>Tab</kbd> from the message box): <kbd>y</kbd> once · <kbd>a</kbd> session · <kbd>r</kbd> remember · <kbd>n</kbd> deny · <kbd>w</kbd> say why · <kbd>c</kbd> stop</p>
       </div>
       <div id="hold-card" class="ask" data-testid="hold-card" role="alertdialog" aria-labelledby="hold-title" hidden>
         <p id="hold-title">Not sent yet: this looks like it holds a credential</p>

@@ -33,6 +33,8 @@ let calls = 0;
 const heard = [];
 let release = () => {};
 const refused = new Set();
+// What the model was told each tool call came to.
+const results_ = [];
 // How often a retried request held the prompt it retries.
 const prompts = [];
 
@@ -63,6 +65,7 @@ const model = http.createServer((req, res) => {
     const said = typeof lastUser.content === 'string' ? lastUser.content
       : (lastUser.content || []).map(p => p.text || '').join(' ');
     heard.push(said);
+    if (last.role === 'tool') results_.push(String(last.content));
     // The first of these is refused, so there is a failed turn to retry.
     const flaky = (said.match(/flaky \w+/) || [])[0];
     if (flaky && !refused.has(flaky)) {
@@ -670,6 +673,37 @@ await reload();
 check('Retry is offered after a reload', await until(`!!${retryBtn} && !${retryBtn}.hidden`, 8000));
 await js(`${retryBtn}?.click()`);
 check('…and works there', await retried() && prompts.join() === '1,1', prompts.join());
+await idle();
+
+// 18. Deny with a reason.
+await idle();
+const why = `document.getElementById('ask-why')`;
+const openWhy = `document.getElementById('ask-why-open')`;
+const toldAt = async (n) => { for (let i = 0; i < 80 && results_.length <= n; i++) await sleep(100); return results_[n] || ''; };
+let told = results_.length;
+await send('write why.txt');
+await until(askUp);
+check('the card offers a reason, closed', await js(`!!${openWhy}.offsetParent && ${why}.hidden`));
+await js(`${openWhy}.click()`);
+check('…which opens a field', await js(`document.activeElement.id === 'ask-why-text'`));
+await esc();
+check('…that Esc closes, denying nothing', await js(`${why}.hidden && !document.getElementById('ask').hidden`));
+await sleep(600);
+await type('w');
+check('w opens it from the card', await until(`document.activeElement.id === 'ask-why-text'`, 3000));
+await js(`document.getElementById('ask-why-text').value = 'use other.txt, key ' + ${JSON.stringify(KEY)}`);
+await key('Enter', 'Enter', 13, '\r');
+const got18 = await toldAt(told);
+check('Enter denies and the model gets the reason', /denied.*The user said: use other\.txt/.test(got18), got18);
+check('…with a credential redacted', got18.includes('[redacted]') && !got18.includes(KEY), got18);
+check('…and nothing written', !existsSync(join(WORK, 'why.txt')));
+await idle();
+told = results_.length;
+await send('write why2.txt');
+await until(askUp);
+await js(`document.querySelector('#ask [data-d="deny"]').click()`);
+const plain = await toldAt(told);
+check('plain Deny is one click and says no reason', /denied/.test(plain) && !plain.includes('The user said'), plain);
 await idle();
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));

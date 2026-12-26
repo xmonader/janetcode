@@ -65,12 +65,16 @@ permission prompt floats as a card over the composer with a scrim, so the
 conversation behind it stays readable but inert until you answer.
 
 The card's keys (`y` allow once, `a` this session, `r` remember the rule,
-`n` deny, `c` stop the turn) work only while the focus is on the card:
+`n` deny, `w` deny and say why, `c` stop the turn) work only while the focus is on the card:
 `Shift+Tab` from the message box reaches it, and letters typed in the box
 are always text. A card that arrives while you are not typing takes the
 focus itself and ignores keys for half a second; one that arrives within a
 second of a keystroke, or over a draft, leaves the focus where it is.
 Question and secret cards wait for a pause in your typing the same way.
+
+**Deny** is one click. **Deny and say why…** opens a line for the reason,
+which the model is given with the refusal, as in the terminal; `Enter`
+sends it (empty denies without one) and `Esc` closes the line.
 
 `Esc` in an empty box stops the running turn. Over a draft the first `Esc`
 leaves the turn running and says so; a second within two seconds stops it
@@ -825,7 +829,8 @@ At a permission prompt: `y` allow once, `a` allow that tool for the session,
 `r` save the rule shown on the key line, `←`/`→` (or `shift+tab`/`tab`)
 widen and narrow that rule before saving it,
 `n` deny and type why (the reason goes to the model, enter skips it), `esc`
-deny silently, `c` cancel the whole turn. Destructive shell commands (recursive deletes, force pushes,
+deny silently, `c` cancel the whole turn. A credential in the typed reason is
+replaced with `[redacted]` before the model sees it. Destructive shell commands (recursive deletes, force pushes,
 sudo, piping downloads into a shell) are flagged in the prompt.
 
 An `edit_file` or `write_file` call to a file that already exists shows a
