@@ -5367,10 +5367,49 @@ run in flight) and **Idle**, with the last assistant message as a peek
 - the **dispatch box** starts a new background run (`--bg`, the
   permission flags you launched with) in the working directory.
 
-`janetcode --web` serves one live session per process, so the dashboard
-can only act on that session and on background runs, which are separate
-processes it controls through their status files (`.bg.json`). Stored
-sessions at rest are listed and can be opened or pinned, not replied to.
+The dashboard acts on the session of the page it is opened in and on
+background runs, which are separate processes it controls through their
+status files (`.bg.json`). Stored sessions at rest are listed and can be
+opened or pinned, not replied to; a live session beside this one (below) is
+gone to by opening it.
+
+### Several live sessions (web)
+
+A `--web` page can run more than one conversation at once. **New live
+session** in the sidebar, or in the command palette, starts another one in
+the same directory; **Open live beside** in an earlier conversation's menu
+resumes that one next to the current one. The sidebar then lists them with
+what each is doing: **working**, **idle**, **needs you** (a permission
+prompt, question or secret request is open) or **stopped**. Clicking one
+loads its page, at `/s/<n>/`; the first is at `/`. The others keep running
+while you are away from them, and a hidden tab is notified when another
+session starts waiting for you. Picking a conversation that a live session
+holds goes to that session. The ✕ stops one. There are at most four beside
+the first.
+
+**They work in the same files.** Two sessions can overwrite each other's
+changes, and the page says so before it starts one. Use a
+[worktree](sessions.md) with a second `janetcode` when they need to be
+apart.
+
+Each live session is a `janetcode` process of its own, about 55 MB of
+memory before MCP servers, with its own MCP servers, background jobs, typed
+secrets, "allow for this session" answers and prompt cache. It is started
+with the flags you started the first one with, permission flags included, on
+the model the page shows. A mode you have since left (YOLO, auto) is not
+handed on, and read-only, a sandbox, a dry run and explicit file mode turned
+on in the page are. Rules you allowed for the session are not. `--max-cost`
+and the other run limits apply **to each session on its own**, so five can
+spend five times the cap. Stopping the first `janetcode`, however it ends,
+ends them all; their conversations are saved like any other.
+
+They are offered only when `--web` listens on a loopback address, and not
+while the session works on another host or container (`/ssh`, `/docker`).
+Guest links are made from the first session only. Behind
+`JANETCODE_WEB_URL` they work as the rest of the page does. The first
+process signs you in and passes requests on to the others, which listen on
+`127.0.0.1` behind tokens of their own that only it holds; a notification
+from one of them links to its page and carries no sign-in ticket.
 
 ### Custom commands
 
