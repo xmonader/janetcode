@@ -5,6 +5,63 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### More from the other coding agents (2026-12-26)
+
+Safety:
+
+- A message holding an unmistakable credential (a vendor key, a private key,
+  a token in a header) is held before it is sent: keep the value private as a
+  session variable, redact it, send it as is, or go back and edit. Covers
+  prompts, queued and steered notes, `!command` and `@file` contents, in the
+  terminal and the web UI.
+- A hook can block when it breaks: `"on_failure": "block"` on `pre_tool`,
+  `permission_request` and `user_prompt` refuses the action if the hook
+  crashes, times out or answers nonsense. Without it a broken hook is still
+  ignored.
+
+Long and interrupted work:
+
+- A command that reaches its timeout goes on as a background job instead of
+  being killed, and the model gets its job number and output so far. At most
+  three at once, each stopped after an hour. A timeout shorter than the
+  default is still a hard stop, as are servers and sandboxed, `/ssh` and
+  `/docker` commands. `-p` does not wait for such a job.
+- `/retry` carries on a failed or cancelled turn without sending the prompt
+  again or repeating finished tool calls.
+- A request refused only because `max_tokens` did not fit beside the input is
+  sent again with less, where the history used to be compacted.
+- Compaction works when the history no longer fits the summary request: the
+  summary is made from a shortened transcript.
+- `/loop --isolated` runs each firing in a fresh read-only subagent, so it
+  does not send the conversation again.
+
+Terminal:
+
+- Undo and redo in the prompt box: ctrl+_ (ctrl+- or ctrl+/) and ctrl+y.
+- alt+up and alt+down jump between prompts in the transcript.
+- `!!command` runs a command without sharing it with the model.
+- `!vim`, `!git rebase -i`, `!htop` and the like get the whole terminal;
+  `!-i <command>` gives it to any other.
+- `/copy 2` copies an earlier reply, `/copy out.md` writes the last one to a
+  new file.
+- `/skills off <name>` turns a skill off (`disabled_skills`).
+- New tabs and splits open in the session's directory (OSC 7).
+- The mouse works again after a visit to an external editor.
+
+Web:
+
+- Copy a file's path, or open it in VS Code, Cursor or Zed at the changed
+  line, from changed files, tool cards and `/diff`. Open shows only when the
+  browser is on the same machine.
+- A mark for each prompt beside the transcript; `p` and `n` step between them.
+- `/diff` side by side, with the changed words marked.
+
+Evidence:
+
+- `test_contrast`, off by default: runs a turn's new tests against the code
+  as it was before the turn, and says when they pass there too.
+- `--eval-compare` shows in how many runs the feature under test acted.
+
 ### Terminal and web interface (2026-12-26)
 
 - `/diff view` opens a full-screen diff viewer in the terminal: file list,

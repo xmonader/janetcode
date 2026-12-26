@@ -36,6 +36,10 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   features from a survey of other agents. Owed: Shift+Enter settings tried in
   real terminals, `caffeinate` on a Mac, a real plan limit resetting. Not
   built: PR checks in the UI, VS Code native diffs.
+- Second round from the same survey (2026-12-26, CHANGELOG Unreleased). Owed:
+  an A/B of `test_contrast` (`--eval-gate`), `max_tokens` refusals from live
+  vLLM/TGI servers (fixtures are from memory), a real editor opening a web
+  link. Next: several live chats in one page, searching earlier sessions.
 - Off-by-default features run on real cases (2026-12-23), with the numbers:
   docs/notes/feature-evaluation.md. `diff_fuzz` needs a working `bwrap`.
 - Features from other coding agents (2026-12-24, CHANGELOG Unreleased): checked
