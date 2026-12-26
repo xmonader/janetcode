@@ -185,7 +185,7 @@ check('escape amp', render('a & b', true).includes('a &amp; b'));
     write(s) { this.out += s; }
   }
   const win = {
-    WebSocket: FakeWS, Terminal: FakeTerm,
+    WebSocket: FakeWS, Terminal: FakeTerm, JanetPath: (p) => p,
     FitAddon: { FitAddon: class { fit() {} } },
     ResizeObserver: class { observe() {} },
     requestAnimationFrame: () => {},
