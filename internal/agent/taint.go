@@ -110,6 +110,10 @@ func labelHistory(tr *taint.Tracker, history []llm.Message) {
 	}
 }
 
+// taintNotice opens the notice of a session turning tainted; the sessions
+// tool reads it back from an old log.
+const taintNotice = "untrusted content entered the context ("
+
 // noteTaint labels one tool result, and says so the first time the
 // session turns tainted.
 func (a *Agent) noteTaint(name string, input json.RawMessage, out string, emit func(Event)) {
@@ -126,7 +130,7 @@ func (a *Agent) noteTaint(name string, input json.RawMessage, out string, emit f
 	if !first || emit == nil {
 		return
 	}
-	msg := "untrusted content entered the context (" + src + "): from now on network commands, changes to CI, credential or janetcode settings files, and data sent to hosts outside egress.allow ask first"
+	msg := taintNotice + src + "): from now on network commands, changes to CI, credential or janetcode settings files, and data sent to hosts outside egress.allow ask first"
 	if secrets, _, open := a.trifectaLegs(); secrets && open {
 		msg += " · lethal trifecta: secrets readable, untrusted content, egress open — egress is narrowed to the allow list"
 	}

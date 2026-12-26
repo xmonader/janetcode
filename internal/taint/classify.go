@@ -43,6 +43,10 @@ func DependencyPath(p string) bool {
 	return false
 }
 
+// Recalled is the line the sessions tool puts on a quoted session that
+// itself read untrusted content, so quoting it taints this one.
+const Recalled = "[that session read untrusted content]"
+
 // Untrusted reports whether a tool result carries content from outside
 // the user's own repository and prompt, and names its source. Errors
 // count too: a fetched 404 page is still somebody else's text.
@@ -50,6 +54,7 @@ func DependencyPath(p string) bool {
 //   - fetch_url and web_search: the web.
 //   - an MCP tool (mcp__server__tool): the server's answer, which is
 //     often an issue, a page or a document someone else wrote.
+//   - sessions, when the earlier session it quotes read any of these.
 //   - read_file, read_many_files and grep on a dependency path.
 //   - bash that fetches (curl, wget), prints an issue or pull request
 //     (gh issue view, gh pr view, gh api), or reads a dependency path.
@@ -61,6 +66,10 @@ func Untrusted(name string, input json.RawMessage, output string) (source string
 		return "web_search " + clip(field(input, "query"), 80), true
 	case strings.HasPrefix(name, "mcp__"):
 		return "MCP tool " + name, true
+	case name == "sessions":
+		if strings.Contains(output, Recalled) {
+			return "an earlier session that read untrusted content", true
+		}
 	case name == "read_file":
 		if p := field(input, "path"); DependencyPath(p) {
 			return p, true

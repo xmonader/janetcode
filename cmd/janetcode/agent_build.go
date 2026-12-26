@@ -859,6 +859,11 @@ func (b *agentBuilder) stepSearchTools() error {
 	}
 	ag.Tools.Intent = d.cfg.IntentEnabled() && !b.off["intent"]
 	ag.Tools.Add(&tool.ToolSearch{Registry: ag.Tools, ContextWindow: ag.ContextWindow, Slim: b.slim()})
+	// Earlier sessions, only where there is a way to load the tool.
+	past := &agent.SessionsTool{Parent: ag, Dir: d.sessDir, Root: b.cd.Dir}
+	if _, ok := ag.Tools.Get("tool_search"); !b.off["sessionrecall"] && (ok || matchAny(d.tools.core, past.Name())) {
+		ag.Tools.AddDeferred(past)
+	}
 	return nil
 }
 

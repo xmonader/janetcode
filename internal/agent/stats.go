@@ -497,7 +497,7 @@ var switches = map[string]bool{
 	"taint":    true, "honeytoken": true, "depgate": true,
 	"probes": true, "testcontrast": true,
 	"plancarry": true, "readdedup": true, "edgerules": true, "compactskip": true, "workingset": true, "pruneerrors": true, "steplimit": true,
-	"idlebound": true, "hold": true, "editecho": true, "testhint": true, "failexcerpt": true, "astedit": true, "editescalate": true, "pathrepair": true, "reindent": true, "applypatch": true, "rename": true, "emptyprobe": true, "toolnudge": true, "memarchive": true,
+	"idlebound": true, "hold": true, "editecho": true, "testhint": true, "failexcerpt": true, "astedit": true, "editescalate": true, "pathrepair": true, "reindent": true, "applypatch": true, "rename": true, "emptyprobe": true, "toolnudge": true, "memarchive": true, "sessionrecall": true,
 
 	"wrapup": true, "literal": true, "rulesfirst": true, "scope": true, "wrapstop": true, "wrapstopedit": true, "slimtools": true, "reasoning": true, "probememory": true, "readblame": true,
 	"numclaim":  true,
