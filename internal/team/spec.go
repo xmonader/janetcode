@@ -161,6 +161,13 @@ func (s *Spec) errorf(m *Member, key, format string, args ...any) error {
 	return e
 }
 
+// MemberError is an error about one member's setting, saying where it was
+// written, for a check the parser cannot make itself.
+func (s *Spec) MemberError(name, key, format string, args ...any) error {
+	m, _ := s.Member(name)
+	return s.errorf(m, key, format, args...)
+}
+
 // Summary is what a member does, in a line.
 func Summary(m Member) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(m.Body), "\n")

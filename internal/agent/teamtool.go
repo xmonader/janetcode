@@ -34,7 +34,7 @@ func (*TeamTool) Schema() json.RawMessage {
 "members":{"type":"array","description":"At most 8","items":{"type":"object","properties":{
 "name":{"type":"string"},
 "does":{"type":"string","description":"Its role and concerns"},
-"model":{"type":"string","description":"Optional: only when the user names one"},
+"model":{"type":"string","description":"Optional: only when the user names one, in their words; never guess an id"},
 "agent":{"type":"string","description":"Optional: an agent profile"},
 "persona":{"type":"string"},
 "edit":{"type":"boolean","description":"May change files and run commands"},

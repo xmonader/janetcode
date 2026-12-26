@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -202,14 +203,45 @@ func TestTeamMembersAreToldTheirCheckoutAndCachesStayOutOfThePatch(t *testing.T)
 	}
 }
 
+func TestTeamModelNamesAreAllFoundBeforeAnythingRuns(t *testing.T) {
+	prov := &teamProvider{}
+	_, task, root := teamSession(t, prov)
+	task.Models = func(name string) (llm.Provider, string, error) {
+		if name == "glm" {
+			return prov, "z-ai/glm-5.3", nil
+		}
+		return nil, "", fmt.Errorf("no model is called %q", name)
+	}
+	file := "## ada\nedit: yes\nBuilds.\n## rex\nmodel: nope\nReads."
+	spec, err := team.Parse("t", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := gitRun(context.Background(), root, "worktree", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = task.StartTeam(context.Background(), spec, "go", true)
+	if err == nil || !strings.Contains(err.Error(), "line 5, member rex, model:") || !strings.Contains(err.Error(), `"nope"`) {
+		t.Fatalf("err = %v", err)
+	}
+	if after, _ := gitRun(context.Background(), root, "worktree", "list"); after != before || !task.current(nil) {
+		t.Errorf("something was left behind: %s", after)
+	}
+	out, err := task.StartTeam(context.Background(), teamSpec(t, "## rex\nmodel: glm\nReads."), "go", true)
+	if err != nil || !strings.Contains(out, "z-ai/glm-5.3") {
+		t.Errorf("out = %s, err = %v", out, err)
+	}
+}
+
 func TestTeamMembersAreNotGivenMoreThanTheyMayHave(t *testing.T) {
 	_, task, _ := teamSession(t, &teamProvider{})
 	for file, want := range map[string]string{
 		"## a\nedit: yes\nx\n## b\ntools: write_file\ny": `member b: tool "write_file" cannot be given to it`,
 		"## a\ntools: write_file\nx":                     `member a: tool "write_file" cannot be given`,
 		"## a\ntools: team\nx":                           `member a: unknown tool`,
-		"## a\npersona: nobody\nx":                       `member a: no persona`,
-		"## a\nmodel: other\nx":                          `member a: model "other"`,
+		"## a\npersona: nobody\nx":                       `member a, persona: no persona`,
+		"## a\nmodel: other\nx":                          `member a, model:`,
 	} {
 		_, err := task.StartTeam(context.Background(), teamSpec(t, file), "go", true)
 		if err == nil || !strings.Contains(err.Error(), want) {

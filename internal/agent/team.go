@@ -117,15 +117,6 @@ func (t *Task) runningMember(id string) *teamMember {
 	return m
 }
 
-// teamModel resolves the name a team gives a member's model. It is the one
-// place a team turns a spoken name into a provider.
-func (t *Task) teamModel(name string) (llm.Provider, string, error) {
-	if t.Models == nil {
-		return nil, "", errors.New("this session cannot route to another model")
-	}
-	return t.Models(name)
-}
-
 // StartTeam checks a team against this session and runs it on prompt. In
 // the foreground it returns the result; otherwise it returns at once and
 // the result arrives as a finished fork's does.
@@ -144,10 +135,19 @@ func (t *Task) StartTeam(ctx context.Context, spec team.Spec, prompt string, for
 
 	t.teamStart.Lock()
 	defer t.teamStart.Unlock()
+	// Every name is found first: one bad one must leave nothing behind, not
+	// a checkout and not the loss of the last team's members.
+	parts := make([]teamParts, len(spec.Members))
+	for i, sm := range spec.Members {
+		var err error
+		if parts[i], err = t.teamParts(spec, sm); err != nil {
+			return "", fmt.Errorf("team %s: %w", spec.Name, err)
+		}
+	}
 	if err := t.retireTeam(ctx); err != nil {
 		return "", err
 	}
-	run, roster, err := t.buildTeam(ctx, spec)
+	run, roster, err := t.buildTeam(ctx, spec, parts)
 	if err != nil {
 		return "", fmt.Errorf("team %s: %w", spec.Name, err)
 	}
@@ -222,7 +222,7 @@ func (t *Task) retireTeam(ctx context.Context) error {
 
 // buildTeam makes the members' agents, refusing the whole team when one of
 // them asks for something this session does not have. Nothing runs yet.
-func (t *Task) buildTeam(ctx context.Context, spec team.Spec) (run *teamRun, roster string, err error) {
+func (t *Task) buildTeam(ctx context.Context, spec team.Spec, parts []teamParts) (run *teamRun, roster string, err error) {
 	run = &teamRun{t: t, name: spec.Name, start: time.Now(), done: make(chan struct{}), members: map[string]*teamMember{}}
 	if len(spec.Editors()) > 0 {
 		t.mu.Lock()
@@ -246,8 +246,8 @@ func (t *Task) buildTeam(ctx context.Context, spec team.Spec) (run *teamRun, ros
 	}
 	var lines []string
 	var unpriced []string
-	for _, sm := range spec.Members {
-		m, merr := t.teamMemberAgent(run, spec, sm)
+	for i, sm := range spec.Members {
+		m, merr := t.teamMemberAgent(run, spec, sm, parts[i])
 		if merr != nil {
 			return nil, "", fmt.Errorf("member %s: %w", sm.Name, merr)
 		}
@@ -288,23 +288,29 @@ func (t *Task) buildTeam(ctx context.Context, spec team.Spec) (run *teamRun, ros
 	return run, roster, nil
 }
 
-// teamMemberAgent builds one member through the constructors any subagent
-// takes, then gives it its team tools.
-func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member) (*teamMember, error) {
-	p := t.Parent
-	var profile *agentprofile.Profile
-	words := ""
+// teamParts is what a member's settings name, found before anything of the
+// team is built.
+type teamParts struct {
+	profile *agentprofile.Profile
+	pers    *persona.Persona
+	// words is a role that names no profile.
+	words string
+	prov  llm.Provider
+	model string
+}
+
+func (t *Task) teamParts(spec team.Spec, sm team.Member) (teamParts, error) {
+	var out teamParts
 	switch {
 	case sm.Agent != "":
-		if profile = t.profile(sm.Agent); profile == nil {
-			return nil, fmt.Errorf("no agent profile is called %q", sm.Agent)
+		if out.profile = t.profile(sm.Agent); out.profile == nil {
+			return out, spec.MemberError(sm.Name, "agent", "no agent profile is called %q", sm.Agent)
 		}
 	case sm.Role != "":
-		if profile = t.profile(sm.Role); profile == nil {
-			words = sm.Role
+		if out.profile = t.profile(sm.Role); out.profile == nil {
+			out.words = sm.Role
 		}
 	}
-	var pers *persona.Persona
 	if sm.Persona != "" {
 		var ps []persona.Persona
 		if t.Personas != nil {
@@ -312,10 +318,23 @@ func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member) (*t
 		}
 		found, err := persona.Find(ps, sm.Persona)
 		if err != nil {
-			return nil, err
+			return out, spec.MemberError(sm.Name, "persona", "%v", err)
 		}
-		pers = &found
+		out.pers = &found
 	}
+	// The model: the member's, then its profile's, then its persona's.
+	var err error
+	if out.prov, out.model, err = t.childModel(sm.Model, out.profile, out.pers); err != nil {
+		return out, spec.MemberError(sm.Name, "model", "%v", err)
+	}
+	return out, nil
+}
+
+// teamMemberAgent builds one member through the constructors any subagent
+// takes, then gives it its team tools.
+func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member, parts teamParts) (*teamMember, error) {
+	p := t.Parent
+	profile, pers, words := parts.profile, parts.pers, parts.words
 	only := sm.Tools
 	if len(only) == 0 && profile != nil {
 		only = profile.Tools
@@ -363,26 +382,9 @@ func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member) (*t
 		m.kid.wt = run.wt
 	}
 
-	// The model: the member's, then its profile's, then its persona's.
-	model := sm.Model
-	if model == "" && profile != nil {
-		model = profile.Model
-	}
-	if model == "" && pers != nil {
-		model = pers.Model
-	}
-	if model != "" {
-		prov, resolved, err := t.teamModel(model)
-		switch {
-		case err == nil:
-			window := p.WindowOf(resolved)
-			child.UpdateSettings(func(s *Settings) { s.Provider, s.Model, s.ContextWindow = prov, resolved, window })
-		case sm.Model != "":
-			return nil, fmt.Errorf("model %q: %w", sm.Model, err)
-		default:
-			// A profile's model was written for another setup, as for a
-			// subagent: the session's stays.
-		}
+	if parts.prov != nil {
+		window := p.WindowOf(parts.model)
+		child.UpdateSettings(func(s *Settings) { s.Provider, s.Model, s.ContextWindow = parts.prov, parts.model, window })
 	}
 	turns := sm.MaxTurns
 	if turns > 0 {
