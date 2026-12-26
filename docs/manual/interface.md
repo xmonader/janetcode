@@ -1125,7 +1125,34 @@ the summary replaced the messages that marked where the turn started, so
 that point can no longer be located and cutting at a guess would take
 the wrong messages. The preview says so in as many words.
 
-#### The checkpoint list: /checkpoints, esc esc
+#### Edit and resend an earlier prompt: esc esc
+
+Pressing esc twice on an empty prompt while no turn is running lists the
+prompts you sent in this session, newest first; type to search. Enter on one
+asks how far to go back:
+
+- **conversation only**: the files stay as they are;
+- **conversation and files**: offered when a checkpoint covers the prompt.
+  The work tree goes back as `/undo turn n` would put it, where n is the
+  prompt's turn or, if that turn changed nothing, the first later one that
+  did. Files edited by hand since then refuse the restore, and then nothing
+  is cut either.
+
+The conversation is then cut to just before that prompt and its text is put
+in the composer, to edit and send. Nothing changes before you make the
+choice, and esc goes back without changing anything. This is the web UI's
+"Edit & resend": the session file is only appended to, so the cut messages
+stay in it (`/trajectory raw` marks them as shadowed), but the model no
+longer sees them. `/fork` first if you want to keep talking to them too.
+
+Not listed: prompts a compaction has folded into its summary, `/goal` and
+`/loop` rounds, and output shared between turns (`!command`). Output shared
+just before a prompt is part of the same message and is cut with it.
+
+The list's last row, `/checkpoints`, opens the checkpoint list below, which
+restores files without picking a prompt.
+
+#### The checkpoint list: /checkpoints
 
 `/checkpoints` lists every restore point the session holds, newest
 first: its id (`t4·1a2b3c4`, the turn and the git snapshot behind it),
@@ -1145,10 +1172,10 @@ covers —
 
 In the terminal the list is a picker: enter on a row runs `/undo turn n`
 for that turn, the preview above, and `/undo apply` carries it out.
-Pressing esc twice on an empty prompt while no turn is running opens the
-same list. In the web UI it is a card: each row has buttons for Preview
-restore (`/undo turn n`), Compare, Export and Commit..., and Apply
-carries out the last restore preview.
+It is also the last row of the esc esc list above. In the web UI it is a
+card: each row has buttons for Preview restore (`/undo turn n`),
+Compare, Export and Commit..., and Apply carries out the last restore
+preview.
 
 Every turn that changed something ends with a line naming its
 checkpoint (`checkpoint t4·1a2b3c4 · 2 paths changed`), also when the

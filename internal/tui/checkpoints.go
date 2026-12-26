@@ -11,7 +11,7 @@ import (
 )
 
 // escRewindWindow is how soon a second esc on an idle, empty prompt has
-// to follow the first to open the checkpoint list.
+// to follow the first to open the list of earlier prompts.
 const escRewindWindow = 700 * time.Millisecond
 
 // cmdCheckpoints opens the checkpoint list: every restore point the
@@ -68,18 +68,20 @@ func (m *model) openCheckpoints() tea.Cmd {
 }
 
 // escRewind is esc on an idle, empty prompt: the first one says what a
-// second would do (when there is anything to rewind to), and a second
-// within escRewindWindow opens the checkpoint list.
+// second would do (when there is anything to go back to), and a second
+// within escRewindWindow opens the list of earlier prompts.
 func (m *model) escRewind() tea.Cmd {
 	now := time.Now()
 	if !m.lastEsc.IsZero() && now.Sub(m.lastEsc) < escRewindWindow {
 		m.lastEsc = time.Time{}
-		return m.openCheckpoints()
+		return m.openPromptRewind()
 	}
 	m.lastEsc = now
-	if ag := m.opts.Agent; ag != nil && len(ag.Checkpoints()) > 0 {
-		m.note("esc again to rewind to a checkpoint")
-		m.refresh(false)
+	if ag := m.opts.Agent; ag != nil {
+		if prompts, _ := ag.RewindPrompts(); len(prompts) > 0 || len(ag.Checkpoints()) > 0 {
+			m.note("esc again to edit an earlier prompt")
+			m.refresh(false)
+		}
 	}
 	return nil
 }

@@ -71,7 +71,7 @@ func (m *model) helpText() string {
 	}
 	helpLine(&sb,
 		keyed(k(keymap.Cancel), "%s cancel the turn (or clear the input)"),
-		keyed(escEsc, "%s on an empty prompt lists the checkpoints to rewind to"),
+		keyed(escEsc, "%s on an empty prompt lists your earlier prompts, to edit and resend one"),
 		keyed(k(keymap.Interrupt), "%s cancel, or when idle twice to quit"),
 		keyed(k(keymap.Quit), "%s quit"))
 	scroll := "mouse wheel scroll"

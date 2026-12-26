@@ -477,6 +477,12 @@ func (m *model) updateBackground(msg tea.Msg) (tea.Cmd, bool) {
 		m.refresh(false)
 		return cmd, true
 
+	case promptRewindMsg:
+		cmd := m.finishPromptRewind(msg)
+		m.rebaselineAI()
+		m.refresh(false)
+		return cmd, true
+
 	case undoApplyMsg:
 		cmd := m.finishUndoApply(msg)
 		m.rebaselineAI()

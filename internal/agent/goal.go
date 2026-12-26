@@ -333,10 +333,17 @@ func (a *Agent) nextGoalRound() (Goal, bool) {
 	return *g, true
 }
 
+// How a goal round's prompt begins, which is also how a rewind list tells
+// it from one the user sent.
+const (
+	goalContinueLead = "Continue the goal: "
+	goalStartLead    = "Work on this goal until it is complete or you are blocked: "
+)
+
 func goalPrompt(g Goal) string {
-	lead := "Continue the goal: "
+	lead := goalContinueLead
 	if g.Rounds == 0 {
-		lead = "Work on this goal until it is complete or you are blocked: "
+		lead = goalStartLead
 	}
 	body := lead + g.Objective + "\n(This is round " + fmt.Sprint(g.Rounds+1) + " of at most " + fmt.Sprint(g.MaxRounds) + ". Rounds are a budget, not a plan: finish in one if you can. Call goal_status complete only when the objective is fully met, or blocked with the reason; the user sees that call, so do not announce rounds in your reply.)"
 	if reason, ok := strings.CutPrefix(g.Reason, GoalReopened); ok {

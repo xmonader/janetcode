@@ -10,7 +10,7 @@ import (
 )
 
 // TestEscEscOpensTheCheckpointsAndEnterPreviewsARestore: after a turn
-// that changed a file, esc twice on an idle empty prompt lists its
+// that changed a file, the last row of the esc esc list opens its
 // checkpoint, and enter on it previews putting the tree back.
 func TestEscEscOpensTheCheckpointsAndEnterPreviewsARestore(t *testing.T) {
 	h := newHarness(t,
@@ -30,8 +30,13 @@ func TestEscEscOpensTheCheckpointsAndEnterPreviewsARestore(t *testing.T) {
 		t.Fatalf("the first esc did not say what a second would do: %q", h.m.status)
 	}
 	h.update(tea.KeyMsg{Type: tea.KeyEsc})
+	if h.m.picker == nil || h.m.picker.title != "Edit an earlier prompt" {
+		t.Fatalf("esc esc did not open the prompt list: %+v", h.m.picker)
+	}
+	h.update(tea.KeyMsg{Type: tea.KeyDown})
+	h.enter()
 	if h.m.picker == nil || h.m.picker.title != "Checkpoints" || len(h.m.picker.rows) != 1 {
-		t.Fatalf("esc esc did not open the checkpoints: %+v", h.m.picker)
+		t.Fatalf("the last row did not open the checkpoints: %+v", h.m.picker)
 	}
 	cov := strings.Join(h.m.picker.rows[0].cells, " ")
 	if !strings.Contains(cov, "file copies only") || !strings.Contains(cov, "a.txt") || !strings.Contains(cov, "complete") {

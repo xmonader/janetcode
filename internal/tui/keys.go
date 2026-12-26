@@ -439,8 +439,8 @@ func (m *model) keyEscape(tea.KeyMsg) (tea.Cmd, bool) {
 		m.refresh(false)
 		return nil, true
 	}
-	// Idle with nothing typed: esc esc opens the checkpoints, the quick
-	// way back to before a turn.
+	// Idle with nothing typed: esc esc lists the earlier prompts, the
+	// quick way back to before one.
 	if cmd := m.escRewind(); cmd != nil {
 		return cmd, true
 	}
