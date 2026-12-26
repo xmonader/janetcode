@@ -28,7 +28,6 @@ type fake struct {
 	script map[string][]act
 	inputs map[string][]string
 	order  []string
-	notes  []string
 	gives  []string // delivered to working members
 	work   bool
 	spent  float64
