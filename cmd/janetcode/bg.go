@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/headless"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
@@ -159,6 +160,15 @@ func bgPermissionArgs(o *options) []string {
 		rules = append(rules, "--dry-run")
 	}
 	return append(mode, rules...)
+}
+
+// dispatchArgs are the flags of a run started from the web dashboard: what
+// this process was started with, its spending cap included, on the model
+// the page shows now.
+func dispatchArgs(o *options, cfg *config.Config) []string {
+	run := *o
+	run.provider, run.model, run.effort = cfg.Provider, cfg.Model, cfg.Effort
+	return append(bgPermissionArgs(&run), bgRunArgs(&run)...)
 }
 
 // bgRunArgs are the flags that shape the run itself, for the child. The

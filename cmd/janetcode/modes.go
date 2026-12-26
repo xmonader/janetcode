@@ -370,7 +370,7 @@ func (r *root) webMode() error {
 			if err != nil {
 				return "", err
 			}
-			if _, err := startBackground(ns, prompt, nil, bgPermissionArgs(o)); err != nil {
+			if _, err := startBackground(ns, prompt, o.addDir, dispatchArgs(o, cfg)); err != nil {
 				return "", err
 			}
 			return ns.Meta.ID, nil

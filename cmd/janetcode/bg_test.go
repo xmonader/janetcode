@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/headless"
 	"github.com/xmonader/janetcode/internal/session"
 )
@@ -227,5 +228,20 @@ func TestLaunchStatusCarriesPendingAndMandate(t *testing.T) {
 	got := launchStatus(prev, time.Now())
 	if got.State != session.BgRunning || got.Pending == nil || got.Pending.Text != "q?" || got.Mandate == nil {
 		t.Fatalf("status = %+v", got)
+	}
+}
+
+// A run started from the web dashboard dropped these: it ran on the default
+// model with no spending cap, whatever --web was started with.
+func TestDispatchKeepsTheCapAndTheModelInUse(t *testing.T) {
+	o := &options{model: "started-with", maxCost: 2}
+	got := strings.Join(dispatchArgs(o, &config.Config{Provider: "p", Model: "switched-to"}), " ")
+	for _, want := range []string{"--max-cost=2", "--provider=p", "--model=switched-to"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s is missing from %q", want, got)
+		}
+	}
+	if o.model != "started-with" {
+		t.Error("the options of this process were changed")
 	}
 }

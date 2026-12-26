@@ -55,6 +55,9 @@ Web:
   browser is on the same machine.
 - A mark for each prompt beside the transcript; `p` and `n` step between them.
 - `/diff` side by side, with the changed words marked.
+- A background run started from the dashboard keeps `--max-cost`, the other run
+  limits, `--add-dir` and the model in use. It ran on the default model with no
+  spending cap.
 
 Evidence:
 
