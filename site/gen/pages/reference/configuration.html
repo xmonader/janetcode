@@ -99,7 +99,6 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>stale_check_nudge</code></td><td>send a turn back once when its checks passed, it edited again afterwards and it then said it was done</td></tr>
 <tr><td><code>probe_memory</code></td><td>keep the probe ledger's discriminating probes in the repository under refs/janetcode/probes and replay them at later sessions' gates</td></tr>
 <tr><td><code>probe_ledger</code></td><td>keep the inline checks the model runs after editing</td></tr>
-<tr><td><code>read_blame</code></td><td>when read_file shows lines an earlier agent turn wrote with a stated intent, add one line per range saying which turn or commit wrote them, why, and the check that passed</td></tr>
 <tr><td><code>test_contrast</code></td><td>when a turn changed both source and tests and the new or changed tests pass, run just those tests in a throwaway copy with the source changes put back</td></tr>
 <tr><td><code>numeric_claims_nudge</code></td><td>send a turn back once when its answer states a number ("40% faster", "allocations halved", "coverage 85%") that no benchmark, profile or coverage run in the session backs, or a speed change with no run before the edits</td></tr>
 <tr><td><code>diff_fuzz</code></td><td>seconds to fuzz a refactor's changed exported Go functions against the code before the turn, when the task says behaviour must not change; the first input they disagree on sends the turn back once; 0 is off</td></tr>

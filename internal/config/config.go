@@ -302,10 +302,6 @@ type Config struct {
 	// later sessions; it turns the probe ledger on with it. Off by
 	// default: it writes a ref and can send a turn back.
 	ProbeMemory bool `json:"probe_memory,omitempty"`
-	// ReadBlame appends to a read_file result one line per range of the
-	// shown lines an earlier agent turn wrote with a stated intent. Off
-	// by default: it changes what the model reads.
-	ReadBlame bool `json:"read_blame,omitempty"`
 	// NumericClaimsNudge sends a turn back once when its answer states a
 	// number ("40% faster", "coverage 85%") no measurement in the session
 	// backs. Off by default: the send-back is a model call; the notice

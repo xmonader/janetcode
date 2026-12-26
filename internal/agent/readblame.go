@@ -36,24 +36,15 @@ import (
 // The note is bounded by readBlameBudget bytes and readBlameMaxSpans
 // ranges a read.
 //
-// It is opt-in (config read_blame): it changes what the model reads, and
-// the evidence for it is one model on small modules (see
-// docs/notes/feature-evaluation.md). A single line counts: three of the
-// four fixes measured there are one line long. JANETCODE_OFF=readblame
-// turns it off again.
+// A session has it on; JANETCODE_OFF=readblame turns it off. A single
+// line counts: three of the four fixes measured in
+// docs/notes/feature-evaluation.md are one line long.
 
 const (
 	readBlameBudget   = 480
 	readBlameMaxSpans = 4
 	readBlameTimeout  = 3 * time.Second
 )
-
-// SetReadBlame turns blame notes on reads on or off.
-func (a *Agent) SetReadBlame(on bool) {
-	a.featMu.Lock()
-	a.ReadBlame = on
-	a.featMu.Unlock()
-}
 
 // ReadBlameOn is ReadBlame, safe to read while a turn runs, and off when
 // JANETCODE_OFF names readblame.

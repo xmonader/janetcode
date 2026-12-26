@@ -152,8 +152,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetPlanFile(cfg.PlanFile)
 	case "probe_memory":
 		a.SetProbeMemory(cfg.ProbeMemory)
-	case "read_blame":
-		a.SetReadBlame(cfg.ReadBlame)
 	case "numeric_claims_nudge":
 		a.SetNumericClaimsNudge(cfg.NumericClaimsNudge)
 	case "diff_fuzz":

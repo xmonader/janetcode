@@ -912,15 +912,14 @@ probes` lists the memory, `--session-ref push` / `fetch` move it (a fetch
 merges the remote's probes into yours). `JANETCODE_OFF=probememory`
 turns it off.
 
-`read_blame` (default off) adds a note to a `read_file` result when the
+A `read_file` result carries a note when the
 lines shown include a range an earlier agent turn wrote for a stated
 reason: `L12–19 turn 2 (#5, 2026-10-01): guard a non-positive page size ·
 checked by go test ./...` for this session's own changes, `L12–19 commit
 1a2b3c4 (verified): …` for lines a committed session wrote (from its proof
 note). Only ranges with an intent are noted, never
 the running turn's own, never an undone change or a file edited outside
-the session since; at most four ranges and 480 bytes a read. It changes
-what the model reads, so it is opt-in; `JANETCODE_OFF=readblame` turns it
+the session since; at most four ranges and 480 bytes a read. `JANETCODE_OFF=readblame` turns it
 off.
 
 When `grep` finds nothing (or a `grep`, `egrep`, `fgrep`, `rg` or `git grep`

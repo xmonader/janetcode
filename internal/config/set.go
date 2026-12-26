@@ -97,7 +97,6 @@ var setters = map[string]setter{
 	"plan_file":              boolKey(func(c *Config) *bool { return &c.PlanFile }),
 	"fingerprint":            boolKey(func(c *Config) *bool { return &c.Fingerprint }),
 	"probe_memory":           boolKey(func(c *Config) *bool { return &c.ProbeMemory }),
-	"read_blame":             boolKey(func(c *Config) *bool { return &c.ReadBlame }),
 	"numeric_claims_nudge":   boolKey(func(c *Config) *bool { return &c.NumericClaimsNudge }),
 	"diff_fuzz":              countKey("diff_fuzz", func(c *Config) *int { return &c.DiffFuzz }),
 	"scope_justify":          boolKey(func(c *Config) *bool { return &c.ScopeJustify }),
