@@ -138,8 +138,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetScopeJustify(cfg.ScopeJustify)
 	case "outline_reads":
 		a.SetOutlineReads(cfg.OutlineReads)
-	case "cold_prune":
-		a.SetColdPrune(cfg.ColdPrune)
 	case "context_meter":
 		a.SetContextMeter(cfg.ContextMeter)
 	case "context_edit":

@@ -18,6 +18,7 @@ func TestSessionHasTheDecidedBehaviourOn(t *testing.T) {
 		"conflict_exit":   b.ag.ConflictExit,
 		"proof_notes":     b.ag.ProofNotes,
 		"read_blame":      b.ag.ReadBlame,
+		"cold_prune":      b.ag.ColdPrune,
 	} {
 		if !on {
 			t.Errorf("%s is off", name)

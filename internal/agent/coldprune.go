@@ -7,22 +7,15 @@ import (
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
-// Cold prune (config cold_prune): Prune rewrites old messages, which costs
+// Cold prune: Prune rewrites old messages, which costs
 // the cached prefix, so it otherwise runs only on the way to compaction.
 // Once the cache has expired there is nothing left to lose, so a turn that
 // starts after that long (idle, or a session resumed later) trims first.
-// Off by default: its effect on answers is unmeasured.
+// JANETCODE_OFF=prune turns it off.
 
 // coldPruneMinTokens is the least the trim must reclaim to be worth
 // changing what the model sees.
 const coldPruneMinTokens = 16_000
-
-// SetColdPrune turns the cold prune on or off (/config cold_prune).
-func (a *Agent) SetColdPrune(on bool) {
-	a.featMu.Lock()
-	a.ColdPrune = on
-	a.featMu.Unlock()
-}
 
 // ColdPruneOn is ColdPrune, safe to read while a turn runs.
 func (a *Agent) ColdPruneOn() bool {
