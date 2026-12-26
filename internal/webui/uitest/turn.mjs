@@ -266,6 +266,8 @@ await js(`${addAt(3)}.click(); document.activeElement.value = 'and this one'; do
 await until(`!!document.querySelector('.dc-draft')`, 5000);
 await reload();
 check('drafts survive a reload', await until(`!!document.querySelector('#log .dc-draft') && !document.getElementById('draft-tray').hidden`, 8000));
+const tail = `(() => { const v = document.getElementById('chat-view'); return v.scrollHeight - v.scrollTop - v.clientHeight; })()`;
+check('…and the thread opens on its newest message', await until(`${tail} < 80`, 3000), await js(tail));
 await js(`document.getElementById('draft-send').click()`);
 check('Send clears the tray', await until(`document.getElementById('draft-tray').hidden`, 8000));
 check('…and the comment reaches the model', await (async () => { for (let i = 0; i < 80; i++) { if (heard.some((h) => h.includes('and this one') && h.includes('notes.txt:3'))) return true; await sleep(100); } return false; })(), JSON.stringify(heard.slice(-2)).slice(0, 400));

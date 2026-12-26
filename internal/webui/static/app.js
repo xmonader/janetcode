@@ -514,8 +514,12 @@
     setEffortChip(st.effort);
     admission.paint(st);
     if (st.phase) lastFlavor = st.phase;
+    // Both sit above the composer and take their height from the thread:
+    // a reader on its tail stays there.
+    const was = stick();
     queueList.paint(st.queue);
     diffComments.paint(st.drafts);
+    follow(was);
     relabelThinking();
     refreshWorkspace();
     trajectory.statusChanged(st);
