@@ -65,3 +65,24 @@ func TestSecretByReferenceKeepsOtherValues(t *testing.T) {
 		t.Fatal("output holding a kept value is not redacted")
 	}
 }
+
+// An MCP server's token belongs in the entry the command writes: it is not
+// asked about, and stays out of what is written down of the command.
+func TestSetupCommandsAreNotAskedAbout(t *testing.T) {
+	key := "ghp_" + strings.Repeat("z9Y8", 9)
+	var p PromptSecrets
+	for _, line := range []string{"/mcp add gh npx server --token " + key, "/MCP add gh https://x.test?t=" + key, "/config x=" + key} {
+		if found := FindSecrets(t.TempDir(), line, true); len(found) != 0 {
+			t.Errorf("%.12s…: asked about %s", line, secret.Kinds(found))
+		}
+		if w := p.Written(line); strings.Contains(w, key) || !strings.Contains(w, secret.Placeholder) {
+			t.Errorf("%.12s… is written down with its key", line)
+		}
+		if p.Apply(line) != line {
+			t.Errorf("%.12s…: the command itself was changed", line)
+		}
+	}
+	if len(FindSecrets(t.TempDir(), "/btw what is "+key, true)) == 0 {
+		t.Error("a command that asks the model was not held")
+	}
+}

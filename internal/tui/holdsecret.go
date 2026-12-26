@@ -55,7 +55,7 @@ func (m *model) promptSafe(text string) string {
 	if m.opts.Agent == nil {
 		return text
 	}
-	return m.opts.Agent.PromptSecrets.Apply(text)
+	return m.opts.Agent.PromptSecrets.Written(text)
 }
 
 // holdIfSecret holds text when sending it would send a credential, and

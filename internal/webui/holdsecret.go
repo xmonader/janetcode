@@ -24,7 +24,7 @@ func (s *server) secretsDecided(w http.ResponseWriter, text string, choice agent
 	shell := strings.HasPrefix(text, "!")
 	found := agent.FindSecrets(s.cwd(), text, attach && !shell)
 	if len(found) == 0 {
-		return text, text, true
+		return text, ag.PromptSecrets.Written(text), true
 	}
 	switch choice {
 	case agent.SecretByReference, agent.SecretRedacted, agent.SecretAsIs:

@@ -31,10 +31,27 @@ const (
 // those typed or pasted into text and, when its @mentions are to be
 // expanded from cwd, those in the files it would attach.
 func FindSecrets(cwd, text string, attach bool) []secret.Finding {
+	if setupCommand(text) {
+		return nil
+	}
 	if attach {
 		text, _ = prompt.ExpandMentions(cwd, text)
 	}
 	return secret.Confident(text)
+}
+
+// setupCommand reports whether text is a command whose arguments stay on
+// this machine and may well hold a credential: an MCP server's token goes
+// into its config entry. Asking what the model may see of it would be
+// beside the point, and a variable that lives for one session, saved in its
+// place, would break the entry at the next start.
+func setupCommand(text string) bool {
+	name, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+	switch strings.ToLower(name) {
+	case "/mcp", "/config", "/ssh":
+		return true
+	}
+	return false
 }
 
 // PromptSecrets remembers the values the user chose not to send, so they
@@ -97,6 +114,17 @@ func exportSecret(name, value string) string {
 	}
 	shell.SetSessionSecret(free, value)
 	return free
+}
+
+// Written is text as it may be written down, in the prompt history say:
+// Apply, and for a command that was not asked about, its credentials out.
+func (p *PromptSecrets) Written(text string) string {
+	if setupCommand(text) {
+		for _, f := range secret.Confident(text) {
+			text = strings.ReplaceAll(text, f.Value, secret.Placeholder)
+		}
+	}
+	return p.Apply(text)
 }
 
 // Apply replaces every value the user chose not to send, longest first.
