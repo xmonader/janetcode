@@ -82,7 +82,9 @@ func (s *server) requireToken(w http.ResponseWriter, r *http.Request) bool {
 	if s.authorized(r) {
 		return false
 	}
-	if r.URL.Path == "/" {
+	// A notification link opens a live session's page, which asks for the
+	// token like the main one.
+	if _, rest, ok := splitLive(r.URL.Path); r.URL.Path == "/" || ok && rest == "/" && r.Method == http.MethodGet {
 		s.loginPage(w, "")
 		return true
 	}

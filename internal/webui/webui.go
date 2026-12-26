@@ -109,7 +109,10 @@ type Options struct {
 	// directory and returns its id: the dashboard's dispatch box. Nil
 	// hides the box.
 	Dispatch func(ctx context.Context, prompt string) (string, error)
-	// Child is set when this process is a live session of another janetcode
+	// Live starts further sessions in child processes (live.go). Nil
+	// offers none.
+	Live *LiveOptions
+	// Child is set when this process is one of those children
 	// (livechild.go). Its token and address are not the user's to choose.
 	Child *Child
 }
@@ -229,6 +232,7 @@ func Run(ctx context.Context, opts Options) error {
 	}()
 	err = hs.Serve(ln)
 	close(served)
+	s.closeLive()
 	if opts.Child != nil {
 		s.waitIdle(3 * time.Second)
 	}
@@ -340,6 +344,9 @@ type server struct {
 	// remove record from runBusy's goroutine while a plain /mcp, which
 	// runs outside it, lists them.
 	mcpMu sync.Mutex
+
+	// live is the children this server runs.
+	live liveSet
 
 	// switchMu is held for writing while the server moves to another
 	// session and for reading by anything that must act on the session it
@@ -676,6 +683,9 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/mermaid", s.mermaidAPI)
 	mux.HandleFunc("/page/", s.pageAPI)
 	mux.HandleFunc("/api/guest", s.guestAPI)
+	mux.HandleFunc("/api/live", s.liveAPI)
+	mux.HandleFunc("/api/live/self", s.liveSelfAPI)
+	mux.HandleFunc("/s/", s.liveProxy)
 	return mux
 }
 

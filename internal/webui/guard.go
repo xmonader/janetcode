@@ -40,7 +40,7 @@ func (s *server) guard(next http.Handler) http.Handler {
 			s.guestHandler(w, r)
 			return
 		}
-		if (strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/events") && crossSite(r) {
+		if guardsCrossSite(r) && crossSite(r) {
 			http.Error(w, "forbidden: cross-site request", http.StatusForbidden)
 			return
 		}
@@ -51,6 +51,18 @@ func (s *server) guard(next http.Handler) http.Handler {
 		s.noteBase(r)
 		next.ServeHTTP(w, r)
 	})
+}
+
+// guardsCrossSite is whether r is an action or a read of the session, which
+// no other page may make. Under /s/<n>/ that is everything but opening the
+// page itself, from the upgrade of a websocket to a file a child serves.
+func guardsCrossSite(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.Path, "/s/") {
+		_, rest, ok := splitLive(r.URL.Path)
+		opening := ok && (rest == "" || rest == "/") && r.Method == http.MethodGet && r.Header.Get("Upgrade") == ""
+		return !opening
+	}
+	return strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/events"
 }
 
 // noteBase remembers the scheme and host the owner reached the server by,

@@ -381,7 +381,7 @@ func (r *root) webMode() error {
 			return doctor(ctx, w, config.Overrides{Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort, Theme: cfg.Theme}, false)
 		},
 	}
-	liveWebOptions(&opts, liveChild)
+	liveWebOptions(&opts, o, liveChild, cwd)
 	return webui.Run(ctx, opts)
 }
 
