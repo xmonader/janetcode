@@ -2807,7 +2807,9 @@ Use glm-5 for rex.
 or save one as a file and run it with `/team run review fix the empty-list
 crash`. The model reaches teams through a tool named `team` that is not
 loaded until somebody asks, so a session that never uses teams pays only for
-its name in the list of loadable tools. Before a team starts, a notice shows
+its name in the list of loadable tools. A small model may reach for plain
+subagents instead: say "use the team tool" (in `-p`, always say it), or save the
+team as a file and run it with `/team run`. Before a team starts, a notice shows
 the members, the model each one runs on and the flow.
 
 **A team file** is `teams/<name>.md` under the config directory, or
@@ -2851,7 +2853,7 @@ an error that names it and its line, not a setting silently ignored.
 | setting | meaning | default |
 |---|---|---|
 | `role` | an agent profile's name; any other text is just words in the prompt | none |
-| `model` | a model name, resolved as for a subagent | the session's |
+| `model` | a model name, said [as for a subagent](#sending-a-job-to-another-model); one that cannot be found stops the team before it starts | the session's |
 | `persona` | a persona | none |
 | `edit` | may change files and run commands | `no` |
 | `tools` | narrows the member's tools; it cannot add one | all it may have |
@@ -2925,8 +2927,9 @@ egress rules, the spending cap and the untrusted-content label hold for it
 too, and it cannot start subagents, forks or teams. A permission prompt from
 a member (one whose profile says `approval: bubble`) names it. `max_cost`
 stops the team before the next model call once it has spent that much
-(calls already in flight are paid for), and cannot count a model that has no
-price, which the start notice says. `max_minutes` does not count paused
+(calls already in flight are paid for). A model with no list price is counted
+only if its provider reports what a call cost; the start notice names such
+models. `max_minutes` does not count paused
 time.
 
 A team costs several times what one agent costs for the same job: each
