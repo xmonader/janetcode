@@ -56,6 +56,7 @@
     if (openTools.has(e.id)) openTools.delete(e.id); else openTools.add(e.id);
     render(S.latest.get(e.id));
   }
+  const live = JanetLiveOutput({ nodes, stick, follow });
   const groups = JanetToolGroups({ log, entry: (id) => S.latest.get(id), isOpen: toolIsOpen, setOpen: toolSetOpen, icon });
 
   let lastCreated = 0;
@@ -175,6 +176,7 @@
         else openTools.add(e.id);
         render(S.latest.get(e.id));
       };
+      live.attach(n, e);
       groups.refresh(n);
       if (S.pending) paintAskQueue();
     } else if (e.kind === "perf") {
@@ -624,6 +626,7 @@
       case "bye": statusEl.textContent = S.localNote = msg.notice || "The server is shutting down."; break;
       case "entry": if (msg.entry) render(msg.entry); break;
       case "status": applyStatus(msg.status); break;
+      case "tool_output": if (msg.live) live.update(msg.live); break;
       case "permission": showAsk(msg.permission); break;
       case "guest": applyGuest(msg.guest); break;
       case "question": showQuestions(msg.questions, msg.question_id); break;
@@ -631,6 +634,7 @@
       case "reset":
         log.innerHTML = "";
         nodes.clear();
+        live.clear();
         S.latest.clear();
         openTools.clear();
         openThoughts.clear();

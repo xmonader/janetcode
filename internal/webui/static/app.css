@@ -1036,6 +1036,18 @@ button:disabled { cursor: default; opacity: 0.55; }
   background: transparent;
   color: rgba(235, 235, 245, 0.78);
 }
+/* The last lines of a running command (liveoutput.js): the same glass. */
+.tool .live-out {
+  margin: 0.45rem 0 0;
+  padding: 0.5rem 0.85rem;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  border-radius: var(--radius-s);
+  font: 0.76rem/1.6 var(--mono);
+  background: #111114;
+  color: rgba(235, 235, 245, 0.78);
+}
 /* The permission card's preview is the same diff markup (diffHTML);
    without these it drew every added and removed line in plain grey. */
 .diff .add, #ask-preview .add { color: var(--ok); background: var(--diff-add-bg); display: inline-block; width: 100%; }

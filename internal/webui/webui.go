@@ -418,6 +418,8 @@ type envelope struct {
 	// Guest is the state of guest-link sharing, sent to the owner's page
 	// only: the guest stream never carries it.
 	Guest *guestPayload `json:"guest,omitempty"`
+	// Live is the latest output of a running command (see emitLive).
+	Live *liveOutput `json:"live,omitempty"`
 	// Control is who controls the session, as this stream's client sees
 	// it: on hello, and again whenever it changes (see control.go).
 	Control *sessionproto.Snapshot `json:"control,omitempty"`
@@ -549,6 +551,7 @@ func newServer(life context.Context, opts Options) *server {
 	if opts.Agent != nil {
 		opts.Agent.Approver = s
 		opts.Agent.Asker = s
+		opts.Agent.LiveOutput = true
 		if opts.Agent.Cron != nil {
 			opts.Agent.Cron.SetOnNotice(s.notice)
 			opts.Agent.Cron.OnFire = func(id, prompt string) {
@@ -1287,6 +1290,9 @@ func (s *server) runShell(cmdline string) {
 	s.apply(agent.Event{Kind: agent.EvToolRun, Call: &call})
 	s.emitStatus()
 	cwd := s.cwd()
+	ctx = tool.WithLive(ctx, func(tail string) {
+		s.apply(agent.Event{Kind: agent.EvToolOutput, Call: &call, Text: tail})
+	})
 	go func() {
 		start := time.Now()
 		out, err := tool.Bash{Root: cwd}.Run(ctx, input)

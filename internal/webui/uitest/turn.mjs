@@ -10,6 +10,7 @@
 //                      once the result comes back (or "Not written." if
 //                      the result is an error)
 //   "drip"          → a reply streamed slowly, a word every 150 ms
+//   "slowly"        → a bash call that prints, then waits, then "Ran it."
 //   anything else   → "ok"
 //
 // usage: node turn.mjs <appURL> <cdpPort> <modelPort> <workDir>
@@ -53,13 +54,18 @@ const model = http.createServer((req, res) => {
     if (last.role === 'tool') {
       const file = (said.match(/write (\S+)/) || [])[1] || '?';
       const failed = /denied|not run|declined/i.test(String(last.content));
-      chunk(res, { role: 'assistant', content: failed ? 'Not written.' : `Wrote ${file}.` });
+      chunk(res, { role: 'assistant', content: /slowly/.test(said) ? 'Ran it.' : failed ? 'Not written.' : `Wrote ${file}.` });
       finish(res, 'stop');
       return;
     }
     const w = said.match(/write (\S+)/);
     if (w) {
       chunk(res, { role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + calls, type: 'function', function: { name: 'write_file', arguments: JSON.stringify({ path: w[1], content: `hi from the model\n` }) } }] });
+      finish(res, 'tool_calls');
+      return;
+    }
+    if (/slowly/.test(said)) {
+      chunk(res, { role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + calls, type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command: 'for i in 1 2 3 4; do echo live-line-$i; sleep 1; done' }) } }] });
       finish(res, 'tool_calls');
       return;
     }
@@ -176,6 +182,16 @@ await sleep(1000);
 check('a resumed conversation shows its thread', await until(`document.getElementById('log').innerText.includes('short one')`, 3000), (await logText()).slice(-200));
 check('…and not the empty page', await js(`document.getElementById('empty').hidden`));
 check('…and nothing of it was drawn and then wiped', (await js('window.__rm')) === 0);
+
+// 6. A command that takes a while shows its last lines under its card
+// while it runs, and the result takes their place.
+await idle();
+await send('slowly');
+await until(`!document.getElementById('ask').hidden || !!document.querySelector('.live-out')`);
+await js(`document.getElementById('ask').hidden || document.querySelector('#ask [data-d="allow"]').click()`);
+const liveText = `(document.querySelector('#log .tool.st-running .live-out')?.textContent || '')`;
+check('a running command shows its output', await until(`${liveText}.includes('live-line-2')`), await js(liveText));
+check('the result replaces the live lines', await until(`document.getElementById('log').innerText.includes('Ran it.') && !document.querySelector('.live-out')`, 15000));
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();

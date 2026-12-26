@@ -187,6 +187,8 @@ func (s *server) apply(ev agent.Event) {
 		// tool made the status line keep spinning that command while the
 		// model thought about the result.
 		s.setPhase(present.PhaseThinking)
+	case agent.EvToolOutput:
+		s.emitLive(ev.Call, ev.Text)
 	case agent.EvTextBlockDone:
 		s.closeOpen()
 	case agent.EvTurnDone:
