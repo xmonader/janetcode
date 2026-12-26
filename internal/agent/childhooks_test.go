@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,6 +69,21 @@ func TestChildrenGetGuardsAndNotAllows(t *testing.T) {
 		if c.Hooks.Run(context.Background(), in).Allowed {
 			t.Errorf("%s: a hook's allow was passed on", name)
 		}
+	}
+}
+
+// A prompt a hook refuses is refused in a side conversation too.
+func TestASidePromptIsHeldToTheHooks(t *testing.T) {
+	f := &fake{responses: []*llm.Response{text("side answer")}}
+	a, root := newAgent(t, f, nil)
+	a.Hooks = &hook.Runner{Cwd: root, Config: hook.Config{Hooks: hook.Hooks{hook.UserPrompt: {{Command: "echo no >&2; exit 2"}}}}}
+	side, err := a.OpenSide()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var blocked *ErrPromptBlocked
+	if err := side.Ask(context.Background(), []llm.Block{{Type: llm.BlockText, Text: "q"}}, func(Event) {}); !errors.As(err, &blocked) || len(f.requests) != 0 {
+		t.Fatalf("err %v, %d requests sent", err, len(f.requests))
 	}
 }
 

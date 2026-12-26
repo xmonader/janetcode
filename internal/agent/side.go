@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/xmonader/janetcode/internal/hook"
 	"github.com/xmonader/janetcode/internal/llm"
 )
 
@@ -41,7 +42,7 @@ type Side struct {
 var sideTools = []string{
 	"read_file", "read_many_files", "list_dir", "glob", "grep",
 	"fetch_url", "web_search", "symbols", "diagnostics", "repo_map",
-	"inspect", "introspect", "expand_output", "skill",
+	"inspect", "introspect", "expand_output", "skill", "sessions",
 }
 
 const sideRefusal = "only reading is possible in a side conversation"
@@ -70,6 +71,9 @@ func (a *Agent) OpenSide() (*Side, error) {
 			child.Tools.Withhold(d.Name, sideRefusal)
 		}
 	}
+	// What is typed here is the user's prompt, so the hooks that may refuse
+	// one see it as they do in the main conversation.
+	child.Hooks = a.HookRunner().Guards(append([]string{hook.UserPrompt}, childHooks...)...)
 	child.side = &sidePrefix{system: a.systemPrompt(), tools: a.toolDefs()}
 	child.requestSessionID = a.sessionID()
 	// What shapes the messages on the wire must match the parent's, or the

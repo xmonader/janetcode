@@ -18,6 +18,9 @@ Safety:
   `permission_request` and `user_prompt` refuses the action if the hook
   crashes, times out or answers nonsense. Without it a broken hook is still
   ignored.
+- A subagent's tool calls go through your `pre_tool` and
+  `permission_request` hooks. Before, a command a hook refused ran if the
+  model delegated the job, to a fork working in your own files included.
 
 Long and interrupted work:
 
@@ -35,6 +38,9 @@ Long and interrupted work:
 - The model can search and read this project's earlier sessions ("how did we
   fix the flaky test?"). The `sessions` tool is loaded only when asked for;
   `JANETCODE_OFF=sessionrecall` removes it.
+- `/side` in the terminal holds a side conversation: it starts from this one,
+  can only read, and leaves no trace. `/side keep` brings its last answer
+  back.
 - `/loop --isolated` runs each firing in a fresh read-only subagent, so it
   does not send the conversation again.
 
