@@ -35,6 +35,15 @@ edit as a diff with line numbers: three lines of context around each
 change, "… N unchanged lines" where a gap was skipped, and for a
 single-line replacement the changed tokens picked out in inverse video.
 A ```mermaid block is drawn rather than printed (see below).
+
+While a `bash` call or a `!command` runs, the last lines it has printed are
+shown under it — up to five, fewer in a short window — and the result takes
+their place when it ends. A command that is done within about half a second
+shows none. The lines are cleaned of escape codes and progress-bar redraws
+and have secrets redacted like a result; a line appears once it is complete.
+They are only on screen: the model, the saved session, a reload of the web
+page, `/export` and a guest link never have them, and `-p`, ACP and
+screen-reader mode do not produce them.
 The status line shows the session mode (ask, PLAN, AUTO, YOLO, EDITS),
 whether bash is sandboxed or the workspace is remote, what the agent is
 doing (including what it is waiting on: a retry and its countdown, a
