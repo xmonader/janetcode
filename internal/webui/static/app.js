@@ -784,6 +784,9 @@
     }
   });
 
+  // The marks beside the transcript live in turnrail.js.
+  const turnRail = JanetTurnRail({ log, scroller });
+
   // The find bar lives in find.js.
   const { open: openFind } = JanetFind({ scroller, input });
 
@@ -886,6 +889,8 @@
     else if (ev.key === "k") thread.scrollBy({ top: -72, behavior: "smooth" });
     else if (ev.key === "g") thread.scrollTop = 0;
     else if (ev.key === "G") thread.scrollTop = thread.scrollHeight;
+    else if (ev.key === "p" && currentView === "chat") turnRail.step(-1);
+    else if (ev.key === "n" && currentView === "chat") turnRail.step(1);
     else return;
     ev.preventDefault();
   });

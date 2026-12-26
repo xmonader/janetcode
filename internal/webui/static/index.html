@@ -141,6 +141,8 @@
         </div>
         <div id="log" data-testid="chat-log" role="log" aria-label="Conversation" aria-live="off"></div>
       </div>
+      <nav id="turn-rail" class="turn-rail" data-testid="turn-rail" aria-label="Prompts in this conversation" hidden></nav>
+      <div id="turn-tip" class="turn-tip" aria-hidden="true" hidden></div>
       <div id="trajectory" class="trajectory" hidden>
         <div class="traj-bar">
           <div class="traj-modes" id="traj-modes" role="group" aria-label="Timeline projection">
@@ -431,6 +433,7 @@
             <dt><kbd>/</kbd> outside a field</dt><dd>focus the prompt (searches the ledger in Trajectory)</dd>
             <dt><kbd>Ctrl F</kbd></dt><dd>find in the conversation</dd>
             <dt><kbd>j</kbd> <kbd>k</kbd> · <kbd>g</kbd> <kbd>G</kbd></dt><dd>scroll · jump to ends</dd>
+            <dt><kbd>p</kbd> <kbd>n</kbd></dt><dd>previous · next prompt</dd>
             <dt><kbd>Esc</kbd></dt><dd>stop the turn · close what is open</dd>
           </dl>
         </section>
@@ -535,6 +538,7 @@
 <script src="/static/guest.js"></script>
 <script src="/static/control.js"></script>
 <script src="/static/queue.js"></script>
+<script src="/static/turnrail.js"></script>
 <script src="/static/diffview.js"></script>
 <script src="/static/diffcomments.js"></script>
 <script src="/static/quote.js"></script>
