@@ -164,7 +164,7 @@ func (a *Agent) approverFor(u *llm.Block) (model, command string) {
 		return "", ""
 	}
 	root := a.displayRoot()
-	if approverGate(command, root, func(p string) string { return a.sensitivePath(root, p) }) != "" {
+	if approverGate(command, root, func(p string) string { return a.sensitivePath(root, p) }, a.approverFresh(root)) != "" {
 		return "", ""
 	}
 	return model, command

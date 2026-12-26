@@ -213,7 +213,7 @@ func TestApproverGateLetsOrdinaryCommandsThrough(t *testing.T) {
 		"prettier --write src", "go test ./... 2>&1 | tail -20", "go test ./... > out.log", "cd sub && go test ./...", "CGO_ENABLED=0 go build ./...",
 		"timeout 60 go test ./...", "python -m pytest -q", "python scripts/gen.py", "chmod +x run.sh", "sed -i 's/a/b/g' f.go", "./scripts/check --fast", "mytool generate",
 	} {
-		if why := approverGate(command, root, func(string) string { return "" }); why != "" {
+		if why := approverGate(command, root, func(string) string { return "" }, func(string) bool { return false }); why != "" {
 			t.Errorf("%q goes to the user: %s", command, why)
 		}
 	}
@@ -233,7 +233,7 @@ func TestApproverGateFollowsLinks(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(root, ".env"), nil, 0o644)
 	for _, command := range []string{"cp x away", "rm innocent", "cd sub && touch away"} {
-		if approverGate(command, root, func(string) string { return "" }) == "" {
+		if approverGate(command, root, func(string) string { return "" }, func(string) bool { return false }) == "" {
 			t.Errorf("%q did not go to the user", command)
 		}
 	}

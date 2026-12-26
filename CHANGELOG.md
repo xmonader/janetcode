@@ -18,6 +18,9 @@ Safety:
   `permission_request` and `user_prompt` refuses the action if the hook
   crashes, times out or answers nonsense. Without it a broken hook is still
   ignored.
+- `approver_model` (off by default) lets a cheap model approve low-risk
+  commands in `/auto`, one call at a time. Code decides first what it may be
+  asked about; every doubt is yours to answer. See the security page.
 - What a `!command` prints has its credentials hidden, on screen and in what
   the model gets. `!!command` still shows them, to you only.
 - A subagent's tool calls go through your `pre_tool` and

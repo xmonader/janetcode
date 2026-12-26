@@ -30,6 +30,9 @@ func programRule(name string, args []string, piped bool) string {
 		})
 	}
 	sub, rest := firstArg(args)
+	if taskRunners[name] && slices.ContainsFunc(args, func(a string) bool { return releases.MatchString(a) }) {
+		return no
+	}
 	switch base := versionTail.ReplaceAllString(name, ""); {
 	case name == "git":
 		return gitRule(args)
@@ -60,7 +63,7 @@ func programRule(name string, args []string, piped bool) string {
 			return no
 		}
 		switch sub {
-		case "build", "test", "vet", "fmt", "list", "doc", "version", "run", "generate", "clean":
+		case "build", "test", "vet", "fmt", "list", "doc", "version", "run", "clean":
 			if sub == "clean" && has("-modcache", "-cache") {
 				return no
 			}
@@ -85,10 +88,6 @@ func programRule(name string, args []string, piped bool) string {
 			return no
 		}
 		if p, _ := firstArg(rest); sub == "run" && (p == "" || neverApproved[programName(p)] || versionTail.ReplaceAllString(programName(p), "") == "python") {
-			return no
-		}
-	case name == "mvn" || name == "mvnw" || name == "gradle" || name == "gradlew" || name == "dotnet" || name == "swift":
-		if slices.ContainsFunc(args, func(a string) bool { return releases.MatchString(a) }) {
 			return no
 		}
 	case name == "composer" || name == "bundle" || name == "mix":
@@ -132,6 +131,9 @@ func programRule(name string, args []string, piped bool) string {
 	}
 	return ""
 }
+
+// taskRunners run tasks the project names.
+var taskRunners = wordSet("npm pnpm yarn bun deno make gmake just mvn mvnw gradle gradlew dotnet swift composer bundle mix poetry uv")
 
 // releases are the task names of build tools that send something out.
 var releases = regexp.MustCompile(`(?i)deploy|publish|release|push|upload`)

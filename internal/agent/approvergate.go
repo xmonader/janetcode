@@ -162,7 +162,8 @@ func plainLine(command string) (cmds []gateCommand, targets []string, ok bool) {
 // approverGate is why command must go to the user, or "" when a model may
 // be asked about it. root is the workspace; sensitive names what a path is
 // when changing it needs the user (Agent.sensitivePath), "" otherwise.
-func approverGate(command, root string, sensitive func(string) string) string {
+// fresh reports a file changed since the session began (approverfresh.go).
+func approverGate(command, root string, sensitive func(string) string, fresh func(string) bool) string {
 	switch {
 	case root == "":
 		return "no workspace"
@@ -184,7 +185,7 @@ func approverGate(command, root string, sensitive func(string) string) string {
 	if strings.Contains(command, "://") {
 		return "names a URL"
 	}
-	g := gate{root: root, dir: root, sensitive: sensitive}
+	g := gate{root: root, dir: root, sensitive: sensitive, fresh: fresh}
 	for i, c := range cmds {
 		if why := g.command(c, i == 0); why != "" {
 			return why
@@ -208,6 +209,7 @@ func approverGate(command, root string, sensitive func(string) string) string {
 type gate struct {
 	root, dir string // the workspace, and where relative paths start
 	sensitive func(string) string
+	fresh     func(string) bool
 }
 
 // safeEnv are the variables a command may set for itself. Any other one
@@ -330,7 +332,7 @@ func (g *gate) command(c gateCommand, first bool) string {
 			return why
 		}
 	}
-	return ""
+	return g.runsFresh(prog, name, args)
 }
 
 // secretName is a file that holds credentials or starts CI by its name.
