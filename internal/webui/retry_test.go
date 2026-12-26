@@ -8,6 +8,9 @@ import (
 func TestWebRetryCarriesOnTheFailedTurn(t *testing.T) {
 	w := newWebLimit(t, "openai")
 	waitFor(t, w.idle)
+	if !w.s.statusNow().Retryable {
+		t.Fatal("the failed turn is not offered for retry")
+	}
 	if err := w.s.runCommand("/retry"); err != nil {
 		t.Fatal(err)
 	}
@@ -18,6 +21,9 @@ func TestWebRetryCarriesOnTheFailedTurn(t *testing.T) {
 	}
 	if w.waiting() {
 		t.Fatal("still waiting for the limit")
+	}
+	if w.s.statusNow().Retryable {
+		t.Fatal("a finished turn is offered for retry")
 	}
 	if err := w.s.runCommand("/retry"); err != nil {
 		t.Fatal(err)

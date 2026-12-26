@@ -200,7 +200,8 @@
       const x = e.data && e.data.headline ? e.data : null;
       // Retry only where sending the same thing again can help: a
       // rejected key or a missing model fails the same way every time.
-      const retry = (S.lastPrompt && (!x || x.retry) ? `<button type="button" class="retry-btn" data-retry="1">Retry</button>` : "") +
+      // paintRetry shows the button once there is something to do it with.
+      const retry = (!x || x.retry ? `<button type="button" class="retry-btn" data-retry="1" hidden>Retry</button>` : "") +
         (x && x.fix === "connect" ? `<button type="button" class="fix-btn">Fix connection</button>` : "");
       if (x) {
         const meta = [x.code, x.reason].filter(Boolean).join(" · ");
@@ -219,8 +220,20 @@
       n.className = "turn note";
       n.textContent = e.text || "";
     }
+    if (e.kind === "error") paintRetry();
     follow(was);
     paintToLatest();
+  }
+
+  // A card's Retry runs /retry where the server can carry the failed turn
+  // on, which after a reload only the last card can ask for; otherwise it
+  // sends the last prompt this page sent, when it has one.
+  function paintRetry() {
+    const cards = [...log.querySelectorAll(".turn.err")];
+    cards.forEach((card, i) => {
+      const b = card.querySelector(".retry-btn");
+      if (b) b.hidden = !(S.lastPrompt || (S.retryable && i === cards.length - 1));
+    });
   }
 
   // toolKind sorts a tool into what it does, for its icon and for how its
@@ -488,6 +501,8 @@
     if (!st) return;
     const prev = S.running;
     S.running = !!st.running;
+    S.retryable = !!st.retryable;
+    paintRetry();
     if (prev && !S.running) announce(st.status || "Done");
     maybeNotify(prev, st);
     const sendBtn = document.getElementById("send");
@@ -1160,8 +1175,9 @@
       openConnect();
       return;
     }
-    if (ev.target.closest(".retry-btn") && S.lastPrompt) {
-      await post("/api/prompt", { text: S.lastPrompt });
+    if (ev.target.closest(".retry-btn")) {
+      if (S.retryable) await post("/api/command", { text: "/retry" });
+      else if (S.lastPrompt) await post("/api/prompt", { text: S.lastPrompt });
       return;
     }
     const card = ev.target.closest(".link-card");

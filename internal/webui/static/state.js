@@ -20,6 +20,7 @@
 //   pageSession   W app.js applyHello          R app.js (reset, JanetApp), composer.js (draft key)
 //   commands      W app.js (/api/commands)     R composer.js (slash menu), palette.js
 //   lastPrompt    W app.js reset, composer.js  R app.js (retry buttons)
+//   retryable     W app.js applyStatus         R app.js (retry buttons)
 //   pending       W approvals.js showAsk       R app.js
 //   latest        W app.js render/reset        R app.js, workspacepane.js, approvals.js
 //   firstUserText W app.js stream/reset        R app.js (title), sessionsrail.js
@@ -45,6 +46,8 @@
     commands: [],
     // the last prompt sent that was not a slash command (retry resends it).
     lastPrompt: "",
+    // /retry can carry on the last turn (from the status event).
+    retryable: false,
     // the permission request on the approval card, or null.
     pending: null,
     // every transcript entry by id, newest version of each.

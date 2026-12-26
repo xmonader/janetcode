@@ -491,6 +491,9 @@ type statusPayload struct {
 	Pause    string `json:"pause,omitempty"`
 	CtxPct   int    `json:"ctx_pct"`
 	Queued   int    `json:"queued"`
+	// Retryable says /retry can carry on the last turn: the error card's
+	// Retry button asks for that, and offers it after a reload too.
+	Retryable bool `json:"retryable,omitempty"`
 	// Queue is what waits, in order; a guest's status carries none of it.
 	Queue []queueView `json:"queue,omitempty"`
 	// Drafts are the diff comments not yet sent.
@@ -1487,6 +1490,7 @@ func (s *server) statusOf(f sessionState) statusPayload {
 		modes := s.opts.Agent.Settings()
 		st.Yolo = modes.AutoApprove
 		st.Away = s.opts.Agent.Away()
+		st.Retryable = !f.running && s.opts.Agent.Retryable() == nil
 		st.Auto = modes.AutoMode
 		st.Edits = modes.AutoEdits
 		st.Plan = modes.PlanMode

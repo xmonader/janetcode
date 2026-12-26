@@ -210,6 +210,10 @@ cases send a message. The retried turn is a turn of its own for `/undo`:
 it reverts what the retry changed, and a second `/undo` what the failed
 attempt changed.
 
+The **Retry** button on an error card in the browser runs `/retry`, and is
+there after a reload too. Where `/retry` cannot apply, it sends the last
+prompt that page sent, if it has one.
+
 ## A turn the session died in
 
 A janetcode that is killed, crashes or loses its machine in the middle

@@ -32,6 +32,9 @@ let calls = 0;
 // What the model was last told by the user, per call, and the held reply.
 const heard = [];
 let release = () => {};
+const refused = new Set();
+// How often a retried request held the prompt it retries.
+const prompts = [];
 
 function chunk(res, delta, finish = null) {
   res.write(`data: ${JSON.stringify({ model: 'turn-model', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -60,6 +63,15 @@ const model = http.createServer((req, res) => {
     const said = typeof lastUser.content === 'string' ? lastUser.content
       : (lastUser.content || []).map(p => p.text || '').join(' ');
     heard.push(said);
+    // The first of these is refused, so there is a failed turn to retry.
+    const flaky = (said.match(/flaky \w+/) || [])[0];
+    if (flaky && !refused.has(flaky)) {
+      refused.add(flaky);
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end('{"error":{"message":"not this time"}}');
+      return;
+    }
+    if (flaky) prompts.push(msgs.filter((m) => m.role === 'user' && JSON.stringify(m.content).includes(flaky)).length);
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     if (/^(hold|pause here)/.test(said) && last.role === 'user') await new Promise(r => { release = r; });
     if (/^pause here/.test(said) && last.role === 'user') {
@@ -637,6 +649,28 @@ release();
 await idle();
 await cmd('Emulation.setTouchEmulationEnabled', { enabled: false });
 await cmd('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+// 17. Retry carries the failed turn on, after a reload too.
+await idle();
+await js(`document.getElementById('new-chat').click()`);
+await until(`!document.querySelector('#log article.turn')`);
+const retryBtn = `[...document.querySelectorAll('#log .turn.err .retry-btn')].pop()`;
+const retried = () => until(`[...document.querySelectorAll('#log article.turn:not(.you) .md')].some((n) => n.textContent.trim() === 'ok')`, 10000);
+await send('flaky one');
+check('a failed turn offers Retry', await until(`!!${retryBtn} && !${retryBtn}.hidden`, 10000));
+await js(`${retryBtn}.click()`);
+check('…which answers it', await retried());
+check('…without sending the prompt a second time', prompts.join() === '1' && (await js(`document.querySelectorAll('#log article.turn.you').length`)) === 1, prompts.join());
+await idle();
+await js(`document.getElementById('new-chat').click()`);
+await until(`!document.querySelector('#log article.turn')`);
+await send('flaky two');
+await until(`!!${retryBtn} && !${retryBtn}.hidden`, 10000);
+await reload();
+check('Retry is offered after a reload', await until(`!!${retryBtn} && !${retryBtn}.hidden`, 8000));
+await js(`${retryBtn}?.click()`);
+check('…and works there', await retried() && prompts.join() === '1,1', prompts.join());
+await idle();
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();
