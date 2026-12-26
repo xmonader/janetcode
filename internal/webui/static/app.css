@@ -2946,6 +2946,17 @@ pre.sheetbody.dc.split { white-space: pre-wrap; overflow-wrap: anywhere; }
 .live-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-state { font-size: 11px; color: var(--mute); }
 .live-state.st-needs { color: var(--warn); font-weight: 600; }
+.live-state.st-unread { color: var(--ink); font-weight: 600; }
+.live-state.st-failed { color: var(--bad); font-weight: 600; }
+.live-dot.st-unread { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.live-dot.st-failed { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+.needs-chip.quiet { background: var(--surface-2); color: var(--ink); }
+.live-read { margin-bottom: 4px; border-style: solid; }
+/* A phone's header has no room for both counts on one line. */
+@media (max-width: 480px) {
+  .top-right { min-width: 0; flex-shrink: 1; }
+  .needs-chip { flex: 0 1 auto; min-width: 0; padding: 2px 4px; font-size: 11px; line-height: 1.2; text-align: center; white-space: normal; }
+}
 .live-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
 .live-dot.st-idle { background: var(--ok); }
 .live-dot.st-working, .live-dot.st-starting { background: var(--accent); }

@@ -11,8 +11,18 @@
   const here = global.JanetBase + "/";
   const observing = new URLSearchParams(location.search).has("observe");
   let data = null;
+  const readBtn = document.createElement("button");
+  readBtn.type = "button";
+  readBtn.className = "live-new live-read";
+  readBtn.textContent = "Mark all read";
+  readBtn.hidden = true;
+  list.after(readBtn);
   let timer = 0;
   const waiting = new Set();
+
+  // A watcher is shown nothing to read and marks nothing.
+  const unread = (s) => !observing && s.path !== here && s.state === "idle" && !!s.unread;
+  const unreadList = () => (data ? data.sessions.filter(unread) : []);
 
   const titleOf = (s) => s.title || (s.n === 0 ? "Main session" : "New session");
 
@@ -75,8 +85,13 @@
     open.dataset.path = s.path;
     if (s.path === here) open.setAttribute("aria-current", "page");
     open.title = s.error || titleOf(s);
-    const state = s.state === "needs you" ? "needs" : s.state;
-    open.append(el("span", "live-dot st-" + state), el("span", "live-title", titleOf(s)), el("span", "live-state st-" + state, s.state));
+    let state = s.state === "needs you" ? "needs" : s.state;
+    let words = s.state;
+    if (unread(s)) {
+      state = s.unread === "failed" ? "failed" : "unread";
+      words = s.unread + ", not read";
+    }
+    open.append(el("span", "live-dot st-" + state), el("span", "live-title", titleOf(s)), el("span", "live-state st-" + state, words));
     li.append(open);
     if (s.n > 0 && !observing) {
       const stop = el("button", "live-stop", "✕");
@@ -103,6 +118,7 @@
     box.hidden = false;
     list.replaceChildren(...rows.map(row));
     list.hidden = !rows.length;
+    readBtn.hidden = !unreadList().length;
     newBtn.hidden = !data.offered || observing;
     // The reason goes away once the feature is back.
     if (!data.offered) say(data.reason);
@@ -110,23 +126,35 @@
     refused = data.reason;
   }
 
-  // The header counts the other sessions waiting for an answer, on screens
-  // too narrow to show the list as well, and so does the tab's title.
+  // The header counts the other sessions waiting for an answer, then those
+  // not read, on screens too narrow to show the list as well. The tab's title
+  // counts only the first: those are stuck until you come.
   const chip = document.getElementById("needs-chip");
   const needing = () => (data && !observing ? data.sessions.filter((s) => s.state === "needs you" && s.path !== here) : []);
   function paintNeeds() {
     const n = needing().length;
-    chip.hidden = !n;
-    chip.textContent = n + (n === 1 ? " needs you" : " need you");
+    const parts = n ? [n + (n === 1 ? " needs you" : " need you")] : [];
+    const done = unreadList();
+    if (done.length) {
+      const failed = done.filter((s) => s.unread === "failed").length;
+      parts.push(done.length + (!failed ? " finished" : failed === done.length ? " failed" : " ended"));
+    }
+    chip.hidden = !parts.length;
+    // Never emptied: a button with no words is one with no name.
+    if (parts.length) chip.textContent = parts.join(" · ");
+    // Loud only while something is waiting for an answer.
+    chip.classList.toggle("quiet", !n);
     // The title is repainted only for a new count: the rest of it is app.js's.
     if (n === (global.JanetNeeds || 0) || !global.JanetApp) return;
     global.JanetNeeds = n;
     global.JanetApp.repaintTitle();
   }
+  // Those to answer come before those to read.
+  const waitingFor = () => (needing().length ? needing() : unreadList());
   // The next one down the list from this session, going round.
   function goNeeding() {
     const at = data ? data.sessions.findIndex((s) => s.path === here) : -1;
-    const want = needing();
+    const want = waitingFor();
     const next = want.find((s) => data.sessions.indexOf(s) > at) || want[0];
     if (next) go(next.path);
   }
@@ -134,7 +162,7 @@
   // Alt+N, left alone while there is nowhere to go: some layouts type
   // with it.
   document.addEventListener("keydown", (ev) => {
-    if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.code !== "KeyN" || !needing().length) return;
+    if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.code !== "KeyN" || !waitingFor().length) return;
     ev.preventDefault();
     goNeeding();
   });
@@ -161,8 +189,45 @@
       paintNeeds();
       draw();
     }
+    // Calls made between two polls must not each start a chain of their own.
+    clearTimeout(timer);
     timer = setTimeout(refresh, document.hidden ? 5000 : 2500);
   }
+
+  async function markRead(seen) {
+    try {
+      // keepalive: switching sessions right after a turn must not lose it.
+      const r = await fetch("/api/live/seen", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ seen }) });
+      if (!r.ok) return false;
+    } catch (_) {
+      return false;
+    }
+    await refresh();
+    return true;
+  }
+
+  // The turns of this session the page has been sent, and how many of them
+  // the server was told were seen. A page in a hidden tab has shown nothing.
+  let ended = 0;
+  let told = 0;
+  async function tell() {
+    if (observing || document.hidden || !ended || ended === told) return;
+    told = ended;
+    if (!(await markRead([{ n: Number(global.JanetBase.slice(3)), turns: told }]))) told = 0;
+  }
+  function shown(turns) {
+    ended = turns || 0;
+    // None ended: a server that restarted counts from the start again.
+    if (!ended) told = 0;
+    tell();
+  }
+
+  // Only what the list showed: a turn that ended since stays unread.
+  readBtn.addEventListener("click", async () => {
+    if (await markRead(unreadList().map((s) => ({ n: s.n, turns: s.turns })))) say("");
+    else say("Could not mark them read.");
+    if (readBtn.hidden) (newBtn.hidden ? chip : newBtn).focus();
+  });
 
   async function start(resume) {
     if (observing) return say("This page is watching read-only.");
@@ -211,7 +276,11 @@
     refresh();
   });
   newBtn.addEventListener("click", () => start());
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    tell();
+    refresh();
+  });
 
   // A guest link is made from the main session only.
   if (global.JanetBase) {
@@ -219,6 +288,6 @@
     if (share) share.hidden = true;
   }
 
-  global.JanetLive = { start, openHolder, offered: () => !!(data && data.offered) && !observing };
+  global.JanetLive = { start, openHolder, shown, offered: () => !!(data && data.offered) && !observing };
   refresh();
 })(window);

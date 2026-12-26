@@ -673,7 +673,10 @@
       case "control": control.apply(msg.control); break;
       case "bye": statusEl.textContent = S.localNote = msg.notice || "The server is shutting down."; break;
       case "entry": if (msg.entry) render(msg.entry); break;
-      case "status": applyStatus(msg.status); break;
+      case "status":
+        applyStatus(msg.status);
+        if (window.JanetLive) window.JanetLive.shown(msg.status.turns);
+        break;
       case "tool_output": if (msg.live) live.update(msg.live); break;
       case "permission": showAsk(msg.permission); break;
       case "guest": applyGuest(msg.guest); break;

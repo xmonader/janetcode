@@ -152,7 +152,7 @@ try {
   check('the main reply arrives', await logHas('ok hold one'));
   check('the other is still working', await rowState('/s/1/', 'working'));
   await release('hold two');
-  check('…and goes idle', await rowState('/s/1/', 'idle'));
+  check('…and ends out of sight, so is not read yet', await rowState('/s/1/', 'finished, not read'));
   check('its reply is there on switching to it', await go('/s/1/') && await logHas('ok hold two'));
   check('…and not the main one', !(await log()).includes('ok hold one'));
 
@@ -211,6 +211,62 @@ try {
   check('…from its own page', await until(`document.getElementById('pause').dataset.state === 'pending'`));
   release('hold three');
   check('…and the reply still arrives', await logHas('ok hold three'));
+
+  // Finished while nobody was looking: unread until a visible page shows it.
+  const listed = (n) => js(`fetch('/api/live', {cache:'no-store'}).then(r => r.json()).then(d => d.sessions.find(s => s.n === ${n}).unread || '')`);
+  const readBtn = `document.querySelector('.live-read')`;
+  const hide = (hidden) => js(`(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${hidden} }); document.dispatchEvent(new Event('visibilitychange')); })()`);
+  await send('hold u1');
+  await wait(() => holds.has('hold u1'));
+  await go('/');
+  check('nothing to mark while nothing is unread', await until(`${readBtn}.hidden && ${chip}.hidden`));
+  await release('hold u1');
+  check('a turn that finished out of sight is marked, in words', await rowState('/s/1/', 'finished, not read'));
+  check('…the header counts it, quietly', await until(`!${chip}.hidden && ${chip}.textContent === '1 finished' && ${chip}.classList.contains('quiet')`), await js(`${chip}.textContent`));
+  check('…and the tab title does not', !(await js(`document.title.startsWith('● 1 ')`)), await js(`document.title`));
+  await cmd('Page.reload', { ignoreCache: true });
+  await sleep(300);
+  check('…and a reload keeps the mark', await at('/') && await rowState('/s/1/', 'finished, not read'));
+  await send('seen here');
+  await logHas('ok seen here');
+  await sleep(1500);
+  check('a turn that finishes on the page in view is never unread', await listed(0) === '', await listed(0));
+  await cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'n', code: 'KeyN', windowsVirtualKeyCode: 78, modifiers: 1 });
+  check('Alt+N goes to the unread one', await at('/s/1/'), await js(`location.pathname`));
+  let read = false;
+  for (let i = 0; i < 40 && !read; i++, await sleep(100)) read = await listed(1) === '';
+  check('…which is read once it is on screen', read);
+  await send('hold u2');
+  await wait(() => holds.has('hold u2'));
+  await hide(true);
+  await release('hold u2');
+  await logHas('ok hold u2');
+  await sleep(1500);
+  check('a hidden tab has read nothing', await listed(1) === 'finished', await listed(1));
+  await hide(false);
+  read = false;
+  for (let i = 0; i < 40 && !read; i++, await sleep(100)) read = await listed(1) === '';
+  check('…until it is looked at', read);
+  await send('hold u3');
+  await wait(() => holds.has('hold u3'));
+  await go('/');
+  await release('hold u3');
+  check('mark all read is offered', await until(`!${readBtn}.hidden`));
+  await js(`${readBtn}.click()`);
+  check('…and clears every mark', await until(`${readBtn}.hidden && ${chip}.hidden`) && await listed(1) === '' && await rowState('/s/1/', 'idle'));
+  // One to answer beside one to read, in a list made up for it: the order
+  // in it puts the unread one first.
+  await js(`(() => { const real = window.fetch; window.__real = real; window.fetch = (u, i) => u === '/api/live' && !i?.method ? Promise.resolve(new Response(JSON.stringify({ offered: true, dir: '/w', sessions: [
+    { n: 0, path: '/', state: 'idle' }, { n: 8, path: '/s/8/', title: 'broke', state: 'idle', turns: 1, unread: 'failed' }, { n: 9, path: '/s/9/', title: 'asks', state: 'needs you' }] }))) : real(u, i); document.dispatchEvent(new Event('visibilitychange')); })()`);
+  check('both show, the answer first', await until(`${chip}.textContent === '1 needs you · 1 failed' && !${chip}.classList.contains('quiet')`), await js(`${chip}.textContent`));
+  check('…a failure says so', await rowState('/s/8/', 'failed, not read'));
+  await cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+  check('…and the chip fits a narrow screen', await until(`(() => { const r = ${chip}.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= 390 && document.getElementById('work-toggle').getBoundingClientRect().right <= 390; })()`, 3000), await js(`JSON.stringify(document.getElementById('work-toggle').getBoundingClientRect())`));
+  await cmd('Emulation.clearDeviceMetricsOverride');
+  await cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'n', code: 'KeyN', windowsVirtualKeyCode: 78, modifiers: 1 });
+  check('Alt+N answers before it reads', await until(`location.pathname === '/s/9/'`), await js(`location.pathname`));
+  await cmd('Page.navigate', { url: ORIGIN + '/s/1/' });
+  await at('/s/1/');
 
   // What a child's commands see.
   await send('env');
