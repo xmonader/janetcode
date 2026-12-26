@@ -2877,3 +2877,16 @@ body.page-full-open { overflow: hidden; }
 .guest-reqs .k { color: var(--accent-deep); font-weight: 600; flex: none; }
 .guest-reqs .guest-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 #share-btn.on { color: var(--accent); }
+
+/* ---- /diff sheet: side by side and changed words ---------------------- */
+.dc .dl .mark { border-radius: 2px; }
+.dc .dl.add .mark { background: var(--diff-add-bg); }
+.dc .dl.del .mark { background: var(--diff-del-bg); }
+.dv-seg { margin: 0 0 0 auto; font-weight: 500; }
+.dv-seg button { height: 22px; padding: 0 0.6rem; font-size: 0.72rem; }
+.dv-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.dv-seg + .sheet-copy { margin-left: 0; }
+pre.sheetbody.dc.split { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dc .dp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.dc .dp > .dl + .dl { border-left: 0.5px solid var(--line-strong); }
+.dc .dp .dl-none { background: var(--surface-2); }
