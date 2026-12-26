@@ -167,15 +167,16 @@ ui-firstrun: build
 # the real tool and the /events replay after a reload are all exercised.
 UI_TURN_PORT ?= 18995
 UI_TURN_MODEL_PORT ?= 18996
+UI_TURN_CDP_PORT ?= 9226
 ui-turn: build
 	@tmp=$$(mktemp -d); trap 'pkill -P $$srv 2>/dev/null; kill $$srv $$chr 2>/dev/null; pkill -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; sleep 0.3; pkill -9 -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; rm -rf $$tmp 2>/dev/null' EXIT INT TERM; mkdir -p $$tmp/janetcode $$tmp/work; \
 	printf '%s' '{"provider":"scripted","model":"scripted/turn-model","providers":{"scripted":{"type":"openai","base_url":"http://127.0.0.1:$(UI_TURN_MODEL_PORT)/v1","api_key":"sk-test","models":["turn-model"]}}}' > $$tmp/janetcode/config.json; \
 	(cd $$tmp/work && env -i HOME=$$tmp PATH=$$PATH XDG_CONFIG_HOME=$$tmp XDG_DATA_HOME=$$tmp XDG_STATE_HOME=$$tmp JANETCODE_WEB_TOKEN=$(UI_TOKEN) $(CURDIR)/bin/janetcode --web --web-addr 127.0.0.1:$(UI_TURN_PORT) </dev/null >$$tmp/server.log 2>&1) & \
 	srv=$$!; \
 	for i in $$(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:$(UI_TURN_PORT)/ && break; sleep 0.5; done; \
-	$(CHROME) --headless=new --no-sandbox --disable-gpu --window-size=1440,900 --remote-debugging-port=9226 --user-data-dir=$$tmp/chrome about:blank >/dev/null 2>&1 & \
+	$(CHROME) --headless=new --no-sandbox --disable-gpu --window-size=1440,900 --remote-debugging-port=$(UI_TURN_CDP_PORT) --user-data-dir=$$tmp/chrome about:blank >/dev/null 2>&1 & \
 	chr=$$!; \
-	node internal/webui/uitest/turn.mjs http://127.0.0.1:$(UI_TURN_PORT)/?token=$(UI_TOKEN) 9226 $(UI_TURN_MODEL_PORT) $$tmp/work; \
+	node internal/webui/uitest/turn.mjs http://127.0.0.1:$(UI_TURN_PORT)/?token=$(UI_TOKEN) $(UI_TURN_CDP_PORT) $(UI_TURN_MODEL_PORT) $$tmp/work; \
 	rc=$$?; [ $$rc = 0 ] || tail -40 $$tmp/server.log; pkill -P $$srv 2>/dev/null; kill $$srv $$chr 2>/dev/null; wait $$srv $$chr 2>/dev/null; rm -rf $$tmp 2>/dev/null; exit $$rc
 
 # Live sessions in a real browser: real child processes behind one page,
@@ -197,15 +198,16 @@ ui-live: build
 # does a view missing its key element (smoke.mjs).
 UI_SMOKE_PORT ?= 18997
 UI_SMOKE_MODEL_PORT ?= 18998
+UI_SMOKE_CDP_PORT ?= 9227
 ui-smoke: build
 	@tmp=$$(mktemp -d); trap 'pkill -P $$srv 2>/dev/null; kill $$srv $$chr 2>/dev/null; pkill -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; sleep 0.3; pkill -9 -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; rm -rf $$tmp 2>/dev/null' EXIT INT TERM; mkdir -p $$tmp/janetcode $$tmp/work; \
 	printf '%s' '{"provider":"smoke","model":"smoke/smoke-model","providers":{"smoke":{"type":"openai","base_url":"http://127.0.0.1:$(UI_SMOKE_MODEL_PORT)/v1","api_key":"sk-test","models":["smoke-model"]}}}' > $$tmp/janetcode/config.json; \
 	(cd $$tmp/work && env -i HOME=$$tmp PATH=$$PATH XDG_CONFIG_HOME=$$tmp XDG_DATA_HOME=$$tmp XDG_STATE_HOME=$$tmp JANETCODE_WEB_TOKEN=$(UI_TOKEN) $(CURDIR)/bin/janetcode --web --web-addr 127.0.0.1:$(UI_SMOKE_PORT) </dev/null >$$tmp/server.log 2>&1) & \
 	srv=$$!; \
 	for i in $$(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:$(UI_SMOKE_PORT)/ && break; sleep 0.5; done; \
-	$(CHROME) --headless=new --no-sandbox --disable-gpu --window-size=1440,900 --remote-debugging-port=9227 --user-data-dir=$$tmp/chrome about:blank >/dev/null 2>&1 & \
+	$(CHROME) --headless=new --no-sandbox --disable-gpu --window-size=1440,900 --remote-debugging-port=$(UI_SMOKE_CDP_PORT) --user-data-dir=$$tmp/chrome about:blank >/dev/null 2>&1 & \
 	chr=$$!; \
-	node internal/webui/uitest/smoke.mjs http://127.0.0.1:$(UI_SMOKE_PORT)/?token=$(UI_TOKEN) 9227 $(UI_SMOKE_MODEL_PORT) $$tmp/janetcode/sessions; \
+	node internal/webui/uitest/smoke.mjs http://127.0.0.1:$(UI_SMOKE_PORT)/?token=$(UI_TOKEN) $(UI_SMOKE_CDP_PORT) $(UI_SMOKE_MODEL_PORT) $$tmp/janetcode/sessions; \
 	rc=$$?; [ $$rc = 0 ] || tail -40 $$tmp/server.log; pkill -P $$srv 2>/dev/null; kill $$srv $$chr 2>/dev/null; wait $$srv $$chr 2>/dev/null; rm -rf $$tmp 2>/dev/null; exit $$rc
 
 # Visual regression gate: boots the webui like ui-test, shoots every state
