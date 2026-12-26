@@ -86,3 +86,30 @@ needs tasks that make a model read whole files.
 
 Not run live: Jev and `effort_control` (no key here for either),
 `escalate_after`, `delegates`.
+
+## 2026-12-26 -- leaving rarely used tools to tool_search (not shipped)
+
+An interactive request carries 25 tools, 28 KB of schemas; `-p` carries 5.
+Eight of the 25 (`symbols`, `render_html`, `request_secret`, `inspect`,
+`cron`, `terminal`, `workflow`, `send_subagent_message`) were called in at
+most 3 of 212 saved sessions and are 8 KB of that. They were deferred, named
+in `tool_search`'s description, and six prompts that each want one of them
+were run once a side on `deepseek-v4-flash` and `glm-5.3-flash`:
+
+| wants | listed | deferred |
+|---|---|---|
+| `inspect` | 2/2 | 1/2; the other run edited files instead of answering |
+| `terminal` | 2/2 | 0/2 |
+| `render_html` | 2/2 | 1/2 |
+| `workflow` | 2/2 | 0/2, `task` used instead |
+| `request_secret` | 2/2 | 2/2 |
+| `cron` | 1/2 | 2/2 |
+
+One run a cell, so a direction and not a rate. A tool the model does not see
+is mostly a tool it does not think of, and rare use is not a reason to hide
+one: a user who wants it asks for it in words that do not name it. Hiding
+only those that were found, or are of use only beside another tool, would
+save under 1,000 tokens.
+
+The same sessions held two archive lookups and no `expand_output` grep that
+found nothing, so a ranked fallback for that was not built either.
