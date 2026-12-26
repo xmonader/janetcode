@@ -3,6 +3,43 @@
 User-visible changes. Commit-level detail is in `git log`; the reasoning
 and measurements behind each round are in `docs/notes/history.md`.
 
+## Unreleased
+
+### Fewer settings
+
+You no longer have to choose. What helps is on for everyone, and what did
+not is gone.
+
+- A config file may still name a setting that no longer exists, or one that
+  is mistyped. janetcode starts anyway and names the skipped keys once.
+  Permission, network and spending rules, and managed policy files, are
+  checked as strictly as before.
+- These were already on and can no longer be turned off: short tool list,
+  CONFLICT reporting, running checks before the first edit, hints, proof
+  notes, quota status, resuming after a usage limit, showing the plan,
+  loading `.envrc`, keeping the machine awake, thinking and reasoning replay.
+- These are now on for everyone:
+  - a file you read says which lines were written on purpose;
+  - old tool results are trimmed once the prompt cache has expired;
+  - tests written in a turn are also run against the old code;
+  - checks the model ran and saw pass are run again after later edits;
+  - the Anthropic prompt cache is kept warm, within your spending caps (a
+    warm is a small billed request);
+  - when tests are red twice in a turn, you are told which change did it;
+  - changes you make to the plan file during a session are sent to the model.
+- These are removed: intent reasons on every tool call, the second review of
+  a finished change, the check of names in a plan, the tool that shortened
+  history, the context size line, outlines in place of large files, looking
+  up names before the first request, probe memory, the check of which model
+  answered, effort control, the nudge after stale checks, sending unmeasured
+  numbers back, questioning edits outside the task, confirming memory, and
+  suggested next prompts with `/followup`.
+- `--session-ref probes` and `/memory confirm` are removed with them.
+- You are still told about numbers with no measurement behind them and about
+  files changed outside the task. Memory learned from untrusted content still
+  waits for your approval.
+- The daily update check can still be turned off with `"update_check": false`.
+
 ## v0.4.0 (2026-12-26)
 
 The short version:
