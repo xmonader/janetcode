@@ -172,6 +172,36 @@ func TestTeamSharesOneCheckoutAndReturnsAPatch(t *testing.T) {
 	}
 }
 
+func TestTeamMembersAreToldTheirCheckoutAndCachesStayOutOfThePatch(t *testing.T) {
+	prov := &teamProvider{script: map[string][]func(llm.Request) *llm.Response{
+		"ada": {callTool("write_file", `{"path":"__pycache__/x.pyc","content":"x"}`), callTool("write_file", `{"path":"real.py","content":"x\n"}`)},
+	}}
+	parent, task, root := teamSession(t, prov)
+	parent.System = "Working directory: " + root
+	// The user's own edit while the team runs is said, not passed over.
+	prov.script["rex"] = []func(llm.Request) *llm.Response{func(r llm.Request) *llm.Response {
+		if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("changed\n"), 0o644); err != nil {
+			t.Error(err)
+		}
+		return words("ok")(r)
+	}}
+	out, err := task.StartTeam(context.Background(), teamSpec(t, "## ada\nedit: yes\nBuilds.\n## rex\nReads."), "go", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ada", "rex"} {
+		if sys := prov.request(t, name, 0).System; strings.Contains(sys, root) || !strings.Contains(sys, "Your checkout is ") {
+			t.Errorf("%s was told of the project: %s", name, sys)
+		}
+	}
+	if !strings.Contains(out, "real.py") || strings.Contains(out, "x.pyc") {
+		t.Errorf("patch = %s", out)
+	}
+	if !strings.Contains(out, "your project itself changed while the team ran") || !strings.Contains(out, "a.txt") {
+		t.Errorf("report = %s", out)
+	}
+}
+
 func TestTeamMembersAreNotGivenMoreThanTheyMayHave(t *testing.T) {
 	_, task, _ := teamSession(t, &teamProvider{})
 	for file, want := range map[string]string{

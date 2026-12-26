@@ -26,6 +26,11 @@ import (
 	"github.com/xmonader/janetcode/internal/tool"
 )
 
+// buildCaches are what running a test leaves behind. A member who tests
+// makes them in the shared checkout, where they are not the work, and a
+// patch that carries them does not apply over a project that has its own.
+var buildCaches = []string{":(glob)**/__pycache__/**", ":(glob)**/*.pyc", ":(glob)**/.pytest_cache/**"}
+
 // teamRun is the session's latest team, running or ended. Its members stay
 // listed, and continuable, until the next team replaces them.
 type teamRun struct {
@@ -230,6 +235,7 @@ func (t *Task) buildTeam(ctx context.Context, spec team.Spec) (run *teamRun, ros
 		if werr != nil {
 			return nil, "", werr
 		}
+		wt.skip = buildCaches
 		run.wt = wt
 		// Named apart from run, which a refusal returns as nil.
 		defer func() {
@@ -277,7 +283,7 @@ func (t *Task) buildTeam(ctx context.Context, spec team.Spec) (run *teamRun, ros
 	}
 	roster = head + "\n" + strings.Join(lines, "\n")
 	if len(unpriced) > 0 {
-		roster += "\n  max_cost cannot count " + strings.Join(unpriced, ", ") + ": no price is known"
+		roster += "\n  no list price for " + strings.Join(unpriced, ", ") + ": max_cost counts it only if the provider reports what it cost"
 	}
 	return run, roster, nil
 }
@@ -386,7 +392,23 @@ func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member) (*t
 		child.UpdateSettings(func(s *Settings) { s.Effort = pers.Effort })
 	}
 
+	if wt := run.wt; wt != nil {
+		// The prompt it inherits names the user's project. A member who
+		// takes its word for where it is would work there, not in the
+		// checkout.
+		t.mu.Lock()
+		root := t.Root
+		t.mu.Unlock()
+		for _, dir := range []string{root, wt.Root} {
+			if dir != "" {
+				child.System = strings.ReplaceAll(child.System, dir, wt.Dir)
+			}
+		}
+	}
 	child.System += teamSystem(spec, sm, words)
+	if run.wt != nil {
+		child.System += "\n\nYour checkout is " + run.wt.Dir + ". Work only there, with relative paths: the project it was copied from belongs to the user."
+	}
 	if profile != nil {
 		child.System += "\n\n# Agent: " + profile.Name + "\n" + profile.Body
 	}
@@ -622,6 +644,10 @@ func (r *teamRun) result(ctx context.Context, s team.Status) string {
 		b.WriteString("\nLast report (the team's words, not the user's):\n" + team.Quote("team "+r.name, s.Report) + "\n")
 	}
 	if r.wt != nil {
+		if files := r.projectChanged(ctx); len(files) > 0 {
+			b.WriteString("\n[your project itself changed while the team ran (you, or a member working outside its checkout): " +
+				textfmt.Clip(strings.Join(files, ", "), 300) + ". The patch is against the project as it was when the team started.]")
+		}
 		patch, stat, err := r.wt.diff(ctx)
 		switch {
 		case err != nil:
@@ -734,12 +760,28 @@ func (r *teamRun) HasWork(string) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), evictTimeout)
 	defer cancel()
-	out, err := gitRun(ctx, r.wt.Dir, "status", "--porcelain")
-	if err != nil || strings.TrimSpace(out) != "" {
-		return true
+	patch, _, err := r.wt.diff(ctx)
+	return err != nil || strings.TrimSpace(patch) != ""
+}
+
+// projectChanged names the files of the user's own project that are not as
+// they were when the checkout was made: by the user, or by a member that
+// ran a command there, which the report must not pass over.
+func (r *teamRun) projectChanged(ctx context.Context) []string {
+	now, err := r.wt.repo.Take(ctx, "team end")
+	if err != nil {
+		return nil
 	}
-	head, err := gitRun(ctx, r.wt.Dir, "rev-parse", "HEAD")
-	return err != nil || strings.TrimSpace(head) != r.wt.base
+	defer r.wt.repo.Drop(ctx, now)
+	args := []string{"diff", "--name-only", "--no-ext-diff", r.wt.base, now.Commit, "--", "."}
+	for _, spec := range buildCaches {
+		args = append(args, strings.Replace(spec, ":(glob)", ":(glob,exclude)", 1))
+	}
+	out, err := gitRun(ctx, r.wt.Root, args...)
+	if err != nil || out == "" {
+		return nil
+	}
+	return strings.Split(out, "\n")
 }
 
 // Spent is team.Runner.

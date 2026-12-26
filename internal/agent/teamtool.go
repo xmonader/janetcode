@@ -96,6 +96,10 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 	}
 	var spec team.Spec
 	var err error
+	// A model filling in every field gives the task as the text.
+	if strings.TrimSpace(in.Task) == "" {
+		in.Task = in.Text
+	}
 	switch {
 	case in.Team != "" && len(in.Members) > 0:
 		return "", errors.New("give team or members, not both")
@@ -103,8 +107,12 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 		if spec, err = t.SavedTeam(in.Team); err != nil {
 			return "", err
 		}
-		if in.Flow != "" || in.Coordinator != "" || in.MaxRounds != 0 {
-			return "", errors.New("flow, coordinator and max_rounds describe members; a saved team has its own")
+		if in.Flow != "" || in.Coordinator != "" {
+			return "", errors.New("flow and coordinator describe members; a saved team has its own")
+		}
+		// Fewer rounds than the file allows may be asked for, not more.
+		if in.MaxRounds > 0 && in.MaxRounds < spec.Rounds() {
+			spec.MaxRounds = in.MaxRounds
 		}
 	case len(in.Members) > 0:
 		inline := team.Inline{Members: in.Members, Flow: in.Flow, Coordinator: in.Coordinator, MaxRounds: in.MaxRounds}

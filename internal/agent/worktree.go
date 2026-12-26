@@ -37,6 +37,8 @@ type worktree struct {
 	// not the checkout's base commit, is what the subagent's edits to
 	// them are measured against.
 	rebased map[string]occ.Version
+	// skip are pathspecs the patch leaves as they were in the base.
+	skip []string
 }
 
 // newWorktree checks the current state of root out into a temp directory.
@@ -75,6 +77,11 @@ func newWorktree(ctx context.Context, root string) (*worktree, error) {
 func (w *worktree) diff(ctx context.Context) (patch, stat string, err error) {
 	if out, err := gitRunEnv(ctx, w.Dir, w.raw, "add", "-A", "--", "."); err != nil {
 		return "", "", fmt.Errorf("git add: %v: %s", err, out)
+	}
+	if len(w.skip) > 0 {
+		if out, err := gitRunEnv(ctx, w.Dir, w.raw, append([]string{"reset", "-q", w.base, "--"}, w.skip...)...); err != nil {
+			return "", "", fmt.Errorf("git reset: %v: %s", err, out)
+		}
 	}
 	// The patch is applied later, so its format is pinned against the
 	// user's diff configuration (noprefix, colour, an external tool).
