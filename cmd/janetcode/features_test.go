@@ -293,3 +293,34 @@ func TestSiteReferenceListsEverySlashCommand(t *testing.T) {
 		t.Fatalf("only %d commands found; the catalogue lookup is wrong", len(seen))
 	}
 }
+
+func TestSiteReferenceListsEveryFlag(t *testing.T) {
+	page := sitePage(t, "flags.html")
+	n := 0
+	flagSet(t).VisitAll(func(f *flag.Flag) {
+		n++
+		name := "--" + f.Name
+		if len(f.Name) == 1 {
+			name = "-" + f.Name
+		}
+		if !strings.Contains(page, "<td><code>"+name+"</code>") {
+			t.Errorf("site/reference/flags.html has no row for %s: add it to site/gen/pages/reference/flags.html", name)
+		}
+	})
+	if n < 40 {
+		t.Fatalf("only %d flags declared", n)
+	}
+}
+
+func TestSiteReferenceListsEveryConfigKey(t *testing.T) {
+	page := sitePage(t, "configuration.html")
+	keys := configKeys()
+	if len(keys) < 20 {
+		t.Fatalf("only %d config keys found by reflection", len(keys))
+	}
+	for _, k := range keys {
+		if !strings.Contains(page, "<td><code>"+k+"</code>") {
+			t.Errorf("site/reference/configuration.html has no row for %q: add it to site/gen/pages/reference/configuration.html", k)
+		}
+	}
+}
