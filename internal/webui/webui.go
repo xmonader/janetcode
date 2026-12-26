@@ -109,6 +109,9 @@ type Options struct {
 	// directory and returns its id: the dashboard's dispatch box. Nil
 	// hides the box.
 	Dispatch func(ctx context.Context, prompt string) (string, error)
+	// Child is set when this process is a live session of another janetcode
+	// (livechild.go). Its token and address are not the user's to choose.
+	Child *Child
 }
 
 const defaultAddr = "127.0.0.1:8787"
@@ -150,6 +153,12 @@ func Loopback(addr string) bool {
 // port is already taken — a second --web on the same box — it serves on a
 // random port instead of refusing to start, and says so next to the URL.
 func Run(ctx context.Context, opts Options) error {
+	if c := opts.Child; c != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = c.context(ctx)
+		defer cancel()
+		opts.Addr, opts.Token, opts.Opened = "127.0.0.1:0", c.token, c.ready
+	}
 	addr := ListenAddr(opts.Addr)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil && errors.Is(err, syscall.EADDRINUSE) {
@@ -220,6 +229,9 @@ func Run(ctx context.Context, opts Options) error {
 	}()
 	err = hs.Serve(ln)
 	close(served)
+	if opts.Child != nil {
+		s.waitIdle(3 * time.Second)
+	}
 	if err == http.ErrServerClosed {
 		return nil
 	}

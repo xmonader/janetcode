@@ -24,6 +24,7 @@ import (
 	"github.com/xmonader/janetcode/internal/netcfg"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
+	"github.com/xmonader/janetcode/internal/webui"
 )
 
 // version is set at build time via -ldflags "-X main.version=...". A
@@ -68,8 +69,18 @@ func init() {
 	}
 }
 
+// liveChild is set when another janetcode --web started this process as
+// one of its live sessions.
+var liveChild *webui.Child
+
 func main() {
-	err := run(os.Args[1:])
+	var err error
+	// Before anything reads stdin, which carries the access token.
+	if liveChild, err = webui.ChildFromEnv(); err != nil {
+		fmt.Fprintln(os.Stderr, "janetcode:", err)
+		os.Exit(1)
+	}
+	err = run(os.Args[1:])
 	headless.FinishEarly(os.Stdout, requestedFormat(os.Args[1:]), err)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "janetcode:", err)

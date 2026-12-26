@@ -99,6 +99,9 @@ func (t *tickets) prune() {
 // wildcard bind replaced by the machine's first private IPv4 address
 // (a wildcard is not a place anyone can connect to).
 func (s *server) baseURL() string {
+	if c := s.opts.Child; c != nil {
+		return c.linkBase
+	}
 	if u := strings.TrimRight(strings.TrimSpace(os.Getenv(publicURLEnv)), "/"); u != "" {
 		return u
 	}
@@ -136,6 +139,15 @@ func privateIPv4() string {
 // login ticket, and approve=1 when it should open on the pending
 // approval. "" when a ticket could not be made.
 func (s *server) notifyLink(approval bool) string {
+	// A child's page is signed in to through the front, which holds the
+	// only tokens a browser takes: its link carries none.
+	if s.opts.Child != nil {
+		to := s.baseURL() + "/"
+		if approval {
+			to += "?approve=1"
+		}
+		return to
+	}
 	id, err := s.tickets.mint()
 	if err != nil {
 		return ""

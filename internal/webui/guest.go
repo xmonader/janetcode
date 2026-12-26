@@ -113,6 +113,9 @@ func (g *guestShare) endLocked() {
 // createGuestLink makes a link for the current session and revokes the
 // one before it. It returns the URL path and expiry.
 func (s *server) createGuestLink() (string, time.Time, error) {
+	if s.opts.Child != nil {
+		return "", time.Time{}, errors.New("guest links are made from the main session, not from a live one beside it")
+	}
 	sess := s.sess()
 	if sess == nil {
 		return "", time.Time{}, errNoGuestSession

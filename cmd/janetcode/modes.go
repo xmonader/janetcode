@@ -351,7 +351,7 @@ func (r *root) webMode() error {
 	defer stop()
 	r.startMCP(ctx, false)
 	defer r.syncSession()
-	return webui.Run(ctx, webui.Options{
+	opts := webui.Options{
 		TrustGate: r.gate,
 		Agent:     ag, Session: sess, Provider: cfg.Provider, Cwd: cwd,
 		Version: version, Addr: o.webAddr,
@@ -380,7 +380,9 @@ func (r *root) webMode() error {
 			// running session never changes files behind the user.
 			return doctor(ctx, w, config.Overrides{Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort, Theme: cfg.Theme}, false)
 		},
-	})
+	}
+	liveWebOptions(&opts, liveChild)
+	return webui.Run(ctx, opts)
 }
 
 // tuiMode opens the terminal session, which is what is left when no other
