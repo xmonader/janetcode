@@ -92,7 +92,6 @@ func wireEvalGate(ag *agent.Agent, root string, cfg *config.Config, off map[stri
 	ag.SubagentMerge = cfg.SubagentMerge
 	ag.ProbeLedger = true
 	ag.TestContrast = true
-	ag.FingerprintDir = fingerprintDir(cfg)
 	ag.ReadBlame = true
 	ag.NumericClaimsNudge = cfg.NumericClaimsNudge
 	ag.DiffFuzz = cfg.DiffFuzz

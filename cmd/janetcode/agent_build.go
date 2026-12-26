@@ -666,7 +666,6 @@ func (b *agentBuilder) stepCore() error {
 	ag.ProbeLedger = true
 	ag.TestContrast = true
 	ag.PlanFile = true
-	ag.FingerprintDir = fingerprintDir(d.cfg)
 	ag.ReadBlame = true
 	ag.NumericClaimsNudge = d.cfg.NumericClaimsNudge
 	ag.DiffFuzz = d.cfg.DiffFuzz

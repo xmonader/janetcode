@@ -1358,26 +1358,6 @@ negative value uses the main bound). A subagent that stops at its iteration
 or tool-call limit, or on a second stall, hands its partial findings back to
 the parent instead of an error.
 
-### The model fingerprint (experimental)
-
-An opt-in check that the route serves the model it names. It is off by
-default, because it sends requests you did not ask for.
-
-`fingerprint` sends six canary prompts with known answers at the start of a
-session's first turn (who trained you, a multiplication, a reversed word, a
-letter count, a capital, a sequence) and compares the replies with the
-fingerprint stored for that provider and model under
-`~/.local/share/janetcode/fingerprints/`. The first session on a route
-records the reference. A model that names a maker other than the requested
-model's vendor, gets two canaries wrong that it used to get right, or
-changes the shape of most of its replies is reported as a notice; the turn
-goes on. A mismatching fingerprint is never stored over the reference;
-delete the file to accept a change.
-
-```json
-{ "fingerprint": true }
-```
-
 ### Hook limits
 
 A hook is a shell command on the critical path of a tool call whose output

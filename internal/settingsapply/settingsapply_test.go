@@ -154,7 +154,6 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 	}
 	noAgentField["spend.daily_usd"] = "read when the agent (Spend) is built: takes effect at the next session"
 	noAgentField["spend.monthly_usd"] = "read when the agent (Spend) is built: takes effect at the next session"
-	noAgentField["fingerprint"] = "read when the agent (FingerprintDir) is built: takes effect at the next session"
 	for _, k := range config.SettableKeys {
 		if strings.HasPrefix(k, "voice.") {
 			noAgentField[k] = "read from cfg.Voice each time /voice transcribes"

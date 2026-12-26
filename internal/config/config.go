@@ -236,12 +236,6 @@ type Config struct {
 	// lengthens it), because a reader is cheap to ask again and its
 	// parent is waiting. Zero means 120; negative uses the main bound.
 	SubagentStreamIdle int `json:"subagent_stream_idle_timeout,omitempty"`
-	// Fingerprint sends a few canary prompts with known answers at the
-	// start of a session and compares the replies with the fingerprint
-	// stored for the route, to catch a gateway serving another model, or
-	// a quantised build, under the requested name (provenance.Take). Off
-	// by default: six small model calls per session.
-	Fingerprint bool `json:"fingerprint,omitempty"`
 	// StaleCheckNudge was the opt-in for sending a turn back once when
 	// its checks passed, it edited again, and it then said it was done.
 	// That is now always enforced by the evidence model (internal/
