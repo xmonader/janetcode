@@ -2793,6 +2793,144 @@ restart](sessions.md#continuing-a-subagent-after-a-restart).
 Tell the parent to cancel a runaway child and it should call
 `task cancel=<id>`.
 
+### Agent teams
+
+A team is several subagents with names and roles that hand work to each
+other. Ask for one in words, naming who does what:
+
+```
+Set up a team for this: bo writes the fix and the tests, rex reviews it and
+sends it back to bo if something is wrong, then tess runs the tests.
+Use glm-5 for rex.
+```
+
+or save one as a file and run it with `/team run review fix the empty-list
+crash`. The model reaches teams through a tool named `team` that is not
+loaded until somebody asks, so a session that never uses teams pays only for
+its name in the list of loadable tools. Before a team starts, a notice shows
+the members, the model each one runs on and the flow.
+
+**A team file** is `teams/<name>.md` under the config directory, or
+`.janetcode/teams/<name>.md` in a project (used at the same trust level as a
+project's agent profiles; a project file shadows yours of the same name).
+
+```markdown
+---
+description: Write a change and have it reviewed
+flow: ada -> rex & uma -> ada
+max_rounds: 3
+max_cost: 0.50
+max_minutes: 30
+---
+Notes every member reads (optional).
+
+## ada
+role: builder
+model: strong
+edit: yes
+max_turns: 40
+
+Writes the code. Cares about small diffs and tests that fail first.
+
+## rex
+sends back to: ada
+can ask: ada
+
+Reviews for bugs: error paths and races.
+
+## uma
+
+Reviews the documentation.
+```
+
+The `key: value` lines directly under a heading are the member's settings;
+the rest is its role and concerns. A blank line ends the settings, so put
+one before a description that starts like `Note: ...`. A misspelt setting is
+an error that names it and its line, not a setting silently ignored.
+
+| setting | meaning | default |
+|---|---|---|
+| `role` | an agent profile's name; any other text is just words in the prompt | none |
+| `model` | a model name, resolved as for a subagent | the session's |
+| `persona` | a persona | none |
+| `edit` | may change files and run commands | `no` |
+| `tools` | narrows the member's tools; it cannot add one | all it may have |
+| `max_turns` | model calls in one of its turns | 40 editing, 25 reading |
+| `sends back to` | who it may return work to | nobody |
+| `can ask` | who it may put a question to | nobody |
+
+Up to 8 members. Names are letters, digits, `-` and `_`.
+
+**How work moves.** `flow` is steps joined by `->`; members joined by `&`
+work at the same time. Without a flow the members work one after another in
+the order of the file. Each step gets the task (the first time), and the
+reports of the step before, each marked as a teammate's words rather than
+yours. A member keeps its conversation, so a name that appears twice is
+told only what is new. Members who edit share one git checkout, separate
+from your project, so a reviewer reads what the builder wrote. Only one
+member may edit in a step, and nobody reads beside an editor.
+
+A member with `sends back to` can return work (its `hand_off` tool). The
+flow then jumps back to that member and goes forward again from there.
+`max_rounds` (3) counts those jumps; at the limit the team stops and the
+report says what was still being sent back. `can ask` gives a member
+`ask_teammate`, which runs one turn of a teammate that has already worked
+and is idle, at most 5 times a turn. The teammate cannot change anything
+while it answers.
+
+**A coordinator** is optional, and only there when you ask for one:
+`coordinator: maya` in the file's settings (or "let maya coordinate").
+That member gets `assign` and `finish` instead: it hands out work (several
+assignments in one turn run at the same time, under the same one-editor
+rule), reads the reports and goes again until it finishes. A flow given
+with it is only its suggested plan, and `max_rounds` (8) then counts its
+turns after the first. It costs more: every step is one more model
+conversation.
+
+**While it runs.** The team works in the background while you go on; its
+report arrives as a finished fork's does. `/agents` lists the members under
+their names and shows each one's transcript.
+
+| command | what it does |
+|---|---|
+| `/team` | lists the saved teams |
+| `/team show <name>` | prints a saved team |
+| `/team run <name> <task>` | starts one |
+| `/team status` | who is doing what, rounds and cost |
+| `/team pause`, `/team resume` | members finish the model call they are in, then hold |
+| `/team stop` | ends it; what was done is kept |
+| `/team message [member] <text>` | a working member reads it before its next call, another at its next turn; with no name it goes to the coordinator |
+| `/team dismiss <member> [force]` | it leaves and its steps are skipped; `force` is needed for the only editor while it has changes |
+| `/team retry <member>` | tries a failed member again |
+| `/team save <name> [force]` | writes the last team described in words as `teams/<name>.md` in your config directory |
+
+The model has the same controls, and `send_subagent_message` and `task`'s
+`cancel` and `steer` accept a member's name (`cancel` dismisses it). After a
+team has ended, a message to a member wakes it. A member that fails is
+tried once more, then the team pauses and says so; in `-p` there is nobody
+to answer, so the team fails instead. Quitting, `/clear` and switching
+sessions stop the team and save its patch; a team is not resumed after a
+restart. One team runs at a time, and starting the next one drops the
+previous team's members from `/agents`.
+
+**The result** names each member with the model it really used, its turns
+and cost, the outcome, the last report and, when anything was edited, the
+patch file. Your project is not touched until you (or the model) apply the
+patch. In `-p` the team runs inside the call and the report is its result.
+
+**Limits.** A member is a subagent: your deny and ask rules, the sandbox,
+egress rules, the spending cap and the untrusted-content label hold for it
+too, and it cannot start subagents, forks or teams. A permission prompt from
+a member (one whose profile says `approval: bubble`) names it. `max_cost`
+stops the team before the next model call once it has spent that much
+(calls already in flight are paid for), and cannot count a model that has no
+price, which the start notice says. `max_minutes` does not count paused
+time.
+
+A team costs several times what one agent costs for the same job: each
+member reads the code for itself. Use one when a second pair of eyes or a
+separate role is worth that.
+
 ### Prompt caching
 
 The request prefix is laid out to stay byte-identical between calls, so
