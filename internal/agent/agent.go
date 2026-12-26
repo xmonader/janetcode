@@ -452,10 +452,7 @@ type Agent struct {
 	learnedImages imageLimit
 	imagesOmitted int
 	lastSentModel string
-	// ContextMeter appends a line with the context size, cost and turn
-	// time to every tool step's results (meter.go).
-	ContextMeter bool
-	conflict     *proof.Conflict
+	conflict      *proof.Conflict
 	// taint is the session's untrusted-content label (taint.go), shared
 	// with the subagents it starts; taintHosts are the hosts the user
 	// let a tainted turn reach. canaryHit is the host a planted
@@ -1529,7 +1526,6 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 	}
 	tr := llm.ToolResultMessage(results...)
 	tr.Blocks = append(tr.Blocks, images...)
-	a.appendMeter(&tr)
 	a.appendMessage(tr)
 	a.logEvent(session.Event{Type: session.TypeToolResult, Turn: a.turnN, Step: a.stepN, Surface: true, Message: &tr})
 	a.logEvent(session.Event{Type: session.TypeStepEnd, Turn: a.turnN, Step: a.stepN})

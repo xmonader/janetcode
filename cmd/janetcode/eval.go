@@ -217,9 +217,8 @@ func evalToggles(cfg *config.Config, off map[string]bool, route string) *eval.To
 		"diff_fuzz":    cfg.DiffFuzz > 0,
 		"probe_memory": cfg.ProbeMemory, "subagent_merge": cfg.SubagentMerge,
 		"numeric_claims_nudge": cfg.NumericClaimsNudge, "stale_check_nudge": cfg.StaleCheckNudge,
-		"effort_control": cfg.EffortControl, "scope_justify": cfg.ScopeJustify, "context_meter": cfg.ContextMeter,
-		"outline_reads": cfg.OutlineReads,
-		"route_cheap":   route != "",
+		"effort_control": cfg.EffortControl, "scope_justify": cfg.ScopeJustify, "outline_reads": cfg.OutlineReads,
+		"route_cheap": route != "",
 	} {
 		if on {
 			t.On = append(t.On, name)

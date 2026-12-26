@@ -286,11 +286,6 @@ type Config struct {
 	// parts it needs, or asks again for the text. Off by default: an
 	// experiment whose effect is unmeasured.
 	OutlineReads bool `json:"outline_reads,omitempty"`
-	// ContextMeter appends one line to every tool step's results with the
-	// context size against the window, the session's cost and the turn's
-	// elapsed time, so the model can pace itself. Off by default: it adds
-	// a line the model reads on every step.
-	ContextMeter bool `json:"context_meter,omitempty"`
 	// Preresolve sends, with a fresh session's first message in a
 	// repository too big to inline whole, the definitions of the files
 	// and identifiers the request names and the tests that exercise them
