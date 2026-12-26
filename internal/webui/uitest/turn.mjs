@@ -125,8 +125,10 @@ const results = [];
 const check = (name, ok, extra = '') => { if (process.env.UI_TRACE) console.error(ok ? 'ok' : 'FAIL', name, ok ? '' : extra); results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
 const logText = () => js(`document.getElementById('log').innerText`);
 const send = (text) => js(`(() => { const i = document.getElementById('input'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', {bubbles:true})); document.getElementById('send').click(); })()`);
-const idle = () => until(`!document.body.classList.contains('busy') && !document.getElementById('cancel')?.offsetParent`, 15000);
-const reload = async () => { await cmd('Page.reload', { ignoreCache: true }); await sleep(300); await until(`document.readyState === 'complete' && !!document.getElementById('log')`); };
+const idle = () => until(`document.getElementById('stop').hidden`, 15000);
+// A page with a draft or a running turn asks before it is left, and nobody
+// here would answer.
+const reload = async () => { if (!(await until(`document.getElementById('stop').hidden && !document.getElementById('input').value.trim()`, 15000))) throw new Error('reload with a draft or a running turn: ' + await js(`document.getElementById('input').value`)); await cmd('Page.reload', { ignoreCache: true }); await sleep(300); await until(`document.readyState === 'complete' && !!document.getElementById('log')`); };
 
 await sleep(1500);
 
