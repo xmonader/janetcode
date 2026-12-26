@@ -1,0 +1,48 @@
+name: pages
+# Publishes site/ to GitHub Pages. The pages are committed as written by
+# `go run ./site/gen`, so there is nothing to build here; ci.yml's tests
+# fail when they are out of date.
+on:
+  push:
+    branches: [master]
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+permissions: {}
+# One deployment at a time, and one in progress is allowed to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+      # The generator's sources and the notes for maintainers are not pages.
+      - name: collect the site
+        run: |
+          mkdir _site
+          cp -R site/. _site/
+          rm -rf _site/gen _site/README.md
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
