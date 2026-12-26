@@ -122,3 +122,19 @@ func TestTeamToolForgivesAndExplainsAModelsSlips(t *testing.T) {
 		t.Errorf("coordinator not named: %v", err)
 	}
 }
+
+func TestAMemberWhoIsToRunTestsMustSayWhetherItMayRunCommands(t *testing.T) {
+	for member, want := range map[string]string{
+		`{"name":"tess","does":"runs the tests to verify the fix"}`:               "tess",
+		`{"name":"tess","does":"Execute pytest and report"}`:                      "tess",
+		`{"name":"tess","does":"runs the tests","edit":true}`:                     "",
+		`{"name":"tess","does":"runs the tests","edit":false}`:                    "",
+		`{"name":"rex","does":"reviews the fix; does not run tests"}`:             "",
+		`{"name":"rex","does":"reviews the tests bo wrote"}`:                      "",
+		`{"name":"rex","does":"checks the change, never running the test suite"}`: "",
+	} {
+		if got := testerWithoutEdit(json.RawMessage(`{"members":[` + member + `]}`)); got != want {
+			t.Errorf("%s: %q, want %q", member, got, want)
+		}
+	}
+}

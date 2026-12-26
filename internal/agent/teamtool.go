@@ -112,6 +112,9 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 	}
 	var spec team.Spec
 	var err error
+	if name := testerWithoutEdit(input); name != "" {
+		return "", fmt.Errorf(`%s is to run tests, and only a member with "edit":true can run a command: send the whole call again with it, or with "edit":false if it only reads`, name)
+	}
 	if starts && strings.TrimSpace(in.Task+in.Text) == "" {
 		return "", errors.New(`say what the team should do in "task", and send the whole call again with it`)
 	}
@@ -157,6 +160,34 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 
 // coordinates matches a member described as the one who hands out the work.
 var coordinates = regexp.MustCompile(`(?i)^\s*(?:the |a |team )?(?:coordinat|leads? the team)`)
+
+// runsTests matches a role that needs a shell, and notRuns the same words
+// refusing one.
+var (
+	runsTests = regexp.MustCompile(`(?i)\b(?:run|runs|running|execute|executes)\b[^.;,]{0,30}\b(?:tests?|pytest|test suite|build)\b`)
+	notRuns   = regexp.MustCompile(`(?i)\b(?:not|never|no|without|don't|doesn't)\b[^.;,]{0,20}\b(?:run|runs|running|execute|executes)\b`)
+)
+
+// testerWithoutEdit is the first described member that is to run tests and
+// says nothing about edit, which it cannot do without.
+func testerWithoutEdit(input json.RawMessage) string {
+	var in struct {
+		Members []struct {
+			Name string `json:"name"`
+			Does string `json:"does"`
+			Edit *bool  `json:"edit"`
+		} `json:"members"`
+	}
+	if json.Unmarshal(input, &in) != nil {
+		return ""
+	}
+	for _, m := range in.Members {
+		if m.Edit == nil && runsTests.MatchString(m.Does) && !notRuns.MatchString(m.Does) {
+			return m.Name
+		}
+	}
+	return ""
+}
 
 // teamFiles are the team files this session may use.
 func (t *Task) teamFiles() []team.File {
