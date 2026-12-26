@@ -220,3 +220,20 @@ func TestOrdinaryMessagesAreNotHeld(t *testing.T) {
 	}
 	h.finish()
 }
+
+// A key kept out of the message stays out: undo does not bring back what
+// was typed before the choice.
+func TestUndoDoesNotBringBackAHeldSecret(t *testing.T) {
+	h := holdHarness(t)
+	h.keys("deploy with " + heldKey)
+	h.enter()
+	assertHeld(t, h)
+	h.choose(0)
+	h.finish()
+	for range 5 {
+		h.update(tea.KeyMsg{Type: tea.KeyCtrlUnderscore})
+	}
+	if v := h.m.input.Value(); strings.Contains(v, heldKey) {
+		t.Fatal("undo put the key back into the prompt")
+	}
+}
