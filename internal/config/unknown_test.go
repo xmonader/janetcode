@@ -38,6 +38,9 @@ func TestUnknownKeyStillRefusedWhereItWouldLoosen(t *testing.T) {
 		`{"permissions":{"denny":["bash"]}}`,
 		`{"egress":{"defualt":"deny"}}`,
 		`{"spend":{"dayly":1}}`,
+		`{"permisions":{"deny":["bash"]}}`,
+		`{"sandbx":"strict"}`,
+		`{"protected_path":["x"]}`,
 	} {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)

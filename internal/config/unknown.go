@@ -5,12 +5,23 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // strictBlocks are the config.json blocks that hold what a session may do
 // and spend. A mistyped key inside one would silently loosen it, so the
 // strict decoder keeps refusing it.
 var strictBlocks = []string{"permissions", "egress", "spend"}
+
+// guardKeys are the top-level keys that hold a session back. A key two
+// edits from one of them is taken for a slip in it: skipped, "permisions"
+// would drop every rule under it, so it is left for the decoder to refuse.
+var guardKeys = append([]string{"sandbox", "protected_paths"}, strictBlocks...)
+
+func nearGuard(key string) bool {
+	return slices.ContainsFunc(guardKeys, func(g string) bool { return textfmt.Distance(strings.ToLower(key), g) <= 2 })
+}
 
 // dropUnknown is data, a config.json object, without the keys Config has no
 // field for, and the names of those it took out, sorted. Data that is not
@@ -46,6 +57,9 @@ func prune(v json.RawMessage, t reflect.Type, path string, skipped *[]string) js
 			if t.Kind() == reflect.Map {
 				elem = t.Elem()
 			} else if elem = jsonField(t, k); elem == nil {
+				if path == "" && nearGuard(k) {
+					continue
+				}
 				delete(obj, k)
 				*skipped = append(*skipped, path+k)
 				continue
