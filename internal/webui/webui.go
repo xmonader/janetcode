@@ -342,6 +342,9 @@ type server struct {
 	// ctl is which client controls the session (control.go).
 	ctl *sessionproto.Table
 
+	// limit is the wait for a used-up plan window (limitresume.go).
+	limit limitState
+
 	// guest is the guest link and the messages guests left (guest.go).
 	guest guestShare
 	// base is the scheme and host the owner last reached the server by,
@@ -363,6 +366,8 @@ func (s *server) setSession(v *session.Session) {
 	s.sessMu.Lock()
 	s.opts.Session = v
 	s.sessMu.Unlock()
+	// A wait for a limit belongs to the session being left.
+	s.cancelLimit()
 	// Its subagents end with the session they were started in.
 	s.endTasks()
 	// A control lease is for one session: every client's old lease is
@@ -1115,6 +1120,8 @@ func (s *server) startTurn(text string) {
 
 // runTurn sends text on a turn already begun with ctx.
 func (s *server) runTurn(ctx context.Context, text string) {
+	// A new prompt, typed or the harness's own, ends a wait for a limit.
+	s.cancelLimit()
 	s.statusSet("")
 
 	// Before the message goes: the browser sends no keystrokes to notice
@@ -1159,12 +1166,14 @@ func (s *server) finish(err error) {
 	s.touchRuns()
 	switch {
 	case err == nil:
+		s.cancelLimit()
 		s.statusSet("done in " + textfmt.Duration(elapsed))
 	case errors.Is(err, context.Canceled):
 		// Stop cancels the request mid-flight, and the HTTP client hands
 		// back a *url.Error wrapping context.Canceled; comparing with ==
 		// missed it and pressing Stop drew a red "Post ...: context
 		// canceled" card with a Retry button. Stopping is not a failure.
+		s.cancelLimit()
 		s.notice("stopped after " + textfmt.Duration(elapsed))
 		s.statusSet("stopped")
 	default:
@@ -1179,6 +1188,7 @@ func (s *server) finish(err error) {
 		// The card right above says what failed; the status line only
 		// says the turn is over, rather than repeating the headline.
 		s.statusSet("turn failed")
+		s.offerLimitResume(err)
 	}
 	s.emitStatus()
 	if next != "" {

@@ -662,6 +662,7 @@ func (s *server) cmdRecover(arg string) (bool, error) {
 		s.errf("/recover waits for the turn to finish (esc cancels it)")
 		return true, nil
 	}
+	s.cancelLimit()
 	s.statusSet("")
 	s.add(entry{Kind: "thinking"})
 	s.emitStatus()

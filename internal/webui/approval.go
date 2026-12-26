@@ -50,6 +50,10 @@ func (s *server) doCancel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}
+	if s.cancelLimit() {
+		s.notice("not continuing when the limit resets")
+		s.emitStatus()
+	}
 	s.mu.Lock()
 	if s.cancel != nil {
 		s.cancel()

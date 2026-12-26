@@ -728,8 +728,8 @@ have been given.
 ### Continuing after a plan limit
 
 `"limit_resume": false` leaves a turn that a used-up plan window stopped
-as a failed turn. On by default, the terminal waits for the reset and
-carries the turn on; see
+as a failed turn. On by default, the terminal and the `--web` page wait
+for the reset and carry the turn on; see
 [sessions.md](sessions.md#a-turn-stopped-by-a-plan-limit).
 
 ### Plan and balance on the status line
