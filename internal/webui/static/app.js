@@ -57,6 +57,7 @@
     render(S.latest.get(e.id));
   }
   const live = JanetLiveOutput({ nodes, stick, follow });
+  const paintDownloads = JanetDownloads({ log, stick, follow });
   const groups = JanetToolGroups({ log, entry: (id) => S.latest.get(id), isOpen: toolIsOpen, setOpen: toolSetOpen, icon });
 
   let lastCreated = 0;
@@ -334,6 +335,10 @@
 
   function paintTurnFiles(files, checks) {
     log.querySelectorAll(".turn-files").forEach((n) => n.remove());
+    paintFileCards(files, checks);
+    paintDownloads(S.lastWorkspace && S.lastWorkspace.downloads);
+  }
+  function paintFileCards(files, checks) {
     if (!files || !files.length) return;
     const byTurn = new Map();
     for (const f of files) {

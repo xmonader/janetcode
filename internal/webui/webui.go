@@ -647,6 +647,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/trajectory/raw", s.trajectoryRawAPI)
 	mux.HandleFunc(termPath, s.termAPI)
 	mux.HandleFunc("/api/change", s.changeAPI)
+	mux.HandleFunc("/api/download", s.downloadAPI)
 	mux.HandleFunc("/api/new", s.newChat)
 	mux.HandleFunc("/api/load", s.loadSession)
 	mux.HandleFunc("/api/upload", s.upload)

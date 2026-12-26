@@ -2814,6 +2814,23 @@ forward looks local to the server, so there the link opens an editor on
 your machine with the server's path. Guests see neither button. The
 `apply_patch` and MCP tool cards have none.
 
+### Taking files away (web)
+
+When a turn makes or changes a file you would take with you (PDF, Word, Excel,
+slides, CSV, Markdown, text, HTML, images, archives, audio, video), a card
+under that turn lists it with its size and a **Download** button, and draws an
+image (up to 8 MiB). Source files are not listed there. Files a shell command
+wrote are found as well, from what the turn's checkpoint saw change; a file git
+ignores, written only by a command, is not seen. Tool cards, the Files tab and
+`/diff` headers have a Download button beside Copy path for any file.
+
+Only your own signed-in page can download, never a guest. A file must be a
+regular file inside the working directory or an added one, links followed. What
+looks like a credential or a protected file (`.env`, keys, `.git`, `.ssh`,
+`.npmrc`, `.janetcode`, your `protected_paths`) is refused. Every file is sent
+as an attachment, so an HTML or SVG file never runs in the page. With the
+workspace on `/ssh` or `/docker` nothing is offered.
+
 ### Moving between prompts (web)
 
 With three or more prompts, a rail beside the transcript has one mark for

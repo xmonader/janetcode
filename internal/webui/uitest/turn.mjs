@@ -11,6 +11,8 @@
 //                      the result is an error)
 //   "drip"          → a reply streamed slowly, a word every 150 ms
 //   "slowly"        → a bash call that prints, then waits, then "Ran it."
+//   "make report"   → a bash call that writes a CSV, a PNG and a .env,
+//                      then "Made it."
 //   "hold"          → a reply that waits until the test releases it
 //   anything else   → "ok"
 //
@@ -24,6 +26,7 @@ const [APP, CDP_PORT, MODEL_PORT, WORK] = process.argv.slice(2);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 const DRIP = 'one two three four five six seven eight nine ten done dripping'.split(' ');
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 let calls = 0;
 // What the model was last told by the user, per call, and the held reply.
 const heard = [];
@@ -61,13 +64,19 @@ const model = http.createServer((req, res) => {
     if (last.role === 'tool') {
       const file = (said.match(/write (\S+)/) || [])[1] || '?';
       const failed = /denied|not run|declined/i.test(String(last.content));
-      chunk(res, { role: 'assistant', content: /slowly/.test(said) ? 'Ran it.' : failed ? 'Not written.' : `Wrote ${file}.` });
+      chunk(res, { role: 'assistant', content: /make report/.test(said) ? 'Made it.' : /slowly/.test(said) ? 'Ran it.' : failed ? 'Not written.' : `Wrote ${file}.` });
       finish(res, 'stop');
       return;
     }
     const w = said.match(/write (\S+)/);
     if (w) {
       chunk(res, { role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + calls, type: 'function', function: { name: 'write_file', arguments: JSON.stringify({ path: w[1], content: `hi from the model\n` }) } }] });
+      finish(res, 'tool_calls');
+      return;
+    }
+    if (/make report/.test(said)) {
+      const command = `printf 'a,b\\n1,2\\n' > report.csv; echo K=1 > .env; echo ${PNG} | base64 -d > chart.png`;
+      chunk(res, { role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + calls, type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command }) } }] });
       finish(res, 'tool_calls');
       return;
     }
@@ -448,6 +457,31 @@ await js(`${viewBtn('unified')}.click()`);
 check('Unified comes back', await js(`!${sheet}.classList.contains('split') && !!${sheet}.querySelector('.dc-draft')`));
 await js(`document.getElementById('draft-discard').click()`);
 await until(`document.getElementById('draft-tray').hidden`, 5000);
+
+// 12. Files a turn made, by a shell command too, are offered for download.
+await idle();
+await js(`document.getElementById('new-chat').click()`);
+await until(`!document.querySelector('#log article.turn')`);
+await send('make report');
+await until(`!document.getElementById('ask').hidden || document.getElementById('log').innerText.includes('Made it.')`, 15000);
+await js(`document.getElementById('ask').hidden || document.querySelector('#ask [data-d="allow"]').click()`);
+const card = `document.querySelector('#log .turn-downloads')`;
+const names = `[...document.querySelectorAll('#log .turn-downloads .dl-name')].map((n) => n.textContent).join(' ')`;
+check('the files a command wrote are offered', await until(`${names} === 'chart.png report.csv'`, 15000), await js(names));
+check('…with their size', (await js(`[...${card}.querySelectorAll('.dl-size')].pop().textContent`)).includes('8'), await js(`${card}.textContent`));
+check('…an image drawn', await until(`${card}.querySelector('img')?.naturalWidth === 1`, 5000));
+check('…under the answer, with the reader still at the end', await until(`${card}.previousElementSibling && ${tail} < 80`, 3000), await js(tail));
+const got = await js(`fetch([...${card}.querySelectorAll('.dl-get')].pop().getAttribute('href')).then(async (r) => [r.status, r.headers.get('content-disposition'), r.headers.get('x-content-type-options'), await r.text()])`);
+check('…and Download sends the file as an attachment', got[0] === 200 && got[1] === 'attachment; filename=report.csv' && got[2] === 'nosniff' && got[3] === 'a,b\n1,2\n', JSON.stringify(got));
+check('…but never the .env beside it', (await js(`fetch('/api/download?path=' + encodeURIComponent(${JSON.stringify(join(WORK, '.env'))})).then((r) => r.status)`)) === 403);
+await reload();
+check('the files are still offered after a reload', await until(`${names} === 'chart.png report.csv'`, 8000), await js(names));
+await idle();
+await send('write take.txt');
+await until(`!document.getElementById('ask').hidden`);
+await js(`document.querySelector('#ask [data-d="allow"]').click()`);
+check('a tool row offers Download beside Copy path', await until(`!![...document.querySelectorAll('#log .tool')].find((n) => n.textContent.includes('take.txt'))?.querySelector('a.fa-get[download]')`, 15000));
+await idle();
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();

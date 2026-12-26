@@ -23,6 +23,8 @@
   }
 
   const esc = (s) => global.JanetRender.esc(s);
+  // downloadURL is the server's copy of a file (download.go).
+  const downloadURL = (path) => "/api/download?path=" + encodeURIComponent(path);
   // actions is the buttons for one file reference, as markup.
   function actions(ref) {
     if (!ref || !ref.path) return "";
@@ -30,7 +32,9 @@
     const data = `data-path="${esc(ref.path)}" data-line="${Number(ref.line) || 0}"`;
     const button = (cls, icon, label) =>
       `<button type="button" class="fa-btn ${cls}" ${data} title="${esc(label)}" aria-label="${esc(label + ": " + name)}">${global.JanetRender.icon(icon)}</button>`;
-    return `<span class="fa">${ref.open ? button("fa-open", "external", "Open in editor") : ""}${button("fa-copy", "copy", "Copy path")}</span>`;
+    const get = ref.download
+      ? `<a class="fa-btn fa-get" href="${esc(downloadURL(ref.path))}" download title="Download" aria-label="${esc("Download: " + name)}">${global.JanetRender.icon("download")}</a>` : "";
+    return `<span class="fa">${get}${ref.open ? button("fa-open", "external", "Open in editor") : ""}${button("fa-copy", "copy", "Copy path")}</span>`;
   }
 
   const choice = () => { try { return localStorage.getItem(KEY) || ""; } catch (_) { return ""; } };
@@ -58,6 +62,7 @@
   const api = {
     url,
     actions,
+    downloadURL,
     setCan: (v) => { if (can !== !!v) { can = !!v; paint(); } },
     // go follows a link; the page tests replace it.
     go: (link) => { window.location.href = link; },
@@ -86,6 +91,8 @@
     const btn = ev.target.closest(".fa-btn");
     if (!btn) return;
     ev.stopPropagation();
+    // A download link does its own work; only the row under it must not open.
+    if (btn.classList.contains("fa-get")) return;
     ev.preventDefault();
     const { path, line } = btn.dataset;
     if (btn.classList.contains("fa-copy")) { copy(btn, path); return; }

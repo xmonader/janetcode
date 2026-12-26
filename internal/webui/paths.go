@@ -26,6 +26,8 @@ type fileRef struct {
 	// Open is set for a regular file on this machine that lies inside the
 	// session's directory or an added one.
 	Open bool `json:"open,omitempty"`
+	// Download is set for one the page may also fetch (download.go).
+	Download bool `json:"download,omitempty"`
 }
 
 // remoteRoot is the workspace's directory when /ssh or /docker moved it
@@ -76,6 +78,10 @@ func (s *server) localRef(base, name string, line int) *fileRef {
 	}
 	if _, remote := s.remoteRoot(); !remote && st.Mode().IsRegular() {
 		r.Open = s.inWorkspace(abs)
+		if r.Open {
+			_, _, err := s.downloadable(abs)
+			r.Download = err == nil
+		}
 	}
 	return r
 }

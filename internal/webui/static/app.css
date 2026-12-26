@@ -1202,6 +1202,17 @@ pre.sheetbody {
 .turn-files .more { color: var(--faint); cursor: pointer; }
 .turn-files .add { color: var(--ok); }
 .turn-files .del { color: var(--bad); }
+.turn-downloads { border: 0.5px solid var(--line); border-radius: var(--radius); background: var(--surface); margin: 0 0 1.5rem; overflow: hidden; font-size: 0.82rem; box-shadow: var(--shadow-card); }
+.turn-downloads header { padding: 0.42rem 0.8rem; color: var(--mute); font-size: 0.76rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.turn-downloads ul { list-style: none; margin: 0; padding: 0; }
+.turn-downloads li { border-top: 0.5px solid var(--line); padding: 0.42rem 0.8rem; }
+.turn-downloads .dlr { display: flex; align-items: center; gap: 0.8rem; }
+.turn-downloads .dl-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--mono); font-size: 0.76rem; }
+.turn-downloads .dl-size, .turn-downloads .dl-more { color: var(--faint); white-space: nowrap; }
+.turn-downloads .dl-get { display: inline-flex; align-items: center; gap: 0.3em; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.turn-downloads .dl-get:hover { text-decoration: underline; }
+/* A fixed height, so an image loading does not move the thread. */
+.turn-downloads img { display: block; height: 160px; max-width: 100%; object-fit: contain; object-position: left; margin-top: 0.42rem; }
 
 /* Stale-UI toast: the server restarted under a new build while this
    page kept running the old JavaScript. */
@@ -2882,6 +2893,7 @@ body.page-full-open { overflow: hidden; }
 .fa { flex: none; display: inline-flex; gap: 2px; font-family: var(--sans); white-space: normal; }
 .fa-btn { width: 24px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--mute); font-size: 0.78rem; opacity: 0; }
 .fa-btn:hover { background: var(--surface-2); color: var(--ink); }
+a.fa-btn { text-decoration: none; }
 .tool .head:hover .fa-btn, .frow-h:hover .fa-btn, .dl:hover .fa-btn, .fa-btn:focus-visible { opacity: 1; }
 @media (hover: none) { .fa-btn { opacity: 0.8; } }
 /* Opening needs an editor on this machine: the server says when. */

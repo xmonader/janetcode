@@ -212,7 +212,7 @@ func TestGuestTokenOpensNoOwnerEndpoint(t *testing.T) {
 		"/api/command", "/api/commands", "/api/models", "/api/connect", "/api/inspect", "/api/sessions",
 		"/api/dashboard", "/api/dashboard/x", "/api/session/abc", "/api/session/abc/fork", "/api/workspace/check", "/api/workspace/apply",
 		"/api/panel", "/api/workspace", "/api/agent", "/api/job", "/api/ptc", "/api/trajectory", "/api/trajectory/timeline",
-		"/api/trajectory/raw", "/api/term", "/api/change", "/api/new", "/api/load", "/api/upload", "/api/voice", "/api/ui",
+		"/api/trajectory/raw", "/api/term", "/api/change", "/api/download", "/api/new", "/api/load", "/api/upload", "/api/voice", "/api/ui",
 		"/api/complete", "/api/suggest", "/api/mermaid", "/api/guest", "/static/app.js",
 	}
 	creds := []struct {

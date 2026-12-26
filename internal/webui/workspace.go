@@ -22,24 +22,26 @@ import (
 )
 
 type workspace struct {
-	Todos    []todoItem  `json:"todos"`
-	Files    []fileItem  `json:"files"`
-	Checks   []checkItem `json:"checks,omitempty"`
-	Jobs     []jobItem   `json:"jobs"`
-	Agents   []agentItem `json:"agents"`
-	Memory   []memItem   `json:"memory"`
-	CanUndo  bool        `json:"can_undo"`
-	CanRedo  bool        `json:"can_redo"`
-	Cost     string      `json:"cost"`
-	CtxPct   int         `json:"ctx_pct"`
-	CtxLabel string      `json:"ctx_label"`
-	Yolo     bool        `json:"yolo"`
-	Away     bool        `json:"away"`
-	Auto     bool        `json:"auto"`
-	Edits    bool        `json:"edits"`
-	Plan     bool        `json:"plan"`
-	ReadOnly bool        `json:"readonly"`
-	DryRun   bool        `json:"dry_run"`
+	// Downloads are the files each turn made that a person would take away.
+	Downloads []downloadTurn `json:"downloads,omitempty"`
+	Todos     []todoItem     `json:"todos"`
+	Files     []fileItem     `json:"files"`
+	Checks    []checkItem    `json:"checks,omitempty"`
+	Jobs      []jobItem      `json:"jobs"`
+	Agents    []agentItem    `json:"agents"`
+	Memory    []memItem      `json:"memory"`
+	CanUndo   bool           `json:"can_undo"`
+	CanRedo   bool           `json:"can_redo"`
+	Cost      string         `json:"cost"`
+	CtxPct    int            `json:"ctx_pct"`
+	CtxLabel  string         `json:"ctx_label"`
+	Yolo      bool           `json:"yolo"`
+	Away      bool           `json:"away"`
+	Auto      bool           `json:"auto"`
+	Edits     bool           `json:"edits"`
+	Plan      bool           `json:"plan"`
+	ReadOnly  bool           `json:"readonly"`
+	DryRun    bool           `json:"dry_run"`
 	// DryPlan is the dry run's preview as data (files, calls not made, hosts,
 	// estimate), present while the session is a dry run: the same content
 	// /dryrun show and the headless result object carry.
@@ -193,6 +195,7 @@ func (s *server) workspace() workspace {
 		}
 		ws.Files = append(ws.Files, fileItem{Seq: c.Seq, Path: path, Tool: c.Tool, Add: add, Del: del, Turn: c.Turn, Call: c.Call, File: ref})
 	}
+	ws.Downloads = s.downloads(ag)
 	for _, c := range ag.TurnChecks() {
 		ws.Checks = append(ws.Checks, checkItem{Turn: c.Turn, Command: c.Command, Failed: c.Failed, Calls: c.Calls})
 	}
