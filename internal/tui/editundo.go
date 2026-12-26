@@ -27,7 +27,7 @@ type editKind int
 
 const (
 	editOther   editKind = iota // a paste, a recall, a cut: always its own step
-	editTyping                  // one character typed
+	editTyping                  // characters typed
 	editErasing                 // one character deleted
 )
 
@@ -68,12 +68,15 @@ func (m *model) noteEdit(msg tea.Msg) {
 		return
 	}
 	_, pos := m.vimText()
-	e.record(vimSnap{text, pos}, isKey && key.Paste, time.Now())
+	// Fast typing, or a slow link, brings several characters in one key
+	// message: that is typing all the same.
+	typed := isKey && !key.Paste && !m.vim.normal && (key.Type == tea.KeyRunes || key.Type == tea.KeySpace)
+	e.record(vimSnap{text, pos}, typed, time.Now())
 }
 
 // record moves last to now, saving a step unless the change carries on
 // the run of typing or deleting before it.
-func (e *promptEdits) record(now vimSnap, paste bool, at time.Time) {
+func (e *promptEdits) record(now vimSnap, typed bool, at time.Time) {
 	old, cur := []rune(e.last.text), []rune(now.text)
 	p := 0
 	for p < len(old) && p < len(cur) && old[p] == cur[p] {
@@ -86,9 +89,8 @@ func (e *promptEdits) record(now vimSnap, paste bool, at time.Time) {
 	removed, added := old[p:len(old)-s], cur[p:len(cur)-s]
 	kind, end, char := editOther, 0, rune(0)
 	switch {
-	case paste:
-	case len(removed) == 0 && len(added) == 1:
-		kind, end, char = editTyping, p+1, added[0]
+	case typed && len(removed) == 0 && len(added) > 0:
+		kind, end, char = editTyping, p+len(added), added[len(added)-1]
 	case len(added) == 0 && len(removed) == 1:
 		kind, end, char = editErasing, p, removed[0]
 	}
@@ -97,7 +99,7 @@ func (e *promptEdits) record(now vimSnap, paste bool, at time.Time) {
 	case !joins:
 	case kind == editTyping:
 		// A word and the space after it are one step.
-		joins = p == e.end && (unicode.IsSpace(char) || !unicode.IsSpace(e.char))
+		joins = p == e.end && (unicode.IsSpace(added[0]) || !unicode.IsSpace(e.char))
 	default:
 		// Backspace ends where the last one began, delete where it did.
 		joins = (p+1 == e.end || p == e.end) && (!unicode.IsSpace(char) || unicode.IsSpace(e.char))
@@ -156,6 +158,10 @@ func (m *model) stepEdit(from, to *[]vimSnap, empty string) {
 		m.hist.leave()
 	}
 	m.edits.last, m.edits.kind = s, editOther
+	// A cleared draft that is back needs no "↑ brings it back".
+	if s.text != "" && s.text == m.hist.cleared {
+		m.hist.cleared, m.status = "", ""
+	}
 	m.layout()
 	m.refresh(false)
 }

@@ -46,6 +46,24 @@ func TestPromptUndoGoesByWords(t *testing.T) {
 	wantInput(t, h, "fix the x")
 }
 
+func TestPromptUndoGroupsBurstsAndDropsTheClearedHint(t *testing.T) {
+	h := newHarnessFor(t, fakeOptions(t))
+	// One key message can carry several characters.
+	h.keys("fix")
+	h.update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")})
+	h.keys("th")
+	h.keys("is")
+	h.update(ctrlUndo)
+	wantInput(t, h, "fix ")
+	h.update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	wantInput(t, h, "")
+	h.update(ctrlUndo)
+	wantInput(t, h, "fix ")
+	if strings.Contains(h.m.status, "brings it back") {
+		t.Fatalf("status = %q", h.m.status)
+	}
+}
+
 func TestPromptUndoRestoresDeletionsPastesAndRecalls(t *testing.T) {
 	h := newHarnessFor(t, fakeOptions(t))
 	typed(h, "one two")
@@ -104,14 +122,14 @@ func TestPromptUndoInVimMode(t *testing.T) {
 func TestPromptUndoSteps(t *testing.T) {
 	var e promptEdits
 	start := time.Unix(0, 0)
-	e.record(vimSnap{"a", 1}, false, start)
-	e.record(vimSnap{"ab", 2}, false, start.Add(100*time.Millisecond))
-	e.record(vimSnap{"abc", 3}, false, start.Add(2*time.Second))
+	e.record(vimSnap{"a", 1}, true, start)
+	e.record(vimSnap{"ab", 2}, true, start.Add(100*time.Millisecond))
+	e.record(vimSnap{"abc", 3}, true, start.Add(2*time.Second))
 	if len(e.past) != 2 || e.past[1].text != "ab" {
 		t.Fatalf("a pause did not end the step: %+v", e.past)
 	}
 	for i := range 3 * editSteps {
-		e.record(vimSnap{strings.Repeat("x", i%7+2), 0}, true, start)
+		e.record(vimSnap{strings.Repeat("x", i%7+2), 0}, false, start)
 	}
 	if len(e.past) != editSteps {
 		t.Fatalf("kept %d steps", len(e.past))
