@@ -1510,6 +1510,7 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 	stopWarm := a.startCacheWarm(ctx)
 	results, images, runErr := a.executeAll(ctx, uses, emit)
 	stopWarm()
+	a.planfileRan(uses)
 	a.adoptReplayed()
 	wrapWasFired := a.wrap.fired
 	wrapNote := a.wrapUpNote(uses, results)

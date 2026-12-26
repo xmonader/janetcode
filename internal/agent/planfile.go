@@ -7,18 +7,19 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/xmonader/janetcode/internal/llm"
 )
 
 // The live plan file. The user keeps the plan in .janetcode/plan.md and
 // edits it in their own editor while the agent works; before every model
 // call the harness reads it, and when it changed since the last look the
 // model is sent only the change, as a harness note — steering without
-// interrupting the turn and without retyping the plan. The first look in
-// a session sends the plan whole (the change from nothing).
+// interrupting the turn and without retyping the plan.
 //
-// It is opt-in (config plan_file): it adds text to the conversation, and
-// a plan.md that came with a cloned repository is not something the user
-// wrote.
+// The first look in a session only remembers the file and sends nothing: a
+// plan.md that came with a cloned repository is not something the user
+// wrote. Only what changes while the session runs is sent.
 
 // PlanFilePath is where the live plan lives, relative to the project.
 const PlanFilePath = ".janetcode/plan.md"
@@ -33,7 +34,7 @@ const planfileMaxNote = 6000
 // planfileState is what the harness last saw of the plan.
 type planfileState struct {
 	mu     sync.Mutex
-	seen   bool
+	path   string // the file the look was at, "" before the first
 	last   string
 	exists bool
 }
@@ -67,22 +68,17 @@ func (a *Agent) planfileCheck(emit func(Event)) {
 	}
 	st := &a.planfile
 	st.mu.Lock()
-	first := !st.seen
+	// Another path is another project's file (/cd): a first look again.
+	first := st.path != path
 	prev, prevExists := st.last, st.exists
-	st.seen, st.last, st.exists = true, cur, exists
+	st.path, st.last, st.exists = path, cur, exists
 	st.mu.Unlock()
-	if !first && cur == prev && exists == prevExists {
-		return
-	}
-	if first && !exists {
-		return
-	}
 	// The agent's own write to the plan is not the user steering: the
 	// model already knows what it wrote.
-	if !first && a.planfileOwnWrite(path, cur, exists) {
+	if first || cur == prev && exists == prevExists || a.planfileOwnWrite(path, cur, exists) {
 		return
 	}
-	note, added, removed := planfileNote(prev, cur, first, exists)
+	note, added, removed := planfileNote(prev, cur, exists)
 	if note == "" {
 		return
 	}
@@ -91,8 +87,6 @@ func (a *Agent) planfileCheck(emit func(Event)) {
 	// cannot see coming, as a typed steering note is.
 	a.stepRoute.taint("the user edited the plan file")
 	switch {
-	case first:
-		emit(Event{Kind: EvNotice, Text: fmt.Sprintf("plan file: sent %s (%d lines) to the model", PlanFilePath, added)})
 	case !exists:
 		emit(Event{Kind: EvNotice, Text: "plan file: " + PlanFilePath + " was deleted; told the model"})
 	default:
@@ -102,8 +96,8 @@ func (a *Agent) planfileCheck(emit func(Event)) {
 
 // planfileSaw records the plan file as it now stands as already seen. The
 // harness calls it after writing the file itself — capturePlan puts a
-// plan-mode turn's plan there — so that write, which no file tool made
-// and no change records, is not sent back as the user's edit.
+// plan-mode turn's plan there — and after a command of the model's that
+// names it, so that neither is sent back as the user's edit.
 func (a *Agent) planfileSaw() {
 	path := filepath.Join(a.RootDir(), filepath.FromSlash(PlanFilePath))
 	cur, exists, ok := planfileRead(path)
@@ -112,8 +106,23 @@ func (a *Agent) planfileSaw() {
 	}
 	st := &a.planfile
 	st.mu.Lock()
-	st.seen, st.last, st.exists = true, cur, exists
+	st.path, st.last, st.exists = path, cur, exists
 	st.mu.Unlock()
+}
+
+// planfileRan is called after a step's tools: a command or script that
+// names the plan file wrote whatever changed there, which no file tool
+// recorded.
+func (a *Agent) planfileRan(uses []llm.Block) {
+	if !a.PlanFileOn() {
+		return
+	}
+	for _, u := range uses {
+		if !editTool(u.Name) && bytes.Contains(u.Input, []byte("plan.md")) {
+			a.planfileSaw()
+			return
+		}
+	}
 }
 
 // planfileRead reads the plan. ok is false when it cannot be read as a
@@ -155,19 +164,8 @@ func (a *Agent) planfileOwnWrite(path, cur string, exists bool) bool {
 }
 
 // planfileNote is the note for the change from prev to cur, with how many
-// lines it adds and removes. A first look sends the plan whole.
-func planfileNote(prev, cur string, first, exists bool) (note string, added, removed int) {
-	if first {
-		lines := planfileLines(cur)
-		if len(strings.TrimSpace(cur)) == 0 {
-			return "", 0, 0
-		}
-		body := cur
-		if len(body) > planfileMaxNote {
-			body = body[:planfileMaxNote] + "\n[... plan cut; read " + PlanFilePath + " for the rest]"
-		}
-		return "[live plan] The user keeps the plan for this work in " + PlanFilePath + " and may edit it while you work; when they do, you will be sent only what changed. The plan as it stands:\n\n" + body, len(lines), 0
-	}
+// lines it adds and removes.
+func planfileNote(prev, cur string, exists bool) (note string, added, removed int) {
 	if !exists {
 		return "[live plan] The user deleted " + PlanFilePath + ". Carry on with the request as they last stated it.", 0, len(planfileLines(prev))
 	}

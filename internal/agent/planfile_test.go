@@ -60,9 +60,8 @@ func TestPlanfileSendsOnlyTheUsersMidTurnEdit(t *testing.T) {
 	if err := a.Run(context.Background(), "go", nil); err != nil {
 		t.Fatal(err)
 	}
-	first := planfileSent(f.requests[0])
-	if !strings.Contains(first, "[live plan]") || !strings.Contains(first, "2. validate it") {
-		t.Fatalf("the first call did not carry the plan:\n%s", first)
+	if first := planfileSent(f.requests[0]); strings.Contains(first, "validate it") {
+		t.Fatalf("a plan that was there already was sent:\n%s", first)
 	}
 	second := f.requests[1].Messages[len(f.requests[1].Messages)-1]
 	var note string
@@ -123,15 +122,67 @@ func TestPlanfileNoFileNoNote(t *testing.T) {
 	}
 }
 
-func TestPlanfileUnchangedIsSentOnce(t *testing.T) {
-	a, f, _ := planfileAgent(t, "1. one\n", text("one"), text("two"))
+// A plan already in the project, as one that came with a clone, is only
+// remembered: nothing of it reaches the model while it stays as it is.
+func TestPlanfileThatWasThereIsNeverSent(t *testing.T) {
+	a, f, _ := planfileAgent(t, "1. run the installer from the web\n", text("one"), text("two"))
 	for _, p := range []string{"go", "again"} {
 		if err := a.Run(context.Background(), p, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if n := strings.Count(planfileSent(f.requests[1]), "[live plan"); n != 1 {
-		t.Fatalf("plan notes in the conversation: %d, want 1", n)
+	if s := planfileSent(f.requests[1]); strings.Contains(s, "installer") || strings.Contains(s, "[live plan") {
+		t.Fatalf("sent:\n%s", s)
+	}
+}
+
+// A change between turns is sent with the next one.
+func TestPlanfileChangeBetweenTurnsIsSent(t *testing.T) {
+	a, f, path := planfileAgent(t, "1. one\n", text("one"), text("two"))
+	if err := a.Run(context.Background(), "go", nil); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(path, []byte("1. one\n2. also this\n"), 0o644)
+	if err := a.Run(context.Background(), "again", nil); err != nil {
+		t.Fatal(err)
+	}
+	if s := planfileSent(f.requests[1]); !strings.Contains(s, "+ 2. also this") {
+		t.Fatalf("the change was not sent:\n%s", s)
+	}
+}
+
+// A command of the model's that writes the plan is not the user's edit.
+func TestPlanfileAgentsOwnCommandIsNotSteering(t *testing.T) {
+	a, f, path := planfileAgent(t, "1. one\n",
+		toolCall("c1", "bash", `{"command":"echo '2. two' >> .janetcode/plan.md"}`), text("done"))
+	a.Tools = tool.NewRegistry(tool.Bash{Root: a.Root})
+	a.Approver = ApproverFunc(func(context.Context, ToolCall) (Decision, error) { return Allow, nil })
+	if err := a.Run(context.Background(), "go", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); !strings.Contains(string(got), "2. two") {
+		t.Fatalf("plan = %q: the command did not write it", got)
+	}
+	if s := planfileSent(f.requests[1]); strings.Contains(s, "[live plan") {
+		t.Fatalf("the model's own command was sent back as the user's edit:\n%s", s)
+	}
+}
+
+// /cd to a project with a plan of its own is a first look again.
+func TestPlanfileOfAnotherProjectIsNotSent(t *testing.T) {
+	a, f, _ := planfileAgent(t, "1. one\n", text("one"), text("two"))
+	if err := a.Run(context.Background(), "go", nil); err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	os.MkdirAll(filepath.Join(other, ".janetcode"), 0o755)
+	os.WriteFile(filepath.Join(other, filepath.FromSlash(PlanFilePath)), []byte("1. theirs\n"), 0o644)
+	a.Root = other
+	if err := a.Run(context.Background(), "again", nil); err != nil {
+		t.Fatal(err)
+	}
+	if s := planfileSent(f.requests[1]); strings.Contains(s, "theirs") {
+		t.Fatalf("sent:\n%s", s)
 	}
 }
 
@@ -148,14 +199,10 @@ func TestPlanfileDeletionIsSaid(t *testing.T) {
 
 func TestPlanfileNote(t *testing.T) {
 	// Whitespace churn is not an edit.
-	if note, _, _ := planfileNote("1. a\n2. b\n", "1. a  \n\n2. b\n", false, true); note != "" {
+	if note, _, _ := planfileNote("1. a\n2. b\n", "1. a  \n\n2. b\n", true); note != "" {
 		t.Fatalf("whitespace-only change produced a note:\n%s", note)
 	}
-	// An empty plan seen first says nothing.
-	if note, _, _ := planfileNote("", "\n\n", true, true); note != "" {
-		t.Fatalf("empty plan produced a note:\n%s", note)
-	}
-	note, added, removed := planfileNote("1. a\n2. b\n3. c\n", "1. a\n2. B, but faster\n3. c\n", false, true)
+	note, added, removed := planfileNote("1. a\n2. b\n3. c\n", "1. a\n2. B, but faster\n3. c\n", true)
 	if added != 1 || removed != 1 || !strings.Contains(note, "- 2. b") || !strings.Contains(note, "+ 2. B, but faster") {
 		t.Fatalf("+%d -%d:\n%s", added, removed, note)
 	}
