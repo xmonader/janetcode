@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-// Sessions as refs: a session's transcript, the evidence the harness kept
-// about it and the probes it left in the probe memory are saved under
+// Sessions as refs: a session's transcript and the evidence the harness
+// kept about it are saved under
 // SessionsPrefix+<id>, so they can be pushed with the branch and a
 // reviewer can open the session behind a pull request — `janetcode
 // --show` and `--what-if` read it like a local one once it is opened —
@@ -39,7 +39,6 @@ const MaxSessionBytes = 1 << 20
 const (
 	TranscriptFile = "transcript.jsonl"
 	EvidenceFile   = "evidence.json"
-	SessionProbes  = "probes.json"
 	SessionInfo    = "session.json"
 )
 
@@ -77,8 +76,6 @@ type SessionParts struct {
 	// Evidence is any JSON the caller wants kept beside it (proof records
 	// of the commits it made); nil for none.
 	Evidence []byte
-	// Probes are the probe-memory entries the session left; nil for none.
-	Probes []StoredProbe
 }
 
 // SaveSession writes a session's record to its ref, replacing an earlier
@@ -100,14 +97,6 @@ func SaveSession(ctx context.Context, repo, id string, p SessionParts, max int) 
 	if len(p.Evidence) > 0 {
 		files[EvidenceFile] = p.Evidence
 		fixed += storedSize(p.Evidence)
-	}
-	if len(p.Probes) > 0 {
-		data, err := json.MarshalIndent(probeRecord{Version: probesVersion, Probes: p.Probes}, "", "  ")
-		if err != nil {
-			return info, err
-		}
-		files[SessionProbes] = data
-		fixed += storedSize(data)
 	}
 	transcript, clip, err := FitTranscript(p.Transcript, max-fixed-1024)
 	if err != nil {

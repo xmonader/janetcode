@@ -26,7 +26,6 @@ var featureAlias = map[string]string{
 	"testcontrast": "test_contrast",
 	"testledger":   "test_ledger",
 	"probes":       "probe_ledger",
-	"probememory":  "probe_memory",
 	"readblame":    "read_blame",
 	"numclaim":     "numeric_claims",
 }
@@ -59,10 +58,7 @@ var traces = map[string]trace{
 	"diff_fuzz": {"fuzzed a change", notice("difffuzz", func(e session.Event) bool {
 		return !strings.HasPrefix(e.Output, "differential fuzz skipped")
 	})},
-	"probe_ledger": {"ran the model's probes", notice("probes/ledger", nil)},
-	"probe_memory": {"armed a remembered probe", notice("probes/memory", func(e session.Event) bool {
-		return !strings.HasPrefix(e.Output, "0 ")
-	})},
+	"probe_ledger":   {"ran the model's probes", notice("probes/ledger", nil)},
 	"numeric_claims": {"found an unbacked number", notice("numclaim", flagged)},
 	"subagent_merge": {"merged a subagent's work", notice("subagent/merge", nil)},
 	"verify":         {"ran a check", typed(session.TypeGate)},

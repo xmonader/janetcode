@@ -3545,8 +3545,7 @@ costs a few git calls per commit.
 `janetcode --session-ref save [id]` keeps a session in the repository, as
 a commit under `refs/janetcode/sessions/<id>` (default: the latest session
 in this directory). It holds the transcript, the proof records and signed
-evidence of the last 50 commits that name the session, and the probes it
-left in the probe memory, under 1 MB as git stores it, compressed: a transcript that does not fit has
+evidence of the last 50 commits that name the session, under 1 MB as git stores it, compressed: a transcript that does not fit has
 its long strings (tool output, file contents, images) clipped until it
 does, its structure kept whole. Saving again replaces the record and keeps
 the old one as its parent.
@@ -3554,7 +3553,7 @@ the old one as its parent.
 ```
 janetcode --session-ref list                # saved sessions, newest first
 janetcode --session-ref show <id>           # what a record holds
-janetcode --session-ref push [remote]       # sessions and probe memory
+janetcode --session-ref push [remote]       # saved sessions
 janetcode --session-ref fetch [remote] [id] # someone else's
 janetcode --session-ref open <id>           # then --show / --what-if read it
 ```

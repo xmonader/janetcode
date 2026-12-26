@@ -84,58 +84,6 @@ func TestWriteReadAndConflict(t *testing.T) {
 	}
 }
 
-func TestProbeMemoryAddDropAndCap(t *testing.T) {
-	ctx := context.Background()
-	repo := janetrefRepo(t)
-	n, err := AddProbes(ctx, repo, []StoredProbe{{Cmd: "a", Why: "fix a"}, {Cmd: "b"}, {Cmd: "a"}, {Cmd: ""}})
-	if err != nil || n != 2 {
-		t.Fatalf("AddProbes = %d, %v", n, err)
-	}
-	tip1, _ := Tip(ctx, repo, ProbesRef)
-	if n, err := AddProbes(ctx, repo, []StoredProbe{{Cmd: "a"}}); err != nil || n != 0 {
-		t.Fatalf("re-adding = %d, %v", n, err)
-	}
-	if tip2, _ := Tip(ctx, repo, ProbesRef); tip2 != tip1 {
-		t.Fatal("a write that changed nothing made a commit")
-	}
-	got, _, err := LoadProbes(ctx, repo)
-	if err != nil || len(got) != 2 || got[0].Cmd != "a" || got[0].Why != "fix a" {
-		t.Fatalf("LoadProbes = %+v, %v", got, err)
-	}
-	if n, err := DropProbes(ctx, repo, []string{"a", "zzz"}); err != nil || n != 1 {
-		t.Fatalf("DropProbes = %d, %v", n, err)
-	}
-	var many []StoredProbe
-	for i := range MaxProbes + 5 {
-		many = append(many, StoredProbe{Cmd: strings.Repeat("x", i+1)})
-	}
-	if _, err := AddProbes(ctx, repo, many); err != nil {
-		t.Fatal(err)
-	}
-	got, _, _ = LoadProbes(ctx, repo)
-	if len(got) != MaxProbes || got[len(got)-1].Cmd != many[len(many)-1].Cmd {
-		t.Fatalf("cap: %d probes, last %q", len(got), got[len(got)-1].Cmd)
-	}
-	for _, p := range got {
-		if p.Cmd == "b" {
-			t.Fatal("the oldest probe survived the cap")
-		}
-	}
-}
-
-func TestRelativize(t *testing.T) {
-	for _, c := range []struct{ cmd, root, want string }{
-		{`python3 /w/check.py`, "/w", `python3 ./check.py`},
-		{`cd /w && python3 -c "import sys; sys.path.insert(0, '/w'); assert 1"`, "/w/", `cd . && python3 -c "import sys; sys.path.insert(0, '.'); assert 1"`},
-		{`python3 /workspace/x.py`, "/work", `python3 /workspace/x.py`}, // a longer name is not the root
-		{`python3 x.py`, "", `python3 x.py`},
-	} {
-		if got := Relativize(c.cmd, c.root); got != c.want {
-			t.Errorf("Relativize(%q, %q) = %q, want %q", c.cmd, c.root, got, c.want)
-		}
-	}
-}
-
 func TestClipTranscriptKeepsEveryLineValid(t *testing.T) {
 	long := strings.Repeat("é", 3000) // multi-byte: the clip must keep whole runes
 	raw := []byte(`{"type":"meta","meta":{"id":"x","title":"t"}}` + "\n" +
@@ -186,8 +134,7 @@ func TestValidID(t *testing.T) {
 }
 
 // A session saved, listed, opened into a sessions directory (never over
-// one already there), pushed to a remote and fetched into another clone,
-// with the probe memory merged rather than replaced.
+// one already there), pushed to a remote and fetched into another clone.
 func TestSessionRoundTripThroughARemote(t *testing.T) {
 	ctx := context.Background()
 	repo := janetrefRepo(t)
@@ -200,7 +147,7 @@ func TestSessionRoundTripThroughARemote(t *testing.T) {
 	rand.New(rand.NewSource(1)).Read(noise)
 	transcript := `{"type":"meta","meta":{"id":"` + id + `","title":"fix paging","model":"m","start":{"head":"abc"}}}` + "\n" +
 		`{"type":"event","seq":1,"t":"tool/result","output":"` + hex.EncodeToString(noise) + `"}` + "\n"
-	info, err := SaveSession(ctx, repo, id, SessionParts{Transcript: []byte(transcript), Evidence: []byte(`[]`), Probes: []StoredProbe{{Cmd: "p1", Session: id}}}, 3000)
+	info, err := SaveSession(ctx, repo, id, SessionParts{Transcript: []byte(transcript), Evidence: []byte(`[]`)}, 3000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,13 +162,10 @@ func TestSessionRoundTripThroughARemote(t *testing.T) {
 		t.Fatalf("ListSessions = %+v, %v", list, err)
 	}
 
-	if _, err := AddProbes(ctx, repo, []StoredProbe{{Cmd: "mine"}}); err != nil {
-		t.Fatal(err)
-	}
-	if refs, err := Push(ctx, repo, "", SessionsPrefix+"*", ProbesRef); err != nil || len(refs) != 2 {
+	if refs, err := Push(ctx, repo, "", SessionsPrefix+"*"); err != nil || len(refs) != 1 {
 		t.Fatalf("Push = %v, %v", refs, err)
 	}
-	if _, err := Push(ctx, repo, "--receive-pack=x", ProbesRef); err == nil {
+	if _, err := Push(ctx, repo, "--receive-pack=x", SessionsPrefix+"*"); err == nil {
 		t.Fatal("a dash remote was used")
 	}
 
@@ -230,18 +174,8 @@ func TestSessionRoundTripThroughARemote(t *testing.T) {
 	if refs, _ := Refs(ctx, clone, Prefix); len(refs) != 0 {
 		t.Fatalf("a plain clone brought janetcode refs: %v", refs)
 	}
-	if _, err := AddProbes(ctx, clone, []StoredProbe{{Cmd: "theirs"}}); err != nil {
-		t.Fatal(err)
-	}
 	if err := FetchSessions(ctx, clone, "", ""); err != nil {
 		t.Fatal(err)
-	}
-	if n, err := FetchProbes(ctx, clone, ""); err != nil || n != 1 {
-		t.Fatalf("FetchProbes = %d, %v", n, err)
-	}
-	probes, _, _ := LoadProbes(ctx, clone)
-	if len(probes) != 2 || probes[0].Cmd != "theirs" || probes[1].Cmd != "mine" {
-		t.Fatalf("merged probes = %+v", probes)
 	}
 	if refs, _ := Refs(ctx, clone, Prefix+"fetched/"); len(refs) != 0 {
 		t.Fatalf("the fetch left a scratch ref: %v", refs)

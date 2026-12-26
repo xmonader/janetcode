@@ -1,6 +1,5 @@
 // Package janetref keeps janetcode's own records inside the repository
-// they are about, as commits under refs/janetcode/: the probe memory
-// (refs/janetcode/probes, see probes.go) and saved sessions
+// they are about, as commits under refs/janetcode/: saved sessions
 // (refs/janetcode/sessions/<id>, see sessions.go). A ref under
 // refs/janetcode/ is never checked out, never on a branch and never moved
 // by an ordinary `git push` or `git fetch`, so nothing here touches the
@@ -197,8 +196,7 @@ func Push(ctx context.Context, repo, remote string, patterns ...string) ([]strin
 }
 
 // Fetch fetches the refs matching pattern from remote into the same names
-// here. Sessions are fetched forced (each is one machine's record), the
-// probe ledger is not: it is merged by the caller (see FetchProbes).
+// here. Sessions are fetched forced: each is one machine's record.
 func Fetch(ctx context.Context, repo, remote, src, dst string) error {
 	if strings.TrimSpace(remote) == "" {
 		remote = DefaultRemote

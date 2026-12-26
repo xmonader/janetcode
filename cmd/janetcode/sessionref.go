@@ -20,7 +20,7 @@ import (
 )
 
 // sessionRefUsage is --session-ref's argument list.
-const sessionRefUsage = "--session-ref save [id] | list | show <id> | open <id> | push [remote] | fetch [remote] [id] | probes"
+const sessionRefUsage = "--session-ref save [id] | list | show <id> | open <id> | push [remote] | fetch [remote] [id]"
 
 // sessionRefCommits is how far back from HEAD save looks for commits
 // whose proof note names the session.
@@ -64,12 +64,12 @@ func runSessionRefFlag(w io.Writer, cwd string, args []string) error {
 		fmt.Fprintf(w, "opened %s as %s\nread it with: janetcode --show %s   re-run its evidence with: janetcode --proof verify <commit>\n", arg(1), path, arg(1))
 		return nil
 	case "push":
-		refs, err := janetref.Push(ctx, root, arg(1), janetref.SessionsPrefix+"*", janetref.ProbesRef)
+		refs, err := janetref.Push(ctx, root, arg(1), janetref.SessionsPrefix+"*")
 		if err != nil {
 			return err
 		}
 		if len(refs) == 0 {
-			fmt.Fprintln(w, "nothing to push: no saved session and no probe memory here")
+			fmt.Fprintln(w, "nothing to push: no saved session here")
 			return nil
 		}
 		fmt.Fprintf(w, "pushed %s\n", textfmt.Plural(len(refs), "ref"))
@@ -78,41 +78,14 @@ func runSessionRefFlag(w io.Writer, cwd string, args []string) error {
 		if err := janetref.FetchSessions(ctx, root, arg(1), arg(2)); err != nil {
 			return err
 		}
-		msg := "fetched saved sessions"
-		// A remote that never had a probe memory pushed has none: not a
-		// failure of the fetch that was asked for.
-		if n, err := janetref.FetchProbes(ctx, root, arg(1)); err == nil {
-			msg += fmt.Sprintf("; probe memory: %d new", n)
-		}
-		fmt.Fprintln(w, msg)
-		return nil
-	case "probes":
-		probes, _, err := janetref.LoadProbes(ctx, root)
-		if err != nil {
-			return err
-		}
-		if len(probes) == 0 {
-			fmt.Fprintln(w, "the probe memory is empty (config probe_memory fills it)")
-			return nil
-		}
-		for _, p := range probes {
-			fmt.Fprintf(w, "%s  %s  %s\n    %s\n", p.Added.Local().Format("2006-01-02"), orDashStr(p.Session), textfmt.Clip(p.Why, 80), textfmt.FirstLine(p.Cmd, 120))
-		}
+		fmt.Fprintln(w, "fetched saved sessions")
 		return nil
 	}
 	return headless.BadInput("unknown --session-ref command %q: %s", args[0], sessionRefUsage)
 }
 
-func orDashStr(s string) string {
-	if s == "" {
-		return "-"
-	}
-	return s
-}
-
-// sessionRefSave stores one session: its transcript, the proof records
-// and signed evidence of recent commits that name it, and the probes it
-// left in the memory.
+// sessionRefSave stores one session: its transcript, and the proof records
+// and signed evidence of recent commits that name it.
 func sessionRefSave(ctx context.Context, w io.Writer, root, cwd, id string) error {
 	dir, err := session.Dir()
 	if err != nil {
@@ -134,13 +107,6 @@ func sessionRefSave(ctx context.Context, w io.Writer, root, cwd, id string) erro
 		return err
 	}
 	parts := janetref.SessionParts{Transcript: raw, Evidence: sessionRefEvidence(ctx, root, id)}
-	if probes, _, err := janetref.LoadProbes(ctx, root); err == nil {
-		for _, p := range probes {
-			if p.Session == id {
-				parts.Probes = append(parts.Probes, p)
-			}
-		}
-	}
 	info, err := janetref.SaveSession(ctx, root, id, parts, 0)
 	if err != nil {
 		return err

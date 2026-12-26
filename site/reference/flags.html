@@ -154,7 +154,7 @@
 <tr><td><code class="nw">--replay</code> <code>session</code></td><td>re-run a saved session against the current code, with the model's replies read from the recording instead of bought: reports the tool calls it makes now against the ones recorded, and needs no API key</td></tr>
 <tr><td><code class="nw">--session-profile</code> <code>path</code></td><td>classify the calls of recorded runs offline (an <code class="nw">--eval-json</code> result file, a session .jsonl, or a directory of either) as explore/edit/verify/other, report input-token growth and the share of context that is stale tool output, and exit</td></tr>
 <tr><td><code class="nw">--session-profile-stale</code> <code>int</code></td><td>with <code class="nw">--session-profile</code>: how many model calls old an unreferenced tool result has to be before it counts as stale (default 6)</td></tr>
-<tr><td><code class="nw">--session-ref</code></td><td>keep sessions in the repository as git refs (save, list, show, open, push, fetch, probes)</td></tr>
+<tr><td><code class="nw">--session-ref</code></td><td>keep sessions in the repository as git refs (save, list, show, open, push, fetch)</td></tr>
 <tr><td><code class="nw">--set</code> <code>key=value</code></td><td>set a config key for this run only (repeatable), e.g. <code class="nw">--set</code> escalate_after=1</td></tr>
 <tr><td><code class="nw">--what-if</code> <code>session</code></td><td>replay a session in a separate git worktree with one thing changed, and compare</td></tr>
 <tr><td><code class="nw">--what-if-keep</code></td><td>with <code class="nw">--what-if</code>: leave the worktree on disk instead of removing it, and print its path</td></tr>

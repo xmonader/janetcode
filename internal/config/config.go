@@ -261,11 +261,6 @@ type Config struct {
 	// to the project without the model applying a patch, and the repair
 	// round is a model call.
 	SubagentMerge bool `json:"subagent_merge,omitempty"`
-	// ProbeMemory keeps the probe ledger's discriminating probes in the
-	// repository (refs/janetcode/probes) and replays them at the gate of
-	// later sessions; it turns the probe ledger on with it. Off by
-	// default: it writes a ref and can send a turn back.
-	ProbeMemory bool `json:"probe_memory,omitempty"`
 	// NumericClaimsNudge sends a turn back once when its answer states a
 	// number ("40% faster", "coverage 85%") no measurement in the session
 	// backs. Off by default: the send-back is a model call; the notice

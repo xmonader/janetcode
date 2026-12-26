@@ -886,24 +886,6 @@ imports built output; an untrusted verify file; under `/sandbox` with no
 verify command; on a `/ssh` or `/docker` workspace; and on Windows.
 `JANETCODE_OFF=testcontrast` turns it off.
 
-`probe_memory` (default off)
-keeps the ledger's discriminating probes beyond the session, in the
-repository under `refs/janetcode/probes` — a ref that is never checked
-out and never moved by a plain `git push` or `git fetch`. Each entry is
-the command with the workspace path taken out, the intent of the change
-it told apart and the session that made it. The first gate of a later
-session arms up to eight of them, newest first, but only those that pass
-on the tree as it was before that turn's first change: a remembered probe
-that already fails there says nothing about the turn and is left out.
-The armed ones are replayed like the ledger's own; one the turn breaks
-sends it back with "remembered from an earlier session …, which made it
-pass: <intent>", and one the model leaves failing into the next turn is
-retired from the memory as well. It runs through the bash tool under the
-same sandbox and permission rules as the ledger. `janetcode --session-ref
-probes` lists the memory, `--session-ref push` / `fetch` move it (a fetch
-merges the remote's probes into yours). `JANETCODE_OFF=probememory`
-turns it off.
-
 A `read_file` result carries a note when the
 lines shown include a range an earlier agent turn wrote for a stated
 reason: `L12–19 turn 2 (#5, 2026-10-01): guard a non-positive page size ·
