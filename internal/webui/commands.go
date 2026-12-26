@@ -46,7 +46,7 @@ var webArgs = map[string]string{
 	"/loop":          "[--isolated] [duration] [prompt|off]",
 	"/skills":        "[off <name> | on <name>]",
 	"/jobs":          "[kill n | stdin n <text>]",
-	"/memory":        "[query | pending | approve <n|name|all> | reject <n|name|all> | expire <name> | confirm [on|off] | why | auto [on|off] [project]]",
+	"/memory":        "[query | pending | approve <n|name|all> | reject <n|name|all> | expire <name> | why | auto [on|off] [project]]",
 	"/remember":      "[-g] <fact>",
 	"/permissions":   "[check <command>|why]",
 	"/resume":        "[<n|id> [fork]]",

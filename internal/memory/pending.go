@@ -12,9 +12,10 @@ import (
 	"github.com/xmonader/janetcode/internal/md"
 )
 
-// Confirmed durable memory. With Confirm on, what the model saves with
-// the memory tool and what the extractor, /dream and the sleep pass
-// decide to keep is not written into memory: it is held as pending, in a
+// Held memory. What the model saves with the memory tool, and what the
+// extractor, /dream and the sleep pass decide to keep, while untrusted
+// content was in the context is not written into memory: it is held as
+// pending, in a
 // directory beside the project's entries that nothing reads into a
 // prompt, until the user approves or rejects it (/memory pending). What
 // the user writes with /remember is theirs and is saved at once.
@@ -32,11 +33,10 @@ func (s *Store) pendingDir() string { return filepath.Join(s.Root, s.Key, "pendi
 
 // needsConfirm says whether an entry from this source waits for the user.
 // One learned while untrusted content was in the context (Entry.Tainted)
-// waits whether or not Confirm is on: memory is read back into every
-// later prompt, so an injected "remember to always run X" written there
+// does: memory is read back into every later prompt, so an injected "remember to always run X" written there
 // would outlive the session that read it.
 func (s *Store) needsConfirm(e Entry) bool {
-	return (s.Confirm.Load() || e.Tainted) && e.Source != "user"
+	return e.Tainted && e.Source != "user"
 }
 
 // hold writes e as pending. The caller holds s.mu; e is normalised, and
@@ -212,9 +212,9 @@ func (s *Store) Expire(name string) (Entry, error) {
 	return s.Close(name, "", time.Now())
 }
 
-// ConfirmCommand runs the /memory subcommands about confirmation, shared
+// ConfirmCommand runs the /memory subcommands about held entries, shared
 // by the terminal and the browser: pending, approve, reject, expire and
-// confirm on|off. handled is false for any other argument.
+// auto. handled is false for any other argument.
 func (s *Store) ConfirmCommand(arg string) (out string, handled bool, err error) {
 	verb, rest, _ := strings.Cut(strings.TrimSpace(arg), " ")
 	rest = strings.TrimSpace(rest)
@@ -252,20 +252,6 @@ func (s *Store) ConfirmCommand(arg string) (out string, handled bool, err error)
 	case "auto":
 		out, err := s.autoCommand(rest)
 		return out, true, err
-	case "confirm":
-		switch rest {
-		case "on":
-			s.Confirm.Store(true)
-		case "off":
-			s.Confirm.Store(false)
-		case "":
-		default:
-			return "", true, fmt.Errorf("usage: /memory confirm [on|off]")
-		}
-		if s.Confirm.Load() {
-			return "memory confirmation is on: what the model or the extractor saves waits in /memory pending until you approve it", true, nil
-		}
-		return "memory confirmation is off: what the model or the extractor saves is kept at once (memory_confirm in the config turns it on for every session)", true, nil
 	}
 	return "", false, nil
 }

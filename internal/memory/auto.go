@@ -19,7 +19,7 @@ import (
 //     front end, keeps it off until /memory auto on project removes it.
 //
 // What the user writes with /remember and the model's own memory tool calls
-// are separate: they are explicit actions, and memory_confirm governs them.
+// are separate: they are explicit actions.
 
 // autoOffFile is the marker inside the project's memory directory.
 const autoOffFile = "auto-off"

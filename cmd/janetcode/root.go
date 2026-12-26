@@ -128,7 +128,6 @@ func newRoot(fs *flag.FlagSet, o *options, cfg *config.Config, prov llm.Provider
 	jobs := &tool.Jobs{}
 	r.onClose(jobs.KillAll)
 	mem := memory.Open(filepath.Dir(sessDir), cwd)
-	mem.Confirm.Store(cfg.MemoryConfirm)
 	if em, ok := prov.(llm.Embedder); ok && cfg.EmbeddingModel != "" {
 		model := cfg.EmbeddingModel
 		mem.Embed = func(ctx context.Context, texts []string) ([][]float32, error) { return em.Embed(ctx, model, texts) }

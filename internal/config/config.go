@@ -254,11 +254,6 @@ type Config struct {
 	// consolidation are two full-history model calls the caller waits for.
 	// /remember always works.
 	Memory *bool `json:"memory,omitempty"`
-	// MemoryConfirm holds every memory the model or the extractor writes
-	// as pending until the user approves it (/memory pending); what the
-	// user writes with /remember is saved at once. /memory confirm
-	// on|off changes it for the session.
-	MemoryConfirm bool `json:"memory_confirm,omitempty"`
 	// SnapshotKeepDays and SnapshotKeepCount bound the git refs that undo
 	// checkpoints leave behind: at session start, refs that no saved
 	// session refers to are deleted once older than SnapshotKeepDays

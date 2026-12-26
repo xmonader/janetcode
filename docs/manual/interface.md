@@ -1972,7 +1972,7 @@ well (secrets a command can read, and no egress policy), the badge reads
 spell, so a command can still reach a host it does not name; an egress
 policy with the sandbox on is what holds bash to the allow list for
 every host. `/egress` lists what tainted the session. A memory the model or the extractor learns in a tainted
-session waits for `/memory approve` even with `memory_confirm` off. A
+session waits for `/memory approve`. A
 resumed session is labelled again from its history; `/clear` starts
 clean. `JANETCODE_OFF=taint` turns all of this off.
 
@@ -2012,9 +2012,8 @@ A name that is itself known is never flagged, however close it is to
 another (`react` and `preact`). It never refuses the edit.
 `JANETCODE_OFF=typosquat` turns it off.
 
-With `memory_confirm` on (or `/memory confirm on` for the session), what
-the model or the extractor decides to remember waits instead of being
-saved: `/memory pending` lists each with where it was learned, its scope
+What the model or the extractor decides to remember in a tainted session
+waits instead of being saved: `/memory pending` lists each with where it was learned, its scope
 and what it would update or retire; `/memory approve <n|name|all>` keeps
 it and `/memory reject` drops it. `/memory expire <name>` retires an
 entry, which stays on disk as history. What you write with `/remember`
@@ -2036,8 +2035,8 @@ the session; `/memory auto off project` writes a marker in the project's
 memory directory that keeps it off in every later session and front end
 until `/memory auto on project`. Either switch stops it; `memory: false`
 in the config remains the switch for everything. Entries you write with
-`/remember` and the model's own `memory` calls are not automatic memory:
-`memory_confirm` governs those. Secret-shaped values are scrubbed from
+`/remember` and the model's own `memory` calls are not automatic memory.
+Secret-shaped values are scrubbed from
 every host, path and reason the egress report records, and from the
 conversation the extractor is sent.
 

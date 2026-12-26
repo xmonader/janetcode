@@ -201,9 +201,6 @@ type Store struct {
 	// query expansion and chunked embeddings (JANETCODE_OFF=mmr,
 	// queryexpand, memchunk). See retrieval.go.
 	NoMMR, NoExpand, NoChunk bool
-	// Confirm holds what the model and the extractors save as pending
-	// until the user approves it (memory_confirm, /memory confirm).
-	Confirm atomic.Bool
 	// AutoSession is set while automatic extraction and consolidation are
 	// switched off for this session (/memory auto off, see auto.go).
 	AutoSession atomic.Bool
