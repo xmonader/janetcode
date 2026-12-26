@@ -578,6 +578,10 @@ func newServer(life context.Context, opts Options) *server {
 }
 
 func (s *server) cronFire(id, prompt string) {
+	if s.opts.Agent.Cron.Isolated(id) {
+		s.fireIsolated(id, prompt)
+		return
+	}
 	s.mu.Lock()
 	running := s.running
 	s.mu.Unlock()

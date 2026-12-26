@@ -43,6 +43,8 @@ type Cron struct {
 	// seq orders jobs for List/Specs by the time they were armed. It is
 	// separate from nextID because Restore accepts ids it did not mint.
 	nextSeq int
+	// busy marks the isolated jobs with a firing in progress.
+	busy map[string]bool
 	// version counts mutations, so that a snapshot taken by one goroutine
 	// is never persisted on top of a newer one taken by another.
 	version int
@@ -70,11 +72,13 @@ type Cron struct {
 }
 
 type cronJob struct {
-	ID      string
-	Every   time.Duration
-	Prompt  string
-	Mode    string
-	Mandate *session.LoopMandate
+	ID     string
+	Every  time.Duration
+	Prompt string
+	Mode   string
+	// Isolated: see isolated.go.
+	Isolated bool
+	Mandate  *session.LoopMandate
 	// warned: the mandate-changed notice was shown; cleared on re-approval.
 	warned bool
 	Next   time.Time
@@ -84,12 +88,13 @@ type cronJob struct {
 
 // Info is the public snapshot of one job.
 type Info struct {
-	ID      string
-	Every   time.Duration
-	Prompt  string
-	Mode    string // "" runs; ModeObserve only journals
-	Mandate *session.LoopMandate
-	Next    time.Time
+	ID       string
+	Every    time.Duration
+	Prompt   string
+	Mode     string // "" runs; ModeObserve only journals
+	Isolated bool   // each firing is a fresh subagent
+	Mandate  *session.LoopMandate
+	Next     time.Time
 }
 
 // Line is the one-line listing of a job, shared by the front ends.
@@ -97,6 +102,9 @@ func (j Info) Line() string {
 	tag := ""
 	if j.Mode == ModeObserve {
 		tag = " [observe]"
+	}
+	if j.Isolated {
+		tag += " [isolated]"
 	}
 	return fmt.Sprintf("%s%s every %s next %s · %s", j.ID, tag, j.Every, j.Next.Format("15:04:05"), j.Prompt)
 }
@@ -173,6 +181,11 @@ func (c *Cron) Add(every time.Duration, prompt string) (string, error) {
 // AddMode is Add with a mode (ModeRun or ModeObserve). The job's mandate is
 // frozen from the posture in effect now.
 func (c *Cron) AddMode(every time.Duration, prompt, mode string) (string, error) {
+	return c.AddJob(every, prompt, mode, false)
+}
+
+// AddJob is AddMode for a job that may run isolated.
+func (c *Cron) AddJob(every time.Duration, prompt, mode string, isolated bool) (string, error) {
 	if mode != ModeRun && mode != ModeObserve {
 		return "", fmt.Errorf("mode must be run or observe")
 	}
@@ -203,9 +216,13 @@ func (c *Cron) AddMode(every time.Duration, prompt, mode string) (string, error)
 	id := fmt.Sprintf("loop-%d", c.nextID)
 	c.armLocked(id, every, prompt)
 	c.jobs[id].Mode = mode
+	c.jobs[id].Isolated = isolated
 	detail := every.String()
 	if mode == ModeObserve {
 		detail += " observe"
+	}
+	if isolated {
+		detail += " isolated"
 	}
 	if cur != nil {
 		c.jobs[id].Mandate = freeze(*cur, time.Now())
@@ -263,7 +280,7 @@ func (c *Cron) listLocked() []Info {
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].seq < ordered[j].seq })
 	out := make([]Info, 0, len(ordered))
 	for _, e := range ordered {
-		out = append(out, Info{ID: e.ID, Every: e.Every, Prompt: e.Prompt, Mode: e.Mode, Mandate: e.Mandate, Next: e.Next})
+		out = append(out, Info{ID: e.ID, Every: e.Every, Prompt: e.Prompt, Mode: e.Mode, Isolated: e.Isolated, Mandate: e.Mandate, Next: e.Next})
 	}
 	return out
 }
@@ -372,6 +389,7 @@ func (c *Cron) restoreLocked(specs []session.LoopSpec) error {
 		}
 		c.armLocked(id, every, prompt)
 		c.jobs[id].Mode = spec.Mode
+		c.jobs[id].Isolated = spec.Isolated
 		c.jobs[id].Mandate = spec.Mandate
 		c.catchUpLocked(id, every)
 	}
@@ -445,7 +463,7 @@ func (c *Cron) notify(snap []session.LoopSpec, cb func([]session.LoopSpec), ver 
 func specsOf(jobs []Info) []session.LoopSpec {
 	out := make([]session.LoopSpec, 0, len(jobs))
 	for _, j := range jobs {
-		out = append(out, session.LoopSpec{ID: j.ID, Every: j.Every.String(), Prompt: j.Prompt, Mode: j.Mode, Mandate: j.Mandate})
+		out = append(out, session.LoopSpec{ID: j.ID, Every: j.Every.String(), Prompt: j.Prompt, Mode: j.Mode, Isolated: j.Isolated, Mandate: j.Mandate})
 	}
 	return out
 }

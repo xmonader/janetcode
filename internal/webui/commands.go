@@ -43,7 +43,7 @@ var webArgs = map[string]string{
 	"/accept":        "[<request> | approve | lock | unlock | command <cmd> | off]",
 	"/diff":          "[path | comment <file:line> <text> | comments | drop <n> | send]",
 	"/plan":          "[request | review | comment <line> <text> | changes | approve | off]",
-	"/loop":          "[duration] [prompt|off]",
+	"/loop":          "[--isolated] [duration] [prompt|off]",
 	"/skills":        "[off <name> | on <name>]",
 	"/jobs":          "[kill n | stdin n <text>]",
 	"/memory":        "[query | pending | approve <n|name|all> | reject <n|name|all> | expire <name> | confirm [on|off] | why | auto [on|off] [project]]",

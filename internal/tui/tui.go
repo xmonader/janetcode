@@ -401,7 +401,7 @@ func (m *model) Init() tea.Cmd {
 		// from its timer goroutine while this assigns it.
 		ag.Cron.SetOnNotice(func(text string) { send(cronNoticeMsg(text)) })
 		ag.Cron.SetOnFire(func(id, prompt string) {
-			send(cronFireMsg{id: id, prompt: prompt})
+			send(cronFireMsg{id: id, prompt: prompt, isolated: ag.Cron.Isolated(id)})
 		})
 	}
 	for _, n := range m.opts.Notes {

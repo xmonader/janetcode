@@ -373,6 +373,11 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 
 	case cronFireMsg:
+		// Its own subagent, so a running turn is no reason to wait.
+		if msg.isolated {
+			m.fireIsolated(msg.id, msg.prompt)
+			return nil, true
+		}
 		if m.turn.running {
 			m.note("loop " + msg.id + " skipped · a turn is running")
 			m.refresh(false)
@@ -380,6 +385,10 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		m.note("loop " + msg.id)
 		return m.submitAs(msg.prompt+cron.Rules, "loop "+msg.id+" · "+msg.prompt), true
+
+	case loopReportMsg:
+		m.finishIsolated(msg)
+		return nil, true
 
 	case mcpPromptMsg:
 		return m.finishMCPPrompt(msg), true

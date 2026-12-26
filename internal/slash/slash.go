@@ -142,7 +142,7 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/security-review", Args: "[focus]", Help: "fan out two read-only subagents over the current diff with a security brief (injection, path traversal, request forgery, access checks, secrets, crypto) and rank what they find by severity"},
 	{Name: "/pr-comments", Args: "[n]", Help: "fetch a pull request's description, reviews and comments with gh (the current branch's by default) and share them with the model"},
 	{Name: "/issue", Args: "<n>", Help: "fetch a GitHub issue with gh and share it with the model"},
-	{Name: "/loop", Args: "[duration] [prompt|off|cancel id]", Help: "session-scoped repeating prompt; restored on resume of this session"},
+	{Name: "/loop", Args: "[--isolated] [duration] [prompt|off|cancel id]", Help: "session-scoped repeating prompt; restored on resume of this session; --isolated runs each firing in a fresh read-only subagent, so it does not re-send the conversation"},
 	{Name: "/settle", Args: "", Help: "mark this session done with (or active again); settled sessions list last in /resume"},
 	{Name: "/connect", Args: "", Help: "connect to a provider (preset or custom API) and pick a model"},
 	{Name: "/model", Args: "[name | cheap|strong|advisor|vision [name|off]]", Help: "pick a model from a list, or set one by name; a slot name picks the model that slot uses, and an unset slot is the session's own"},

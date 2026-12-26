@@ -387,6 +387,21 @@ catch-up), and `/loop` lists it as `[observe]`. `/loop run <id>` turns it
 into a normal job; `/loop observe <id>` turns a running one back. Only a
 person can flip it: the tool can add an observe job, never lift one.
 
+**Isolated mode.** A normal firing is a turn of the session, so each one
+sends the whole conversation to the model again. `/loop --isolated 10m
+<prompt>` runs each firing in a fresh subagent instead: it starts with the
+system prompt and the job's prompt, not the conversation, and only its
+short report is shown (in full under `/agents`). Nothing is added to the
+conversation, so the model in the session does not know the result unless
+you tell it. The subagent is the ordinary one: it can read, search and
+fetch but **cannot edit files or run commands**, the session's deny rules
+hold, and it spends from the same budget and daily and monthly caps. It
+runs beside a turn that is in progress; a firing due while the one before
+is still running is skipped. `/loop` lists the job as `[isolated]`, and it
+is saved and restored like any other. Only `/loop` arms one; the model's
+`cron` tool does not. Finished subagents count toward the session's limit
+on continuable ones, so a fast loop pushes out older ones.
+
 **Mandate.** Each job records, when armed, the trust level, the permission
 mode (`read-only`, `plan`, `ask`, `edits`, `auto`, `allow-all`) and the
 allow/deny/ask rules in effect, with the time; it is saved with the loop.

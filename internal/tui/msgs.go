@@ -40,6 +40,13 @@ type cronNoticeMsg string
 
 type cronFireMsg struct {
 	id, prompt string
+	isolated   bool
+}
+
+// loopReportMsg is the result of an isolated loop firing.
+type loopReportMsg struct {
+	id, report string
+	err        error
 }
 
 // queueMaxBytes is how much streamed text the queue holds for a UI that

@@ -85,6 +85,8 @@ type LoopSpec struct {
 	// Mode is "" (run) or "observe": an observe job journals what it
 	// would have run and runs nothing.
 	Mode string `json:"mode,omitempty"`
+	// Isolated runs each firing in a fresh subagent, not as a turn.
+	Isolated bool `json:"isolated,omitempty"`
 	// Mandate is the posture the job was approved under; see cron.Posture.
 	Mandate *LoopMandate `json:"mandate,omitempty"`
 }

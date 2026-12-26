@@ -265,7 +265,11 @@ func (m *model) loopCommand(arg string) {
 			}
 			break
 		}
-		arg, observe := cron.CutObserve(arg)
+		arg, observe, isolated := cron.CutFlags(arg)
+		if isolated && ag.TaskTool() == nil {
+			m.transcript.errorf("loop: --isolated needs subagents, which this session does not have")
+			break
+		}
 		mode := cron.ModeRun
 		if observe {
 			mode = cron.ModeObserve
@@ -275,7 +279,7 @@ func (m *model) loopCommand(arg string) {
 			m.transcript.errorf("loop: %v", err)
 			break
 		}
-		id, err := sched.AddMode(every, prompt, mode)
+		id, err := sched.AddJob(every, prompt, mode, isolated)
 		if err != nil {
 			m.transcript.errorf("loop: %v", err)
 		} else {
