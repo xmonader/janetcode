@@ -26,7 +26,6 @@ func TestNewKeysRoundTripThroughTheFile(t *testing.T) {
 		{"escalate_after", "2"},
 		{"advisor_mode", "always"},
 		{"advisor_max_consults", "3"},
-		{"stale_check_nudge", "true"},
 		{"decisions.enabled", "true"},
 		{"decisions.model", "jev-1.13.0"},
 		{"decisions.endpoint", "openrouter"},
@@ -58,8 +57,8 @@ func TestNewKeysRoundTripThroughTheFile(t *testing.T) {
 	if back.RouteCheap != "cheap/one" || back.StrongModel != "strong/two" || back.AdvisorModel != "advisor/three" || back.VisionModel != "vision/four" {
 		t.Fatalf("slots: %+v", []string{back.RouteCheap, back.StrongModel, back.AdvisorModel, back.VisionModel})
 	}
-	if back.EscalateAfter != 2 || back.AdvisorMode != "always" || back.AdvisorMaxConsults != 3 || !back.StaleCheckNudge {
-		t.Fatalf("features: after=%d mode=%q max=%d nudge=%v", back.EscalateAfter, back.AdvisorMode, back.AdvisorMaxConsults, back.StaleCheckNudge)
+	if back.EscalateAfter != 2 || back.AdvisorMode != "always" || back.AdvisorMaxConsults != 3 {
+		t.Fatalf("features: after=%d mode=%q max=%d", back.EscalateAfter, back.AdvisorMode, back.AdvisorMaxConsults)
 	}
 	d := back.Decisions
 	if d == nil || !d.On() || d.Model != "jev-1.13.0" || d.TimeoutMs != 900 || d.EndpointName() != "openrouter" {
@@ -106,7 +105,7 @@ func TestNothingConfiguredIsUnchanged(t *testing.T) {
 			t.Fatalf("slot %s = %q", s, model)
 		}
 	}
-	if cfg.EscalateAfter != 0 || cfg.AdvisorMode != "" || cfg.StaleCheckNudge || cfg.VisionModel != "" {
+	if cfg.EscalateAfter != 0 || cfg.AdvisorMode != "" || cfg.VisionModel != "" {
 		t.Fatalf("a feature is on with nothing configured: %+v", cfg)
 	}
 	if cfg.Decisions.On() || cfg.Decisions.AnyConsumerOn() {

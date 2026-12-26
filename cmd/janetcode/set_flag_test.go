@@ -35,7 +35,6 @@ func TestSetFlagAppliesConfigKeys(t *testing.T) {
 	o := &options{sets: stringList{
 		"escalate_after=2",
 		"strong_model=qwen/qwen3.7-plus",
-		"stale_check_nudge=true",
 		"advisor_mode=always",
 		"vision_model=sees/things",
 		"decisions.triage=true",
@@ -44,8 +43,8 @@ func TestSetFlagAppliesConfigKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
-	if cfg.EscalateAfter != 2 || cfg.StrongModel != "qwen/qwen3.7-plus" || !cfg.StaleCheckNudge {
-		t.Fatalf("cascade keys: after=%d strong=%q nudge=%v", cfg.EscalateAfter, cfg.StrongModel, cfg.StaleCheckNudge)
+	if cfg.EscalateAfter != 2 || cfg.StrongModel != "qwen/qwen3.7-plus" {
+		t.Fatalf("cascade keys: after=%d strong=%q", cfg.EscalateAfter, cfg.StrongModel)
 	}
 	if cfg.AdvisorMode != "always" || cfg.VisionModel != "sees/things" {
 		t.Fatalf("advisor=%q vision=%q", cfg.AdvisorMode, cfg.VisionModel)
@@ -83,7 +82,7 @@ func TestSetFlagRefusesJunk(t *testing.T) {
 // The catalogue --set takes is the catalogue /config takes; neither has
 // keys the other does not.
 func TestSetFlagUsesTheConfigCatalogue(t *testing.T) {
-	for _, k := range []string{"route_cheap", "strong_model", "advisor_model", "vision_model", "escalate_after", "advisor_mode", "stale_check_nudge", "decisions.enabled", "decisions.triage"} {
+	for _, k := range []string{"route_cheap", "strong_model", "advisor_model", "vision_model", "escalate_after", "advisor_mode", "decisions.enabled", "decisions.triage"} {
 		found := false
 		for _, have := range config.SettableKeys {
 			found = found || have == k

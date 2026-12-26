@@ -166,14 +166,14 @@ func TestJevProviderPickerOffersTheEndpointList(t *testing.T) {
 
 // /features lists the slots and the switches, and changes one.
 func TestFeaturesListsAndToggles(t *testing.T) {
-	h, cfg, path := jevHarness(t)
+	h, cfg, _ := jevHarness(t)
 	// Tall enough for the whole list: a switch added later must not
 	// push the slots off the top of the view.
 	h.update(tea.WindowSizeMsg{Width: 100, Height: 60})
 	h.keys("/features")
 	h.enter()
 	v := plain(h.m.View())
-	for _, want := range []string{"model slots", "cheap: unset", "escalate", "advisor", "stale-nudge", "triage"} {
+	for _, want := range []string{"model slots", "cheap: unset", "escalate", "advisor", "triage"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("%q missing from:\n%s", want, v)
 		}
@@ -196,15 +196,6 @@ func TestFeaturesListsAndToggles(t *testing.T) {
 	h.enter()
 	if cfg.EscalateAfter != 1 {
 		t.Fatalf("escalate_after = %d, want one round after off and on", cfg.EscalateAfter)
-	}
-	h.keys("/features stale-nudge on")
-	h.enter()
-	if !cfg.StaleCheckNudge || !h.m.opts.Agent.StaleNudgeOn() {
-		t.Fatal("stale-nudge did not take")
-	}
-	raw, _ := os.ReadFile(path)
-	if !strings.Contains(string(raw), `"stale_check_nudge": true`) {
-		t.Fatalf("saved config: %s", raw)
 	}
 	// An unknown name says what the names are.
 	h.keys("/features wizard on")

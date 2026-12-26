@@ -982,7 +982,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /ssh [user@host[:/path]|off]  (file tools and bash on a remote host; off returns here)
 /docker [container[:/path]|off]  (the same, in a running container)
 /connect   /model [cheap|strong|advisor|vision [name|off]]  /compact [what to keep] (summarise the context to free the window)
-/features [name [on|off]]  (the model slots, the cascade, the forced advisor, the stale-check nudge and the decision consumers)
+/features [name [on|off]]  (the model slots, the cascade, the forced advisor and the decision consumers)
 /jev [on|off|model|provider|triage|intake|route|outcome [on|off]]  (the optional decision service)
 /compact-fast (also /compress-fast: prune old results and thinking, no summary call)
 /import-claude [mcp|permissions|skills|agents ...] | apply <id>  (bring over Claude Code setup; previews first)
@@ -1065,7 +1065,7 @@ feature has to be on before filling one changes anything, is in
 [Configuration](configuration.md) under "The model slots".
 
 `/features` is that second half: the cascade (`escalate`), the forced
-advisor (`advisor`), the stale-check nudge (`stale-nudge`), the subagent
+advisor (`advisor`), the subagent
 merge-back (`subagent-merge`) and the four
 decision consumers, each with what it is set to and what still stands in
 its way — a filled strong slot with `escalate` off says so rather than
@@ -4375,8 +4375,7 @@ bash when the work tree is a git repository.
 A blocked claim is handled by the same once-per-turn correction as any
 other overclaim: if the model writes "the tests pass" over stale, missing,
 flaky, cancelled or environmental evidence, it is told which and asked to
-re-run the check or say the work is unverified. This replaces the opt-in
-`stale_check_nudge`. Nothing else changes: the verdict line, headless
+re-run the check or say the work is unverified. Nothing else changes: the verdict line, headless
 exit codes and the existing `verdict` field of the JSON result are as
 they were, and the evidence is additional.
 

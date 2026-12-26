@@ -783,14 +783,13 @@ session's model (`/model` switches back).
 
 ### Step routing (experimental)
 
-`stale_check_nudge` is superseded and has no effect. A turn that edits,
+A turn that edits,
 runs the tests, edits again and then says it is done has every total
 green and none of it was run against the tree as it now stands; the
 evidence model (see "Verification evidence" in the interface
 chapter) marks such a check stale, and a success claim over stale,
 missing, flaky, cancelled or environmental evidence is sent back once
-by the overclaim gate, sharing its one-correction-a-turn budget. The key
-stays accepted so existing configs keep loading.
+by the overclaim gate, sharing its one-correction-a-turn budget.
 
 A task whose tests contradict it has a way out: one prompt line, and a
 `CONFLICT: <test id> | <the task's words> | <why>` line in the model's
@@ -1084,7 +1083,6 @@ key=value` or through the two commands that group them:
 
 - `/features` lists the slots and the switches that use them --
   `escalate` (`escalate_after`), `advisor` (`advisor_mode`),
-  `stale-nudge` (`stale_check_nudge`),
   `subagent-merge` (`subagent_merge`),
   and the four decision consumers --
   with what each is set to and what still stands in its way.

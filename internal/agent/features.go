@@ -3,7 +3,7 @@ package agent
 import "strings"
 
 // The feature knobs a front-end can change in the middle of a session:
-// the cascade's round count, the forced advisor, the stale-check nudge,
+// the cascade's round count, the forced advisor,
 // the advisor slot and the decision provider with its consumers.
 //
 // Each of them is a plain field on Agent, assigned once while the agent
@@ -28,20 +28,6 @@ func (a *Agent) EscalateRounds() int {
 	a.featMu.RLock()
 	defer a.featMu.RUnlock()
 	return a.EscalateAfter
-}
-
-// SetStaleCheckNudge turns the one-per-turn stale-check nudge on or off.
-func (a *Agent) SetStaleCheckNudge(on bool) {
-	a.featMu.Lock()
-	a.StaleCheckNudge = on
-	a.featMu.Unlock()
-}
-
-// StaleNudgeOn is StaleCheckNudge, safe to read while a turn runs.
-func (a *Agent) StaleNudgeOn() bool {
-	a.featMu.RLock()
-	defer a.featMu.RUnlock()
-	return a.StaleCheckNudge
 }
 
 // SetLocalizeFailures turns failure localization on or off for the

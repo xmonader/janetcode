@@ -123,8 +123,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		i18n.SetLanguage(i18n.Resolve(cfg.Language, os.Getenv))
 	case "ask_timeout", "ask_timeout_unattended":
 		ApplyAskWait(cfg, a)
-	case "stale_check_nudge":
-		a.SetStaleCheckNudge(cfg.StaleCheckNudge)
 	case "subagent_merge":
 		a.SetSubagentMerge(cfg.SubagentMerge)
 	case "scope_justify":

@@ -486,11 +486,6 @@ type Agent struct {
 	// route_cheap. It needs DecisionsIntake to have anything to read, and
 	// route_cheap to have anywhere to go. See jevintakeroute.go.
 	DecisionsIntakeRoute bool
-	// StaleCheckNudge sends a turn back once when its checks passed, it
-	// edited afterwards and it then claimed to be done (see
-	// TurnOutcome.StaleCheck). Off by default: it changes what a turn
-	// does, and every eval baseline here was measured without it.
-	StaleCheckNudge bool
 	// NumericClaimsNudge sends a turn back once when its answer states a number no measurement backs (numclaim.go).
 	NumericClaimsNudge bool
 	// DiffFuzz is how many seconds a refactor's changed Go functions are fuzzed against their pre-turn selves; zero is off (difffuzz.go).
@@ -583,8 +578,8 @@ type Agent struct {
 	// can kill the process over.
 	offToggled map[string]bool
 	// featMu guards the feature knobs a front-end changes mid-session --
-	// the cascade's round count, the forced advisor, the stale-check
-	// nudge, the advisor slot, the decision provider and its consumers.
+	// the cascade's round count, the forced advisor,
+	// the advisor slot, the decision provider and its consumers.
 	// See features.go for the setters and getters that hold it.
 	featMu sync.RWMutex
 	// Debug, when set, receives a timestamped line per event and model call.

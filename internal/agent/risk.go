@@ -8,8 +8,7 @@ import (
 )
 
 // Adaptive mode (on by default, JANETCODE_ADAPTIVE=0 turns it off): the checks that cost extra model rounds after a turn is already
-// green (the plan-carry note, the edge-rules note, the
-// stale-check nudge) run only on turns shaped like the ones hero_agent's
+// green (the plan-carry note, the edge-rules note) run only on turns shaped like the ones hero_agent's
 // effbench 2026-10-08 where-we-lose report found lean runs losing. Every
 // hidden-test miss lean took that regular did not came from one of two
 // shapes: a cold core write (a reply planned at length, then a LATER reply

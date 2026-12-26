@@ -88,7 +88,6 @@ var setters = map[string]setter{
 	"watch_ai":               boolKey(func(c *Config) *bool { return &c.WatchAI }),
 	"ask_timeout":            askWaitKey("ask_timeout", func(c *Config) *string { return &c.AskTimeout }),
 	"ask_timeout_unattended": askWaitKey("ask_timeout_unattended", func(c *Config) *string { return &c.AskTimeoutUnattended }),
-	"stale_check_nudge":      boolKey(func(c *Config) *bool { return &c.StaleCheckNudge }),
 	"subagent_merge":         boolKey(func(c *Config) *bool { return &c.SubagentMerge }),
 	"numeric_claims_nudge":   boolKey(func(c *Config) *bool { return &c.NumericClaimsNudge }),
 	"diff_fuzz":              countKey("diff_fuzz", func(c *Config) *int { return &c.DiffFuzz }),

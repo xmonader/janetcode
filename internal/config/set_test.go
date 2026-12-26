@@ -179,9 +179,6 @@ func TestApplyKVFeatureKeys(t *testing.T) {
 	if _, err := ApplyKV(cfg, "escalate_after", "-1"); err == nil {
 		t.Fatal("a negative round count was accepted")
 	}
-	if _, err := ApplyKV(cfg, "stale_check_nudge", "on"); err != nil || !cfg.StaleCheckNudge {
-		t.Fatalf("stale_check_nudge: %v, %v", err, cfg.StaleCheckNudge)
-	}
 	if _, err := ApplyKV(cfg, "advisor_mode", "always"); err != nil || cfg.AdvisorMode != "always" {
 		t.Fatalf("advisor_mode: %v, %q", err, cfg.AdvisorMode)
 	}

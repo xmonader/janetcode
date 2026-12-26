@@ -67,7 +67,6 @@ func TestFeatureKnobsAreSafeToChangeWhileRead(t *testing.T) {
 			default:
 			}
 			_ = a.EscalateRounds()
-			_ = a.StaleNudgeOn()
 			_, _ = a.advisorForcedSettings()
 			_ = a.AdvisorModelName()
 			_ = a.StrongModelName()
@@ -76,7 +75,6 @@ func TestFeatureKnobsAreSafeToChangeWhileRead(t *testing.T) {
 	}()
 	for i := 0; i < 200; i++ {
 		a.SetEscalateAfter(i % 3)
-		a.SetStaleCheckNudge(i%2 == 0)
 		a.SetAdvisorMode(AdvisorAlways, i%4)
 		a.SetAdvisorModel("advisor-model")
 		a.SetStrongModel("strong-model")
@@ -90,7 +88,7 @@ func TestFeatureKnobsAreSafeToChangeWhileRead(t *testing.T) {
 // consumer on, no cascade.
 func TestZeroAgentHasEveryFeatureOff(t *testing.T) {
 	a := &Agent{}
-	if a.EscalateRounds() != 0 || a.StaleNudgeOn() || a.AdvisorModelName() != "" || a.StrongModelName() != "" {
+	if a.EscalateRounds() != 0 || a.AdvisorModelName() != "" || a.StrongModelName() != "" {
 		t.Fatal("a fresh agent has a feature on")
 	}
 	if a.EscalateEnabled() {

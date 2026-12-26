@@ -625,7 +625,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.ReasoningLast = d.cfg.ReasoningReplayLast
 	ag.ReasoningCeiling = d.cfg.ReasoningCeilingChars
 	ag.Workspace = b.ws
-	// The post-green checks (edge rules, the stale-check
+	// The post-green checks (edge rules, the
 	// correction, plan carry) run only on risky turns: on realrepo bug
 	// fixes they fired on 7 of 10 correct fixes, a round each.
 	// JANETCODE_ADAPTIVE=0 runs them on every turn.
@@ -658,7 +658,6 @@ func (b *agentBuilder) stepCore() error {
 	ag.Fallbacks = d.cfg.FallbackModels
 	ag.Route = d.models
 	ag.RouteCheap = d.cfg.RouteCheap
-	ag.StaleCheckNudge = d.cfg.StaleCheckNudge
 	ag.LocalizeFailures = true
 	ag.Localize = tree.Run
 	ag.SubagentMerge = d.cfg.SubagentMerge

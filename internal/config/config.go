@@ -236,12 +236,6 @@ type Config struct {
 	// lengthens it), because a reader is cheap to ask again and its
 	// parent is waiting. Zero means 120; negative uses the main bound.
 	SubagentStreamIdle int `json:"subagent_stream_idle_timeout,omitempty"`
-	// StaleCheckNudge was the opt-in for sending a turn back once when
-	// its checks passed, it edited again, and it then said it was done.
-	// That is now always enforced by the evidence model (internal/
-	// evidence: a check older than the last edit cannot back a success
-	// claim), so the key is accepted and has no further effect.
-	StaleCheckNudge bool `json:"stale_check_nudge,omitempty"`
 	// SubagentMerge has the harness merge an editing subagent's work into
 	// the project when it finishes: its read-set is validated, edits that
 	// commute with what changed meanwhile are applied, and conflicts go
