@@ -662,7 +662,8 @@ Permission questions are answered by typing `y` (once), `a` (this tool
 for the session), `r` (save the offered rule) or `n`, optionally
 followed by a reason for the model. ctrl+c cancels a running turn and
 leaves the session open; at the prompt it exits, as do `/quit` and
-ctrl+d. `/cost` says what the session has spent, and `/voice` records a
+ctrl+d. `/retry` runs a failed or cancelled turn again (see
+[/retry](sessions.md#a-turn-that-failed-or-was-cancelled-retry)). `/cost` says what the session has spent, and `/voice` records a
 prompt (see [Voice input](#voice-input)). Everything else typed is sent
 to the model; `@path` attaches a file as it does in the full-screen
 interface.

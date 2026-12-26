@@ -335,7 +335,11 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 	case msg.err != nil:
 		m.transcript.dropEmptyTrailing()
 		m.transcript.abortUnfinished("the turn ended before this call returned")
-		m.transcript.errorf("%s", llm.Explain(msg.err, m.providerLabel(), m.remedies()).String())
+		said := llm.Explain(msg.err, m.providerLabel(), m.remedies()).String()
+		if !compacting && m.opts.Agent.Retryable() == nil {
+			said += "\n" + retryHint
+		}
+		m.transcript.errorf("%s", said)
 		m.status = "error"
 	case compacting:
 		m.status = "compacted in " + elapsed

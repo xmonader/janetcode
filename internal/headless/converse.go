@@ -138,6 +138,15 @@ func Converse(ctx context.Context, co ConverseOptions) error {
 		if text == "" {
 			continue
 		}
+		// /retry sends the history as it stands, with no prompt.
+		o := opts
+		if strings.EqualFold(text, "/retry") {
+			if err := ag.Retryable(); err != nil {
+				fmt.Fprintln(out, safeLine(err.Error(), 300))
+				continue
+			}
+			o.retry = true
+		}
 		expanded, atts := prompt.ExpandMentions(cwd, text)
 		blocks := append([]llm.Block{{Type: llm.BlockText, Text: expanded}}, prompt.ImageBlocks(atts)...)
 		tctx, cancel := context.WithCancel(ctx)
@@ -146,7 +155,10 @@ func Converse(ctx context.Context, co ConverseOptions) error {
 		mu.Unlock()
 		fmt.Fprintln(out, i18n.T("Working."))
 		p.reset()
-		err = turn(tctx, opts, rec, blocks)
+		if o.retry {
+			blocks = nil
+		}
+		err = turn(tctx, o, rec, blocks)
 		p.flush()
 		mu.Lock()
 		cancelTurn = nil
@@ -160,12 +172,21 @@ func Converse(ctx context.Context, co ConverseOptions) error {
 			fmt.Fprintln(out, i18n.T("Turn finished."))
 		case errors.Is(err, context.Canceled) && ctx.Err() == nil:
 			fmt.Fprintln(out, i18n.T("Turn cancelled."))
+			sayRetry(out, ag)
 		case ctx.Err() != nil:
 			fmt.Fprintln(out, i18n.T("Goodbye."))
 			return nil
 		default:
 			fmt.Fprintln(out, i18n.Tf("Turn failed: %s", safeLine(err.Error(), 400)))
+			sayRetry(out, ag)
 		}
+	}
+}
+
+// sayRetry mentions /retry after a turn it can carry on.
+func sayRetry(out io.Writer, ag *agent.Agent) {
+	if ag.Retryable() == nil {
+		fmt.Fprintln(out, i18n.T("Type /retry to run the turn again from where it stopped."))
 	}
 }
 
@@ -178,7 +199,7 @@ func converseCommand(ctx context.Context, co ConverseOptions, sa *stdinApprover,
 	case "/quit", "/exit", "/q":
 		return "", errQuit
 	case "/help":
-		fmt.Fprintln(out, i18n.T("Commands: /help, /quit, /cost, /voice. Everything else you type is sent to the model."))
+		fmt.Fprintln(out, i18n.T("Commands: /help, /quit, /cost, /retry, /voice. Everything else you type is sent to the model."))
 		fmt.Fprintln(out, i18n.T("permission prompt: y allow once · a allow this tool for the session · r save a rule so matching calls never ask again · n deny (then type why, or enter to skip) · esc deny · c cancel the whole turn"))
 		return "", nil
 	case "/cost", "/usage":

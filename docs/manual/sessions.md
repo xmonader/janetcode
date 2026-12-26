@@ -172,6 +172,23 @@ again after continuing, it waits again only for a later reset, and at
 most 3 times. `"limit_resume": false` (`/config limit_resume false`)
 turns this off. Headless `-p`, ACP and the SDK fail as before.
 
+## A turn that failed or was cancelled: /retry
+
+After a turn that ended on a provider error, or that you cancelled,
+`/retry` (in the terminal, the browser and the screen-reader session)
+runs it again without retyping. It carries the turn on from where it
+stopped: the model is sent the conversation as it stands, so your prompt
+is not there twice and a tool call that already answered is not run
+again. The error in the terminal names the command when it applies.
+
+It works only while idle, and it says why when it cannot: nothing failed;
+the model's reply had already arrived when the turn stopped; or the
+conversation has changed since (an `/undo`, or something added to a
+cancelled prompt, which the model is then told to leave alone). In those
+cases send a message. The retried turn is a turn of its own for `/undo`:
+it reverts what the retry changed, and a second `/undo` what the failed
+attempt changed.
+
 ## A turn the session died in
 
 A janetcode that is killed, crashes or loses its machine in the middle

@@ -90,6 +90,9 @@ type Options struct {
 	// printer, when set, renders each event in text mode instead of
 	// printEvent: the screen-reader conversation's labelled lines.
 	printer func(agent.Event)
+	// retry runs the last turn again instead of sending blocks: the
+	// screen-reader conversation's /retry (see agent.Retry).
+	retry bool
 	// conversing marks a turn that is one of many in a conversation
 	// (Converse): the session does not end with it, so the end-of-session
 	// work waits for the conversation's end.
@@ -507,6 +510,8 @@ func turn(ctx context.Context, opts Options, rec *recorder, blocks []llm.Block) 
 		// --recover: the first round carries on the turn the session died
 		// in instead of sending a prompt (docs/notes/durable-turns.md).
 		err = ag.ContinueInterrupted(ctx, sink)
+	} else if opts.retry {
+		err = ag.Retry(ctx, sink)
 	} else {
 		err = ag.RunBlocks(ctx, blocks, sink)
 	}

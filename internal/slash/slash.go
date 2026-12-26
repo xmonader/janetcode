@@ -63,6 +63,7 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/compact-fast", Args: "", Help: "prune old tool results and thinking without a summary call"},
 	{Name: "/clear", Args: "", Help: "start a new session"},
 	{Name: "/recover", Args: "", Help: "carry on the turn this session died in: finished tool results kept, running reads rerun, running changes described, not repeated"},
+	{Name: "/retry", Args: "", Help: "run the last turn again after a provider error or a cancel: the prompt is not sent twice and finished tool calls are not run again"},
 	{Name: "/resume", Args: "[n|id] [fork]", Help: "reopen an earlier session here: alone opens a searchable list, or name one; fork continues in a copy, the way on when another janetcode has it open"},
 	{Name: "/open", Args: "<path[:line]>", Help: "show a file inline, centred on a line"},
 	{Name: "/diff", Args: "[view|path|comment|send|…]", Help: "changes against HEAD; view [base]: full-screen diff viewer; hunks; revert one; comment file:line, comments, drop, send"},
@@ -173,7 +174,7 @@ var Commands = withEveryday(withIdle([]Command{
 // /budget is here for a different reason from the rest: the ceiling is
 // read by the turn that is running, so writing it from the key handler
 // while a turn is in flight would be a data race on the agent.
-var idleOnly = []string{"/recover", "/compact", "/compact-fast", "/clear", "/new", "/resume", "/sessions", "/fork", "/connect", "/model", "/undo", "/redo", "/budget", "/cd", "/worktree", "/ssh", "/docker", "/eval", "/recipe", "/commit", "/pr", "/pr-comments", "/issue"}
+var idleOnly = []string{"/recover", "/retry", "/compact", "/compact-fast", "/clear", "/new", "/resume", "/sessions", "/fork", "/connect", "/model", "/undo", "/redo", "/budget", "/cd", "/worktree", "/ssh", "/docker", "/eval", "/recipe", "/commit", "/pr", "/pr-comments", "/issue"}
 
 // withIdle sets Idle on every command idleOnly names. It runs as part of
 // initialising Commands, so no reader ever sees the table without it.

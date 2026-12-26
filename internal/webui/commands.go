@@ -29,7 +29,7 @@ import (
 // webArgs only narrows the argument shape where the web version accepts
 // less than the terminal's.
 var webCommands = []string{
-	"/help", "/clear", "/recover", "/compact", "/compact-fast", "/yolo", "/afk", "/auto", "/edits", "/sandbox", "/review", "/security-review", "/commit", "/pr", "/pr-comments", "/issue", "/loop",
+	"/help", "/clear", "/recover", "/retry", "/compact", "/compact-fast", "/yolo", "/afk", "/auto", "/edits", "/sandbox", "/review", "/security-review", "/commit", "/pr", "/pr-comments", "/issue", "/loop",
 	"/readonly", "/dryrun", "/plan", "/accept", "/verbose", "/undo", "/redo", "/changes", "/tour", "/checkpoints", "/diff", "/open", "/context",
 	"/status", "/stats", "/perf", "/usage", "/budget", "/todos", "/jobs", "/memory", "/remember", "/forget", "/skills", "/curator", "/init",
 	"/pin", "/unpin", "/title", "/connect", "/model", "/routing", "/effort", "/context-window", "/fork", "/add-dir", "/admit", "/attach", "/btw", "/recap", "/copy", "/config", "/doctor",
@@ -166,6 +166,7 @@ var webDispatch = map[string]webHandler{
 	},
 	"/verbose":      (*server).cmdVerbose,
 	"/recover":      (*server).cmdRecover,
+	"/retry":        (*server).cmdRetry,
 	"/compact":      (*server).cmdCompact,
 	"/compact-fast": (*server).cmdCompactFast, "/compress-fast": (*server).cmdCompactFast,
 	"/undo":        (*server).cmdUndo,
@@ -698,6 +699,29 @@ func (s *server) cmdRecover(arg string) (bool, error) {
 	s.emitStatus()
 	go func() {
 		s.finish(ag.ContinueInterrupted(ctx, s.apply))
+	}()
+	return false, nil
+}
+
+// cmdRetry carries on the last turn, which failed or was cancelled (see
+// agent.Retry), as a turn the user started.
+func (s *server) cmdRetry(arg string) (bool, error) {
+	ag := s.opts.Agent
+	if err := ag.Retryable(); err != nil {
+		s.notice(err.Error())
+		return true, nil
+	}
+	ctx, ok := s.begin("thinking")
+	if !ok {
+		s.errf("/retry waits for the turn to finish (esc cancels it)")
+		return true, nil
+	}
+	s.cancelLimit()
+	s.statusSet("")
+	s.add(entry{Kind: "thinking"})
+	s.emitStatus()
+	go func() {
+		s.finish(ag.Retry(ctx, s.apply))
 	}()
 	return false, nil
 }

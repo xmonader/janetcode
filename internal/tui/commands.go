@@ -356,6 +356,7 @@ var dispatch = map[string]cmdHandler{
 	"/stash":  (*model).cmdStash,
 	"/resume": (*model).cmdResume, "/sessions": (*model).cmdResume,
 	"/recover":      (*model).cmdRecover,
+	"/retry":        (*model).cmdRetry,
 	"/compact":      (*model).cmdCompact,
 	"/compact-fast": (*model).cmdCompactFast, "/compress-fast": (*model).cmdCompactFast,
 	"/export": (*model).cmdExport,
