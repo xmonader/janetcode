@@ -251,6 +251,10 @@ var dispatch = map[string]cmdHandler{
 		m.lspCommand()
 		return nil, false
 	},
+	"/queue": func(m *model, text string, fields []string) (tea.Cmd, bool) {
+		m.queueCommand()
+		return nil, false
+	},
 	"/jobs": func(m *model, text string, fields []string) (tea.Cmd, bool) {
 		m.jobsCommand(fields[1:])
 		return nil, false

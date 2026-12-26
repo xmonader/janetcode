@@ -511,15 +511,20 @@ func (m *model) keySteer(msg tea.KeyMsg) (tea.Cmd, bool) {
 		m.status = "type what the model should do differently, then " + keyName(msg)
 	default:
 		m.noteUse("ctrl+s")
-		m.opts.Typed.Note(text)
-		m.opts.Agent.Steer(m.inflatePastes(text))
-		m.turn.steering = append(m.turn.steering, text)
+		m.steer(text)
 		m.hist.remember(text)
 		m.input.Reset()
 		m.layout()
 	}
 	m.refresh(false)
 	return nil, true
+}
+
+// steer hands text to the running turn.
+func (m *model) steer(text string) {
+	m.opts.Typed.Note(text)
+	m.opts.Agent.Steer(m.inflatePastes(text))
+	m.turn.steering = append(m.turn.steering, text)
 }
 
 func (m *model) keyClearScreen(tea.KeyMsg) (tea.Cmd, bool) { return tea.ClearScreen, true }
@@ -686,7 +691,8 @@ func (m *model) keyEnter(tea.KeyMsg) (tea.Cmd, bool) {
 		m.layout()
 		m.status = joinKept(" · ", fmt.Sprintf("queued %d", len(m.turn.queued)), "sends when this turn ends",
 			keyed(m.keys.First(keymap.Steer), "%s would have steered it into this turn instead"),
-			keyed(m.keys.First(keymap.Cancel), "%s cancels the turn and restores it"))
+			keyed(m.keys.First(keymap.Cancel), "%s cancels the turn and restores it"),
+			"/queue edits it")
 		m.noteHint(func(s *hints.State) { s.Queued = true })
 		m.refresh(false)
 		return nil, true

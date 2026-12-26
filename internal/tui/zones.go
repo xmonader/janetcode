@@ -180,6 +180,8 @@ func (m *model) clickListRow(i int) tea.Cmd {
 			n = len(m.overlayKids())
 		case overlayJobs:
 			n = len(m.overlayJobList())
+		case overlayQueue:
+			n = len(m.turn.queued)
 		default:
 			return nil
 		}

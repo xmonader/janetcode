@@ -41,6 +41,7 @@ type turnState struct {
 	phaseUntil time.Time
 	queued     []string // prompts typed while a turn was running
 	steering   []string // notes handed to the running turn (ctrl+s)
+	sent       int      // prompts dequeued so far, for /queue's highlight
 }
 
 // start marks a turn as begun, dropping the steering notes that belonged
@@ -117,6 +118,7 @@ func (t *turnState) dequeue() (string, bool) {
 	}
 	next := t.queued[0]
 	t.queued = t.queued[1:]
+	t.sent++
 	return next, true
 }
 

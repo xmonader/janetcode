@@ -37,6 +37,7 @@ type overlayState struct {
 	follow bool   // keep the open pane pinned to the tail
 	note   string // kill/error line inside a jobs overlay
 	top    int    // first list line shown, when the list is taller than the window
+	sent   int    // turnState.sent as /queue last saw it
 }
 
 // open puts a panel up, at the top of its list.
@@ -130,6 +131,9 @@ func (m *model) handleOverlayKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if m.ov.kind == overlaySettings {
 		return m.handleSettingsKey(msg), true
 	}
+	if m.ov.kind == overlayQueue {
+		return m.handleQueueKey(msg), true
+	}
 	if m.ov.kind == overlayTodos {
 		return m.handleTodosKey(msg), true
 	}
@@ -201,6 +205,8 @@ func (m *model) overlayView(height int) string {
 		return m.jobsListView(height)
 	case overlaySettings:
 		return m.settingsView(height)
+	case overlayQueue:
+		return m.queueListView(height)
 	case overlayTodos:
 		return m.todosOverlayView(height)
 	case overlayTrajectory:

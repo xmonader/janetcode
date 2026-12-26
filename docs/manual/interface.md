@@ -801,6 +801,21 @@ message does. Acting on a message that has meanwhile started is refused
 and touches nothing else. Only the page that controls the session can
 change the queue; guests do not see it.
 
+In the terminal, `/queue` opens a live list of everything queued, during a turn or not:
+
+- `enter` (or `e`) moves the entry to the composer to edit; a draft
+  already there stays below it. Sending it again puts it at the end.
+- `d` deletes it.
+- `shift+↑` / `shift+↓` (or `K` / `J`) move it up or down.
+- `s` (or `ctrl+s`) sends it into the running turn now, as `ctrl+s` does
+  with what you type. A `!command` and a file comment's request cannot be
+  sent this way; they wait for the turn to end.
+- `esc` closes the list and leaves the turn running.
+
+When the turn ends the first entry is sent and leaves the list. Settings
+commands are never queued in the terminal: they apply as you type them, and
+the ones that must wait for the turn are refused.
+
 In a short terminal the interface gives way rather than crowding out the
 transcript: how much of a tool result is shown is a third of the visible
 area (never fewer than four lines, never more than forty); below twenty

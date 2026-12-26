@@ -91,6 +91,7 @@ func (m *model) helpText() string {
 	helpLine(&sb, "typing while the model works queues the message; it is sent when the turn ends",
 		keyed(k(keymap.Steer), "%s hands it to the running turn instead"),
 		keyed(k(keymap.HistoryPrev), "%s takes the last queued one back"),
+		"/queue edits, deletes, reorders or sends any of them",
 		keyed(k(keymap.Cancel), "%s cancels and gives them all back"))
 	helpLine(&sb, keyed(k(keymap.Stash), "%s stashes the draft, and on an empty prompt brings it back"), "/stash lists the stashed drafts")
 	helpLine(&sb, "@path attaches a file, image or directory listing to the prompt",
@@ -169,7 +170,7 @@ var helpGroups = []struct {
 }{
 	{"everyday", []string{"/help", "/connect", "/model", "/effort", "/context-window", "/yolo", "/afk", "/auto", "/edits", "/undo", "/redo", "/compact", "/compact-fast", "/clear", "/resume", "/settle", "/quit", "/recover"}},
 	{"reviewing the work", []string{"/open", "/diff", "/changes", "/tour", "/blame", "/find", "/verbose", "/export", "/usage", "/status", "/stats", "/perf", "/context", "/review", "/security-review", "/commit", "/pr", "/pr-comments", "/issue", "/checkpoints"}},
-	{"steering the session", []string{"/plan", "/readonly", "/goal", "/todos", "/pin", "/unpin", "/fork", "/share", "/title", "/history", "/stash", "/feedback", "/agents", "/personas", "/jobs", "/cd", "/worktree", "/ssh", "/docker", "/sandbox", "/loop", "/add-dir", "/admit", "/attach", "/btw", "/recap", "/import-claude", "/vim", "/copy", "/budget", "/routing", "/theme", "/config", "/settings", "/doctor", "/dryrun", "/voice"}},
+	{"steering the session", []string{"/plan", "/readonly", "/goal", "/todos", "/queue", "/pin", "/unpin", "/fork", "/share", "/title", "/history", "/stash", "/feedback", "/agents", "/personas", "/jobs", "/cd", "/worktree", "/ssh", "/docker", "/sandbox", "/loop", "/add-dir", "/admit", "/attach", "/btw", "/recap", "/import-claude", "/vim", "/copy", "/budget", "/routing", "/theme", "/config", "/settings", "/doctor", "/dryrun", "/voice"}},
 	{"the project", []string{"/init", "/memory", "/remember", "/forget", "/dream", "/flush", "/sleep", "/skills", "/curator", "/verify", "/accept", "/rules", "/eval", "/recipe", "/proof", "/permissions", "/hooks", "/mcp", "/cua", "/lsp", "/trust", "/egress", "/plugin"}},
 	{"diagnostics", []string{"/why", "/inspect", "/trajectory", "/reload", "/hints", "/followup", "/features", "/jev"}},
 }
