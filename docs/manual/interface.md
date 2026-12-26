@@ -2750,6 +2750,40 @@ clicks. The diffs on tool cards, the Files tab and `/tour` number lines
 as of one edit, and a file with a space in its name cannot be named.
 In the terminal, `/diff view` below comments on the line under its cursor.
 
+On the web, a sheet wide enough for two columns (600px) has a Unified /
+Split toggle. Split puts the old file on the left and the new on the right;
+in both layouts the words that differ between a removed line and the line
+that replaced it are marked. Comments work the same in both, a removed
+line's on the left, and the browser remembers the choice. A narrower sheet
+is unified.
+
+### Opening files in your editor (web)
+
+Changed files on the Files tab, tool cards that name a file and the file
+headers of a `/diff` sheet have two buttons, shown on hover or keyboard
+focus. **Copy path** copies the absolute path. **Open in editor** opens the
+file at the changed line (or the line read) through the editor's own link:
+`vscode://`, `cursor://` or `zed://`. Pick the editor under Settings, "Open
+files in"; the first click asks if you have not, and None hides the button.
+The browser remembers it.
+
+Open is offered only when it can work: the page is opened through a
+loopback address on the machine janetcode runs on (not through a proxy or
+`tailscale serve`), the workspace is local (not `/ssh` or `/docker`), and
+the file exists inside the working directory or an added one. An SSH port
+forward looks local to the server, so there the link opens an editor on
+your machine with the server's path. Guests see neither button. The
+`apply_patch` and MCP tool cards have none.
+
+### Moving between prompts (web)
+
+With three or more prompts, a rail beside the transcript has one mark for
+each. Hover or focus a mark to read the prompt's first line, click it to
+jump there; the prompt being read is highlighted. The rail is one Tab stop
+and the arrows, Home and End walk it. `p` and `n` go to the previous and
+next prompt when no field has the keyboard, next to `j` `k` (scroll) and
+`g` `G` (ends). Screens 960px wide or less have no rail; the keys still work.
+
 ### Diff viewer
 
 `/diff view` shows the diff against HEAD on the whole screen (terminal
