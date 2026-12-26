@@ -406,9 +406,6 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 		if cmd := m.goalRound(); cmd != nil {
 			return cmd
 		}
-		if cmd := m.suggestFollowup(); cmd != nil {
-			return cmd
-		}
 	}
 	if len(m.turn.queued) == 0 {
 		return limitCmd

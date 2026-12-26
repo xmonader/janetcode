@@ -201,17 +201,11 @@ type model struct {
 	// term writes the escape sequences that let the terminal take part:
 	// OSC 133 zones, desktop notifications, the window title.
 	term *termIntegration
-	// followupOn is the session toggle for ghost-text next-prompt
-	// suggestions; followup is the last suggestion, followupGen
-	// invalidates a stale one.
-	followupOn bool
 	// recap state: a recap in flight, the last key press (idle break
 	// detection) and the history length the last auto recap covered.
 	recapBusy   bool
 	lastKey     time.Time
 	recapAtMsgs int
-	followup    string
-	followupGen int
 	// sleptGoals are the goal ids the memory consolidation has already
 	// read this session's record for, so it runs once per finished goal.
 	sleptGoals map[string]bool
@@ -285,7 +279,6 @@ func newModel(opts Options) *model {
 	}
 	m.keys = keymap.Default()
 	if opts.Config != nil {
-		m.followupOn = opts.Config.FollowupEnabled()
 		if opts.Config.KeyMap != nil {
 			m.keys = opts.Config.KeyMap
 		}

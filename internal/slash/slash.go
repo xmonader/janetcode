@@ -132,7 +132,6 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/init", Args: "[force]", Help: "write the project's starter instruction file from what this repository shows: languages, declared commands, layout; force overwrites an existing one"},
 	{Name: "/skills", Args: "[off <name> | on <name>]", Help: "skill files available to the model, what each costs in tokens and which have fired this session; off turns one off without touching its file (saved as disabled_skills), on turns it back"},
 	{Name: "/curator", Args: "[list | pin <name> | archive <name> | restore <name>]", Help: "pin, archive or restore auto-generated skills"},
-	{Name: "/followup", Args: "[on|off]", Help: "ghost-text next-prompt after a turn", KeyHelp: "; tab accepts"},
 	{Name: "/rules", Args: "", Help: "path-scoped project rules: what brings each in, and which have been sent this session"},
 	{Name: "/remember", Args: "<fact>", Help: "add a fact to the project memory"},
 	{Name: "/forget", Args: "<n>", Help: "remove memory entry n"},

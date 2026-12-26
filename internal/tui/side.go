@@ -28,7 +28,6 @@ type sideState struct {
 	offset int
 	pinned bool
 	draft  string
-	ghost  string // the suggested next prompt
 
 	running bool
 	cancel  context.CancelFunc
@@ -107,10 +106,10 @@ func (m *model) openSide(arg string) tea.Cmd {
 			break
 		}
 		s := &sideState{conv: conv, main: m.transcript, offset: m.viewport.YOffset, pinned: m.pinned,
-			draft: m.input.Value(), ghost: m.followup}
+			draft: m.input.Value()}
 		s.queue = &eventQueue{send: func(tea.Msg) { m.send(sideFlushMsg{s}) }}
 		m.side = s
-		m.followup, m.status = "", ""
+		m.status = ""
 		m.transcript = newTranscriptStyled(s.main.styleName, m.styles)
 		m.transcript.cwd = s.main.cwd
 		m.transcript.info(sideIntro)
@@ -234,7 +233,6 @@ func (m *model) leaveSide(note string) {
 	}
 	m.side = nil
 	m.transcript = s.main
-	m.followup = s.ghost
 	m.resetView()
 	m.setInput(s.draft)
 	m.pinned = s.pinned

@@ -988,7 +988,6 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /import-claude [mcp|permissions|skills|agents ...] | apply <id>  (bring over Claude Code setup; previews first)
 /personas  (subagent personas: tone, output format and contract overlays for the task tool)
 /recap  (a "where was I" summary shown to you only, never added to the conversation)
-/followup [on|off]  (ghost-text next prompt after a turn; tab accepts; off by default)
 /curator [list | pin <name> | archive <name> | restore <name>]  (auto-generated skills)
 /cua [on|off|doctor]  (start Cua Driver as an MCP desktop server)
 /context-window [size|default]  (this session's context window: 200k, 1m; compaction runs at three quarters of it)
@@ -4198,12 +4197,6 @@ text goes to the scrollback (a sheet in the web UI) and is never added to
 the conversation, so it costs the model no context. `"recap_idle_minutes": 30`
 writes one on its own on the first keypress after 30 idle minutes (terminal
 only; 0, the default, is off).
-
-A follow-up suggestion is off by default. `/followup on` (or
-`"followup": true` in the config) asks a cheap side query after a turn —
-not the session system prompt, not the tool schemas — and puts 2–12 words
-in the input box as ghost text. Tab accepts it. `/followup off` silences
-it for the session.
 
 `.janetcode/plan.md` is a plan you can edit while a
 turn runs: the change reaches the model before its next call, with a

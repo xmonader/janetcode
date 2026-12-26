@@ -130,7 +130,6 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 		"theme":              "read from cfg.Theme by the front-end's theme picker",
 		"memory":             "read via cfg.AutoMemory() where memory extraction is scheduled",
 		"recap_idle_minutes": "read from cfg.RecapIdleMinutes by the terminal on the first key after a break",
-		"followup":           "read via cfg.FollowupEnabled() by the terminal after a turn",
 		"vim_mode":           "a terminal-only composer setting: the TUI reads cfg.VimMode at start and its /config applies it to the window",
 		"computer_use":       "read via cfg.ComputerUseEnabled() when MCP servers start",
 		"vision_model":       "no consumer yet: resolved through cfg.Slot wherever it is eventually read",

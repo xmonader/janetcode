@@ -131,15 +131,6 @@ func (m *model) applyConfigKV(key, val string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if key == "followup" {
-		if b, ok := applied.(bool); ok {
-			m.followupOn = b
-			if !b {
-				m.followup = ""
-				m.followupGen++
-			}
-		}
-	}
 	if key == "watch_ai" {
 		if on, ok := applied.(bool); ok && on {
 			m.startWatchAI()

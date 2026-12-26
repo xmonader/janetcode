@@ -178,7 +178,7 @@ var helpGroups = []struct {
 	{"reviewing the work", []string{"/open", "/diff", "/changes", "/tour", "/blame", "/find", "/verbose", "/export", "/usage", "/status", "/stats", "/perf", "/context", "/review", "/security-review", "/commit", "/pr", "/pr-comments", "/issue", "/checkpoints"}},
 	{"steering the session", []string{"/plan", "/readonly", "/goal", "/todos", "/queue", "/pause", "/pin", "/unpin", "/fork", "/share", "/title", "/history", "/stash", "/feedback", "/agents", "/team", "/personas", "/jobs", "/cd", "/worktree", "/ssh", "/docker", "/sandbox", "/loop", "/add-dir", "/admit", "/attach", "/btw", "/side", "/recap", "/import-claude", "/vim", "/copy", "/budget", "/routing", "/theme", "/config", "/settings", "/doctor", "/dryrun", "/voice"}},
 	{"the project", []string{"/init", "/memory", "/remember", "/forget", "/dream", "/flush", "/sleep", "/skills", "/curator", "/verify", "/accept", "/rules", "/eval", "/recipe", "/proof", "/permissions", "/hooks", "/mcp", "/cua", "/lsp", "/trust", "/egress", "/plugin"}},
-	{"diagnostics", []string{"/why", "/inspect", "/trajectory", "/reload", "/hints", "/followup", "/features", "/jev"}},
+	{"diagnostics", []string{"/why", "/inspect", "/trajectory", "/reload", "/hints", "/features", "/jev"}},
 }
 
 // keysHelpText is /help keys: every prompt action with the keys it has
@@ -287,7 +287,6 @@ var helpKeys = []struct {
 	{"/effort", "alt+e", keymap.Effort},
 	{"/verbose", "ctrl+o", keymap.Expand},
 	{"/checkpoints", "esc esc", keymap.Cancel},
-	{"/followup", "tab", keymap.Complete},
 	{"/copy", "alt+y", keymap.CopyCode},
 	{"/stash", "alt+z", keymap.Stash},
 }

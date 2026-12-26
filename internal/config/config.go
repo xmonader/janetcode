@@ -292,9 +292,6 @@ type Config struct {
 	// is off by default until an eval run says that bet pays off; see
 	// docs/manual/evals.md, "Measuring step routing".
 	RouteCheap string `json:"route_cheap,omitempty"`
-	// Followup enables a cheap next-prompt suggestion as ghost text
-	// after a turn; tab accepts it. Nil means off.
-	Followup *bool `json:"followup,omitempty"`
 	// RecapIdleMinutes writes a /recap on its own when the terminal
 	// session sees a keypress after this many idle minutes. 0 is off.
 	RecapIdleMinutes int `json:"recap_idle_minutes,omitempty"`
@@ -1246,11 +1243,6 @@ func (c *Config) IntentEnabled() bool {
 		return *c.Intent
 	}
 	return false
-}
-
-// FollowupEnabled reports whether ghost-text next-prompt suggestions run.
-func (c *Config) FollowupEnabled() bool {
-	return c != nil && c.Followup != nil && *c.Followup
 }
 
 // ComputerUseEnabled reports whether the Cua Driver MCP server should start.

@@ -33,7 +33,6 @@ var setters = map[string]setter{
 	// is", so these are *bool and the setter takes the address of one.
 	"show_thinking": boolPtr(func(c *Config) **bool { return &c.ShowThinking }),
 	"intent":        boolPtr(func(c *Config) **bool { return &c.Intent }),
-	"followup":      boolPtr(func(c *Config) **bool { return &c.Followup }),
 	"computer_use":  boolPtr(func(c *Config) **bool { return &c.ComputerUse }),
 	"memory":        boolPtr(func(c *Config) **bool { return &c.Memory }),
 

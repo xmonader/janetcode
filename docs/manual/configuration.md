@@ -672,11 +672,6 @@ that fails its own gate, it is. Expect a cache miss at the switch.
 `cua-driver` or `open-computer-use` is on PATH. Off by default. `/cua on`
 sets it and starts the server in the running session.
 
-`"followup": true` turns on ghost-text next-prompt suggestions after a
-turn. They are off by default. A cheap side query (no system prompt, no
-tools) proposes 2–12 words; Tab accepts them in the terminal. `/followup
-on|off` toggles the running session; `/config followup=true` saves it.
-
 `"recap_idle_minutes": N` writes a `/recap` into the terminal transcript on
 the first keypress after N minutes without one, when the conversation has
 grown since the last recap. 0 (the default) is off. `/config
