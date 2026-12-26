@@ -198,6 +198,11 @@ func (f ApproverFunc) Approve(ctx context.Context, call ToolCall) (Decision, err
 
 // Agent holds one conversation and the machinery to advance it.
 type Agent struct {
+	// LiveOutput asks for EvToolOutput while a bash command runs. The
+	// front-ends that draw it set it; the others get the events they
+	// always got.
+	LiveOutput bool
+
 	// admitText is the rendered file-admission section of the system
 	// prompt, kept while the admitted entries are unchanged.
 	admitTextMu  sync.Mutex

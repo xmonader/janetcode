@@ -271,6 +271,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		defer close(stopIdle)
 		go watchIdle(out, inlineIdle, killCmd, idleFired, stopIdle)
 	}
+	defer startLive(ctx, out)()
 	fg := t.Running.add(in.Command, cmd, out, pipe)
 	defer t.Running.remove(fg)
 	var hold <-chan time.Time

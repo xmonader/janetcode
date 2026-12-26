@@ -38,6 +38,11 @@ const (
 	// turn that cost four attempts and eight seconds of backoff looked
 	// exactly like one that cost none. Retry carries what it took.
 	EvRetry EventKind = "retry"
+	// EvToolOutput is the end of what a running command has printed, for a
+	// person watching: Call, and Text holding the last lines, each update
+	// replacing the one before. Sent only when Agent.LiveOutput is set, and
+	// never recorded: the call's EvToolResult is the output.
+	EvToolOutput EventKind = "tool_output"
 )
 
 // Event is a loop notification for the UI.
@@ -109,6 +114,11 @@ func (a *Agent) traced(emit func(Event)) func(Event) {
 		emit = func(Event) {}
 	}
 	return func(e Event) {
+		// Command output in progress is for the screen only.
+		if e.Kind == EvToolOutput {
+			emit(e)
+			return
+		}
 		name := ""
 		if e.Call != nil {
 			name = " " + e.Call.Name

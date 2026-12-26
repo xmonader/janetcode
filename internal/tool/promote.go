@@ -212,6 +212,9 @@ type swapBuffer struct {
 	// goes to a file: what a command printed last is the question it is
 	// asking, when it is asking one.
 	last []byte
+	// keyOpen is set while the output is inside a private key block, for
+	// the live view (see noteKey).
+	keyOpen bool
 }
 
 // lastMax bounds last.
@@ -232,6 +235,7 @@ func (s *swapBuffer) Write(p []byte) (int, error) {
 	defer s.mu.Unlock()
 	s.written += int64(len(p))
 	s.last = append(s.last, p...)
+	s.noteKey(len(p))
 	if len(s.last) > 2*lastMax {
 		s.last = append(s.last[:0], s.last[len(s.last)-lastMax:]...)
 	}

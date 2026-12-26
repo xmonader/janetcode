@@ -902,7 +902,12 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		shellSeen = sb.BoundSeen()
 	}
 	rewritesBefore := shellSeen.Rewrites()
-	res, err := a.runSafelyResult(progress.With(ctx, func(line string) { emit(Event{Kind: EvPhase, Text: line}) }), t, u.Input)
+	runCtx := progress.With(ctx, func(line string) { emit(Event{Kind: EvPhase, Text: line}) })
+	if a.LiveOutput && u.Name == "bash" {
+		shown := call
+		runCtx = tool.WithLive(runCtx, func(tail string) { emit(Event{Kind: EvToolOutput, Call: &shown, Text: tail}) })
+	}
+	res, err := a.runSafelyResult(runCtx, t, u.Input)
 	dur := time.Since(start)
 	out := res.Text
 	isErr := err != nil
