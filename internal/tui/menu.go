@@ -64,7 +64,7 @@ func (m *model) completions() []command {
 		}
 	}
 	if word, _, quoted, ok := prompt.MentionAtEnd(v); ok {
-		return mentionRows(prompt.CompletePath(m.opts.Cwd, word), quoted)
+		return mentionRows(prompt.CompletePath(m.opts.Cwd, word), word, quoted)
 	}
 	return nil
 }
@@ -177,13 +177,15 @@ func (m *model) skillRows() []command {
 // mentionRows turns completed paths into @mention rows. A path with a
 // space in it is offered quoted, @"my notes.md", the form the mention
 // parser reads back; offered bare it was inserted and never attached.
-// When one row needs quoting (or the user opened a quote) every row is
-// quoted, so the rows keep a common prefix a second tab can extend, and
+// When one row that carries on from what was typed needs quoting (or the
+// user opened a quote) every row is quoted, so those rows keep a common
+// prefix a second tab can extend (a match from elsewhere in the tree is
+// quoted only if it must be), and
 // a directory's quote is left open for the path to go on. A path no
 // mention can name is not offered at all.
-func mentionRows(paths []string, quoted bool) []command {
+func mentionRows(paths []string, typed string, quoted bool) []command {
 	for _, p := range paths {
-		if tok, ok := prompt.Mention(p); ok && strings.HasPrefix(tok, `@"`) {
+		if tok, ok := prompt.Mention(p); ok && strings.HasPrefix(tok, `@"`) && strings.HasPrefix(p, typed) {
 			quoted = true
 		}
 	}
@@ -197,7 +199,7 @@ func mentionRows(paths []string, quoted bool) []command {
 		if strings.HasSuffix(p, "/") {
 			help = "directory"
 		}
-		if quoted {
+		if quoted || strings.HasPrefix(tok, `@"`) {
 			tok = `@"` + p
 			if help == "file" {
 				tok += `"`

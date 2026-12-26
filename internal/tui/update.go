@@ -30,6 +30,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		return m, m.resize(msg)
 
+	case fileIndexMsg:
+		m.indexWait = false
+		m.layout()
+		m.refresh(false)
+		return m, nil
+
 	case tea.KeyMsg:
 		// After the key, so a /model or /effort it entered is seen.
 		defer m.cacheNotice()
@@ -95,6 +101,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, isKey := msg.(tea.KeyMsg); !isKey {
 		cmds = append(cmds, m.scroll(msg))
 	}
+	cmds = append(cmds, m.awaitFileIndex())
 	return m, tea.Batch(cmds...)
 }
 

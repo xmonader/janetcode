@@ -150,6 +150,7 @@ type model struct {
 	clipboard      func() ([]byte, error)   // reads a PNG from the clipboard; swapped in tests
 	copyText       func(string) error       // writes text to the clipboard; swapped in tests
 	comp           completionState          // highlight in the completion menu
+	indexWait      bool                     // a command is waiting for the @ file list
 	skills         skillRowCache            // the menu's skill rows, as last read from disk
 	goal           goalCache                // the status line's goal note, as last folded from the log
 	fbar           *findBar                 // the find bar while it is open (ctrl+f, /find)

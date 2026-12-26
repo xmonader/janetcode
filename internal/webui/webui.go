@@ -809,7 +809,19 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 // completeAPI lists @path completions for the composer, the same source
 // the TUI's tab completion uses.
 func (s *server) completeAPI(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, prompt.CompletePath(s.cwd(), r.URL.Query().Get("q")))
+	cwd, q := s.cwd(), r.URL.Query().Get("q")
+	paths := prompt.CompletePath(cwd, q)
+	// The first search of a tree waits briefly for its file list: the
+	// page asks once per keystroke and would not ask again.
+	if ready := prompt.Indexing(cwd); ready != nil && q != "" {
+		select {
+		case <-ready:
+			paths = prompt.CompletePath(cwd, q)
+		case <-r.Context().Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
+	writeJSON(w, paths)
 }
 
 func ptr[T any](v T) *T { return &v }

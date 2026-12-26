@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -230,10 +231,22 @@ func MentionAtEnd(v string) (partial string, start int, quoted, ok bool) {
 	return word[1:], len(v) - len(word), false, true
 }
 
-// CompletePath lists entries under cwd that could complete the partial path
-// typed after an @. Directories end with "/". Hidden entries are offered only
-// when the prefix asks for them.
+// CompletePath lists what could complete the partial path typed after an @:
+// first the entries of the directory it names that start with it, then
+// matches from anywhere under cwd (see searchFiles). Directories end with
+// "/". Hidden entries are offered only when the prefix asks for them.
 func CompletePath(cwd, partial string) []string {
+	out := listDir(cwd, partial)
+	for _, p := range searchFiles(cwd, partial) {
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// listDir is the prefix match within one directory.
+func listDir(cwd, partial string) []string {
 	dir, base := filepath.Split(partial)
 	root := filepath.Join(cwd, dir)
 	if filepath.IsAbs(partial) {

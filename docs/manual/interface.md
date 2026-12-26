@@ -840,6 +840,21 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /rules  (path-scoped project rules: what brings each in, and which have been sent this session; see Configuration)
 ```
 
+### Finding a file after @
+
+The completion menu after `@` lists the entries of the directory you have
+typed that start with your letters, then, from two characters on, files and
+directories anywhere in the working directory: a part of the name or path, or
+the letters in order (`@btngrp` finds `web/src/ButtonGroup.tsx`). At most 20
+of those are offered. `.git`, `node_modules` and what `.janetcodeignore`,
+`.agentignore` or `.aiignore` exclude are not searched; hidden files appear
+once you type the dot. A bare `@`, `@dir/`, absolute paths and `./` or `../`
+list one directory as before. The list is read in the background, up to
+30,000 entries, shallow ones first, and refreshed about every ten seconds
+while you use it. `/open`, `/diff` and the web composer complete the same
+way. Over `/ssh` or `/docker`, `@` still completes and attaches files of the
+local working directory.
+
 `ctrl+c` cancels a running turn, or clears typed text; when idle it asks
 for a second press before quitting, so a stray one never closes a session.
 
