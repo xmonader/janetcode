@@ -512,6 +512,7 @@
     setEffortChip(st.effort);
     admission.paint(st);
     if (st.phase) lastFlavor = st.phase;
+    queueList.paint(st.queue);
     relabelThinking();
     refreshWorkspace();
     trajectory.statusChanged(st);
@@ -691,6 +692,8 @@
   const control = JanetControl();
   const guest = JanetGuest({ post, statusEl });
   const applyGuest = guest.apply, shareWithGuest = guest.share;
+  const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain,
+    setComposer: (t) => window.JanetApp.setComposer(t) });
 
   async function post(path, body) {
     let r;

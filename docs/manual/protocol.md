@@ -168,13 +168,24 @@ can receive an entry's newest state again. The stream sends:
 - `hello` first, with the session's identity and the `control` snapshot;
 - the logged events after it, in order (`entry`, `status`, `permission`,
   `question`, `secret`, `notice`, `error`, ...);
-- `status` every 500 ms with the running phase and queue length;
+- `status` every 500 ms with the running phase, the queue length and, in
+  `queue`, what waits: `{"id", "text", "setting", "editable"}` in order
+  (`text` is cut at 300 characters);
 - `control`, whenever the snapshot as *this client* sees it changes (a
   handoff, a lapse, an observer arriving, a turn starting or ending);
 - `bye` when the server shuts down. A client should not retry into it.
 
 Observers see everything the controller's page does, including permission
 requests (they cannot answer them).
+
+## Changing the queue
+
+`POST /api/queue` with `{"id": <queue id>, "action": "..."}` is a change like
+any other, so the control lease covers it. `delete`, `up` and `down` move or
+remove the entry; `edit` removes it and answers its whole `text`; `send`
+removes it and steers the running turn with it. An id that has started or
+been removed, a `send` with nothing running, and an `edit` or `send` of what
+cannot take it are refused with `409` and change nothing.
 
 ## Answering a prompt
 

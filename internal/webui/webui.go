@@ -269,7 +269,8 @@ type server struct {
 	phaseSince time.Time
 	started    time.Time
 	cancel     context.CancelFunc
-	queued     []string
+	queued     []queuedItem
+	queueSeq   int
 	pending    *permReq
 	// approveSlot holds one token while a permission prompt is up, so
 	// concurrent approvals queue instead of replacing one another.
@@ -447,19 +448,21 @@ type helloPayload struct {
 }
 
 type statusPayload struct {
-	Running  bool   `json:"running"`
-	Phase    string `json:"phase"`
-	Elapsed  string `json:"elapsed,omitempty"`
-	CtxPct   int    `json:"ctx_pct"`
-	Queued   int    `json:"queued"`
-	Yolo     bool   `json:"yolo"`
-	Away     bool   `json:"away"`
-	Auto     bool   `json:"auto"`
-	Edits    bool   `json:"edits"`
-	Plan     bool   `json:"plan"`
-	ReadOnly bool   `json:"readonly"`
-	DryRun   bool   `json:"dry_run"`
-	Mode     string `json:"mode"`
+	Running bool   `json:"running"`
+	Phase   string `json:"phase"`
+	Elapsed string `json:"elapsed,omitempty"`
+	CtxPct  int    `json:"ctx_pct"`
+	Queued  int    `json:"queued"`
+	// Queue is what waits, in order; a guest's status carries none of it.
+	Queue    []queueView `json:"queue,omitempty"`
+	Yolo     bool        `json:"yolo"`
+	Away     bool        `json:"away"`
+	Auto     bool        `json:"auto"`
+	Edits    bool        `json:"edits"`
+	Plan     bool        `json:"plan"`
+	ReadOnly bool        `json:"readonly"`
+	DryRun   bool        `json:"dry_run"`
+	Mode     string      `json:"mode"`
 	// Effort is the reasoning tier the session asks for, empty when it
 	// is the provider's own default — the chip beside the mode.
 	Effort  string `json:"effort,omitempty"`
@@ -601,6 +604,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/state", s.state)
 	mux.HandleFunc("/api/prompt", s.prompt)
 	mux.HandleFunc("/api/steer", s.steer)
+	mux.HandleFunc("/api/queue", s.queueAPI)
 	mux.HandleFunc("/api/cancel", s.doCancel)
 	mux.HandleFunc("/api/permission", s.permission)
 	mux.HandleFunc("/api/question", s.questionAPI)
@@ -988,7 +992,7 @@ func (s *server) submitPlain(text string) error {
 	}
 	s.mu.Lock()
 	if s.running {
-		s.queued = append(s.queued, text)
+		s.enqueueLocked(text)
 		n := len(s.queued)
 		s.mu.Unlock()
 		s.emit(envelope{Type: "notice", Notice: fmt.Sprintf("queued %d · sends when this turn ends", n)})
@@ -1040,7 +1044,7 @@ func (s *server) end(failed bool) (next string, nextCtx context.Context, elapsed
 	case failed:
 		s.queued = nil
 	case len(s.queued) > 0:
-		next, s.queued = s.queued[0], s.queued[1:]
+		next, s.queued = s.queued[0].text, s.queued[1:]
 		nextCtx = s.beginLocked("thinking")
 	}
 	return next, nextCtx, elapsed
@@ -1082,7 +1086,7 @@ func (s *server) startTurn(text string) {
 		// next queued one was on its way in. Returning dropped this one
 		// without a word; it waits at the head of the queue instead.
 		s.mu.Lock()
-		s.queued = append([]string{text}, s.queued...)
+		s.queued = append([]queuedItem{s.newQueuedLocked(text)}, s.queued...)
 		s.mu.Unlock()
 		s.emitStatus()
 		return
@@ -1319,6 +1323,7 @@ type sessionState struct {
 	phase      string
 	phaseSince time.Time
 	queued     int
+	queue      []queuedItem
 	status     string
 	verbose    bool
 	started    time.Time
@@ -1327,6 +1332,7 @@ type sessionState struct {
 func (s *server) stateLocked() sessionState {
 	return sessionState{
 		running: s.running, phase: s.phase, phaseSince: s.phaseSince, queued: len(s.queued),
+		queue:  slices.Clone(s.queued),
 		status: s.status, verbose: s.verbose, started: s.started,
 	}
 }
@@ -1347,6 +1353,7 @@ func (s *server) statusOf(f sessionState) statusPayload {
 		Running: f.running,
 		Phase:   flavor.ForPhase(phase, time.Now(), f.started),
 		Queued:  f.queued,
+		Queue:   s.queueViews(f.queue),
 		Status:  f.status,
 		Verbose: f.verbose,
 	}

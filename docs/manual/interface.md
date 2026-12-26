@@ -752,6 +752,16 @@ row above it says what is queued and how to steer it instead. `↑` with an
 empty prompt takes the last queued message back to edit, and cancelling a
 turn hands all queued text back to the input, joined by blank lines.
 
+The web UI lists what is waiting above the composer. Each message can be
+edited (it leaves the queue and goes back into the composer, under any
+draft there), deleted, moved up or down, or sent now, which steers the
+running turn with it (an `@path` in it is then not attached). A queued
+setting such as `/effort high` is marked as one and can only be moved or
+deleted; so can a prompt that starts like a command, which only a guest's
+message does. Acting on a message that has meanwhile started is refused
+and touches nothing else. Only the page that controls the session can
+change the queue; guests do not see it.
+
 In a short terminal the interface gives way rather than crowding out the
 transcript: how much of a tool result is shown is a third of the visible
 area (never fewer than four lines, never more than forty); below twenty

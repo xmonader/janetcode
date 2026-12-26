@@ -269,7 +269,7 @@ func TestAPromptQueuedBehindARecipeIsSent(t *testing.T) {
 	)
 	s.mu.Lock()
 	s.running = true
-	s.queued = []string{"after the recipe"}
+	s.queued = queueOf("after the recipe")
 	s.mu.Unlock()
 
 	s.finishRecipe(recipe.Recipe{Name: "r"}, "all steps ran", nil, nil)

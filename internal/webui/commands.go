@@ -515,7 +515,7 @@ func (s *server) runCommand(text string) error {
 		// queues a prompt with, so a turn ending now cannot strand it.
 		s.mu.Lock()
 		if s.running {
-			s.queued = append(s.queued, settingMark+text)
+			s.enqueueLocked(settingMark + text)
 			n := len(s.queued)
 			s.mu.Unlock()
 			s.notice(fmt.Sprintf("queued %d · %s applies when this turn ends", n, name))

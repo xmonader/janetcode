@@ -1255,6 +1255,11 @@ pre.sheetbody {
 @keyframes spin { to { transform: rotate(360deg); } }
 .steer-hint { margin: 0 0 0.4rem; color: var(--faint); font-size: 0.74rem; }
 .steer-hint kbd { font-size: 0.66rem; }
+.queue { list-style: none; margin: 0 0 0.5rem; padding: 0; max-height: 9rem; overflow-y: auto; }
+.queue li { display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface-2); font-size: 0.8rem; }
+.queue li + li { margin-top: 0.25rem; }
+.queue .q-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue .act:disabled { opacity: 0.35; cursor: default; }
 
 /* ---- permission + question cards: floating over the composer ---------- */
 .ask {

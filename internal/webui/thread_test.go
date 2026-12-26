@@ -73,7 +73,7 @@ func TestAPromptQueuedWhileATurnEndsIsNotLost(t *testing.T) {
 	)
 	s.mu.Lock()
 	s.running = true
-	s.queued = []string{"first", "second"}
+	s.queued = queueOf("first", "second")
 	s.mu.Unlock()
 
 	s.finish(nil) // the turn that was running ends
@@ -114,7 +114,7 @@ func TestTheQueuedPromptKeepsTheSessionWhenATurnEnds(t *testing.T) {
 	s := newServer(context.Background(), Options{})
 	s.mu.Lock()
 	s.running = true
-	s.queued = []string{"queued"}
+	s.queued = queueOf("queued")
 	s.mu.Unlock()
 
 	next, ctx, _ := s.end(false)
@@ -147,7 +147,7 @@ func TestAPromptThatFindsTheSessionBusyIsQueued(t *testing.T) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.queued) != 1 || s.queued[0] != "second" {
-		t.Fatalf("queued = %q, want the prompt kept", s.queued)
+	if len(s.queued) != 1 || s.queued[0].text != "second" {
+		t.Fatalf("queued = %v, want the prompt kept", s.queued)
 	}
 }

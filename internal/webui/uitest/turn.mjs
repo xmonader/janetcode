@@ -11,6 +11,7 @@
 //                      the result is an error)
 //   "drip"          → a reply streamed slowly, a word every 150 ms
 //   "slowly"        → a bash call that prints, then waits, then "Ran it."
+//   "hold"          → a reply that waits until the test releases it
 //   anything else   → "ok"
 //
 // usage: node turn.mjs <appURL> <cdpPort> <modelPort> <workDir>
@@ -23,6 +24,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 const DRIP = 'one two three four five six seven eight nine ten done dripping'.split(' ');
 let calls = 0;
+// What the model was last told by the user, per call, and the held reply.
+const heard = [];
+let release = () => {};
 
 function chunk(res, delta, finish = null) {
   res.write(`data: ${JSON.stringify({ model: 'turn-model', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -50,7 +54,9 @@ const model = http.createServer((req, res) => {
     const lastUser = [...msgs].reverse().find(m => m.role === 'user') || {};
     const said = typeof lastUser.content === 'string' ? lastUser.content
       : (lastUser.content || []).map(p => p.text || '').join(' ');
+    heard.push(said);
     res.writeHead(200, { 'content-type': 'text/event-stream' });
+    if (/^hold/.test(said) && last.role === 'user') await new Promise(r => { release = r; });
     if (last.role === 'tool') {
       const file = (said.match(/write (\S+)/) || [])[1] || '?';
       const failed = /denied|not run|declined/i.test(String(last.content));
@@ -192,6 +198,36 @@ await js(`document.getElementById('ask').hidden || document.querySelector('#ask 
 const liveText = `(document.querySelector('#log .tool.st-running .live-out')?.textContent || '')`;
 check('a running command shows its output', await until(`${liveText}.includes('live-line-2')`), await js(liveText));
 check('the result replaces the live lines', await until(`document.getElementById('log').innerText.includes('Ran it.') && !document.querySelector('.live-out')`, 15000));
+// 6. The queue: what waits is listed, and can be moved, deleted, edited
+// back into the composer and sent now.
+const enter = (text) => js(`(() => { const i = document.getElementById('input'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', {bubbles:true})); i.form.requestSubmit(); })()`);
+const queued = () => js(`[...document.querySelectorAll('#queue li .q-text')].map((n) => n.textContent)`);
+const queueIs = (want) => until(`JSON.stringify([...document.querySelectorAll('#queue li .q-text')].map((n) => n.textContent)) === ${JSON.stringify(JSON.stringify(want))}`, 5000);
+const rowClick = (text, act) => js(`[...document.querySelectorAll('#queue li')].find((li) => li.querySelector('.q-text').textContent === ${JSON.stringify(text)}).querySelector('[data-act="${act}"]').click()`);
+await until(`document.getElementById('stop').hidden`, 15000);
+await enter('hold the line');
+await until(`!document.getElementById('stop').hidden`);
+for (const t of ['q alpha', 'q beta', 'q gamma', '/effort high']) await enter(t);
+check('waiting messages are listed, a setting marked as one', await queueIs(['q alpha', 'q beta', 'q gamma', 'Setting: /effort high']), JSON.stringify(await queued()));
+check('…and a setting offers no edit or send', await js(`(() => { const li = document.querySelector('#queue li:last-child'); return !li.querySelector('[data-act="edit"], [data-act="send"]'); })()`));
+await rowClick('q gamma', 'up');
+check('move up reorders', await queueIs(['q alpha', 'q gamma', 'q beta', 'Setting: /effort high']), JSON.stringify(await queued()));
+await rowClick('q beta', 'delete');
+check('delete removes one', await queueIs(['q alpha', 'q gamma', 'Setting: /effort high']), JSON.stringify(await queued()));
+await js(`(() => { const i = document.getElementById('input'); i.value = 'my draft'; i.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+await rowClick('q alpha', 'edit');
+check('edit takes it out of the queue', await queueIs(['q gamma', 'Setting: /effort high']), JSON.stringify(await queued()));
+check('…into the composer, under the draft', await until(`document.getElementById('input').value === 'my draft\\n\\nq alpha'`, 3000), await js(`document.getElementById('input').value`));
+await js(`(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+await rowClick('q gamma', 'send');
+check('send now takes it out of the queue', await queueIs(['Setting: /effort high']), JSON.stringify(await queued()));
+await rowClick('Setting: /effort high', 'delete');
+check('the list is hidden once empty', await until(`document.getElementById('queue').hidden`, 3000));
+release();
+await until(`document.getElementById('stop').hidden`, 15000);
+await enter('after steering');
+check('the sent-now message reached the model', await (async () => { for (let i = 0; i < 50; i++) { if (heard.some((h) => h.includes('q gamma'))) return true; await sleep(100); } return false; })(), JSON.stringify(heard.slice(-3)));
+await until(`document.getElementById('stop').hidden`, 15000);
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();
