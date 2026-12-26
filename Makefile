@@ -25,6 +25,7 @@ test:
 # streaming prefixes. Pure node, no browser.
 md-test:
 	node internal/webui/uitest/md_test.mjs
+	node internal/webui/uitest/diff_test.mjs
 
 # WCAG contrast ratios for every text/background pair the web palette
 # uses, light and dark. Pure node.
