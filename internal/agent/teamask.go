@@ -43,7 +43,7 @@ func (a *Agent) withTeamNote(blocks []llm.Block) []llm.Block {
 	for _, f := range task.teamFiles() {
 		saved = append(saved, f.Name)
 	}
-	name, asked := team.Asked(words, saved)
+	name, people, asked := team.Asked(words, saved)
 	if !asked {
 		return blocks
 	}
@@ -57,6 +57,9 @@ func (a *Agent) withTeamNote(blocks []llm.Block) []llm.Block {
 		return blocks
 	}
 	note := `[If the user is asking here for several agents to work on this, load the team tool with tool_search {"query":"team"} and start them with it, instead of task or doing the work yourself. If not, ignore this note.]`
+	if len(people) > 0 {
+		note = fmt.Sprintf(`[The user gives %s jobs of their own. Unless those are parts of the program or people in it, they are agents to run: load the team tool with tool_search {"query":"team"} and start them as members, instead of doing their work yourself.]`, strings.Join(people, ", "))
+	}
 	if name != "" {
 		note = fmt.Sprintf(`[If the user is asking here for the saved team %q, load the team tool with tool_search {"query":"team"} and start it with {"team":%q,"task":...}. If not, ignore this note.]`, name, name)
 	}

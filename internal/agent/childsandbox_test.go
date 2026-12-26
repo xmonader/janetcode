@@ -99,7 +99,7 @@ func TestEditingSubagentIsUnderTheSessionSandbox(t *testing.T) {
 	}
 	// What a subagent ordinarily runs still does: the tests, a build, and
 	// git reading a linked worktree.
-	out, err := run("go build ./... && go test -count=1 ./... && echo built; git status --short; git diff --stat HEAD; git log --oneline | head -1")
+	out, err := run("go build ./... && go test -count=1 ./... && echo built; git status --short; git diff --stat HEAD; git log -1 --oneline")
 	if err != nil || !strings.Contains(out, "built") || !strings.Contains(out, "?? inside") || !strings.Contains(out, "subagent base") || strings.Contains(out, "exit") {
 		t.Fatalf("%q %v", out, err)
 	}

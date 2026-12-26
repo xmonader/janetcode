@@ -13,11 +13,14 @@ import (
 //
 // The caller passes what the user wrote themselves, without what they
 // quote or paste.
-func Asked(words string, saved []string) (name string, asked bool) {
+//
+// Members named with jobs of their own are returned as people: a request
+// that never says "team" or "agent", which a model is quick to overlook.
+func Asked(words string, saved []string) (name string, people []string, asked bool) {
 	text := strings.ToLower(quotedSpans.ReplaceAllString(words, " x "))
 	for _, n := range saved {
 		if savedAsk(strings.ToLower(n)).MatchString(text) {
-			return n, true
+			return n, nil, true
 		}
 	}
 	var sentences []string
@@ -26,27 +29,24 @@ func Asked(words string, saved []string) (name string, asked bool) {
 			sentences = append(sentences, s)
 		}
 	}
-	if hints.MatchString(teamThings.ReplaceAllString(strings.Join(sentences, ". "), "x")) {
-		return "", true
-	}
-	for _, s := range sentences {
-		for _, re := range teamAsks {
-			if re.MatchString(s) {
-				return "", true
-			}
-		}
-	}
 	// Named agents with jobs, which may be a sentence each.
 	jobs, strong := map[string]bool{}, false
 	coordinator := false
+	add := func(who string) {
+		if !slices.Contains(people, who) {
+			people = append(people, who)
+		}
+	}
 	for _, s := range sentences {
 		having := false
 		for _, part := range clauseEnd.Split(s, -1) {
 			part = strings.TrimSpace(part)
 			if m := coordinates.FindStringSubmatch(part); m != nil && personName(m[1]) {
-				return "", true
+				add(m[1])
+				coordinator = true
 			}
 			if m := asCoordinator.FindStringSubmatch(part); m != nil && personName(m[1]) {
+				add(m[1])
 				coordinator = true
 			}
 			m := jobClause.FindStringSubmatch(part)
@@ -60,14 +60,25 @@ func Asked(words string, saved []string) (name string, asked bool) {
 			}
 			if m != nil && personName(m[1]) {
 				jobs[m[1]] = true
+				add(m[1])
 				strong = strong || strongVerb.MatchString(m[2])
 			}
 		}
 	}
 	if len(jobs) >= 2 && strong || coordinator && len(jobs) >= 1 {
-		return "", true
+		return "", people, true
 	}
-	return "", false
+	if hints.MatchString(teamThings.ReplaceAllString(strings.Join(sentences, ". "), "x")) {
+		return "", nil, true
+	}
+	for _, s := range sentences {
+		for _, re := range teamAsks {
+			if re.MatchString(s) {
+				return "", nil, true
+			}
+		}
+	}
+	return "", nil, coordinator && len(people) > 0
 }
 
 const (

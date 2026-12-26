@@ -92,7 +92,7 @@ func TestAskingForATeamInOnesOwnWordsAddsANoteToThatMessageOnly(t *testing.T) {
 }
 
 // What cheap models get wrong when they start one: they leave the job out,
-// send an action along, or describe a coordinator without naming it one.
+// send an action along, or describe a coordinator without naming it one, which makes it one.
 func TestTeamToolForgivesAndExplainsAModelsSlips(t *testing.T) {
 	prov := &teamProvider{}
 	parent, task, _ := teamSession(t, prov)
@@ -117,9 +117,9 @@ func TestTeamToolForgivesAndExplainsAModelsSlips(t *testing.T) {
 	if first := prov.request(t, "ada", 0).Messages[0]; !strings.Contains(first.Text(), "run the review team on the bug") {
 		t.Errorf("the member was not given the user's words as the job: %s", first.Text())
 	}
-	_, err := run(`{"task":"go","members":[{"name":"maya","does":"Coordinates the others"},{"name":"bo","does":"x"}]}`)
-	if err == nil || !strings.Contains(err.Error(), `"coordinator":"maya"`) {
-		t.Errorf("coordinator not named: %v", err)
+	_, err := run(`{"task":"go","flow":"bo -> maya","members":[{"name":"maya","does":"Coordinates the others"},{"name":"bo","does":"x"}]}`)
+	if err != nil || task.adhoc == nil || task.adhoc.Coordinator != "maya" {
+		t.Errorf("described as coordinating: %v, %+v", err, task.adhoc)
 	}
 }
 

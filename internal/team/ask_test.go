@@ -1,6 +1,9 @@
 package team
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestAskedTellsARequestForATeamFromTalk(t *testing.T) {
 	saved := []string{"review", "ship-it"}
@@ -39,7 +42,7 @@ func TestAskedTellsARequestForATeamFromTalk(t *testing.T) {
 		"ask a coordinator agent to split this between three workers",
 		"team up a frontend and a backend agent to build the settings page",
 	} {
-		if _, ok := Asked(s, saved); !ok {
+		if _, _, ok := Asked(s, saved); !ok {
 			t.Errorf("missed: %q", s)
 		}
 	}
@@ -83,8 +86,21 @@ func TestAskedTellsARequestForATeamFromTalk(t *testing.T) {
 		"the agent writes a plan and the user reviews it",
 		"our coordinator role is called admin in the database",
 	} {
-		if name, ok := Asked(s, saved); ok {
+		if name, _, ok := Asked(s, saved); ok {
 			t.Errorf("took for a request (%q): %q", name, s)
+		}
+	}
+}
+
+func TestAskedNamesThePeopleGivenJobs(t *testing.T) {
+	for in, want := range map[string]string{
+		"bo fixes the login crash. rex reviews it.":     "bo rex",
+		"Maya coordinates, bo fixes login, rex reviews": "maya bo rex",
+		"set a team of agents to work on this":          "",
+		"have ada write the endpoint and rex review it": "ada rex",
+	} {
+		if _, people, ok := Asked(in, nil); !ok || strings.Join(people, " ") != want {
+			t.Errorf("%q: %v, %v", in, people, ok)
 		}
 	}
 }

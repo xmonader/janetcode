@@ -118,10 +118,13 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 	if starts && strings.TrimSpace(in.Task+in.Text) == "" {
 		return "", errors.New(`say what the team should do in "task", and send the whole call again with it`)
 	}
+	// A member described as coordinating is the coordinator, whether or not
+	// the call says so in its own field; the flow is then its to decide.
 	if in.Coordinator == "" {
 		for _, m := range in.Members {
 			if coordinates.MatchString(m.Does) {
-				return "", fmt.Errorf(`%s is described as coordinating: send the whole call again with "coordinator":%q and no "flow" (or reword what it does)`, m.Name, m.Name)
+				in.Coordinator, in.Flow = m.Name, ""
+				break
 			}
 		}
 	}
@@ -153,7 +156,7 @@ func (tt *TeamTool) Run(ctx context.Context, input json.RawMessage) (string, err
 		t.adhoc = &spec
 		t.mu.Unlock()
 	default:
-		return "", errors.New(`send the whole call again. To start a team give "task" and "members", one for each name, such as [{"name":"ada","does":"writes the fix","edit":true},{"name":"rex","does":"reviews it","sends_back_to":["ada"]}], or "team" for a saved one`)
+		return "", errors.New(`"members" is missing: this call lists nobody. Send it again with "task" and a "members" list, one entry for each name, such as [{"name":"ada","does":"writes the fix","edit":true},{"name":"rex","does":"reviews it","sends_back_to":["ada"]}], or "team" for a saved one`)
 	}
 	return t.StartTeam(ctx, spec, in.Task, t.TeamForeground)
 }
