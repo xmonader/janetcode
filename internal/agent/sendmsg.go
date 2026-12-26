@@ -117,6 +117,10 @@ func (t *Task) Message(ctx context.Context, ref, text string, d Delivery) (strin
 	if d == "" {
 		d = DeliverSteer
 	}
+	ref = t.memberID(ref)
+	if m := t.runningMember(ref); m != nil {
+		return m.run.engine.Message(m.name, t.Parent.PromptSecrets.Apply(text), false)
+	}
 	t.mu.Lock()
 	id, kid, err := t.resolveChild(ref)
 	if err != nil {

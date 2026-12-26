@@ -180,6 +180,10 @@ func New(spec Spec, task string, opt Options) *Engine {
 	return e
 }
 
+// Waits reports whether a paused team has somebody to answer it, which is
+// to say it is not run in the foreground.
+func (e *Engine) Waits() bool { return e.opt.CanWait }
+
 // Spec is the team being run.
 func (e *Engine) Spec() Spec { return e.spec }
 

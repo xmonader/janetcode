@@ -38,6 +38,9 @@ func (a *Agent) toolGate(t tool.Tool, input json.RawMessage) (reason string, den
 	if !tool.MutatingCall(t, input) {
 		return "", false
 	}
+	if a.answering.Load() {
+		return fmt.Sprintf("%s is not available while you answer a teammate: change nothing, just answer.", t.Name()), true
+	}
 	if s := a.Settings(); s.readOnly() {
 		return fmt.Sprintf("%s is not available: this session is read-only (%s). Describe what you would do instead.", t.Name(), s.modeName()), true
 	}

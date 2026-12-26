@@ -67,6 +67,12 @@ type Task struct {
 	// saveFailed is set once a subagent's conversation could not be
 	// saved, so it is said only once (see task_resume.go).
 	saveFailed atomic.Bool
+	// team is the latest agent team, teamReports what ended teams have to
+	// say, and teamNotice where a running one's progress goes (team.go).
+	team        *teamRun
+	teamStart   sync.Mutex
+	teamReports []string
+	teamNotice  func(string)
 }
 
 // maxChildren bounds how many subagents stay continuable. Each holds its
@@ -108,6 +114,8 @@ type subagent struct {
 	// saved is what is kept on disk so the child can be continued after
 	// a restart; nil for one that cannot be (see task_resume.go).
 	saved *savedChild
+	// member is set for a member of the latest agent team.
+	member *teamMember
 }
 
 // ChildInfo is a live snapshot of one subagent for status lines, /agents
@@ -167,6 +175,7 @@ type ChildLog struct {
 func (t *Task) ChildLog(id string) (ChildLog, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	id = t.memberIDLocked(id)
 	c := t.children[id]
 	if c == nil {
 		return ChildLog{}, false
@@ -294,11 +303,24 @@ func (t *Task) Close(ctx context.Context) {
 	}
 	kids := t.children
 	t.children, t.order = nil, nil
+	run := t.team
+	t.team, t.teamReports = nil, nil
 	t.mu.Unlock()
+	if run != nil {
+		_ = run.engine.Stop()
+	}
 	t.Wait(ctx)
 	for _, c := range kids {
-		if c.wt != nil {
+		if c.wt != nil && c.member == nil {
 			c.wt.remove(ctx)
+		}
+	}
+	// The team's checkout goes once its patch has been saved from it.
+	if run != nil && run.wt != nil {
+		select {
+		case <-run.done:
+			run.wt.remove(ctx)
+		default:
 		}
 	}
 }
@@ -336,6 +358,10 @@ func (t *Task) sessionCtx() context.Context {
 func (t *Task) Cancel(id string) error {
 	if t == nil {
 		return fmt.Errorf("no task tool")
+	}
+	id = t.memberID(id)
+	if m := t.runningMember(id); m != nil {
+		return m.run.engine.Dismiss(m.name, false)
 	}
 	// done and cancel are written by the goroutine running the child, so
 	// both are read under the lock that goroutine takes.
@@ -377,6 +403,11 @@ func (t *Task) steerChild(id, text string, send func(*Agent, string)) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return fmt.Errorf("steer needs a prompt")
+	}
+	id = t.memberID(id)
+	if m := t.runningMember(id); m != nil {
+		_, err := m.run.engine.Message(m.name, t.Parent.PromptSecrets.Apply(text), false)
+		return err
 	}
 	t.mu.Lock()
 	kid := t.children[id]
@@ -447,12 +478,19 @@ func (t *Task) addLocked(id string, c *subagent) {
 func (t *Task) evict(ctx context.Context) {
 	t.mu.Lock()
 	var evicted *subagent
-	if len(t.order) > maxChildren {
+	// A team's members are kept until the next team, and push nobody out.
+	count := 0
+	for _, id := range t.order {
+		if kid := t.children[id]; kid == nil || kid.member == nil {
+			count++
+		}
+	}
+	if count > maxChildren {
 		for i, old := range t.order {
 			kid := t.children[old]
 			// A finished fork whose report the parent has not collected
 			// yet is kept too: FinishedForks reads it from here.
-			if kid == nil || (kid.done && !kid.collecting && kid.report == "") {
+			if kid == nil || (kid.member == nil && kid.done && !kid.collecting && kid.report == "") {
 				t.order = append(t.order[:i:i], t.order[i+1:]...)
 				evicted = kid
 				delete(t.children, old)
@@ -511,6 +549,12 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 	given := in.Prompt
 	if in.Fork && in.Continue != "" {
 		in.Fork = false
+	}
+	if in.Continue != "" {
+		in.Continue = t.memberID(in.Continue)
+		if m := t.runningMember(in.Continue); m != nil {
+			return "", fmt.Errorf("%s belongs to the running team %s; send it a message instead", m.name, m.run.name)
+		}
 	}
 	if in.Fork && in.Edit {
 		return "", fmt.Errorf("fork cannot be combined with edit: a fork inherits the session, an editing subagent uses a worktree")
@@ -834,7 +878,8 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 	// itself (see occmerge.go); settled is false when it declined, and the
 	// patch goes back the old way with the reason in front of it.
 	settled := false
-	if wt != nil && !partial && t.Parent.SubagentMergeOn() {
+	// A team's checkout is never merged by itself.
+	if wt != nil && !partial && kid.member == nil && t.Parent.SubagentMergeOn() {
 		var note string
 		note, settled = t.mergeBack(runCtx, childID, kid, in.Description, emit)
 		switch {
@@ -1096,7 +1141,8 @@ func bgReport(label, id, desc string, took time.Duration, child *Agent, err erro
 func (t *Task) FinishedForks() []string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out []string
+	out := t.teamReports
+	t.teamReports = nil
 	for _, id := range slices.Sorted(maps.Keys(t.children)) {
 		kid := t.children[id]
 		if kid.report == "" {

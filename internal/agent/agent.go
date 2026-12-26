@@ -679,6 +679,11 @@ type Agent struct {
 	// saveStep, on a subagent that can be resumed, saves its conversation
 	// between steps (see task_resume.go).
 	saveStep func()
+	// teamGate, on a member of a team, is asked before each model call: it
+	// waits while the team is paused. answering is set while the member
+	// answers a teammate's question and so may change nothing.
+	teamGate  func(context.Context) error
+	answering atomic.Bool
 	// UndoOwner, when set, is the agent whose checkpoints this one's
 	// changes belong to. A fork edits the parent's own workspace while
 	// having no undo stack of its own: without this, files a background
@@ -877,6 +882,11 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 		// Before anything that talks to a model: compaction does too.
 		if err := a.holdIfPaused(ctx, emit, &awake); err != nil {
 			return err
+		}
+		if a.teamGate != nil {
+			if err := a.teamGate(ctx); err != nil {
+				return err
+			}
 		}
 		a.escalateNearCap(iter, maxIter, emit)
 		// Before the estimate below, so compaction sees what the model
