@@ -22,6 +22,11 @@
     function closeFind() {
       findbar.hidden = true;
       findClear();
+      reveal("");
+    }
+    // What is folded away is not searched: whoever folded it may open it.
+    function reveal(q) {
+      document.dispatchEvent(new CustomEvent("janet:find", { detail: q }));
     }
     function findClear() {
       for (const h of findHits) h.replaceWith(document.createTextNode(h.textContent));
@@ -32,6 +37,7 @@
     function findRender(q) {
       findClear();
       q = q.trim();
+      reveal(q);
       if (!q) return;
       const root = scroller();
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {

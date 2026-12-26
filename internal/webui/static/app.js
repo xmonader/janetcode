@@ -192,9 +192,11 @@
       n.innerHTML = checkpointsCardHTML(e.data || []);
     } else if (e.kind === "sheet") {
       n.className = "turn sheet";
-      n.innerHTML = `<div class="k">${esc(e.name || "")}<button type="button" class="act copy-btn sheet-copy" data-copy="${e.id}" title="Copy output" aria-label="Copy output">${icon("copy")}</button></div><pre class="sheetbody">${esc(e.text || "")}</pre>`;
-      // Only /diff's own sheet: its numbers are the ones a comment takes.
-      if (e.data && e.data.diff) diffComments.build(n.querySelector("pre"), e.text || "", e.data.prefix, e.data.files);
+      n.innerHTML = `<div class="k">${esc(e.name || "")}<button type="button" class="act copy-btn sheet-copy" data-copy="${e.id}" title="Copy output" aria-label="Copy output">${icon("copy")}</button></div><pre class="sheetbody"></pre>`;
+      const pre = n.querySelector("pre");
+      // A diff is drawn file by file; other sheets are their text.
+      if (e.data && (e.data.diff || e.data.view)) diffComments.build(pre, e);
+      else pre.textContent = e.text || "";
     } else if (e.kind === "error") {
       n.className = "turn err";
       const x = e.data && e.data.headline ? e.data : null;
@@ -743,7 +745,7 @@
   const guest = JanetGuest({ post, statusEl });
   const applyGuest = guest.apply, shareWithGuest = guest.share;
   JanetQuote({ log, entry: (id) => S.latest.get(id), input, announce });
-  const diffComments = JanetDiffComments({ log, statusEl, explain: control.explain });
+  const diffComments = JanetDiffComments({ log, statusEl, explain: control.explain, session: () => S.pageSession });
   const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain,
     setComposer: (t) => window.JanetApp.setComposer(t) });
 

@@ -1,19 +1,22 @@
-// Comments on the diff, by click. A /diff sheet (the diff against HEAD,
+// Draws the diff sheets, and takes comments by click. A /diff sheet (the diff against HEAD,
 // the one /diff comment numbers) gets a "+" on every line a comment can
 // name; a comment is kept by the server (agent/diffcomment.go), shows under
 // its line, and the tray above the composer sends or discards them all.
 // Per-edit diffs elsewhere on the page number lines as of that edit, so
-// they are left alone. A sheet draws unified or side by side (diffview.js);
-// the comments work the same in both. Everything from the repository goes
-// in as text.
+// they are left alone, as is a comparison of checkpoints. A sheet draws
+// unified or side by side (diffview.js); the comments work the same in
+// both. Its files fold and are ticked off (diffreview.js). Everything from
+// the repository goes in as text.
 (function (global) {
   "use strict";
-  global.JanetDiffComments = function ({ log, statusEl, explain }) {
+  global.JanetDiffComments = function ({ log, statusEl, explain, session }) {
     const tray = document.getElementById("draft-tray");
     const count = document.getElementById("draft-count");
     let drafts = [];
     let shown = "[]";
-    const sheets = new WeakMap(); // pre → its parsed patch and layout
+    const sheets = new WeakMap(); // pre → its parsed patch and files
+    // What the reader folded or unfolded, by sheet, for when it is redrawn.
+    const folding = new Map();
 
     const el = (tag, cls, text) => {
       const n = document.createElement(tag);
@@ -38,58 +41,6 @@
       }
       if (!r.ok) statusEl.textContent = (explain(await r.text()) || r.statusText).trim();
       return r.ok;
-    }
-
-    // parse numbers a patch's lines as agent.NumberDiff does: the new
-    // side's number, a removed line carrying that of the line after it.
-    function parse(patch, prefix) {
-      const lines = patch.split("\n").map((raw, i) => ({ raw, i, k: "", path: "", n: 0, o: 0, hunk: -1 }));
-      let path = "", n = 0, o = 0, hunk = -1, inHunk = false;
-      lines.forEach((l, i) => {
-        const s = l.raw;
-        if (s.startsWith("diff --git ")) { path = ""; inHunk = false; return; }
-        if (s.startsWith("@@")) {
-          const m = /\+(\d+)(,\d+)? @@/.exec(s);
-          inHunk = !!m;
-          if (m) { n = Number(m[1]) + (m[2] === ",0" ? 1 : 0); hunk = i; }
-          o = Number((/^@@ -(\d+)/.exec(s) || [])[1]) || 0;
-          return;
-        }
-        if (!inHunk) {
-          // git ends a name holding a space with a tab, and quotes one
-          // holding control characters; neither can be typed as a ref.
-          if (s.startsWith("+++ b/")) path = s.slice(6);
-          return;
-        }
-        if (s[0] === "\\") l.k = "\\";
-        if (s[0] !== "+" && s[0] !== "-" && s[0] !== " ") return;
-        l.k = s[0];
-        l.o = o;
-        if (s[0] !== "+") o++;
-        l.path = path.startsWith(prefix) ? path.slice(prefix.length) : "";
-        if (/\s/.test(l.path)) l.path = "";
-        l.n = n;
-        l.hunk = hunk;
-        if (s[0] !== "-") n++;
-      });
-      // A removed line is named by the line that follows it; with none in
-      // the diff there is nothing to name.
-      const named = new Set(lines.filter((l) => l.n && l.raw[0] !== "-").map((l) => l.hunk + ":" + l.n));
-      for (const l of lines) l.ok = !!(l.path && l.n && named.has(l.hunk + ":" + l.n));
-      return lines;
-    }
-
-    // files names each file header of the patch: the name to look up the
-    // server's reference under, and the first line the patch changes.
-    function fileHeads(lines) {
-      let head = null;
-      for (const l of lines) {
-        if (l.raw.startsWith("diff --git ")) { head = l; head.file = { name: "", line: 0 }; }
-        else if (!head) continue;
-        else if (!l.k && l.raw.startsWith("--- a/")) head.file.name = l.raw.slice(6).replace(/\t$/, "");
-        else if (!l.k && l.raw.startsWith("+++ b/")) head.file.name = l.raw.slice(6).replace(/\t$/, "");
-        else if ((l.k === "+" || l.k === "-") && !head.file.line) head.file.line = l.n;
-      }
     }
 
     // cell is one line as drawn: the whole row in the unified view (side
@@ -117,38 +68,77 @@
       const text = el("span", "dl-text", l.runs ? l.raw[0] : l.raw);
       for (const [t, changed] of l.runs || []) text.append(changed ? el("span", "mark", t) : t);
       row.append(gutter, num, text);
-      const ref = l.file && sheet.files[l.file.name];
-      if (ref) row.insertAdjacentHTML("beforeend", JanetEditor.actions({ ...ref, line: l.file.line }));
       return row;
+    }
+
+    // The header lines a file's own header says already.
+    const SAID = /^(diff --git |index |--- |\+\+\+ )/;
+
+    // rows draws the lines from..to. Words are compared here, so a folded
+    // file costs nothing.
+    function rows(sheet, from, to, split) {
+      const part = sheet.lines.slice(from, to).filter((l) => l.k || !SAID.test(l.raw));
+      const paired = JanetDiffView.layout(part);
+      if (!split) return part.map((l) => cell(sheet, l, ""));
+      return paired.map((r) => {
+        if (r.full) return cell(sheet, r.full, "");
+        const pair = el("div", "dp");
+        pair.append(cell(sheet, r.old, "old"), cell(sheet, r.new, "new"));
+        return pair;
+      });
+    }
+
+    // stash keeps what is being typed in the boxes of a file about to leave
+    // the page, and unstash puts it back.
+    function stash(body, f) {
+      const boxes = [...body.querySelectorAll(".dc-box")].map((b) => {
+        const ta = b.querySelector("textarea");
+        return { i: b.dataset.i, value: ta.value, focused: document.activeElement === ta };
+      });
+      if (boxes.length) f.typed = boxes;
+    }
+    function unstash(pre, f) {
+      const sheet = sheets.get(pre);
+      for (const b of f.typed || []) {
+        const row = pre.querySelector(`.dl[data-i="${b.i}"]`);
+        if (row) openBox(row, sheet.lines[b.i], b);
+      }
+      f.typed = null;
+    }
+
+    // One tab stop a sheet; the arrows walk the lines.
+    function tabStop(pre) {
+      const all = [...pre.querySelectorAll(".dl-add")];
+      if (all.length && !all.some((b) => b.tabIndex === 0)) all[0].tabIndex = 0;
     }
 
     // draw fills pre from its sheet, keeping what is being typed.
     function draw(pre) {
       const sheet = sheets.get(pre);
       const split = sheet.wide && JanetDiffView.split();
-      const boxes = [...pre.querySelectorAll(".dc-box")].map((b) => {
-        const ta = b.querySelector("textarea");
-        return { i: b.dataset.i, value: ta.value, focused: document.activeElement === ta };
-      });
+      const views = sheet.review.views;
+      for (const v of views) stash(v.body, v.f);
       pre.classList.toggle("split", split);
-      const nodes = split
-        ? sheet.rows.map((r) => {
-          if (r.full) return cell(sheet, r.full, "");
-          const pair = el("div", "dp");
-          pair.append(cell(sheet, r.old, "old"), cell(sheet, r.new, "new"));
-          return pair;
-        })
-        : sheet.lines.map((l) => cell(sheet, l, ""));
-      pre.replaceChildren(...nodes);
-      // One tab stop a sheet; the arrows walk the lines.
-      const first = pre.querySelector(".dl-add");
-      if (first) first.tabIndex = 0;
-      paintSheet(pre);
-      for (const b of boxes) {
-        const row = pre.querySelector(`.dl[data-i="${b.i}"]`);
-        if (row) openBox(row, sheet.lines[b.i], b);
+      const nodes = [];
+      let at = 0;
+      for (const v of views) {
+        nodes.push(...rows(sheet, at, v.f.from, split), v.node);
+        v.body.replaceChildren(...(v.open ? rows(sheet, v.f.from, v.f.to, split) : []));
+        at = v.f.to;
       }
-      const k = pre.previousElementSibling;
+      nodes.push(...rows(sheet, at, sheet.lines.length, split));
+      pre.replaceChildren(...nodes);
+      tabStop(pre);
+      paintSheet(pre);
+      for (const v of views) if (v.open) unstash(pre, v.f);
+      paintLayout(pre);
+    }
+
+    // paintLayout shows the layout buttons where two columns fit.
+    function paintLayout(pre) {
+      const sheet = sheets.get(pre);
+      const split = sheet.wide && JanetDiffView.split();
+      const k = pre.closest(".sheet")?.querySelector(":scope > .k");
       k?.querySelectorAll("[data-view-as]").forEach((v) => v.setAttribute("aria-pressed", String((v.dataset.viewAs === "split") === split)));
       const seg = k?.querySelector(".dv-seg");
       if (seg) seg.hidden = !sheet.wide;
@@ -165,16 +155,45 @@
         const wide = pre.clientWidth >= JanetDiffView.MIN_SPLIT;
         if (wide === sheet.wide) continue;
         sheet.wide = wide;
-        draw(pre);
+        // Drawn again only if the lines move: a large diff is not cheap.
+        if (JanetDiffView.split()) draw(pre);
+        else paintLayout(pre);
       }
     });
 
-    // build draws a /diff sheet's body into pre.
-    function build(pre, text, prefix, files) {
+    // build draws a diff sheet's body into pre. data is what the server
+    // said of it: a sheet that takes comments has diff set.
+    function build(pre, e) {
+      const data = e.data;
       pre.classList.add("dc");
-      const lines = parse(text, prefix || "");
-      fileHeads(lines);
-      sheets.set(pre, { lines, rows: JanetDiffView.layout(lines), files: files || {}, wide: false });
+      const { lines, files } = JanetDiffPatch.parse(e.text || "", data.prefix || "");
+      if (!data.diff) for (const l of lines) l.ok = false;
+      const sheet = { lines, wide: false };
+      sheets.set(pre, sheet);
+      const key = e.id + " " + e.at; // ids start again in another session
+      if (!folding.has(key)) folding.set(key, new Map());
+      sheet.review = JanetDiffReview({
+        files, lines, fold: data.fold, session,
+        at: Date.parse(e.at) || 0,
+        open: folding.get(key),
+        fill: (body, f) => {
+          body.replaceChildren(...rows(sheet, f.from, f.to, pre.classList.contains("split")));
+          tabStop(pre);
+          paintSheet(pre);
+          unstash(pre, f);
+        },
+        drop: (body, f) => {
+          stash(body, f);
+          body.replaceChildren();
+          tabStop(pre);
+        },
+        comments: (f) => !f.cpath || !data.diff ? 0 : drafts.filter((d) => d.path === f.cpath &&
+          lines.slice(f.from, f.to).some((l) => l.ok && l.k !== "-" && l.n === d.to)).length,
+        actions: (f) => {
+          const ref = data.files && data.files[f.ref];
+          return ref ? JanetEditor.actions({ ...ref, line: f.line }) : "";
+        },
+      });
       const seg = el("span", "seg dv-seg");
       seg.setAttribute("role", "group");
       seg.setAttribute("aria-label", "Diff layout");
@@ -184,8 +203,11 @@
         b.dataset.viewAs = as;
         seg.append(b);
       }
-      pre.previousElementSibling?.insertBefore(seg, pre.previousElementSibling.querySelector(".sheet-copy"));
+      const k = pre.previousElementSibling;
+      k?.insertBefore(seg, k.querySelector(".sheet-copy"));
+      sheet.review.mount(pre);
       draw(pre);
+      sheet.review.refresh();
       sizes.observe(pre);
     }
 
@@ -220,6 +242,8 @@
         saving = true;
         if (await call({ action: "add", path: line.path, line: line.n, seen: line.raw, text: ta.value })) {
           // A redraw while saving puts a copy of the box up.
+          // A file folded meanwhile holds it until it is opened.
+          for (const v of sheets.get(pre).review.views) v.f.typed = v.f.typed?.filter((b) => b.i !== String(line.i));
           pre.querySelector(`.dc-box[data-i="${line.i}"]`)?.remove();
           close();
         }
@@ -255,8 +279,14 @@
       drafts = next || [];
       tray.hidden = !drafts.length;
       count.textContent = drafts.length ? drafts.length + (drafts.length === 1 ? " comment" : " comments") : "";
-      log.querySelectorAll("pre.dc").forEach(paintSheet);
+      log.querySelectorAll("pre.dc").forEach((pre) => {
+        paintSheet(pre);
+        sheets.get(pre).review.refresh();
+      });
     }
+
+    document.addEventListener("janet:reviewed", () => log.querySelectorAll("pre.dc").forEach((pre) => sheets.get(pre).review.refresh()));
+    document.addEventListener("janet:find", (ev) => log.querySelectorAll("pre.dc").forEach((pre) => sheets.get(pre).review.find(ev.detail)));
 
     log.addEventListener("keydown", (ev) => {
       const b = ev.target.closest(".dl-add");
