@@ -154,6 +154,7 @@ func TestCopyAll(t *testing.T) {
 	h := newHarness(t, &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "Here:\n\n```sh\necho ok\n```"), StopReason: llm.StopEndTurn})
 	h.keys("use the key " + key + " please")
 	h.enter()
+	h.choose(2) // held for the key in it: send as is, so copying has it to redact
 	h.pump(func() bool { return !h.m.turn.running })
 	var got []string
 	h.m.copyText = func(s string) error { got = append(got, s); return nil }
