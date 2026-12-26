@@ -11,7 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/xmonader/janetcode/internal/agent"
 )
 
 const (
@@ -41,6 +44,23 @@ type diffView struct {
 	help      bool
 	note      string // the last key's answer, in place of the key line
 	lastKey   time.Time
+	writing   *dvWriting // a comment being typed
+	confirm   *dvRevert  // a hunk waiting for y
+	stale     map[string]bool
+}
+
+// dvWriting is a comment being typed about the lines at comment.
+type dvWriting struct {
+	comment agent.DiffComment
+	hash    string // of the diff it is being written on
+	field   textinput.Model
+}
+
+// dvRevert is a hunk x was pressed on.
+type dvRevert struct {
+	file dvFile
+	hunk dvHunk
+	n    int // its number in the file, from 1
 }
 
 // diffViewState is what /diff view keeps on the model between openings.
@@ -85,6 +105,10 @@ func (m *model) yieldDiffView() {
 	// "next file" here and "deny" there.
 	if time.Since(v.lastKey) < typingPause {
 		m.dv.held = time.Now()
+	}
+	// A half-written comment is kept where ↑ brings it back.
+	if w := v.writing; w != nil && strings.TrimSpace(w.field.Value()) != "" {
+		m.hist.remember("/diff comment " + w.comment.Ref() + " " + w.field.Value())
 	}
 	m.note("/diff view closed: something needs your answer")
 	m.closeDiffView()
@@ -180,6 +204,7 @@ func (msg dvListMsg) apply(m *model) tea.Cmd {
 	v.loading = false
 	v.top, v.sub, v.from, v.files = msg.top, msg.sub, msg.from, msg.files
 	v.bodies, v.wanted, v.rows = map[string]*dvBody{}, map[string]bool{}, nil
+	v.stale, v.confirm = map[string]bool{}, nil
 	i := slices.IndexFunc(v.files, func(f dvFile) bool { return f.path == path })
 	if i < 0 {
 		i = max(min(v.file, len(v.files)-1), 0)
@@ -206,6 +231,7 @@ func (m *model) dvBodyCmd() tea.Cmd {
 	v.wanted[f.path] = true
 	msg := dvBodyMsg{gen: v.gen, path: f.path}
 	life, top, from := m.life, v.top, v.from
+	ag, comments := m.opts.Agent, m.dvComments(f)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(life, gitTimeout)
 		defer cancel()
@@ -214,14 +240,20 @@ func (m *model) dvBodyCmd() tea.Cmd {
 			b = &dvBody{note: "git diff: " + clean(err.Error())}
 		}
 		msg.body = b
+		for _, c := range comments {
+			if ag.DiffCommentStale(ctx, c) {
+				msg.stale = append(msg.stale, dvCommentKey(c))
+			}
+		}
 		return msg
 	}
 }
 
 type dvBodyMsg struct {
-	gen  int
-	path string
-	body *dvBody
+	gen   int
+	path  string
+	body  *dvBody
+	stale []string // comments the diff no longer reads as
 }
 
 func (msg dvBodyMsg) apply(m *model) tea.Cmd {
@@ -230,6 +262,9 @@ func (msg dvBodyMsg) apply(m *model) tea.Cmd {
 		return nil
 	}
 	v.bodies[msg.path] = msg.body
+	for _, k := range msg.stale {
+		v.stale[k] = true
+	}
 	delete(v.wanted, msg.path)
 	if key := dvKey(v.from, msg.path); m.dv.reviewed[key] != msg.body.hash {
 		delete(m.dv.reviewed, key)
@@ -265,6 +300,10 @@ func (m *model) dvShow(i, jump int) tea.Cmd {
 
 // handleDiffViewKey reads the keyboard while the viewer is up.
 func (m *model) handleDiffViewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if v := m.dv.view; v.writing != nil {
+		v.lastKey = time.Now()
+		return m.dvWriteKey(msg), true
+	}
 	// Keys typed quickly can arrive as one message.
 	if msg.Type == tea.KeyRunes && !msg.Paste && !msg.Alt && len(msg.Runes) > 1 {
 		var cmds []tea.Cmd
@@ -284,6 +323,14 @@ func (m *model) handleDiffViewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	v.note = ""
+	if r := v.confirm; r != nil {
+		v.confirm = nil
+		if k == "y" || k == "Y" {
+			return m.dvRevertCmd(*r), true
+		}
+		v.note = "not reverted"
+		return nil, true
+	}
 	if v.help {
 		v.help = false
 		return nil, true
@@ -359,6 +406,17 @@ func (m *model) handleDiffViewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		v.keepLine(func() { m.dvRows() })
 	case "m":
 		m.dvMark()
+	case "c":
+		m.dvStartComment()
+	case "s":
+		if len(m.opts.Agent.DiffComments()) == 0 {
+			v.note = "no comments to send: c writes one"
+			break
+		}
+		m.closeDiffView()
+		return m.diffReviewCommand("send"), true
+	case "x":
+		m.dvAskRevert()
 	}
 	return nil, true
 }

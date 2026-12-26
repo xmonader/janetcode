@@ -99,14 +99,26 @@ func (a *Agent) diffComment(ctx context.Context, arg string) (cmdresult.Result, 
 	if text == "" {
 		return cmdresult.Result{Error: "a comment needs something to say: /diff comment " + ref + " <what you want changed>"}, nil
 	}
-	quote, err := a.diffQuote(ctx, c.Path, c.From, c.To)
+	c, err := a.QuoteDiffComment(ctx, c)
 	if err != nil {
 		return cmdresult.Result{Error: err.Error()}, nil
 	}
+	return cmdresult.Result{Notes: []string{a.AddDiffComment(c)}}, nil
+}
+
+// QuoteDiffComment fills in the diff lines c is written on, or says why
+// those lines cannot be named. It only reads the repository, so /diff view
+// runs it off the UI goroutine; AddDiffComment keeps the result.
+func (a *Agent) QuoteDiffComment(ctx context.Context, c DiffComment) (DiffComment, error) {
+	quote, err := a.diffQuote(ctx, c.Path, c.From, c.To)
 	c.Quote = quote
+	return c, err
+}
+
+// AddDiffComment keeps a quoted comment until it is sent, and says so.
+func (a *Agent) AddDiffComment(c DiffComment) string {
 	a.diffComments = append(a.diffComments, c)
-	return cmdresult.Result{Notes: []string{fmt.Sprintf("%s commented · %d waiting · /diff send sends them",
-		c.Ref(), len(a.diffComments))}}, nil
+	return fmt.Sprintf("%s commented · %d waiting · /diff send sends them", c.Ref(), len(a.diffComments))
 }
 
 func cutLast(s, sep string) (before, after string, ok bool) {
@@ -116,6 +128,10 @@ func cutLast(s, sep string) (before, after string, ok bool) {
 	}
 	return s[:i], s[i+len(sep):], true
 }
+
+// DiffCommentStale reports that the diff no longer reads as c quotes it.
+// It only reads the repository.
+func (a *Agent) DiffCommentStale(ctx context.Context, c DiffComment) bool { return a.stale(ctx, c) }
 
 // stale reports that the lines a comment quotes are no longer what the
 // diff shows there.
@@ -203,9 +219,11 @@ func (a *Agent) diffQuote(ctx context.Context, path string, from, to int) (strin
 		return "", fmt.Errorf("%s: name a file inside the project", path)
 	}
 	args := append([]string{"diff", "HEAD"}, gitx.PatchFormat...)
-	out, err := gitx.RunBytes(ctx, root, nil, append(args, "--", path)...)
+	// The path is a name, not a pattern: [id].tsx also names d.tsx.
+	env := []string{gitx.LiteralPaths}
+	out, err := gitx.RunBytes(ctx, root, env, append(args, "--", path)...)
 	patch := string(out)
-	if _, untracked := gitx.RunBytes(ctx, root, nil, "ls-files", "--error-unmatch", "--", path); err != nil || patch == "" && untracked != nil {
+	if _, untracked := gitx.RunBytes(ctx, root, env, "ls-files", "--error-unmatch", "--", path); err != nil || patch == "" && untracked != nil {
 		// Untracked, or nothing committed yet: every line is new.
 		data, rerr := os.ReadFile(filepath.Join(root, path))
 		if rerr != nil {

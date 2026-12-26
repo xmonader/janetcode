@@ -186,22 +186,35 @@ func (m *model) revertHunk(spec string) {
 		m.transcript.errorf("usage: /diff revert <path>:<hunk>")
 		return
 	}
-	patch, err := gitDiff(m.opts.Cwd, path)
-	if err != nil || strings.TrimSpace(patch) == "" {
-		m.transcript.errorf("%s has no tracked changes to revert (untracked files: delete them, or /undo)", path)
+	_, left, err := revertOneHunk(m.life, m.opts.Cwd, path, func(hunks []string) (int, error) {
+		if n > len(hunks) {
+			return 0, fmt.Errorf("%s has %d hunks", path, len(hunks))
+		}
+		return n - 1, nil
+	})
+	if err != nil {
+		m.transcript.errorf("%v", err)
 		return
+	}
+	m.note(fmt.Sprintf("reverted hunk %d of %s (%d left)", n, path, left))
+}
+
+// revertOneHunk applies in reverse the hunk of path's unstaged diff that
+// pick chooses, for /diff revert and /diff view. It reports which it was
+// and how many are left.
+func revertOneHunk(ctx context.Context, dir, path string, pick func(hunks []string) (int, error)) (i, left int, err error) {
+	patch, err := gitDiff(dir, path)
+	if err != nil || strings.TrimSpace(patch) == "" {
+		return 0, 0, fmt.Errorf("%s has no tracked changes to revert (untracked files: delete them, or /undo)", path)
 	}
 	header, hunks := splitPatch(patch)
-	if n > len(hunks) {
-		m.transcript.errorf("%s has %d hunks", path, len(hunks))
-		return
+	if i, err = pick(hunks); err != nil {
+		return 0, 0, err
 	}
-	single := header + hunks[n-1]
-	if _, err := gitx.RunInput(m.life, m.opts.Cwd, []byte(single), "apply", "-R", "--recount", "-"); err != nil {
-		m.transcript.errorf("git apply -R: %s", gitx.Detail(err))
-		return
+	if _, err := gitx.RunInput(ctx, dir, []byte(header+hunks[i]), "apply", "-R", "--recount", "-"); err != nil {
+		return 0, 0, fmt.Errorf("git apply -R: %s", gitx.Detail(err))
 	}
-	m.note(fmt.Sprintf("reverted hunk %d of %s (%d left)", n, path, len(hunks)-1))
+	return i, len(hunks) - 1, nil
 }
 
 // splitPatch separates a single-file git diff into its header and hunks,

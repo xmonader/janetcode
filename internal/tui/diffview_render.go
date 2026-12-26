@@ -16,6 +16,7 @@ const (
 	dvHead = iota // a hunk's header
 	dvCode        // a line, or in split view a pair
 	dvText        // a note
+	dvNote        // a line of a comment
 )
 
 type dvRow struct {
@@ -100,11 +101,56 @@ func (m *model) dvRows() {
 	if b.note != "" {
 		note(-1, b.note)
 	}
+	f, _ := v.current()
+	comments := m.dvComments(f)
+	shown := make([]bool, len(comments))
+	comment := func(hunk, i int, where string) {
+		shown[i] = true
+		c := comments[i]
+		if v.stale[dvCommentKey(c)] {
+			where += " (the diff changed since)"
+		}
+		for _, l := range strings.Split(ansi.Wrap("● "+where+clean(c.Text), max(w-2, 1), ""), "\n") {
+			v.rows = append(v.rows, dvRow{kind: dvNote, hunk: hunk, left: -1, right: -1, text: l})
+		}
+	}
+	// A comment on a whole file, and then one whose lines are gone.
+	last := map[int]bool{}
+	for _, h := range b.hunks {
+		_, new := dvNumbers(h.diffHunk)
+		for j, l := range h.lines {
+			if l.kind != '-' && !l.marker() {
+				last[new[j]] = true
+			}
+		}
+	}
+	for i, c := range comments {
+		switch {
+		case c.From == 0:
+			comment(-1, i, "")
+		case !last[c.To]:
+			comment(-1, i, "on "+strings.TrimPrefix(c.Ref(), c.Path+":")+": ")
+		}
+	}
 	for i, h := range b.hunks {
+		_, new := dvNumbers(h.diffHunk)
 		v.rows = append(v.rows, dvRow{kind: dvHead, hunk: i, left: -1, right: -1,
 			text: fmt.Sprintf("hunk %d/%d  %s", i+1, len(b.hunks), h.head)})
 		code := func(l, r int) {
 			v.rows = append(v.rows, dvRow{kind: dvCode, hunk: i, left: l, right: r})
+			// Comments go under the new-side line they end on.
+			j := r
+			if j < 0 {
+				j = l
+			}
+			if h.lines[j].kind == '-' || h.lines[j].marker() {
+				return
+			}
+			for k, c := range comments {
+				if !shown[k] && c.From != 0 && c.To == new[j] {
+					comment(i, k, "")
+				}
+			}
 		}
 		if !split {
 			for j := range h.lines {
@@ -246,10 +292,23 @@ func dvStatus(s byte) string {
 
 func (m *model) dvFooter() string {
 	v := m.dv.view
+	switch {
+	case v.writing != nil:
+		label := m.styles.key.Render("comment on " + clean(v.writing.comment.Ref()) + " ")
+		v.writing.field.Width = max(m.width-lipgloss.Width(label)-4, 8)
+		return label + v.writing.field.View()
+	case v.confirm != nil:
+		return m.styles.warn.Render(fmt.Sprintf("revert hunk %d of %s? y reverts it, any other key keeps it",
+			v.confirm.n, clean(v.confirm.file.path)))
+	}
 	if v.note != "" {
 		return m.styles.warn.Render(v.note)
 	}
-	return m.styles.faint.Render("? help · q close · ]/[ hunk · n/p file · j/k move · v split · m reviewed · f files")
+	keys := "? help · q close · ]/[ hunk · n/p file · c comment · x revert · v split · m reviewed · f files"
+	if n := len(m.opts.Agent.DiffComments()); n > 0 {
+		keys = fmt.Sprintf("s sends %d comment(s) · ", n) + keys
+	}
+	return m.styles.faint.Render(keys)
 }
 
 func (m *model) dvHelp() []string {
@@ -262,6 +321,9 @@ func (m *model) dvHelp() []string {
 		{"n p", "next and previous file"},
 		{"v", "unified or side by side"},
 		{"m", "mark the file reviewed, or unmark it"},
+		{"c", "comment on the line under the cursor"},
+		{"s", "send the comments"},
+		{"x", "revert the hunk under the cursor (asks first)"},
 		{"f", "show or hide the file list"},
 		{"r", "read the diff again"},
 		{"q esc", "close"},
@@ -348,6 +410,8 @@ func (m *model) dvRowView(b *dvBody, r dvRow, gw, w int, cursor bool) string {
 		return m.styles.accent.Render(lead) + m.styles.section.Render(r.text)
 	case dvText:
 		return m.styles.accent.Render(lead) + m.styles.dim.Render(r.text)
+	case dvNote:
+		return m.styles.accent.Render(lead) + m.styles.warn.Render(r.text)
 	}
 	h := b.hunks[r.hunk].diffHunk
 	old, new := dvNumbers(h)

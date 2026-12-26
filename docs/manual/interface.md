@@ -2608,8 +2608,8 @@ counts them, sends them or discards them all. If the file changed since
 the sheet was drawn so that the number no longer shows that line, the
 comment is refused: run `/diff` again. Only the `/diff` sheet takes
 clicks. The diffs on tool cards, the Files tab and `/tour` number lines
-as of one edit, and a file with a space in its name cannot be named; the
-terminal has no key for commenting on a line.
+as of one edit, and a file with a space in its name cannot be named.
+In the terminal, `/diff view` below comments on the line under its cursor.
 
 ### Diff viewer
 
@@ -2628,6 +2628,9 @@ by `/diff ./view`.
 | PgDn PgUp, space, `b` | a page; `ctrl+d` `ctrl+u` half a page; `g` `G` the ends |
 | `v` | unified or side by side; side by side needs a diff pane of 100 columns |
 | `m` | mark the file reviewed (or unmark it) |
+| `c` | comment on the line under the cursor |
+| `s` | send the comments |
+| `x` | revert the hunk under the cursor, after `y` |
 | `f` | show or hide the file list; under 90 columns it starts hidden |
 | `r` | read the diff again |
 | `?` | the key list |
@@ -2638,6 +2641,13 @@ line. A reviewed mark lasts as long as the session is running and is
 dropped when that file's diff changes. The diff is as of when it was
 read: `r` reads it again. Long lines are cut at the edge, a file's patch is
 read up to 4 MB, and what looks like a secret is shown as `[redacted]`.
+`c` writes the same drafts as `/diff comment`, shown under their lines;
+on a removed line it names the line that follows, and on a deleted file
+the whole file. It is refused if the diff changed since it was read. `x`
+is `/diff revert`: it asks first, and reverts only a hunk that is still
+wholly unstaged, so a staged or since-edited one is left alone. An
+untracked file has nothing to revert to.
+
 A permission prompt or a question closes the viewer so that it is never
 hidden behind it; keys typed as it closes are ignored until they pause.
 

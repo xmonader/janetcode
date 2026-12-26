@@ -305,3 +305,95 @@ func TestDiffViewYieldsToAPermissionPrompt(t *testing.T) {
 		t.Fatal("keys meant for the viewer answered the prompt")
 	}
 }
+
+// c writes through the /diff comment backend, the comment shows under its
+// line, and s starts one turn with it.
+func TestDiffViewCommentsAndSends(t *testing.T) {
+	h := dvRepoHarness(t, map[string]string{"sub dir/a.go": "package a\n\nvar x = 1\n\nvar y = 1\n"}, "addressed")
+	dvWrite(t, h.m.opts.Cwd, "sub dir/a.go", "package a\n\nvar x = 2\n\nvar y = 1\n")
+	dvOpen(h, "/diff view")
+	dvFrame(h)
+	dvType(h, "s")
+	if v := dvFrame(h); !strings.Contains(v, "no comments to send") {
+		t.Errorf("s with nothing:\n%s", v)
+	}
+	// The cursor starts on the removed line: it names the line after it.
+	dvType(h, "c")
+	dvType(h, "why two? q")
+	dvDrive(h, tea.KeyMsg{Type: tea.KeyEnter})
+	got := h.m.opts.Agent.DiffComments()
+	if len(got) != 1 || got[0].Path != "sub dir/a.go" || got[0].From != 3 || got[0].Text != "why two? q" ||
+		!strings.Contains(got[0].Quote, "+var x = 2") || !strings.Contains(got[0].Quote, "-var x = 1") {
+		t.Fatalf("comments = %+v\n%s", got, dvFrame(h))
+	}
+	lines := strings.Split(dvFrame(h), "\n")
+	for i, l := range lines {
+		if strings.Contains(l, "● why two? q") && !strings.Contains(lines[i-1], "+var x = 2") {
+			t.Errorf("the comment is not under its line:\n%s", dvFrame(h))
+		}
+	}
+	if !strings.Contains(dvFrame(h), "● why two? q") {
+		t.Fatalf("no comment inline:\n%s", dvFrame(h))
+	}
+	dvDrive(h, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	if h.m.dv.view != nil || !h.m.turn.running {
+		t.Fatalf("s did not close and send:\n%s", dvFrame(h))
+	}
+	h.pump(func() bool { return !h.m.turn.running })
+	if len(h.m.opts.Agent.DiffComments()) != 0 {
+		t.Error("comments kept after send")
+	}
+}
+
+func TestDiffViewRevertsTheHunkUnderTheCursor(t *testing.T) {
+	h := dvRepoHarness(t, map[string]string{"a.txt": numbered(40, nil)})
+	root := h.m.opts.Cwd
+	dvWrite(t, root, "a.txt", numbered(40, map[int]string{3: "three", 30: "thirty"}))
+	dvOpen(h, "/diff view")
+	dvFrame(h)
+	read := func() string {
+		data, err := os.ReadFile(filepath.Join(root, "a.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	dvType(h, "]x")
+	if v := dvFrame(h); !strings.Contains(v, "revert hunk 2 of a.txt?") {
+		t.Fatalf("no confirmation:\n%s", v)
+	}
+	dvType(h, "n")
+	if !strings.Contains(read(), "thirty") {
+		t.Fatal("reverted without y")
+	}
+	dvType(h, "xy")
+	if got := read(); got != numbered(40, map[int]string{3: "three"}) {
+		t.Fatalf("after the revert:\n%s\n%s", got, dvFrame(h))
+	}
+	if v := dvFrame(h); strings.Contains(v, "thirty") || !strings.Contains(v, "hunk 1/1") {
+		t.Errorf("the view was not read again:\n%s", v)
+	}
+
+	// A hunk that is staged is not one /diff revert undoes.
+	dvGit(t, root, "add", "a.txt")
+	dvType(h, "rxy")
+	if v := dvFrame(h); !strings.Contains(v, "not among the unstaged") && !strings.Contains(v, "no tracked changes") {
+		t.Errorf("staged hunk:\n%s", v)
+	}
+	if !strings.Contains(read(), "three") {
+		t.Fatal("a staged hunk was reverted")
+	}
+}
+
+func TestDiffViewRefusesToCommentOnAChangedDiff(t *testing.T) {
+	h := dvRepoHarness(t, map[string]string{"a.txt": "a\n"})
+	dvWrite(t, h.m.opts.Cwd, "a.txt", "b\n")
+	dvOpen(h, "/diff view")
+	dvFrame(h)
+	dvType(h, "cwords")
+	dvWrite(t, h.m.opts.Cwd, "a.txt", "c\n")
+	dvDrive(h, tea.KeyMsg{Type: tea.KeyEnter})
+	if v := dvFrame(h); len(h.m.opts.Agent.DiffComments()) != 0 || !strings.Contains(v, "changed since it was read") {
+		t.Errorf("accepted:\n%s", v)
+	}
+}
