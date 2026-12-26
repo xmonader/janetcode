@@ -486,8 +486,6 @@ type Agent struct {
 	// route_cheap. It needs DecisionsIntake to have anything to read, and
 	// route_cheap to have anywhere to go. See jevintakeroute.go.
 	DecisionsIntakeRoute bool
-	// NumericClaimsNudge sends a turn back once when its answer states a number no measurement backs (numclaim.go).
-	NumericClaimsNudge bool
 	// DiffFuzz is how many seconds a refactor's changed Go functions are fuzzed against their pre-turn selves; zero is off (difffuzz.go).
 	DiffFuzz int
 	// SubagentMerge has the harness merge an editing subagent's work
@@ -1405,9 +1403,7 @@ func (a *Agent) finishTurn(ctx context.Context, resp *llm.Response, g *turnGates
 		a.appendHarnessText(outcome.Correction())
 		return false
 	}
-	if a.numclaimGate(resp.Message.Text(), g, emit) {
-		return false
-	}
+	a.numclaimNotice(resp.Message.Text(), emit)
 	if !g.conflicted && a.edgeRulesGate(outcome, &g.edgeNoted, emit) {
 		return false
 	}

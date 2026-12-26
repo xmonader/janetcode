@@ -18,10 +18,8 @@ import (
 // a notice beside the answer, and on the session log, the way the verdict
 // line names an unverified "tests pass".
 //
-// The notice is deterministic and costs no model call, so it is on by
-// default; JANETCODE_OFF=numclaim turns it off. Sending the turn back to
-// measure or retract the number is a model call, so that part is opt-in
-// (numeric_claims_nudge) and shares the verdict's one correction a turn.
+// The notice is deterministic and costs no model call, so it is on;
+// JANETCODE_OFF=numclaim turns it off.
 
 // numclaimSteps reduces a session's events to what numclaim checks
 // against: each command with its output, and each edit, in order. A call
@@ -56,59 +54,21 @@ func numclaimFindings(text string, events []session.Event, root string) []numcla
 	return numclaim.Check(cs, numclaimSteps(events, root))
 }
 
-// numclaimGate notes the numbers in the turn's answer that nothing
-// measured and, with numeric_claims_nudge on, sends the turn back once to
-// measure them or say they are estimates. It reports whether the turn
-// goes on.
-func (a *Agent) numclaimGate(text string, g *turnGates, emit func(Event)) bool {
+// numclaimNotice notes the numbers in the turn's answer that nothing
+// measured, beside the answer and on the session log.
+func (a *Agent) numclaimNotice(text string, emit func(Event)) {
 	if a.Off["numclaim"] || a.Log == nil || strings.TrimSpace(text) == "" {
-		return false
+		return
 	}
 	fs := numclaimFindings(text, a.logEvents(), a.displayRoot())
 	if len(fs) == 0 {
-		return false
+		return
 	}
 	n := numclaim.Unbacked(fs)
 	raw, _ := json.Marshal(fs)
 	a.logEvent(session.Event{Type: session.TypeNotice, Turn: a.turnN, Name: "numclaim", IsError: n > 0,
 		Output: fmt.Sprintf("%d of %d number(s) in the answer backed by a measurement", len(fs)-n, len(fs)), Extra: raw})
-	if n == 0 {
-		return false
+	if n > 0 {
+		emit(Event{Kind: EvNotice, Text: "unverified numbers in the answer: " + numclaim.Summary(fs)})
 	}
-	emit(Event{Kind: EvNotice, Text: "unverified numbers in the answer: " + numclaim.Summary(fs)})
-	if g.conflicted || !a.NumericClaimsNudgeOn() || g.corrections > 0 {
-		return false
-	}
-	g.corrections++
-	a.appendHarnessText(numclaimNote(fs))
-	return true
-}
-
-// numclaimNote is what the model is told: the verdict's voice — the
-// evidence, the measurement that would settle it, and room to retract.
-func numclaimNote(fs []numclaim.Finding) string {
-	var b strings.Builder
-	b.WriteString("[harness] Your answer states numbers that no measurement in this session backs:\n")
-	for _, f := range fs {
-		if !f.OK() {
-			fmt.Fprintf(&b, "- %q (%s): %s\n", f.Claim.Text, f.Claim.Kind, f.Why)
-		}
-	}
-	b.WriteString("Measure them — for a speed or memory change, a run before the change and one after (a benchmark, benchstat or hyperfine), for coverage a coverage run — and report what it printed, or say plainly that the numbers are estimates.")
-	return b.String()
-}
-
-// SetNumericClaimsNudge turns the numeric-claims send-back on or off.
-func (a *Agent) SetNumericClaimsNudge(on bool) {
-	a.featMu.Lock()
-	a.NumericClaimsNudge = on
-	a.featMu.Unlock()
-}
-
-// NumericClaimsNudgeOn is NumericClaimsNudge, safe to read while a turn
-// runs.
-func (a *Agent) NumericClaimsNudgeOn() bool {
-	a.featMu.RLock()
-	defer a.featMu.RUnlock()
-	return a.NumericClaimsNudge
 }

@@ -638,8 +638,7 @@ backs are named in a notice beside the answer ("unverified numbers in
 the answer: "40%": no benchmark or timing run in this session") and on
 the session log; hedged numbers ("could be 2x faster"), durations with no
 word about speed ("125 tests pass (0.2s)"), versions and counts are left
-alone. It calls no model; `numeric_claims_nudge` adds a send-back, and
-`JANETCODE_OFF=numclaim` turns it off.
+alone. It calls no model; `JANETCODE_OFF=numclaim` turns it off.
 
 Edits are refused when a file changed on disk since the agent last read
 or wrote it (you edited it, a formatter ran, another session touched it):

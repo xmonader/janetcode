@@ -89,7 +89,6 @@ var setters = map[string]setter{
 	"ask_timeout":            askWaitKey("ask_timeout", func(c *Config) *string { return &c.AskTimeout }),
 	"ask_timeout_unattended": askWaitKey("ask_timeout_unattended", func(c *Config) *string { return &c.AskTimeoutUnattended }),
 	"subagent_merge":         boolKey(func(c *Config) *bool { return &c.SubagentMerge }),
-	"numeric_claims_nudge":   boolKey(func(c *Config) *bool { return &c.NumericClaimsNudge }),
 	"diff_fuzz":              countKey("diff_fuzz", func(c *Config) *int { return &c.DiffFuzz }),
 	"scope_justify":          boolKey(func(c *Config) *bool { return &c.ScopeJustify }),
 	// Zero is off for both of these: a cascade that has not been asked

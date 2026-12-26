@@ -888,14 +888,6 @@ the count (capped at 200+) and up to three example lines. Probes are
 read-only, each stops at 200 matching lines, and a session runs at most
 20 of them. `JANETCODE_OFF=emptyprobe` turns it off.
 
-`numeric_claims_nudge` (default off) sends a turn back once when its
-answer states a number that no measurement in the session backs. The
-check itself is always on and only reports (see "Numbers in the answer"
-in [the sessions manual](sessions.md)); this key adds the send-back,
-which asks the model to measure the number — before and after, for a
-speed or memory change — or to say it is an estimate. It shares the
-verdict's one correction a turn.
-
 `diff_fuzz` (default 0, off) is how many seconds to fuzz a refactor. When
 the request (or a `BRIEF.md`/`TASK.md` at the project root) says the
 change keeps behaviour the same — "refactor", "optimise", "clean up" with
@@ -926,7 +918,7 @@ written to the project, and the build runs with `GOPROXY=off`. The
 compile step runs outside the sandbox.
 
 ```json
-{ "diff_fuzz": 20, "numeric_claims_nudge": true }
+{ "diff_fuzz": 20 }
 ```
 
 `scope_justify` (default off) asks for a reason when an edit leaves the
