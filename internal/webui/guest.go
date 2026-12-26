@@ -531,7 +531,11 @@ func guestView(e envelope) (envelope, bool) {
 		if e.Status == nil {
 			return envelope{}, false
 		}
-		return envelope{Type: "status", Status: &statusPayload{Running: e.Status.Running, Phase: e.Status.Phase, Elapsed: e.Status.Elapsed}}, true
+		phase := e.Status.Phase
+		if e.Status.Pause == "paused" {
+			phase = "paused" // /pause is the owner's to give
+		}
+		return envelope{Type: "status", Status: &statusPayload{Running: e.Status.Running, Phase: phase, Elapsed: e.Status.Elapsed}}, true
 	}
 	return envelope{}, false
 }

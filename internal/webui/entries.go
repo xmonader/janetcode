@@ -208,7 +208,7 @@ func (s *server) apply(ev agent.Event) {
 			id := s.lastAssistant
 			s.lastAssistant = ""
 			u := ev.Usage
-			ms := int64(time.Since(s.started) / time.Millisecond)
+			ms := int64(s.worked(s.started, s.pausedBefore) / time.Millisecond)
 			if ms < 0 {
 				ms = 0
 			}

@@ -269,9 +269,11 @@ type server struct {
 	// can count down instead of sitting still.
 	phaseSince time.Time
 	started    time.Time
-	cancel     context.CancelFunc
-	queued     []queuedItem
-	queueSeq   int
+	// pausedBefore is the agent's paused time when this work began.
+	pausedBefore time.Duration
+	cancel       context.CancelFunc
+	queued       []queuedItem
+	queueSeq     int
 	// drafts are the unsent diff comments as the status shows them; diffMu
 	// serializes the web's changes to the agent's own list.
 	drafts  []draftView
@@ -461,8 +463,12 @@ type statusPayload struct {
 	Running bool   `json:"running"`
 	Phase   string `json:"phase"`
 	Elapsed string `json:"elapsed,omitempty"`
-	CtxPct  int    `json:"ctx_pct"`
-	Queued  int    `json:"queued"`
+	// Pausable says /pause would hold the running turn; Pause is "pending"
+	// or "paused" once asked (pause.go).
+	Pausable bool   `json:"pausable,omitempty"`
+	Pause    string `json:"pause,omitempty"`
+	CtxPct   int    `json:"ctx_pct"`
+	Queued   int    `json:"queued"`
 	// Queue is what waits, in order; a guest's status carries none of it.
 	Queue []queueView `json:"queue,omitempty"`
 	// Drafts are the diff comments not yet sent.
@@ -1055,7 +1061,7 @@ func (s *server) begin(phase string) (context.Context, bool) {
 func (s *server) beginLocked(phase string) context.Context {
 	s.running = true
 	s.setPhaseLocked(phase)
-	s.started = time.Now()
+	s.started, s.pausedBefore = time.Now(), s.pausedTotal()
 	ctx, cancel := context.WithCancel(s.life)
 	s.cancel = cancel
 	return ctx
@@ -1100,7 +1106,7 @@ func (s *server) idleLocked() time.Duration {
 		s.cancel()
 		s.cancel = nil
 	}
-	return time.Since(s.started)
+	return s.worked(s.started, s.pausedBefore)
 }
 
 // startHarnessTurn starts a turn the harness sent on its own — a goal
@@ -1391,6 +1397,8 @@ type sessionState struct {
 	status     string
 	verbose    bool
 	started    time.Time
+	// pausedBefore is server.pausedBefore.
+	pausedBefore time.Duration
 }
 
 func (s *server) stateLocked() sessionState {
@@ -1398,7 +1406,7 @@ func (s *server) stateLocked() sessionState {
 		running: s.running, phase: s.phase, phaseSince: s.phaseSince, queued: len(s.queued),
 		queue:  slices.Clone(s.queued),
 		drafts: s.drafts,
-		status: s.status, verbose: s.verbose, started: s.started,
+		status: s.status, verbose: s.verbose, started: s.started, pausedBefore: s.pausedBefore,
 	}
 }
 
@@ -1449,8 +1457,9 @@ func (s *server) statusOf(f sessionState) statusPayload {
 		}
 	}
 	if f.running && !f.started.IsZero() {
-		st.Elapsed = textfmt.Duration(time.Since(f.started))
+		st.Elapsed = textfmt.Duration(s.worked(f.started, f.pausedBefore))
 	}
+	s.paintPause(&st)
 	if ws := s.opts.Workspace; ws != nil {
 		pol := ws.Admission()
 		st.FileMode = string(pol.Mode())

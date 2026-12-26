@@ -31,7 +31,7 @@ import (
 var webCommands = []string{
 	"/help", "/clear", "/recover", "/retry", "/compact", "/compact-fast", "/yolo", "/afk", "/auto", "/edits", "/sandbox", "/review", "/security-review", "/commit", "/pr", "/pr-comments", "/issue", "/loop",
 	"/readonly", "/dryrun", "/plan", "/accept", "/verbose", "/undo", "/redo", "/changes", "/tour", "/checkpoints", "/diff", "/open", "/context",
-	"/status", "/stats", "/perf", "/usage", "/budget", "/todos", "/jobs", "/memory", "/remember", "/forget", "/skills", "/curator", "/init",
+	"/pause", "/status", "/stats", "/perf", "/usage", "/budget", "/todos", "/jobs", "/memory", "/remember", "/forget", "/skills", "/curator", "/init",
 	"/pin", "/unpin", "/title", "/connect", "/model", "/routing", "/effort", "/context-window", "/fork", "/add-dir", "/admit", "/attach", "/btw", "/side", "/recap", "/copy", "/config", "/doctor",
 	"/settle", "/resume", "/goal", "/why", "/trajectory", "/agents", "/cd", "/worktree", "/ssh", "/docker", "/reload",
 	"/inspect", "/permissions", "/export", "/feedback", "/eval", "/proof", "/recipe", "/mcp", "/import-claude", "/personas", "/plugin", "/cua", "/trust", "/egress", "/share",
@@ -334,6 +334,7 @@ var webDispatch = map[string]webHandler{
 		return false, nil
 	},
 	"/settle": (*server).cmdSettle,
+	"/pause":  (*server).cmdPause,
 	"/goal": func(s *server, arg string) (bool, error) {
 		s.goal(arg)
 		return false, nil

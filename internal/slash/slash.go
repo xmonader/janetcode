@@ -102,6 +102,7 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/jobs", Args: "[id|kill <n>|stdin <n> <text>]", Help: "live overlay of background jobs; enter tails the log, k kills, stdin writes a line to a running job"},
 	{Name: "/context", Args: "", Help: "what fills the context window: prompt, tools, messages, largest tool results"},
 	{Name: "/queue", Args: "", Help: "live list of what waits behind the running turn: edit, delete, reorder or send now; esc closes"},
+	{Name: "/pause", Args: "", Help: "hold the running turn before its next model call, or let it go on; the model call and tools running now finish, nothing is added to the conversation, esc still cancels"},
 	{Name: "/todos", Args: "", Help: "live overlay of the plan: every step and its status; esc closes"},
 	{Name: "/inspect", Args: "[subject]", Help: "look at any part of the session: context, events, archive, retrieval, config, tools, lsp, mcp, jobs, repomap… (no subject lists them)"},
 	{Name: "/reload", Args: "", Help: "rebuild the memory and skill indexes in the prompt now instead of at compaction"},

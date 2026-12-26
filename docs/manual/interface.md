@@ -113,6 +113,24 @@ A terminal that already sends Shift+Enter as `ESC [13;2u` or
 the other two back into a plain Enter. In a dialog or an approval prompt
 those two sequences do nothing.
 
+### Pausing a turn: /pause
+
+`/pause` holds a running turn without cancelling it, in the terminal and in the
+browser (which also has a **Pause** button beside Stop). The model call and the
+tools already running finish, and the turn waits before its next model call;
+the status line shows `pausing after this step` until then and `paused · /pause
+resumes` once it is waiting. `/pause` again goes on exactly where it was:
+nothing is added to the conversation and the request is the one that would have
+been sent, so the prompt cache is not disturbed. The provider's cache can
+expire during a long pause, and the status then says so.
+
+While paused, Esc still cancels, steering notes and typed prompts still queue,
+and a permission prompt that is already open can be answered. Keep-awake is
+released, and the waiting does not count in the turn's elapsed time. Subagents
+already running carry on to their end. If the turn's last model call was
+already under way there is nothing left to hold, and it says so. With no turn
+running `/pause` does nothing. It has no key of its own.
+
 ### Stashing a draft: alt+z
 
 `alt+z` puts what you have typed aside and empties the prompt, so you can

@@ -236,6 +236,8 @@ type Agent struct {
 	// it, its frozen tool list and its event sink (see turnstate.go).
 	// Embedded for the same reason.
 	turnState
+	// pause holds a running turn before its next model call (pause.go).
+	pause pauser
 
 	// Model, MaxTokens, Effort, MaxIterations, CompactAt, AutoApprove, AutoEdits,
 	// AutoMode, ReadOnly, PlanMode, ProofNotes, Rules and Pins are filled
@@ -793,7 +795,11 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 	if a.Settings().Provider == nil {
 		return errors.New("no provider")
 	}
-	defer a.keepAwakeStart()()
+	awake := a.keepAwakeStart()
+	defer func() { awake() }()
+	a.pauseBegin()
+	// Registered early, so it runs after the turn has closed.
+	defer func() { a.pauseEnd(emit, err) }()
 	blocks = a.PromptSecrets.applyBlocks(blocks)
 	ctx, endEgress := a.egressTurn(ctx, blocks)
 	ctx = a.taintTurn(ctx)
@@ -809,8 +815,8 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 	}
 	defer func() { a.turnEndHooks(ctx, err) }()
 	maxIter := a.openTurn(ctx, blocks, emit)
-	turnBegan := time.Now()
-	defer func() { a.stats.turnTook(time.Since(turnBegan)) }()
+	turnBegan, pausedBefore := time.Now(), a.PausedTotal()
+	defer func() { a.stats.turnTook(time.Since(turnBegan) - (a.PausedTotal() - pausedBefore)) }()
 	defer a.endTurn(ctx)
 	defer a.endBaseline()
 	// Every way out of a turn but a crash leaves a turn/end on the log,
@@ -864,6 +870,10 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 			return err
 		}
 		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Before anything that talks to a model: compaction does too.
+		if err := a.holdIfPaused(ctx, emit, &awake); err != nil {
 			return err
 		}
 		a.escalateNearCap(iter, maxIter, emit)

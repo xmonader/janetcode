@@ -29,6 +29,9 @@ type turnState struct {
 	compacting bool
 	cancel     context.CancelFunc
 	startedAt  time.Time // when the running turn began
+	// pausedBefore is the agent's paused time when the turn began, so the
+	// turn's own pauses can be taken off its elapsed time.
+	pausedBefore time.Duration
 	// lastEventAt is when the turn last produced anything at all — a
 	// token, a tool boundary, a phase change. The gap since says how long
 	// the turn has been waiting on the provider, which on a slow endpoint
@@ -234,6 +237,7 @@ func (m *model) startTurn(phase string) {
 	// report the previous turn's cost and tokens as its own.
 	m.lastVerdict, m.lastTurn, m.lastTurnTokens = "", "", ""
 	if ag := m.opts.Agent; ag != nil {
+		m.turn.pausedBefore = ag.PausedTotal()
 		m.turnCostStart, _, _, _ = ag.SessionCost()
 		// A session nothing has priced yet starts from zero once the
 		// first call is priced; the delta is still the turn's own.
@@ -323,7 +327,7 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 		m.finishAsk()
 	}
 	m.turn.setPhase("")
-	elapsed := textfmt.Duration(time.Since(m.turn.startedAt))
+	elapsed := textfmt.Duration(m.elapsed())
 	m.transcript.finishTurn()
 	switch {
 	case errors.Is(msg.err, context.Canceled):

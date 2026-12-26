@@ -496,6 +496,7 @@
     // stop button; queueing still happens with Enter.
     sendBtn.hidden = S.running;
     document.getElementById("stop").hidden = !S.running;
+    paintPauseBtn(st);
     const steerHint = document.getElementById("steer-hint");
     if (steerHint) steerHint.hidden = !S.running;
     const bits = [];
@@ -511,6 +512,21 @@
     lastServerStatus = said;
     statusEl.textContent = said;
     finishStatus(st);
+  }
+
+  const pauseBtn = document.getElementById("pause");
+  pauseBtn.addEventListener("click", () => post("/api/command", { text: "/pause" }));
+  // The same button takes a pause back and resumes a paused turn.
+  function paintPauseBtn(st) {
+    pauseBtn.hidden = !(st.running && st.pausable);
+    const state = st.pause || "";
+    if (pauseBtn.dataset.state === state) return;
+    pauseBtn.dataset.state = state;
+    const label = state === "paused" ? "Resume" : state === "pending" ? "Cancel the pause" : "Pause after this step";
+    pauseBtn.title = label;
+    pauseBtn.setAttribute("aria-label", state === "paused" ? "Resume" : "Pause");
+    pauseBtn.setAttribute("aria-pressed", state === "pending" ? "true" : "false");
+    pauseBtn.innerHTML = icon(state === "paused" ? "play" : "pause");
   }
 
   let lastServerStatus = "";

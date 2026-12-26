@@ -14,6 +14,7 @@
 //   "make report"   → a bash call that writes a CSV, a PNG and a .env,
 //                      then "Made it."
 //   "hold"          → a reply that waits until the test releases it
+//   "pause here"    → the same wait, then a list_dir call, then "Went on."
 //   anything else   → "ok"
 //
 // usage: node turn.mjs <appURL> <cdpPort> <modelPort> <workDir>
@@ -60,11 +61,16 @@ const model = http.createServer((req, res) => {
       : (lastUser.content || []).map(p => p.text || '').join(' ');
     heard.push(said);
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    if (/^hold/.test(said) && last.role === 'user') await new Promise(r => { release = r; });
+    if (/^(hold|pause here)/.test(said) && last.role === 'user') await new Promise(r => { release = r; });
+    if (/^pause here/.test(said) && last.role === 'user') {
+      chunk(res, { role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + calls, type: 'function', function: { name: 'list_dir', arguments: '{"path":"."}' } }] });
+      finish(res, 'tool_calls');
+      return;
+    }
     if (last.role === 'tool') {
       const file = (said.match(/write (\S+)/) || [])[1] || '?';
       const failed = /denied|not run|declined/i.test(String(last.content));
-      chunk(res, { role: 'assistant', content: /make report/.test(said) ? 'Made it.' : /slowly/.test(said) ? 'Ran it.' : failed ? 'Not written.' : `Wrote ${file}.` });
+      chunk(res, { role: 'assistant', content: /^pause here/.test(said) ? 'Went on.' : /make report/.test(said) ? 'Made it.' : /slowly/.test(said) ? 'Ran it.' : failed ? 'Not written.' : `Wrote ${file}.` });
       finish(res, 'stop');
       return;
     }
@@ -482,6 +488,26 @@ await until(`!document.getElementById('ask').hidden`);
 await js(`document.querySelector('#ask [data-d="allow"]').click()`);
 check('a tool row offers Download beside Copy path', await until(`!![...document.querySelectorAll('#log .tool')].find((n) => n.textContent.includes('take.txt'))?.querySelector('a.fa-get[download]')`, 15000));
 await idle();
+
+// 13. Pause holds the turn before its next model call; Resume goes on.
+const status = `document.getElementById('status').textContent`;
+const pauseBtn = `document.getElementById('pause')`;
+check('no Pause button with no turn running', await js(`${pauseBtn}.hidden`));
+await send('pause here');
+check('a running turn offers Pause', await until(`!${pauseBtn}.hidden && ${pauseBtn}.getAttribute('aria-label') === 'Pause'`, 5000));
+const before13 = calls;
+await js(`${pauseBtn}.click()`);
+check('…which says it waits for the step to end', await until(`${status}.includes('pausing after this step')`, 3000), await js(status));
+release();
+check('the turn then pauses', await until(`${status}.startsWith('paused · /pause resumes')`, 8000), await js(status));
+await sleep(700);
+check('…with no further model call', calls === before13, `${calls - before13} more`);
+check('…and the button now resumes', await js(`${pauseBtn}.getAttribute('aria-label') === 'Resume' && !document.getElementById('stop').hidden`));
+await js(`${pauseBtn}.click()`);
+check('Resume goes on to the answer', await until(`document.getElementById('log').innerText.includes('Went on.')`, 8000), (await logText()).slice(-200));
+await idle();
+await enter('/pause');
+check('/pause with no turn says so', await until(`document.getElementById('log').innerText.includes('no turn is running to pause')`, 3000));
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();

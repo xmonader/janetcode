@@ -244,6 +244,10 @@ var dispatch = map[string]cmdHandler{
 		m.queueCommand()
 		return nil, false
 	},
+	"/pause": func(m *model, text string, fields []string) (tea.Cmd, bool) {
+		m.togglePause()
+		return nil, false
+	},
 	"/jobs": func(m *model, text string, fields []string) (tea.Cmd, bool) {
 		m.jobsCommand(fields[1:])
 		return nil, false

@@ -353,10 +353,20 @@ func (m *model) statusView() string {
 		left = m.styles.key.Render(m.searchStatus())
 	case m.fbar != nil:
 		left = m.styles.key.Render(m.findStatus())
+	case m.paused():
+		// No spinner: nothing is working.
+		left = m.styles.warn.Render("‖ " + m.opts.Agent.PauseStatus())
+		if !m.tight() {
+			left += m.styles.dim.Render(" · " + textfmt.Duration(m.elapsed()) + " · esc to cancel")
+		}
 	case m.turn.running && m.tight():
-		left = m.spinner.View() + " " + m.styles.dim.Render(m.turn.phaseText())
+		phase := m.turn.phaseText()
+		if p := m.opts.Agent.PauseStatus(); p != "" {
+			phase = p
+		}
+		left = m.spinner.View() + " " + m.styles.dim.Render(phase)
 	case m.turn.running:
-		el := textfmt.Duration(time.Since(m.turn.startedAt))
+		el := textfmt.Duration(m.elapsed())
 		hint := quietNote(m.turn.quietFor()) + " · esc to cancel"
 		// Only while there is something to promote: a key that does
 		// nothing is worse than no key.
@@ -364,7 +374,12 @@ func (m *model) statusView() string {
 			hint += " · " + k + " backgrounds it"
 		}
 		hint += m.shellInputHint()
-		left = m.spinner.View() + " " + m.styles.dim.Render(m.turn.phaseText()+" · "+el+hint)
+		phase := m.turn.phaseText()
+		if p := m.opts.Agent.PauseStatus(); p != "" {
+			// First, so a narrow line cuts the rest before it.
+			phase = p + " · " + phase
+		}
+		left = m.spinner.View() + " " + m.styles.dim.Render(phase+" · "+el+hint)
 	case m.limit.wait.Pending():
 		left = m.styles.warn.Render(m.limit.wait.Status())
 	case m.side != nil && m.side.running:
