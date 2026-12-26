@@ -164,7 +164,6 @@ var configWhen = map[string][2]string{
 	"replay_models":                {"model-id globs that replay reasoning by default, besides Inkling", "for models that re-derive their plan on every call without their reasoning"},
 	"compaction_policies":          {"per-model compaction threshold, floor and a lean-context prompt line, keyed by model-id glob", "a model whose window is small or that degrades well before three quarters of it; no entries by default"},
 	"cache_ttl":                    {"Anthropic prompt-cache lifetime: 5m (default) or 1h; 1h writes cost 2x base input instead of 1.25x, reads are unchanged; also settable per provider; the cache is not warmed with 1h", "your interactive sessions pause for more than 5 minutes between turns; headless runs should keep 5m"},
-	"plan_check":                   {"note names in a plan that the repo neither defines nor uses", "a model that plans around symbols that do not exist; it mostly flags names the plan is about to create"},
 	"reasoning_replay_chars":       {"cap each replayed reasoning block at this many characters, keeping the tail (0 = unlimited)", "replaying full reasoning costs too much input on a model, but dropping it entirely loses the plan"},
 	"reasoning_replay_last":        {"replay reasoning only on the last N assistant messages (0 = all)", "older reasoning is dead weight; moves the cache cut by one message per call"},
 	"show_thinking":                {"render the model's reasoning in the terminal", "you want the first visible token sooner and do not read the reasoning"},

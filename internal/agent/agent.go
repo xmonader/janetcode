@@ -587,10 +587,6 @@ type Agent struct {
 	// Jobs, when set, is polled before each model call so finished
 	// background commands are reported to the model as they complete.
 	Jobs *tool.Jobs
-	// PlanCheck, when set, is given the text the model wrote before a
-	// batch of tool calls (its plan) and returns a note about names in
-	// it the repository does not have, or "".
-	PlanCheck func(ctx context.Context, text string) string
 	// Diagnose, when set, is called with the path a file tool just wrote
 	// and returns a note (language-server diagnostics) appended to the
 	// tool result, or "".
@@ -1490,12 +1486,6 @@ func (a *Agent) finishTurn(ctx context.Context, resp *llm.Response, g *turnGates
 // reached, or because err ended it.
 func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote string, emit func(Event)) (done bool, err error) {
 	uses := resp.Message.ToolUses()
-	planNote := ""
-	if a.PlanCheck != nil && !a.Off["plan"] {
-		if text := strings.TrimSpace(resp.Message.Text()); text != "" {
-			planNote = a.PlanCheck(ctx, text)
-		}
-	}
 	stopWarm := a.startCacheWarm(ctx)
 	results, images, runErr := a.executeAll(ctx, uses, emit)
 	stopWarm()
@@ -1522,10 +1512,6 @@ func (a *Agent) runToolStep(ctx context.Context, resp *llm.Response, repeatNote 
 	if repeatNote != "" && len(results) > 0 {
 		results[len(results)-1].Text += repeatNote
 		emit(Event{Kind: EvNotice, Text: strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(repeatNote), "[harness]"))})
-	}
-	if planNote != "" && len(results) > 0 {
-		results[len(results)-1].Text += "\n\n[harness] " + planNote
-		emit(Event{Kind: EvNotice, Text: planNote})
 	}
 	if a.burstRan > 0 && len(results) > 0 {
 		results[len(results)-1].Text += "\n\n" + burstNote(a.burstRan, a.burstRepeat)

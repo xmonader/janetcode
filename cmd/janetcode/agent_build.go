@@ -955,14 +955,11 @@ func (b *agentBuilder) stepHeadlessCore() error {
 }
 
 // stepTurnHooks wires what runs around a turn rather than inside it: the
-// plan check, the impact preview, the trajectory critic and the
+// the impact preview, the trajectory critic and the
 // turn-preparation chain. A critic that will not load is a note on
 // stderr, not a session that refuses to start.
 func (b *agentBuilder) stepTurnHooks() error {
 	ag := b.ag
-	if b.d.cfg.PlanCheck {
-		ag.PlanCheck = b.repo.CheckPlan
-	}
 	// ag.Verify is not wired up yet at this point (wireProject sets it
 	// once it knows whether the project's verify config is trusted), so
 	// the checks are read at call time rather than captured now.

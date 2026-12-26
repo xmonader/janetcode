@@ -487,7 +487,7 @@ var switches = map[string]bool{
 	"coach": true, "syntax": true, "loops": true, "prune": true, "verify": true,
 	"repomap": true, "working": true, "richskip": true, "faults": true, "verdict": true,
 	"todo": true, "script": true, "lineedit": true, "extratools": true, "intent": true,
-	"oversized": true, "plan": true, "critic": true,
+	"oversized": true, "critic": true,
 	"accept": true, "recipe": true, "proof": true, "impact": true, "routing": true,
 	"protected": true, "ladder": true, "undoabout": true, "mermaid": true,
 	"keeprevert": true, "memoryrank": true, "sleep": true, "decisions": true,

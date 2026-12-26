@@ -73,10 +73,6 @@ type Config struct {
 	// that are offered apply_patch besides the built-in families
 	// (see tool.PatchModel).
 	PatchModels []string `json:"patch_models,omitempty"`
-	// PlanCheck notes names a plan mentions that the repo neither defines
-	// nor uses. Off by default: it mostly flagged names the plan was about
-	// to create, and off it saved ~21% input for the same passes.
-	PlanCheck bool `json:"plan_check,omitempty"`
 	// ReplayModels are extra model-id globs (path.Match, case-insensitive)
 	// that replay reasoning by default besides the built-in families
 	// (see agent.ReplayModel).

@@ -5711,10 +5711,3 @@ Drop a prompt template at `.janetcode/commands/<name>.md` in the project (or
 submits it with `$ARGUMENTS` replaced. The first line is the help text shown
 in tab completion.
 
-### Opt-in check: plan check
-
-One check is off by default because A/B runs showed it costs model steps
-without adding passes (see the effbench report, `an-ds`/`an-ink`):
-`plan_check` notes names in a plan that the repository neither defines nor
-uses. Set it to true to turn it on; `JANETCODE_OFF=plan` still turns it
-off.
