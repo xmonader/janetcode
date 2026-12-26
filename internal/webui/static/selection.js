@@ -11,7 +11,10 @@
 
   // fenced is the block itself. The fence is longer than any run of
   // backticks in the text, so nothing in it can close it early.
-  function fenced(origin, lang, text) {
+  // An @ in the origin line is escaped, so that a command or path shown there
+  // does not attach the file it names; the server attaches none from a fence.
+  function fenced(from, lang, text) {
+    const origin = from.replace(/(^|[^\w])@/g, "$1\\@");
     const longest = Math.max(2, ...(text.match(/`+/g) || []).map((m) => m.length));
     const fence = "`".repeat(longest + 1);
     return { origin, block: `${origin}\n${fence}${lang}\n${text}\n${fence}` };

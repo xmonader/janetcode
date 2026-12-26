@@ -162,8 +162,10 @@ func attachmentBody(full string, fi os.FileInfo) string {
 // mentionPaths returns the paths named by @tokens in text, in order. A
 // mention starts at an "@" that opens a word and runs to the next space,
 // less trailing punctuation; a path with a space in it is written quoted,
-// @"my notes.md", which is how completion inserts one.
+// @"my notes.md", which is how completion inserts one. What a prompt quotes
+// is not the user naming a file, so none is read from it (OwnWords).
 func mentionPaths(text string) []string {
+	text = OwnWords(text)
 	var paths []string
 	for i := 0; i < len(text); i++ {
 		if text[i] != '@' {
@@ -192,6 +194,54 @@ func mentionPaths(text string) []string {
 		i += end
 	}
 	return paths
+}
+
+// OwnWords is text without what it quotes: closed code fences and "> "
+// lines. Tool output, a log or a web page put there may name any file or
+// say anything, and that is not the user saying it. A fence never closed is
+// taken as the user's own.
+func OwnWords(text string) string {
+	if !strings.Contains(text, "```") && !strings.Contains(text, "~~~") && !strings.Contains(text, ">") {
+		return text
+	}
+	lines := strings.SplitAfter(text, "\n")
+	var out strings.Builder
+	for i := 0; i < len(lines); i++ {
+		mark, n, _ := fenceLine(lines[i])
+		if n > 0 {
+			end := i + 1
+			for ; end < len(lines); end++ {
+				if m, k, bare := fenceLine(lines[end]); m == mark && k >= n && bare {
+					break
+				}
+			}
+			if end < len(lines) {
+				out.WriteByte('\n')
+				i = end
+				continue
+			}
+		}
+		if strings.HasPrefix(strings.TrimLeft(lines[i], " "), ">") {
+			out.WriteByte('\n')
+			continue
+		}
+		out.WriteString(lines[i])
+	}
+	return out.String()
+}
+
+// fenceLine reads a line that opens or closes a code fence: its character,
+// how many of them, and whether nothing follows (only such a line closes).
+func fenceLine(line string) (mark byte, n int, bare bool) {
+	s := strings.TrimLeft(line, " ")
+	if len(line)-len(s) > 3 || s == "" || s[0] != '`' && s[0] != '~' {
+		return 0, 0, false
+	}
+	rest := strings.TrimLeft(s, s[:1])
+	if n = len(s) - len(rest); n < 3 || s[0] == '`' && strings.Contains(rest, "`") {
+		return 0, 0, false
+	}
+	return s[0], n, strings.TrimSpace(rest) == ""
 }
 
 // Mention is the @token that names path: bare when it can be, quoted

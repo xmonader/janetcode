@@ -48,6 +48,8 @@
     lastPrompt: "",
     // that prompt starts like a command but is not one (a paste).
     lastPlain: false,
+    // what of it was typed, when that is not all of it (a paste is not).
+    lastTyped: undefined,
     // /retry can carry on the last turn (from the status event).
     retryable: false,
     // the permission request on the approval card, or null.

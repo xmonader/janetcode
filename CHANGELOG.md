@@ -31,6 +31,19 @@ Safety:
   an edited one; Enter while composing with an input method does not send; on
   a touch screen Enter is a new line; Esc over a draft stops the turn only
   when pressed twice.
+- Web: a diff of many files has a file list, headers that fold each file and
+  "reviewed" ticks that clear when the file changes. Generated, lock, vendored
+  and very large files start folded and say why. Big diffs open much faster.
+- Web: a big paste is a chip that opens, edits, goes back to text or is
+  removed. The model gets exactly the pasted text.
+- Web: text selected in tool output, a diff or the terminal can be added to the
+  prompt, by button or `Alt+A`, under a line that says where it is from.
+- `@path` inside a code fence or a `> ` quote attaches nothing: quoted output
+  must not choose which files are sent.
+- Web: a live session that finished or failed while you were not looking says
+  "not read" until you open it; "Mark all read" clears them.
+- Web: steering text that starts with `!` is sent the way the credential card
+  was answered.
 - Web: the header and tab title count other live sessions that need you, and
   `Alt+N` goes to the next.
 - What a `!command` prints has its credentials hidden, on screen and in what

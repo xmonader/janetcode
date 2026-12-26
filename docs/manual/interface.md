@@ -947,6 +947,7 @@ again; it does not become a line in the transcript.
 
 ```
 @path            attach a file, an image (png/jpg/gif/webp), or a directory listing; tab completes
+                 (not from inside a code fence or a "> " quote)
 ctrl+g           move the command running in the foreground to the background, as a job
 alt+i            type a line into the running command (a y/n, a password), or the newest job taking input; tab hides it, and the line is never saved or shown
 ctrl+x           write the prompt in $VISUAL or $EDITOR (vi if neither is set); what you save becomes the prompt, a non-zero exit (vim's :cq) keeps it as it was

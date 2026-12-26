@@ -15,6 +15,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/managed"
+	"github.com/xmonader/janetcode/internal/prompt"
 	"github.com/xmonader/janetcode/internal/secret"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -101,10 +102,12 @@ func (a *Agent) ApproverModel() string {
 // PersonTyped says the next turn is one a person at this session typed,
 // with what they typed. A front-end a person sits at calls it just before
 // that turn; without it (headless, ACP, a subagent, a goal or loop round)
-// the approver stays out of the turn.
-func (a *Agent) PersonTyped(prompt string) {
+// the approver stays out of the turn. What the message quotes is left out:
+// output added to a prompt must not speak for the user.
+func (a *Agent) PersonTyped(typed string) {
+	typed = strings.TrimSpace(prompt.OwnWords(typed))
 	a.approver.mu.Lock()
-	a.approver.pending = &prompt
+	a.approver.pending = &typed
 	a.approver.mu.Unlock()
 }
 
@@ -250,7 +253,7 @@ func (a *Agent) judgeCommand(ctx context.Context, model, command, dir, prompt st
 	if prov == nil {
 		return none, errors.New("no provider")
 	}
-	prompt, _ = secret.Redact(prompt)
+	prompt, _ = secret.Redact(a.PromptSecrets.Apply(prompt))
 	var data strings.Builder
 	enc := json.NewEncoder(&data)
 	enc.SetEscapeHTML(false)

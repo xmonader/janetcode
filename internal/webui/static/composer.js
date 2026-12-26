@@ -36,14 +36,14 @@
       const mentions = chips.map(mentionOf).join(" ");
       const box = [mentions, typed].filter(Boolean).join("\n");
       const text = paste.expand(box);
-      return { text, plain: COMMAND.test(text) && !COMMAND.test(box) };
+      return { text, typed: box, plain: COMMAND.test(text) && !COMMAND.test(box) };
     }
     const COMMAND = /^\s*[\/!]/;
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (!slashEl.hidden) { acceptSlash(); return; }
       paste.done();
-      const { text, plain } = composed();
+      const { text, typed, plain } = composed();
       if (!text.trim()) return;
       const command = !plain && text.startsWith("/");
       if (!S.connected && !command) {
@@ -61,13 +61,15 @@
       acHide();
       hideSlash();
       const body = plain ? { text, plain } : { text };
+      // What was typed, told apart from what was pasted.
+      if (typed !== text) body.typed = typed;
       const ok = await post("/api/prompt", body);
       // Recorded after the answer: a message holding a credential is not
       // written down until the user has said how it goes, and then only as
       // body.sent has it.
       if (ok || !body.held) {
         histPush(body.sent || text, plain);
-        if (!command) { S.lastPrompt = body.sent || text; S.lastPlain = plain; }
+        if (!command) { S.lastPrompt = body.sent || text; S.lastPlain = plain; S.lastTyped = body.held ? undefined : body.typed; }
       }
       if (!ok) {
         // Not sent: put it back rather than let it vanish. post has already

@@ -1187,7 +1187,7 @@
     }
     if (ev.target.closest(".retry-btn")) {
       if (S.retryable) await post("/api/command", { text: "/retry" });
-      else if (S.lastPrompt) await post("/api/prompt", { text: S.lastPrompt, plain: S.lastPlain });
+      else if (S.lastPrompt) await post("/api/prompt", { text: S.lastPrompt, plain: S.lastPlain, typed: S.lastTyped });
       return;
     }
     const card = ev.target.closest(".link-card");

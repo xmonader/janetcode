@@ -969,6 +969,29 @@ await idle();
   check('…named for its origin', /^sel\.txt, (lines 1-30|removed)[^#]* #\d+ · \d+ lines$/.test(chip), chip);
   await clear();
 
+  // Several files: each block names its own, and a name with an @ in it, like
+  // one in the lines, attaches nothing.
+  writeFileSync(join(WORK, 'sel.txt'), 'see @card.txt\n');
+  writeFileSync(join(WORK, '@at.txt'), 'x\n');
+  execFileSync('git', ['add', '-N', '@at.txt'], { cwd: WORK });
+  await js(`(() => { const i = document.getElementById('input'); i.value = '/diff'; i.dispatchEvent(new Event('input', {bubbles:true})); i.form.requestSubmit(); })()`);
+  await js(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true}))`);
+  await until(`${sheet}?.querySelectorAll('.dr-file').length === 2`);
+  await clear();
+  await js(`document.querySelectorAll('#log .dr-bar button').forEach((b) => { if (b.textContent === 'Unfold all') b.click(); })`);
+  await selectAll(sheet);
+  await offered();
+  await altA();
+  const two = await draft();
+  check('a selection over two files names both', two.includes('\\@at.txt, line 1\n```diff\n') && /(^|\n)sel\.txt, /.test(two) && two.includes('+see @card.txt'), JSON.stringify(two));
+  const heardBefore = heard.length;
+  await js(`document.getElementById('input').form.requestSubmit()`);
+  for (let i = 0; i < 80 && !heard.slice(heardBefore).some((h) => h.includes('see @card.txt')); i++) await sleep(100);
+  const sentTwo = heard.slice(heardBefore).find((h) => h.includes('see @card.txt')) || '';
+  check('…and attaches none of them', sentTwo !== '' && !sentTwo.includes('<attached') && !sentTwo.includes('\\u003cattached'), sentTwo.slice(-300));
+  await idle();
+  await clear();
+
   // The terminal: its own selection, by the keyboard, with a secret in it.
   await js(`document.querySelector('#view-ring [data-view="terminal"]').click()`);
   const screen = `document.querySelector('#terminal .xterm-rows')?.textContent || ''`;

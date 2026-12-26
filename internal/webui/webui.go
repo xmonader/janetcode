@@ -294,7 +294,7 @@ type server struct {
 	queued       []queuedItem
 	// byHand are the owner's typed prompts not yet sent (guarded by mu):
 	// only a turn made of one may use the approver model.
-	byHand   map[string]bool
+	byHand   map[string]string
 	queueSeq int
 	// drafts are the unsent diff comments as the status shows them; diffMu
 	// serializes the web's changes to the agent's own list.
@@ -1025,6 +1025,9 @@ func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
 		// Plain says the text is a prompt whatever it starts with: the
 		// page sets it when a paste put the "/" or "!" there.
 		Plain bool `json:"plain"`
+		// Typed is what the composer held, pastes as placeholders; nil when
+		// it is all of Text.
+		Typed *string `json:"typed"`
 	}
 	if !readMessage(w, r, &body) {
 		return
@@ -1039,18 +1042,25 @@ func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	submit := s.submit
+	typed := line
+	if body.Typed != nil {
+		typed = *body.Typed
+	}
+	submit := s.submitAs
 	if body.Plain {
 		submit = s.submitTyped
 	}
-	if err := submit(line); err != nil {
+	if err := submit(line, typed); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
 	writeJSON(w, map[string]string{"ok": "1", "text": safe})
 }
 
-func (s *server) submit(text string) error {
+func (s *server) submit(text string) error { return s.submitAs(text, text) }
+
+// submitAs is submit with the part of text the user typed (submitTyped).
+func (s *server) submitAs(text, typed string) error {
 	if strings.HasPrefix(text, "/") {
 		return s.runCommand(text)
 	}
@@ -1058,16 +1068,17 @@ func (s *server) submit(text string) error {
 		s.runShell(strings.TrimSpace(text[1:]))
 		return nil
 	}
-	return s.submitTyped(text)
+	return s.submitTyped(text, typed)
 }
 
-// submitTyped sends a prompt the user typed or pasted.
-func (s *server) submitTyped(text string) error {
+// submitTyped sends a prompt the user typed or pasted. typed is the part they
+// typed, which is what the approver model is told they asked for.
+func (s *server) submitTyped(text, typed string) error {
 	s.mu.Lock()
 	if s.byHand == nil {
-		s.byHand = map[string]bool{}
+		s.byHand = map[string]string{}
 	}
-	s.byHand[text] = true
+	s.byHand[text] = typed
 	s.mu.Unlock()
 	return s.queueOrStart(text, true)
 }
@@ -1245,11 +1256,11 @@ func (s *server) sendTurn(ctx context.Context, text string, typed bool) {
 	}
 	ag := s.opts.Agent
 	s.mu.Lock()
-	byHand := typed && s.byHand[text]
+	asked, byHand := s.byHand[text]
 	delete(s.byHand, text)
 	s.mu.Unlock()
-	if byHand && ag != nil {
-		ag.PersonTyped(text)
+	if byHand && typed && ag != nil {
+		ag.PersonTyped(asked)
 	}
 	go func() {
 		err := ag.RunBlocks(ctx, blocks, s.apply)

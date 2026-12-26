@@ -39,7 +39,7 @@ What this does not give you, stated plainly: with no sandbox, a command you appr
 
 **What it does not protect against.** The model sees the command, the project directory's name and your last typed prompt, nothing else. It does not see what a script, a `make` target, an npm script or a test does. `/auto` already lets the agent edit files without asking, so a test it has just written, or a module an older script imports, can run whatever it likes once `go test` or that script is approved. `sed -i`, formatters and your project's own older scripts and tasks change files too; those are left to the model. If that matters, leave `approver_model` empty, or run with a [sandbox](#sandbox-backends-and-fallback).
 
-**What is sent.** The command, the directory name and your prompt (credentials redacted, pasted blocks left out) go to the approver model's provider.
+**What is sent.** The command, the directory name and your prompt (credentials redacted, pasted blocks, code fences and `> ` quotes left out) go to the approver model's provider.
 
 **Who can turn it on.** You, in your config or with `/config approver_model <model>`. A repository's files cannot. `--safe-mode` keeps it off. A managed policy forbids it with `"disabled_modes": ["approver"]`, `"settings": {"approver_model": ""}`, by disabling `auto`, with `managed_permission_rules_only`, or through `allowed_models`.
 
