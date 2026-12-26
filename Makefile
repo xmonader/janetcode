@@ -5,7 +5,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 # Where make install puts the binary; the same place install.sh uses.
 BINDIR ?= $(HOME)/.local/bin
 
-.PHONY: build install test race lint vuln check clean dist run eval eval-baseline eval-train cross harness-bench harness-bench-large \
+.PHONY: ui-live build install test race lint vuln check clean dist run eval eval-baseline eval-train cross harness-bench harness-bench-large \
 	md-test ui-a11y build-treesitter test-treesitter ui-test ui-firstrun ui-turn ui-smoke ui-visual ui-shot vscode-test action-test \
 	release-evidence repro-check verify-dist release-sign release-gates release-meta
 
@@ -177,6 +177,19 @@ ui-turn: build
 	chr=$$!; \
 	node internal/webui/uitest/turn.mjs http://127.0.0.1:$(UI_TURN_PORT)/?token=$(UI_TOKEN) 9226 $(UI_TURN_MODEL_PORT) $$tmp/work; \
 	rc=$$?; [ $$rc = 0 ] || tail -40 $$tmp/server.log; pkill -P $$srv 2>/dev/null; kill $$srv $$chr 2>/dev/null; wait $$srv $$chr 2>/dev/null; rm -rf $$tmp 2>/dev/null; exit $$rc
+
+# Live sessions in a real browser: real child processes behind one page,
+# against a scripted model (live.mjs starts both the model and the server).
+UI_LIVE_PORT ?= 19011
+UI_LIVE_MODEL_PORT ?= 19012
+UI_LIVE_CDP_PORT ?= 9236
+ui-live: build
+	@tmp=$$(mktemp -d); trap 'kill $$chr 2>/dev/null; pkill -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; sleep 0.3; pkill -9 -f -- "-[-]user-data-dir=$$tmp/chrome" 2>/dev/null; rm -rf $$tmp 2>/dev/null' EXIT INT TERM; mkdir -p $$tmp/janetcode $$tmp/work; \
+	printf '%s' '{"provider":"scripted","model":"scripted/live-model","providers":{"scripted":{"type":"openai","base_url":"http://127.0.0.1:$(UI_LIVE_MODEL_PORT)/v1","api_key":"sk-test","models":["live-model"]}}}' > $$tmp/janetcode/config.json; \
+	$(CHROME) --headless=new --no-sandbox --disable-gpu --window-size=1440,900 --remote-debugging-port=$(UI_LIVE_CDP_PORT) --user-data-dir=$$tmp/chrome about:blank >/dev/null 2>&1 & \
+	chr=$$!; \
+	env -i HOME=$$tmp PATH=$$PATH SHELL=/bin/sh XDG_CONFIG_HOME=$$tmp XDG_DATA_HOME=$$tmp XDG_STATE_HOME=$$tmp JANETCODE_WEB_TOKEN=$(UI_TOKEN) UI_LIVE_SHOT="$(UI_LIVE_SHOT)" UI_TRACE="$(UI_TRACE)" $$(command -v node) internal/webui/uitest/live.mjs $(CURDIR)/bin/janetcode $(UI_LIVE_PORT) $(UI_LIVE_CDP_PORT) $(UI_LIVE_MODEL_PORT) $$tmp/work; \
+	rc=$$?; kill $$chr 2>/dev/null; wait $$chr 2>/dev/null; exit $$rc
 
 # Console-error smoke test: every view of the web UI is opened in headless
 # Chrome against a real --web and a fake model; any console error,
