@@ -674,9 +674,6 @@ func (b *agentBuilder) stepCore() error {
 	ag.ContextMeter = d.cfg.ContextMeter
 	ag.ColdPrune = true
 	ag.OutlineReads = d.cfg.OutlineReads
-	if d.cfg.ContextEdit {
-		ag.Tools.Add(&agent.ContextEdit{Parent: ag})
-	}
 	b.expand.Log = ag.LogEvent // the archive's lookups go on the same trail
 	b.task.Parent = ag
 	return nil

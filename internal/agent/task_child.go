@@ -134,7 +134,7 @@ func allowed(ts []tool.Tool, profile *agentprofile.Profile) []tool.Tool {
 // more children through the parent's task tool.
 func parentOnlyTool(tl tool.Tool) bool {
 	switch tl.(type) {
-	case *GoalStatus, *AskTool, *Workflow, *ContextEdit:
+	case *GoalStatus, *AskTool, *Workflow:
 		return true
 	}
 	po, ok := tl.(ParentOnly)

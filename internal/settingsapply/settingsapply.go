@@ -135,8 +135,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetOutlineReads(cfg.OutlineReads)
 	case "context_meter":
 		a.SetContextMeter(cfg.ContextMeter)
-	case "context_edit":
-		a.SetContextEdit(cfg.ContextEdit)
 	case "probe_memory":
 		a.SetProbeMemory(cfg.ProbeMemory)
 	case "numeric_claims_nudge":
