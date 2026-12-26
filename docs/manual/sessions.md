@@ -678,9 +678,7 @@ contract and no creep figure.
 A headless run's result object carries it as `scope`: what the task
 named, how many files the contract covers, how many the run edited, the
 ones outside with their justification, and `creep`, the share of the
-non-incidental files edited that fell outside. The config key
-`scope_justify` asks the model for a reason when an out-of-scope edit
-stated none (see [Configuration](configuration.md)).
+non-incidental files edited that fell outside.
 `JANETCODE_OFF=scope` turns all of this off.
 
 ## Failure dossier

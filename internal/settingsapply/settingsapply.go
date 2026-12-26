@@ -125,8 +125,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		ApplyAskWait(cfg, a)
 	case "subagent_merge":
 		a.SetSubagentMerge(cfg.SubagentMerge)
-	case "scope_justify":
-		a.SetScopeJustify(cfg.ScopeJustify)
 	case "diff_fuzz":
 		a.SetDiffFuzz(cfg.DiffFuzz)
 	case "escalate_after":

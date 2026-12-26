@@ -67,7 +67,6 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>ca_file</code></td><td>PEM file of extra certificate authorities every HTTPS connection trusts (JANETCODE_CA_FILE adds one from the environment)</td></tr>
 <tr><td><code>ask_timeout</code></td><td>how long a question from the model waits for your answer in an interactive turn before the turn goes on with the model's recommended choice: 90s, 5m, 0, or forever (the default); a late answer still reaches the model</td></tr>
 <tr><td><code>ask_timeout_unattended</code></td><td>the same wait for a turn nobody is necessarily watching (a <code>--bg</code> run, a goal round, a /loop firing); default 2m, 0 goes on at once</td></tr>
-<tr><td><code>scope_justify</code></td><td>after an edit outside the scope the task names (its files, their package, importers and tests) that stated no reason, ask the model for one line why; the answer is recorded as the edit's justification</td></tr>
 </tbody>
 </table></div>
 <h2 id="cost">Cost and context</h2>

@@ -72,28 +72,22 @@ func TestScopeRecordsAnOutOfScopeEditWithItsIntentAndNeverBlocks(t *testing.T) {
 	if len(ns) != 1 || ns[0].Arguments != "auth/login.py" || !strings.Contains(ns[0].Output, "login reads the old total") {
 		t.Fatalf("notices %+v, want one for auth/login.py with its intent", ns)
 	}
-	if strings.Contains(lastToolResult(a), "[scope]") {
-		t.Error("the justification request was added with scope_justify off")
-	}
 	r := a.ScopeReport()
 	if r == nil || r.Edited != 2 || len(r.Outside) != 1 || r.Creep != 0.5 || r.Outside[0].Unjustified {
 		t.Fatalf("report %+v", r)
 	}
 }
 
-func TestScopeJustifyAsksAndRecordsTheAnswer(t *testing.T) {
+// An edit with no stated reason takes what the model says next.
+func TestScopeReportTakesTheModelsNextWords(t *testing.T) {
 	root := scopeProject(t)
 	f := &fake{responses: []*llm.Response{
 		scopeSaysAndWrites("w1", "", "auth/login.py", "x = 1\n"),
 		text("It is needed because login caches cart totals."),
 	}}
 	a := scopeAgent(f, root)
-	a.ScopeJustify = true
 	if err := a.Run(context.Background(), "fix shop/cart.py rounding", nil); err != nil {
 		t.Fatal(err)
-	}
-	if res := lastToolResult(a); !strings.Contains(res, "[scope] auth/login.py is outside what the task names (shop/, shop/cart.py)") {
-		t.Fatalf("tool result %q lacks the request", res)
 	}
 	r := a.ScopeReport()
 	if r == nil || len(r.Outside) != 1 || r.Outside[0].Unjustified || !strings.Contains(r.Outside[0].Justification, "login caches cart totals") {

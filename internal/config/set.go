@@ -90,7 +90,6 @@ var setters = map[string]setter{
 	"ask_timeout_unattended": askWaitKey("ask_timeout_unattended", func(c *Config) *string { return &c.AskTimeoutUnattended }),
 	"subagent_merge":         boolKey(func(c *Config) *bool { return &c.SubagentMerge }),
 	"diff_fuzz":              countKey("diff_fuzz", func(c *Config) *int { return &c.DiffFuzz }),
-	"scope_justify":          boolKey(func(c *Config) *bool { return &c.ScopeJustify }),
 	// Zero is off for both of these: a cascade that has not been asked
 	// for is not a cascade with a budget of nothing.
 	"escalate_after":       countKey("escalate_after", func(c *Config) *int { return &c.EscalateAfter }),

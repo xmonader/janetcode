@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -21,10 +20,7 @@ import (
 // edits that went outside (CLIResult.Scope) as a metric.
 //
 // Deterministic and model-free, so on by default; JANETCODE_OFF=scope
-// turns it off. ScopeJustify (config scope_justify) additionally appends
-// one line to the result of an out-of-scope edit that came with no stated
-// reason, asking for one; the model's next words are then recorded as the
-// justification. That line changes what the model sees, so it is opt-in.
+// turns it off.
 
 // scopeLedger is the session's contract and what has been recorded
 // against it.
@@ -87,14 +83,12 @@ func scopeRel(root, p string) (string, bool) {
 }
 
 // scopeAfter records the paths a mutating call just changed that fall
-// outside the contract, and returns the text to append to the call's
-// result: a request for a one-line reason when ScopeJustify is on and the
-// call stated none, else "". pend is what before() read, so a path is
-// only counted when the call did change it — the provenance record
-// (after) has already been written by then.
-func (a *Agent) scopeAfter(u llm.Block, intent string, pend []pending) string {
+// outside the contract. pend is what before() read, so a path is only
+// counted when the call did change it — the provenance record (after) has
+// already been written by then.
+func (a *Agent) scopeAfter(u llm.Block, intent string, pend []pending) {
 	if !a.scopeOn() || len(pend) == 0 || a.DryRunOn() {
-		return ""
+		return
 	}
 	root := a.RootDir()
 	// The contract must not see what this call created: infer it over
@@ -102,7 +96,7 @@ func (a *Agent) scopeAfter(u llm.Block, intent string, pend []pending) string {
 	// the provenance record, which after() already extended).
 	c := a.scopeContract(root)
 	if c == nil || c.Empty() {
-		return ""
+		return
 	}
 	changed := map[string]bool{}
 	for _, ch := range a.Changes() {
@@ -114,7 +108,6 @@ func (a *Agent) scopeAfter(u llm.Block, intent string, pend []pending) string {
 	if why == "" {
 		why = a.intentFor(u.ID, "")
 	}
-	var unjustified []string
 	for _, p := range pend {
 		if !changed[p.path] {
 			continue
@@ -136,30 +129,16 @@ func (a *Agent) scopeAfter(u llm.Block, intent string, pend []pending) string {
 		out := "outside the task's inferred scope; justification: " + why
 		if why == "" {
 			out = "outside the task's inferred scope; no justification given"
-			unjustified = append(unjustified, rel)
 		}
 		a.logEvent(session.Event{Type: session.TypeNotice, CallID: u.ID, Name: "scope", Arguments: rel, Output: out})
 	}
-	if !a.ScopeJustifyOn() || len(unjustified) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("\n\n[scope] %s is outside what the task names (%s). If the change is needed, say why in one line.",
-		strings.Join(unjustified, ", "), scopeNamed(c.Mentioned, 4))
-}
-
-// scopeNamed lists up to n of the contract's mentions for a note.
-func scopeNamed(m []string, n int) string {
-	if len(m) <= n {
-		return strings.Join(m, ", ")
-	}
-	return strings.Join(m[:n], ", ") + fmt.Sprintf(" and %d more", len(m)-n)
 }
 
 // ScopeReport measures the session's edits against its scope contract:
 // nil when scope contracts are off or the requests named nothing to infer
 // one from. An out-of-scope path whose edit stated no reason takes, as
 // its justification, the first thing the model said after the scope
-// notice for it — the answer to ScopeJustify's question when that is on.
+// notice for it.
 func (a *Agent) ScopeReport() *scope.Report {
 	if !a.scopeOn() {
 		return nil
@@ -210,22 +189,6 @@ func scopeAnswers(events []session.Event) map[string]string {
 		}
 	}
 	return out
-}
-
-// SetScopeJustify turns the justification request on or off for the
-// calls that follow (/config scope_justify).
-func (a *Agent) SetScopeJustify(on bool) {
-	a.featMu.Lock()
-	a.ScopeJustify = on
-	a.featMu.Unlock()
-}
-
-// ScopeJustifyOn is ScopeJustify, safe to read while a turn runs, and off
-// when JANETCODE_OFF names scope.
-func (a *Agent) ScopeJustifyOn() bool {
-	a.featMu.RLock()
-	defer a.featMu.RUnlock()
-	return a.ScopeJustify && a.scopeOn()
 }
 
 // scopeReset forgets the contract, for a session switch: the next

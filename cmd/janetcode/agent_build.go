@@ -666,7 +666,6 @@ func (b *agentBuilder) stepCore() error {
 	ag.PlanFile = true
 	ag.ReadBlame = true
 	ag.DiffFuzz = d.cfg.DiffFuzz
-	ag.ScopeJustify = d.cfg.ScopeJustify
 	ag.ColdPrune = true
 	b.expand.Log = ag.LogEvent // the archive's lookups go on the same trail
 	b.task.Parent = ag

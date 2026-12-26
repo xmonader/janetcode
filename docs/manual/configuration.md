@@ -921,14 +921,6 @@ compile step runs outside the sandbox.
 { "diff_fuzz": 20 }
 ```
 
-`scope_justify` (default off) asks for a reason when an edit leaves the
-task's scope. The scope itself is always inferred (see "Scope contracts"
-in [Sessions](sessions.md#scope-contracts)); with this key on, the
-result of an out-of-scope edit that came with no stated intent gets one
-line asking the model why the change is needed, and its answer is
-recorded as that edit's justification. It is off by default because it
-adds a line to what the model sees.
-
 `route_cheap` is a model name; empty (the default) is off. When set,
 eligible continuations can use it for repository reads: `read_file`,
 `list_dir`, `glob`, `grep`, and `repo_map`. The cheap model receives only

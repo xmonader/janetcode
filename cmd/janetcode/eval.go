@@ -216,7 +216,7 @@ func evalToggles(cfg *config.Config, off map[string]bool, route string) *eval.To
 	for name, on := range map[string]bool{
 		"diff_fuzz":      cfg.DiffFuzz > 0,
 		"subagent_merge": cfg.SubagentMerge,
-		"scope_justify":  cfg.ScopeJustify, "route_cheap": route != "",
+		"route_cheap":    route != "",
 	} {
 		if on {
 			t.On = append(t.On, name)

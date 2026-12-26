@@ -979,7 +979,7 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		if editTool(u.Name) && (!isErr || changed) {
 			a.locks().TrackEdit(t, u.Input)
 		}
-		out += a.scopeAfter(u, intent, pend)
+		a.scopeAfter(u, intent, pend)
 	}
 	late.end(ctx, t, u)
 	if hit := a.proxyCanaryHit(emit); hit != nil {

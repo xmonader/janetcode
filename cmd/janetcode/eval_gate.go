@@ -86,7 +86,6 @@ func wireEvalGate(ag *agent.Agent, root string, cfg *config.Config, off map[stri
 	ag.TestContrast = true
 	ag.ReadBlame = true
 	ag.DiffFuzz = cfg.DiffFuzz
-	ag.ScopeJustify = cfg.ScopeJustify
 	ag.ColdPrune = true
 	settingsapply.WireDecisions(cfg, ag, off)
 }
