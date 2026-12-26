@@ -16,7 +16,8 @@
 //
 // usage: node turn.mjs <appURL> <cdpPort> <modelPort> <workDir>
 import http from 'http';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { execFileSync } from 'child_process';
 import { join } from 'path';
 
 const [APP, CDP_PORT, MODEL_PORT, WORK] = process.argv.slice(2);
@@ -227,6 +228,47 @@ release();
 await until(`document.getElementById('stop').hidden`, 15000);
 await enter('after steering');
 check('the sent-now message reached the model', await (async () => { for (let i = 0; i < 50; i++) { if (heard.some((h) => h.includes('q gamma'))) return true; await sleep(100); } return false; })(), JSON.stringify(heard.slice(-3)));
+await until(`document.getElementById('stop').hidden`, 15000);
+
+// 7. Comments on the diff: the + on a /diff line stores a draft that shows
+// under the line, and the tray sends them all.
+const git = (...a) => execFileSync('git', ['-C', WORK, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a]);
+git('init', '-q');
+writeFileSync(join(WORK, 'notes.txt'), 'one\ntwo\nthree\n');
+git('add', 'notes.txt');
+git('commit', '-qm', 'init');
+writeFileSync(join(WORK, 'notes.txt'), 'one\nTWO <b>x</b>\nthree\n');
+const key = async (k, code, keyCode, text) => {
+  await cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode, text });
+  await cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
+};
+const addAt = (n) => `[...document.querySelectorAll('#log pre.dc:last-of-type .dl[data-path="notes.txt"][data-line="${n}"]:not(.del) .dl-add')].pop()`;
+await enter('/diff notes.txt');
+check('a /diff sheet offers a + on its lines', await until(`!!${addAt(2)}`));
+check('…and shows repository text as text', await js(`!document.querySelector('#log pre.dc b') && document.querySelector('#log pre.dc').textContent.includes('<b>x</b>')`));
+check('…one tab stop for the sheet', await js(`document.querySelectorAll('#log pre.dc .dl-add[tabindex="0"]').length === 1`));
+await js(`${addAt(2)}.click()`);
+check('the + opens a comment box', await js(`document.activeElement.matches('.dc-box textarea')`));
+await js(`document.activeElement.value = 'lower case please'`);
+await key('Enter', 'Enter', 13, '\r');
+check('Enter saves it under its line', await until(`document.querySelector('#log .dc-draft')?.textContent.includes('notes.txt:2')`, 5000), await js(`document.getElementById('status').textContent`));
+check('…the box is gone', await js(`!document.querySelector('.dc-box')`));
+check('…and the tray counts it', await js(`!document.getElementById('draft-tray').hidden && document.getElementById('draft-count').textContent === '1 comment'`));
+await js(`document.querySelector('#log .dc-draft button').click()`);
+check('Remove drops it', await until(`!document.querySelector('.dc-draft') && document.getElementById('draft-tray').hidden`, 5000));
+await js(`${addAt(1)}.focus()`);
+await key('ArrowDown', 'ArrowDown', 40);
+await key('Enter', 'Enter', 13, '\r');
+check('the keyboard reaches a line and opens its box', await until(`document.activeElement.matches('.dc-box textarea')`, 3000), await js(`document.activeElement.outerHTML.slice(0, 120)`));
+await key('Escape', 'Escape', 27);
+check('Escape closes the box', await js(`!document.querySelector('.dc-box') && document.activeElement.matches('.dl-add')`));
+await js(`${addAt(3)}.click(); document.activeElement.value = 'and this one'; document.querySelector('.dc-box .dc-save').click()`);
+await until(`!!document.querySelector('.dc-draft')`, 5000);
+await reload();
+check('drafts survive a reload', await until(`!!document.querySelector('#log .dc-draft') && !document.getElementById('draft-tray').hidden`, 8000));
+await js(`document.getElementById('draft-send').click()`);
+check('Send clears the tray', await until(`document.getElementById('draft-tray').hidden`, 8000));
+check('…and the comment reaches the model', await (async () => { for (let i = 0; i < 80; i++) { if (heard.some((h) => h.includes('and this one') && h.includes('notes.txt:3'))) return true; await sleep(100); } return false; })(), JSON.stringify(heard.slice(-2)).slice(0, 400));
 await until(`document.getElementById('stop').hidden`, 15000);
 
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));

@@ -246,6 +246,12 @@
         <span id="reload-msg">The server restarted — this page runs the old UI.</span>
         <button type="button" id="reload-btn">Reload</button>
       </div>
+      <div id="draft-tray" class="draft-tray" data-testid="draft-tray" hidden>
+        <span id="draft-count" role="status"></span>
+        <span class="spacer"></span>
+        <button type="button" id="draft-send" class="act primary">Send comments</button>
+        <button type="button" id="draft-discard" class="act">Discard</button>
+      </div>
       <ul id="queue" class="queue" data-testid="queue" aria-label="Waiting messages" hidden></ul>
       <form id="composer">
         <div id="slash" class="slash" hidden></div>
@@ -517,6 +523,7 @@
 <script src="/static/guest.js"></script>
 <script src="/static/control.js"></script>
 <script src="/static/queue.js"></script>
+<script src="/static/diffcomments.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/extras.js"></script>
 <script src="/static/voice.js"></script>

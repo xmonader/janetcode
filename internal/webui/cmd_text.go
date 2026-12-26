@@ -399,9 +399,16 @@ func (s *server) changesText(arg string) string {
 }
 
 func (s *server) diffText(path string) string {
-	args := []string{"diff", "--no-color"}
+	// Against HEAD, as the comments are: staged changes show too. The
+	// patch format is spelled out so the page can read the line numbers
+	// whatever the user's git configuration says.
+	args := append([]string{"-c", "core.quotePath=false", "diff"}, gitx.PatchFormat...)
+	if _, err := gitx.RunBytes(s.life, s.cwd(), nil, "rev-parse", "--verify", "-q", "HEAD"); err == nil {
+		args = append(args, "HEAD")
+	}
+	args = append(args, "--")
 	if path != "" {
-		args = append(args, "--", path)
+		args = append(args, path)
 	}
 	out, err := gitx.RunBytes(s.life, s.cwd(), nil, args...)
 	if err != nil {

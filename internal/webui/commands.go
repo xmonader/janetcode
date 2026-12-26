@@ -184,7 +184,7 @@ var webDispatch = map[string]webHandler{
 			s.diffReview(arg)
 			return false, nil
 		}
-		s.sheet("diff", s.diffText(arg))
+		s.diffSheetEntry(arg)
 		return false, nil
 	},
 	"/open": func(s *server, arg string) (bool, error) {

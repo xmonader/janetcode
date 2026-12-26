@@ -191,6 +191,8 @@
     } else if (e.kind === "sheet") {
       n.className = "turn sheet";
       n.innerHTML = `<div class="k">${esc(e.name || "")}<button type="button" class="act copy-btn sheet-copy" data-copy="${e.id}" title="Copy output" aria-label="Copy output">${icon("copy")}</button></div><pre class="sheetbody">${esc(e.text || "")}</pre>`;
+      // Only /diff's own sheet: its numbers are the ones a comment takes.
+      if (e.data && e.data.diff) diffComments.build(n.querySelector("pre"), e.text || "", e.data.prefix);
     } else if (e.kind === "error") {
       n.className = "turn err";
       const x = e.data && e.data.headline ? e.data : null;
@@ -513,6 +515,7 @@
     admission.paint(st);
     if (st.phase) lastFlavor = st.phase;
     queueList.paint(st.queue);
+    diffComments.paint(st.drafts);
     relabelThinking();
     refreshWorkspace();
     trajectory.statusChanged(st);
@@ -692,6 +695,7 @@
   const control = JanetControl();
   const guest = JanetGuest({ post, statusEl });
   const applyGuest = guest.apply, shareWithGuest = guest.share;
+  const diffComments = JanetDiffComments({ log, statusEl, explain: control.explain });
   const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain,
     setComposer: (t) => window.JanetApp.setComposer(t) });
 

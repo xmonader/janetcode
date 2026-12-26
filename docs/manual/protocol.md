@@ -187,6 +187,15 @@ removes it and steers the running turn with it. An id that has started or
 been removed, a `send` with nothing running, and an `edit` or `send` of what
 cannot take it are refused with `409` and change nothing.
 
+## Comments on the diff
+
+`POST /api/diffcomment` is a change too. `{"action": "add", "path", "line",
+"seen", "text"}` is `/diff comment`, refused unless the diff line numbered
+`line` still reads `seen` (with its `+`, `-` or space); `{"action": "drop",
+"n", "ref", "text"}` removes the draft so numbered if it is still that one;
+`send` and `discard` are `/diff send` and `/diff drop all`. `status` events
+carry the drafts in `drafts`; a guest's do not.
+
 ## Answering a prompt
 
 Prompts queue: the next one can come up the moment one is answered. So an

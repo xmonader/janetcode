@@ -384,8 +384,11 @@ func (s *server) diffReview(arg string) {
 	s.mu.Lock()
 	running := s.running
 	s.mu.Unlock()
+	s.diffMu.Lock()
 	res, err := s.opts.Agent.DiffCommand(s.life, arg, running)
 	s.showResult(res, err)
+	s.refreshDraftsLocked()
+	s.diffMu.Unlock()
 	if err == nil && res.Handover != "" {
 		s.startTurn(res.Handover)
 	}

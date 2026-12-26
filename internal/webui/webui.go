@@ -271,7 +271,11 @@ type server struct {
 	cancel     context.CancelFunc
 	queued     []queuedItem
 	queueSeq   int
-	pending    *permReq
+	// drafts are the unsent diff comments as the status shows them; diffMu
+	// serializes the web's changes to the agent's own list.
+	drafts  []draftView
+	diffMu  sync.Mutex
+	pending *permReq
 	// approveSlot holds one token while a permission prompt is up, so
 	// concurrent approvals queue instead of replacing one another.
 	approveSlot chan struct{}
@@ -454,7 +458,9 @@ type statusPayload struct {
 	CtxPct  int    `json:"ctx_pct"`
 	Queued  int    `json:"queued"`
 	// Queue is what waits, in order; a guest's status carries none of it.
-	Queue    []queueView `json:"queue,omitempty"`
+	Queue []queueView `json:"queue,omitempty"`
+	// Drafts are the diff comments not yet sent.
+	Drafts   []draftView `json:"drafts,omitempty"`
 	Yolo     bool        `json:"yolo"`
 	Away     bool        `json:"away"`
 	Auto     bool        `json:"auto"`
@@ -605,6 +611,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/prompt", s.prompt)
 	mux.HandleFunc("/api/steer", s.steer)
 	mux.HandleFunc("/api/queue", s.queueAPI)
+	mux.HandleFunc("/api/diffcomment", s.diffCommentAPI)
 	mux.HandleFunc("/api/cancel", s.doCancel)
 	mux.HandleFunc("/api/permission", s.permission)
 	mux.HandleFunc("/api/question", s.questionAPI)
@@ -1324,6 +1331,7 @@ type sessionState struct {
 	phaseSince time.Time
 	queued     int
 	queue      []queuedItem
+	drafts     []draftView
 	status     string
 	verbose    bool
 	started    time.Time
@@ -1333,6 +1341,7 @@ func (s *server) stateLocked() sessionState {
 	return sessionState{
 		running: s.running, phase: s.phase, phaseSince: s.phaseSince, queued: len(s.queued),
 		queue:  slices.Clone(s.queued),
+		drafts: s.drafts,
 		status: s.status, verbose: s.verbose, started: s.started,
 	}
 }
@@ -1354,6 +1363,7 @@ func (s *server) statusOf(f sessionState) statusPayload {
 		Phase:   flavor.ForPhase(phase, time.Now(), f.started),
 		Queued:  f.queued,
 		Queue:   s.queueViews(f.queue),
+		Drafts:  f.drafts,
 		Status:  f.status,
 		Verbose: f.verbose,
 	}

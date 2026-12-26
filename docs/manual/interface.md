@@ -2497,8 +2497,17 @@ the diff against HEAD shows can be named; `/tour` hunks are commented the
 same way. Drafts stay until you send or drop them. If the diff changed
 since a comment was written, the lines you read are still what is sent,
 and both you and the model are told. During a turn `/diff send` steers it.
-The web UI takes the same commands; neither front-end has a key or a
-click for commenting on a line.
+The web UI takes the same commands, and its `/diff` sheet can be clicked
+on: hover a line and press the `+` in the gutter (or Tab to it, walk the
+lines with the arrows and press Enter), type the comment and save. A
+removed line's comment is bound to the line that follows it, as above.
+Drafts show under their line with Remove, and a tray above the composer
+counts them, sends them or discards them all. If the file changed since
+the sheet was drawn so that the number no longer shows that line, the
+comment is refused: run `/diff` again. Only the `/diff` sheet takes
+clicks. The diffs on tool cards, the Files tab and `/tour` number lines
+as of one edit, and a file with a space in its name cannot be named; the
+terminal has no key for commenting on a line.
 
 ### Repository map
 
