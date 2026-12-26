@@ -108,6 +108,9 @@ type HookRow struct {
 	Scope   string   `json:"scope"`
 	Source  string   `json:"source"`
 	Trust   TrustRow `json:"trust"`
+	// OnFailure is "block" for a hook that refuses the action when it
+	// cannot answer.
+	OnFailure string `json:"on_failure,omitempty"`
 	// Active is whether it will run: a project hook only when the file
 	// is approved and it does not reach the network.
 	Active bool `json:"active"`
@@ -467,7 +470,7 @@ func hookRows(in Inputs) []HookRow {
 		for _, ev := range events {
 			for _, h := range cfg.Hooks[ev] {
 				row := HookRow{Event: ev, Match: h.Match, Command: textfmt.Clip(RedactText(h.Command), 120),
-					Network: h.ReachesNetwork(), Scope: scope, Source: source}
+					Network: h.ReachesNetwork(), Scope: scope, Source: source, OnFailure: h.OnFailure}
 				switch {
 				case !project:
 					row.Trust = TrustRow{StatusTrusted, "from your own config file, trusted by authorship"}
@@ -559,6 +562,9 @@ func (r Report) Text() string {
 		net := ""
 		if h.Network {
 			net = " · reaches the network"
+		}
+		if h.OnFailure == "block" {
+			net += " · blocks on failure"
 		}
 		fmt.Fprintf(&b, "  %-14s %s%s · %s · %s\n", h.Event, h.Command, net, h.Scope, run)
 		fmt.Fprintf(&b, "      %s: %s\n", h.Trust.Status, h.Trust.Reason)

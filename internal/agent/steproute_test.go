@@ -153,7 +153,7 @@ func TestRouteStepDoesNotRouteAfterUserSteering(t *testing.T) {
 	a := routableAgent(true)
 	evs, emit := collect()
 	a.steer = []string{"do it differently"}
-	a.deliverSteering(emit)
+	a.deliverSteering(context.Background(), emit)
 	_ = evs
 	if _, _, _, ok := a.routeStep(func(Event) {}); ok {
 		t.Fatal("a turn the user steered must stay on Model")

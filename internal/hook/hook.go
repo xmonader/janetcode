@@ -3,9 +3,10 @@
 // submitted, when a session starts and ends, around compaction and
 // subagents, when a turn stops or fails, and when the user is waiting to
 // be told something. A hook can deny or rewrite a tool call, block a
-// prompt, and add notes the model sees. Hooks are fail-open: a crash, timeout or unexpected exit
-// code is reported and otherwise ignored, so a broken hook cannot wedge a
-// session; only exit code 2 (or a JSON deny) blocks.
+// prompt, and add notes the model sees. Hooks are fail-open by default: a
+// crash, timeout or unexpected exit code is reported and otherwise ignored,
+// so a broken hook cannot wedge a session; only exit code 2 (or a JSON deny)
+// blocks, or a hook that asks for more with "on_failure": "block".
 package hook
 
 import (
@@ -67,6 +68,11 @@ type Hook struct {
 	// Restrict); left out, the command text is guessed at instead. A
 	// pointer so that "not said" and "said no" are different answers.
 	Network *bool `json:"network,omitempty"`
+	// OnFailure is what happens when the hook cannot give an answer (it
+	// will not start, times out, exits with an unexpected code or prints a
+	// broken one): "" or "ignore" lets the action go on, "block" refuses
+	// it. See fail.go.
+	OnFailure string `json:"on_failure,omitempty"`
 	// project marks a hook that came from the workspace's own config.
 	// Project content must never approve a tool call on the user's
 	// behalf — only the user's own hooks may — so Restrict sets this and
@@ -236,6 +242,9 @@ func (c Config) Validate() error {
 		for i, h := range hooks {
 			if strings.TrimSpace(h.Command) == "" {
 				return fmt.Errorf("hooks: %s[%d] has no command", ev, i)
+			}
+			if err := h.validateOnFailure(ev); err != nil {
+				return fmt.Errorf("hooks: %s[%d] %w", ev, i, err)
 			}
 			if !matchAll(h.Match) {
 				if _, err := regexp.Compile(h.Match); err != nil {
@@ -488,29 +497,40 @@ func (r *Runner) Run(ctx context.Context, in Input) Result {
 		return res
 	}
 	lim := r.Config.Limits.WithDefaults()
-	for i, h := range r.Config.For(in.Event) {
+	hooks := r.Config.For(in.Event)
+	for i, h := range hooks {
+		label := fmt.Sprintf("%s hook %d (%s)", in.Event, i+1, firstWords(h.Command))
 		if i >= lim.PerEvent {
 			r.logf("%s: only the first %d hooks ran (hooks.limits.per_event)", in.Event, lim.PerEvent)
+			if n := firstBlocking(hooks[i:], in); n >= 0 {
+				return r.fail(res, fmt.Sprintf("%s hook %d (%s)", in.Event, i+n+1, firstWords(hooks[i+n].Command)),
+					"it was not run: more hooks than hooks.limits.per_event")
+			}
 			break
 		}
-		if target := in.target(); !matchAll(h.Match) && target != "" {
-			re, err := matchRe(h.Match)
-			if err != nil {
-				// Validate rejects these when the file is loaded, so this
-				// is a hook that reached the runner another way. Saying so
-				// beats a hook that silently never runs.
-				r.logf("%s hook %d (%s) ignored: match %q is not a valid regexp: %v", in.Event, i+1, firstWords(h.Command), h.Match, err)
-				continue
+		ok, err := h.matches(in)
+		if err != nil {
+			// Validate rejects these when the file is loaded, so this
+			// is a hook that reached the runner another way. Saying so
+			// beats a hook that silently never runs.
+			r.logf("%s ignored: match %q is not a valid regexp: %v", label, h.Match, err)
+			if h.blocks() {
+				return r.fail(res, label, fmt.Sprintf("match %q is not a valid regexp", h.Match))
 			}
-			if !re.MatchString(target) && !matchesAlias(h.Match, in.Event, target) {
-				continue
-			}
+			continue
+		}
+		if !ok {
+			continue
 		}
 		in.Input = res.Input
 		out, exit, err := r.exec(ctx, h, in)
-		label := fmt.Sprintf("%s hook %d (%s)", in.Event, i+1, firstWords(h.Command))
 		switch {
 		case ctx.Err() != nil:
+			// The turn is being cancelled. A tool that ignores its context
+			// must still not run past a guard that never answered.
+			if n := firstBlocking(hooks[i:], in); n >= 0 {
+				return r.fail(res, label, "cancelled before it answered")
+			}
 			return res
 		case exit == 2:
 			reason := strings.TrimSpace(out.stderr)
@@ -528,6 +548,9 @@ func (r *Runner) Run(ctx context.Context, in Input) Result {
 			if err != nil {
 				msg = err.Error()
 			}
+			if h.blocks() {
+				return r.fail(res, label, fmt.Sprintf("exit %d: %s", exit, msg))
+			}
 			r.logf("%s ignored: exit %d: %s", label, exit, msg)
 			continue
 		}
@@ -536,6 +559,11 @@ func (r *Runner) Run(ctx context.Context, in Input) Result {
 			continue
 		}
 		o, ok := parseOutput(text)
+		if h.blocks() {
+			if why := brokenAnswer(text, o, ok); why != "" {
+				return r.fail(res, label, why)
+			}
+		}
 		if !ok {
 			o = Output{Note: text}
 		}

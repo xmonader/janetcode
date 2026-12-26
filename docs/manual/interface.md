@@ -4700,7 +4700,37 @@ prints decides:
 - plain text on stdout is a note.
 - any other exit code, a crash or a timeout (`timeout` in seconds on the
   hook, else `hooks.limits.timeout`) is logged and ignored: hooks fail
-  open, so a broken hook cannot wedge a session.
+  open, so a broken hook cannot wedge a session. A hook that guards
+  something can ask for the opposite.
+
+#### Hooks that fail closed
+
+```json
+"hooks": {
+  "pre_tool": [{"match": "bash", "command": "scripts/policy.sh", "on_failure": "block"}]
+}
+```
+
+With `"on_failure": "block"` the action is refused when the hook cannot
+answer: it does not start, times out, exits with a code other than 0 or 2,
+prints JSON that cannot be read or a decision janetcode does not know, has
+a `match` that is not a regexp, is past `limits.per_event`, or the turn is
+cancelled while it runs. The refusal names the hook and why, with
+credentials redacted. Plain text on stdout is still a note. The default,
+`"ignore"`, is the behaviour above.
+
+It works on `pre_tool`, `permission_request` and `user_prompt`, and is
+refused when the config loads on every other event. That includes `stop`:
+refusing to let a turn end would pay for up to three more model calls over
+a script the model cannot repair. With such a `user_prompt` hook, notes you
+steer a running turn with are put to the `user_prompt` hooks as well, and a
+refused note is dropped; without one they are not.
+
+Two things run no hooks at all, guards included: `--safe-mode`, and a dry
+run, which records that a hook would have run. A project hook that is
+dropped for reaching the network does not run either, and is named when it
+is dropped. A project file is trusted by its whole content, so adding or
+removing `on_failure` asks for `/hooks trust` again.
 
 #### Hooks written for Claude Code or Qwen Code
 

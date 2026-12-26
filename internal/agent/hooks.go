@@ -272,6 +272,28 @@ func (a *Agent) promptHooks(ctx context.Context, blocks []llm.Block, emit func(E
 	return append(append([]llm.Block{}, blocks...), ctxBlock), nil
 }
 
+// guardSteering puts steering notes to the user_prompt hooks when one of
+// them blocks on failure: a note is text on its way to the model as much
+// as the prompt that opened the turn, and a guard that could be passed by
+// typing during the turn would not be closed. A refused note is dropped and
+// said to be. Without such a hook notes are delivered unasked, as before.
+func (a *Agent) guardSteering(ctx context.Context, notes []string, emit func(Event)) []string {
+	if len(notes) == 0 || !a.HookRunner().FailClosed(hook.UserPrompt) {
+		return notes
+	}
+	kept := notes[:0]
+	for _, n := range notes {
+		in := a.hookInput(hook.UserPrompt)
+		in.Prompt = n
+		if res := a.runHook(ctx, in, emit); res.Denied {
+			emit(Event{Kind: EvNotice, Text: "steering note not sent: " + (&ErrPromptBlocked{Reason: res.Reason}).Error()})
+			continue
+		}
+		kept = append(kept, n)
+	}
+	return kept
+}
+
 // permissionHook runs permission_request hooks as a call is about to be
 // put to the user, so a hook can answer in their place. A deny refuses
 // the call. An allow (never a project hook's, see hook.Runner) skips the

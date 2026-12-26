@@ -254,7 +254,11 @@ func (m *model) hooksCommand(args []string) {
 				if match == "" {
 					match = "*"
 				}
-				fmt.Fprintf(&sb, "%-12s %-14s %s  (%s)\n", ev, match, h.Command, src.label)
+				label := src.label
+				if h.OnFailure == "block" {
+					label += ", blocks on failure"
+				}
+				fmt.Fprintf(&sb, "%-12s %-14s %s  (%s)\n", ev, match, h.Command, label)
 			}
 		}
 	}

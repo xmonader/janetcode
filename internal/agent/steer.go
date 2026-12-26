@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -41,8 +42,9 @@ func (a *Agent) Interject(text string) {
 
 // deliverSteering hands any queued notes to the model. It runs on the
 // turn goroutine, just before the call that will read them.
-func (a *Agent) deliverSteering(emit func(Event)) {
+func (a *Agent) deliverSteering(ctx context.Context, emit func(Event)) {
 	notes, harness := a.takeSteering()
+	notes = a.guardSteering(ctx, notes, emit)
 	if len(harness) > 0 {
 		// Harness text — a path-scoped rule this turn brought in — is
 		// delivered the same way but marked synthetic, so nothing

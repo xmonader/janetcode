@@ -875,7 +875,7 @@ func (a *Agent) RunBlocks(ctx context.Context, blocks []llm.Block, emit func(Eve
 		a.reportJobs(emit)
 		a.reportForks(emit)
 		a.planfileCheck(emit)
-		a.deliverSteering(emit)
+		a.deliverSteering(ctx, emit)
 		// Every call so far has its result here, so what is saved of a
 		// subagent is a history a provider accepts.
 		if a.saveStep != nil {

@@ -60,6 +60,9 @@ func decodeHooks(raw json.RawMessage) ([]Hook, error) {
 		if err := json.Unmarshal(e, &probe); err != nil {
 			return nil, fmt.Errorf("[%d]: %w", i, err)
 		}
+		if err := misspelledOnFailure(e); err != nil {
+			return nil, fmt.Errorf("[%d]: %w", i, err)
+		}
 		if probe.Hooks == nil {
 			var h Hook
 			if err := json.Unmarshal(e, &h); err != nil {
@@ -69,22 +72,38 @@ func decodeHooks(raw json.RawMessage) ([]Hook, error) {
 			continue
 		}
 		var g struct {
-			Matcher string `json:"matcher"`
-			Hooks   []struct {
-				Type    string `json:"type"`
-				Command string `json:"command"`
-				Timeout int    `json:"timeout"`
-				Network *bool  `json:"network"`
+			Matcher   string  `json:"matcher"`
+			OnFailure *string `json:"on_failure"`
+			Hooks     []struct {
+				Type      string `json:"type"`
+				Command   string `json:"command"`
+				Timeout   int    `json:"timeout"`
+				Network   *bool  `json:"network"`
+				OnFailure string `json:"on_failure"`
 			} `json:"hooks"`
 		}
 		if err := json.Unmarshal(e, &g); err != nil {
 			return nil, fmt.Errorf("[%d]: %w", i, err)
 		}
+		if g.OnFailure != nil {
+			return nil, fmt.Errorf("[%d]: on_failure goes on each hook inside \"hooks\", not on the group", i)
+		}
+		var raws struct {
+			Hooks []json.RawMessage `json:"hooks"`
+		}
+		if err := json.Unmarshal(e, &raws); err != nil {
+			return nil, fmt.Errorf("[%d]: %w", i, err)
+		}
+		for j, r := range raws.Hooks {
+			if err := misspelledOnFailure(r); err != nil {
+				return nil, fmt.Errorf("[%d].hooks[%d]: %w", i, j, err)
+			}
+		}
 		for j, h := range g.Hooks {
 			if h.Type != "" && h.Type != "command" {
 				return nil, fmt.Errorf("[%d].hooks[%d]: %q hooks are not supported; only command hooks are", i, j, h.Type)
 			}
-			out = append(out, Hook{Match: g.Matcher, Command: h.Command, Timeout: h.Timeout, Network: h.Network})
+			out = append(out, Hook{Match: g.Matcher, Command: h.Command, Timeout: h.Timeout, Network: h.Network, OnFailure: h.OnFailure})
 		}
 	}
 	return out, nil
