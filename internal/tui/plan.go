@@ -156,7 +156,7 @@ func (m *model) planCommand(arg string) tea.Cmd {
 		m.refresh(false)
 		return nil
 	}
-	res, err := m.opts.Agent.PlanCommand(arg, m.turn.running || m.side != nil)
+	res, err := m.opts.Agent.PlanCommand(arg, m.turn.running)
 	if err == nil && res.Fresh {
 		return m.startFreshPlan(res)
 	}
