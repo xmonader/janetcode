@@ -137,9 +137,9 @@
     menu.className = "sess-menu";
     menu.setAttribute("role", "menu");
     menu.innerHTML =
-      (window.JanetLive && window.JanetLive.offered() ? `<button type="button" role="menuitem" data-act="live">Open live beside</button>` : "") +
       `<button type="button" role="menuitem" data-act="rename">Rename</button>` +
       `<button type="button" role="menuitem" data-act="archive">${archived ? "Unarchive" : "Archive"}</button>` +
+      (window.JanetLive && window.JanetLive.offered() ? `<button type="button" role="menuitem" data-act="live">Open live beside</button>` : "") +
       `<button type="button" role="menuitem" data-act="delete" class="danger">Delete</button>`;
     document.body.appendChild(menu);
     const b = btn.getBoundingClientRect();
