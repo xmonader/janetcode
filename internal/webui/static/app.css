@@ -1266,6 +1266,8 @@ pre.sheetbody {
 @keyframes spin { to { transform: rotate(360deg); } }
 .steer-hint { margin: 0 0 0.4rem; color: var(--faint); font-size: 0.74rem; }
 .steer-hint kbd { font-size: 0.66rem; }
+.hint-touch { display: none; }
+@media (pointer: coarse) and (hover: none) { .hint-keys { display: none; } .hint-touch { display: inline; } }
 .draft-tray { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem; padding: 0.25rem 0.6rem; border: 1px solid var(--accent-soft-border); border-radius: var(--radius-s); font-size: 0.8rem; }
 .draft-tray[hidden] { display: none; }
 .draft-tray .spacer { flex: 1; }

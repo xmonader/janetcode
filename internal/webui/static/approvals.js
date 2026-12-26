@@ -349,7 +349,13 @@
       ev.stopPropagation();
       await decide(d);
     });
-    for (const card of [questionsEl, secretCard]) card.addEventListener("keydown", quiet, true);
+    for (const card of [questionsEl, secretCard]) {
+      card.addEventListener("keydown", quiet, true);
+      // The Enter that commits composed text must not send the form.
+      card.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && (ev.isComposing || ev.keyCode === 229)) ev.preventDefault();
+      });
+    }
     return { showAsk, showQuestions, showSecret, paintAskQueue };
   };
 })(window);

@@ -494,7 +494,8 @@
     sendBtn.title = S.running ? "Queue behind the running turn" : "Send";
     // Kimi-style swap: while a turn runs the round button becomes the
     // stop button; queueing still happens with Enter.
-    sendBtn.hidden = S.running;
+    // On a touch screen Enter is a new line, so Send stays to queue with.
+    sendBtn.hidden = S.running && !matchMedia("(pointer: coarse) and (hover: none)").matches;
     document.getElementById("stop").hidden = !S.running;
     paintPauseBtn(st);
     const steerHint = document.getElementById("steer-hint");

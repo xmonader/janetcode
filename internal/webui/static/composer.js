@@ -290,7 +290,37 @@
         input.focus();
       }
     }
+    // A phone or tablet with no keyboard has one Enter and no Shift+Enter:
+    // there it breaks the line, and the Send button sends.
+    const touch = matchMedia("(pointer: coarse) and (hover: none)");
+    // With a draft in the composer, Esc stops the turn only the second time.
+    const steerHint = document.getElementById("steer-hint");
+    const usualHint = steerHint.innerHTML;
+    let escTimer = 0;
+    function disarmEsc() {
+      if (!escTimer) return;
+      clearTimeout(escTimer);
+      escTimer = 0;
+      steerHint.innerHTML = usualHint;
+    }
+    input.addEventListener("input", disarmEsc);
+    async function escape(ev) {
+      ev.preventDefault();
+      if (S.running && (input.value.trim() || chips.length)) {
+        if (ev.repeat) return;
+        if (!escTimer) {
+          steerHint.textContent = "Press Esc again to stop the turn · your draft is kept";
+          escTimer = setTimeout(disarmEsc, 2000);
+          return;
+        }
+      }
+      disarmEsc();
+      await post("/api/cancel", {});
+    }
     input.addEventListener("keydown", async (ev) => {
+      // Enter, the arrows and Esc belong to the input method while it is
+      // composing (229 is how Safari says so for the Enter that commits).
+      if (ev.isComposing || ev.keyCode === 229) return;
       if (!ac.hidden) {
         if (ev.key === "ArrowDown") { ev.preventDefault(); acIdx = Math.min(acIdx + 1, acItems.length - 1); acDraw(); return; }
         if (ev.key === "ArrowUp") { ev.preventDefault(); acIdx = Math.max(acIdx - 1, 0); acDraw(); return; }
@@ -316,6 +346,7 @@
         return;
       }
       if (ev.key === "Enter" && !ev.shiftKey) {
+        if (touch.matches && !ev.ctrlKey && !ev.metaKey) return;
         ev.preventDefault();
         form.requestSubmit();
       }
@@ -339,10 +370,7 @@
         resize();
         return;
       }
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        await post("/api/cancel", {});
-      }
+      if (ev.key === "Escape") await escape(ev);
       if (ev.key === "s" && ev.ctrlKey && S.running) {
         ev.preventDefault();
         const text = input.value.trim();

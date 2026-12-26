@@ -72,6 +72,13 @@ focus itself and ignores keys for half a second; one that arrives within a
 second of a keystroke, or over a draft, leaves the focus where it is.
 Question and secret cards wait for a pause in your typing the same way.
 
+`Esc` in an empty box stops the running turn. Over a draft the first `Esc`
+leaves the turn running and says so; a second within two seconds stops it
+and keeps the draft. `Enter` that confirms an input method's composition
+(Chinese, Japanese, Korean and others) is not sent. On a touch screen with
+no mouse, `Enter` breaks the line and the Send button sends, or queues
+while a turn runs.
+
 ```
 enter            send        ctrl+j / alt+enter   newline (shift+enter: see below)
 up / down        recall earlier prompts          tab   complete a /command
