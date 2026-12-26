@@ -332,6 +332,8 @@ type Agent struct {
 	// AdvisorModel, when set, is the model advisor consults. Empty uses
 	// the session model. The tool itself is deferred.
 	AdvisorModel string
+	// approver is the approver model and its turn (see approver.go).
+	approver approverState
 	// Files is the I/O cache shared with subagents. Nil disables it.
 	Files *tool.IOCache
 	// MaxTokens per model call. Zero lets the provider choose.
@@ -1020,6 +1022,7 @@ type turnGates struct {
 func (a *Agent) openTurn(ctx context.Context, blocks []llm.Block, emit func(Event)) int {
 	a.stats.turn()
 	a.startTurn()
+	a.openApproverTurn()
 	// First, so the checks run beside everything else that prepares the
 	// turn; nothing has changed the tree yet.
 	a.startBaseline(ctx)

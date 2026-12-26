@@ -456,6 +456,7 @@ func (a *Agent) endTurn(ctx context.Context) {
 	// restored the whole tree.
 	defer a.running.Store(false)
 	defer a.endAskTurn()
+	a.closeApproverTurn()
 	// The turn's event sink goes with the turn: emitter() promises a sink
 	// that drops events when no turn is running, and without this it kept
 	// handing out the finished turn's one.

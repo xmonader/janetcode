@@ -39,6 +39,9 @@ const (
 	ModeYolo  = "yolo"  // --yolo, /yolo, auto_approve
 	ModeAuto  = "auto"  // --auto, /auto, shift+tab's auto
 	ModeEdits = "edits" // --auto-edits, /edits
+	// ModeApprover is the approver_model key: a model answering some
+	// permission prompts in auto mode.
+	ModeApprover = "approver"
 )
 
 // Policy is one managed policy, possibly read from two files.
@@ -68,7 +71,7 @@ type Policy struct {
 	// cannot turn it off or change it.
 	Sandbox string `json:"sandbox,omitempty"`
 	// DisabledModes are approval shortcuts that cannot be turned on:
-	// "yolo", "auto", "edits".
+	// "yolo", "auto", "edits", "approver".
 	DisabledModes []string `json:"disabled_modes,omitempty"`
 	// AllowedMCPServers, when present, are the only MCP servers (by
 	// name) that may start. An empty list allows none.
@@ -144,9 +147,9 @@ func readFile(path string) (*Policy, error) {
 	}
 	for _, m := range p.DisabledModes {
 		switch m {
-		case ModeYolo, ModeAuto, ModeEdits:
+		case ModeYolo, ModeAuto, ModeEdits, ModeApprover:
 		default:
-			return nil, fmt.Errorf("managed policy %s: disabled_modes: unknown mode %q (want yolo, auto or edits)", path, m)
+			return nil, fmt.Errorf("managed policy %s: disabled_modes: unknown mode %q (want yolo, auto, edits or approver)", path, m)
 		}
 	}
 	p.Sources = []string{path}

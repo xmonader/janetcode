@@ -153,6 +153,7 @@ func (a *Agent) Permissions() present.Permissions {
 		p.Ask = append(p.Ask, r.String())
 	}
 	p.Managed = a.Policy.Summary()
+	p.Approver = a.ApproverModel()
 	if a.Protected != nil && !a.Off["protected"] {
 		p.Protected = len(a.Protected.Patterns())
 	}

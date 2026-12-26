@@ -28,6 +28,9 @@ type Permissions struct {
 	// Sandbox names the sandbox commands run in, or "" when they run on
 	// the machine itself.
 	Sandbox string
+	// Approver is the model that may approve low-risk commands in auto
+	// mode, or "".
+	Approver string
 }
 
 // PermissionSummary answers "what will it do without asking me?" in
@@ -106,6 +109,13 @@ func PermissionSummary(p Permissions, change string) string {
 		never = append([]string{fmt.Sprintf("what the %s below match", textfmt.Plural(len(p.Deny), "deny rule"))}, never...)
 	}
 	row("never runs", never...)
+	if p.Approver != "" && !p.ReadOnly && !p.AutoApprove {
+		when := "may approve low-risk commands"
+		if !p.AutoMode {
+			when += " once /auto is on"
+		}
+		row("approver", p.Approver+" "+when)
+	}
 	if p.Sandbox != "" {
 		row("where", "commands run in the "+p.Sandbox+" sandbox")
 	} else {

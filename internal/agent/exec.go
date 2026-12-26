@@ -324,6 +324,7 @@ func (a *Agent) authorize(ctx context.Context, t tool.Tool, u *llm.Block, call *
 		return nil, "", err
 	}
 	wasMutating := tool.MutatingCall(t, u.Input)
+	asSent := u.Input
 	hookNotes, hookAllowed, hookMustAsk, hookRefusal := a.preToolHook(ctx, u, call, emit)
 	if hookRefusal != "" {
 		basis = "pre-tool hook"
@@ -481,6 +482,19 @@ func (a *Agent) authorize(ctx context.Context, t tool.Tool, u *llm.Block, call *
 	if r := a.awayRefusal(u.Name, subject, call.Warning); r != "" {
 		basis = "away"
 		return nil, r, nil
+	}
+	// The approver model stands in for the prompt only where nothing but
+	// the mode asked: every other layer that wants the user keeps them.
+	if !mustAsk && !sensitive && !egressAsk && !taintAsk && !hookMustAsk && call.Warning == "" && call.Source == "" && bytes.Equal(asSent, u.Input) {
+		said, ok, err := a.modelApproves(ctx, u, emit)
+		if err != nil {
+			basis = "the approver (cancelled)"
+			return nil, "", err
+		}
+		if ok {
+			basis = said
+			return hookNotes, "", nil
+		}
 	}
 	a.notifyHook("permission_prompt", "janetcode needs your permission to use "+u.Name)
 	a.offerProposal(ctx, t, u, call)
