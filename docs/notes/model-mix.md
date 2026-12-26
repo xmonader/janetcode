@@ -235,3 +235,21 @@ A third fact matters for anyone reading the pass column: **every final
 failure in the pilot was the wall cap, not a wrong answer.** At 420 s,
 `glm-5.3-flash` -- which took 56m26s over fifteen runs against qwen's
 26m43s -- timed out six times. The arms were run at 900 s.
+
+## 2026-12-26 -- planning strong, implementing cheap: no gain on a small task
+
+`z-ai/glm-5.3` planned and `deepseek-v4-flash` implemented one small
+multi-file task; two runs an arm, every run passed its own and hidden tests:
+
+| arm | run 1 | run 2 | of which planning |
+|---|---:|---:|---:|
+| approve, same session | $0.053 | $0.029 | $0.047 / $0.022 |
+| `/plan approve fresh` | $0.042 | $0.086 | $0.032 / $0.081 |
+| deepseek alone, no plan | $0.008 | $0.013 | -- |
+
+The strong model's planning costs several times what the cheap model needs
+for the whole task, and on a task the cheap one passes alone it buys nothing.
+The task was too small to say what happens on one it fails. Planning took
+little conversation, so `fresh` had little to save either: its use is a long
+planning session. A `plan_model` slot was built for this and not merged; it
+touches the agent loop in some fifteen places for a gain nobody has measured.
