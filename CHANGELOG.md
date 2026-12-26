@@ -7,7 +7,7 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ### Website (2026-12-26)
 
-- A step-by-step guide, features and reference at
+- Four steps to a first change, short answers to common goals and a reference at
   <https://xmonader.github.io/janetcode/>.
 - `/permissions` no longer says that protected paths ask in every mode:
   "Allow all" waives them, as it always has.
