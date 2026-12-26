@@ -117,10 +117,9 @@ func (m *model) dvRows() {
 	// A comment on a whole file, and then one whose lines are gone.
 	last := map[int]bool{}
 	for _, h := range b.hunks {
-		_, new := dvNumbers(h.diffHunk)
 		for j, l := range h.lines {
 			if l.kind != '-' && !l.marker() {
-				last[new[j]] = true
+				last[h.new[j]] = true
 			}
 		}
 	}
@@ -133,7 +132,6 @@ func (m *model) dvRows() {
 		}
 	}
 	for i, h := range b.hunks {
-		_, new := dvNumbers(h.diffHunk)
 		v.rows = append(v.rows, dvRow{kind: dvHead, hunk: i, left: -1, right: -1,
 			text: fmt.Sprintf("hunk %d/%d  %s", i+1, len(b.hunks), h.head)})
 		code := func(l, r int) {
@@ -147,7 +145,7 @@ func (m *model) dvRows() {
 				return
 			}
 			for k, c := range comments {
-				if !shown[k] && c.From != 0 && c.To == new[j] {
+				if !shown[k] && c.From != 0 && c.To == h.new[j] {
 					comment(i, k, "")
 				}
 			}
@@ -425,11 +423,8 @@ func (m *model) dvRowView(b *dvBody, r dvRow, gw, w int, cursor bool) string {
 	case dvNote:
 		return m.styles.accent.Render(lead) + m.styles.warn.Render(r.text)
 	}
-	h := b.hunks[r.hunk].diffHunk
-	old, new := dvNumbers(h)
-	// The same pairing /diff uses to pick out the words that changed, and
-	// in split view whatever sits side by side.
-	del, add, paired := h.changePair()
+	h := b.hunks[r.hunk]
+	old, new := h.old, h.new
 	line := func(j, w int, lead string, mate int) string {
 		l := h.lines[j]
 		n := new[j]
@@ -446,10 +441,10 @@ func (m *model) dvRowView(b *dvBody, r dvRow, gw, w int, cursor bool) string {
 	if !m.dv.view.rowsSplit {
 		mate := -1
 		switch {
-		case paired && r.left == del:
-			mate = add
-		case paired && r.left == add:
-			mate = del
+		case h.paired && r.left == h.del:
+			mate = h.add
+		case h.paired && r.left == h.add:
+			mate = h.del
 		}
 		return line(r.left, w, lead, mate)
 	}

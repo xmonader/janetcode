@@ -467,7 +467,8 @@ func (v *diffView) keepLine(rebuild func()) {
 	v.rows = nil
 	rebuild()
 	for i, r := range v.rows {
-		if r.hunk == was.hunk && r.kind == was.kind && (r.left == was.left || r.right == was.right) {
+		// Split and unified keep a line on different sides of a row.
+		if r.hunk == was.hunk && r.kind == was.kind && (r.left == was.first() || r.right == was.first()) {
 			v.cur = i
 			return
 		}

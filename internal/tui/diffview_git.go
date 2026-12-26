@@ -30,6 +30,8 @@ const (
 	// dvMaxLine is how much of one line is kept: a minified file is one
 	// line of megabytes, and every frame measures what it draws.
 	dvMaxLine = 2000
+	// dvMaxLines is how many lines of one patch become rows.
+	dvMaxLines = 50000
 )
 
 // dvFile is one row of the file list. Paths are relative to the top of
@@ -46,6 +48,7 @@ type dvBody struct {
 	hunks []dvHunk
 	note  string // said above the hunks, or instead of them
 	hash  string // changes when the diff does, for the reviewed marks
+	cut   bool   // only the start of it was read
 }
 
 // dvHunk is one hunk: as git printed it (raw, which /diff revert gives
@@ -53,6 +56,9 @@ type dvBody struct {
 type dvHunk struct {
 	raw, head string
 	diffHunk
+	old, new []int // each line's numbers, see dvNumbers
+	del, add int   // the one pair whose words are compared
+	paired   bool
 }
 
 // capped runs git in dir and returns at most dvMaxBytes of its output,
@@ -267,16 +273,33 @@ func dvLoad(ctx context.Context, top, from string, f dvFile) (*dvBody, error) {
 			return nil, err
 		}
 	}
+	if end := lineEnd(patch, dvMaxLines); end < len(patch) {
+		patch, cut = patch[:end], true
+	}
 	b := parseBody(string(patch), f)
+	b.cut = cut
 	b.hash = digest(patch, nil)
 	if cut {
 		// What was not read can change without the hash of what was.
 		if st, err := os.Stat(filepath.Join(top, f.path)); err == nil {
 			b.hash = digest(patch, []byte(fmt.Sprint(st.Size(), st.ModTime().UnixNano())))
 		}
-		b.note = fmt.Sprintf("too large to show whole: the first %d MB follow", dvMaxBytes>>20)
+		b.note = fmt.Sprintf("too large to show whole: the first %d lines or %d MB follow", dvMaxLines, dvMaxBytes>>20)
 	}
 	return b, nil
+}
+
+// lineEnd is where the nth line of b ends, len(b) if there are fewer.
+func lineEnd(b []byte, n int) int {
+	end := 0
+	for ; n > 0 && end < len(b); n-- {
+		i := bytes.IndexByte(b[end:], '\n')
+		if i < 0 {
+			return len(b)
+		}
+		end += i + 1
+	}
+	return end
 }
 
 func digest(a, b []byte) string {
@@ -311,6 +334,8 @@ func parseBody(patch string, f dvFile) *dvBody {
 			}
 			h := dvHunk{raw: raw, head: clean(firstLineOf(raw)), diffHunk: parsed[0]}
 			redactHunk(h.lines)
+			h.old, h.new = dvNumbers(h.diffHunk)
+			h.del, h.add, h.paired = h.changePair()
 			b.hunks = append(b.hunks, h)
 		}
 	}

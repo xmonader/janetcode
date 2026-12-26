@@ -445,3 +445,20 @@ func TestDiffViewAgainstABase(t *testing.T) {
 		t.Error("the ref was read as an option")
 	}
 }
+
+// v keeps the cursor on its line, a removed one included.
+func TestDiffViewSplitKeepsTheLine(t *testing.T) {
+	h := dvRepoHarness(t, map[string]string{"a.txt": numbered(9, nil)})
+	dvWrite(t, h.m.opts.Cwd, "a.txt", strings.ReplaceAll(numbered(9, nil), "line i5\n", ""))
+	dvOpen(h, "/diff view")
+	dvDrive(h, tea.WindowSizeMsg{Width: 160, Height: 20})
+	dvFrame(h)
+	v := h.m.dv.view
+	was := v.cur
+	for range 2 {
+		dvType(h, "v")
+		if v.cur != was {
+			t.Fatalf("cursor moved from row %d to %d:\n%s", was, v.cur, dvFrame(h))
+		}
+	}
+}

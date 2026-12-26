@@ -40,12 +40,12 @@ func dvCommentKey(c agent.DiffComment) string { return c.Ref() + "\x00" + c.Quot
 // dvLine is the new-side line a comment on row r names. A removed line has
 // none of its own: the line after it stands for it, or the one before when
 // the removal ends the hunk.
-func dvLine(h diffHunk, r dvRow) int {
+func dvLine(h dvHunk, r dvRow) int {
 	j := r.right
 	if j < 0 {
 		j = r.left
 	}
-	_, new := dvNumbers(h)
+	new := h.new
 	if h.lines[j].kind != '-' {
 		return new[j]
 	}
@@ -81,7 +81,7 @@ func (m *model) dvStartComment() {
 			return
 		}
 		r := v.rows[v.cur]
-		h := b.hunks[r.hunk].diffHunk
+		h := b.hunks[r.hunk]
 		if h.lines[r.first()].marker() {
 			v.note = "move to a line of the diff to comment on it"
 			return
@@ -173,6 +173,10 @@ func (m *model) dvAskRevert() {
 	}
 	if f.status == '?' {
 		v.note = "untracked: there is nothing to revert it to (delete it, or /undo)"
+		return
+	}
+	if b.cut {
+		v.note = "only the start of this diff was read: /diff revert " + clean(f.path) + ":<n> reverts a hunk"
 		return
 	}
 	i := v.rows[v.cur].hunk
