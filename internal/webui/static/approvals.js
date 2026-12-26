@@ -106,7 +106,11 @@
     let typedAt = -Infinity;
     let quietUntil = 0;
     const isField = (el) => !!el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable);
-    const noteTyped = (ev) => { if (ev.isTrusted && isField(ev.target)) typedAt = performance.now(); };
+    // Any key counts in the composer; in another field, only one that edits
+    // it. Tab, Esc and shortcuts such as Ctrl+K are not typing.
+    const edits = (ev) => ev.type === "input" || (!ev.ctrlKey && !ev.metaKey && ev.key !== "Tab" && ev.key !== "Escape" &&
+      (ev.target === input || ev.key.length === 1 || ["Backspace", "Delete", "Enter"].includes(ev.key)));
+    const noteTyped = (ev) => { if (ev.isTrusted && isField(ev.target) && edits(ev)) typedAt = performance.now(); };
     document.addEventListener("keydown", noteTyped, true);
     document.addEventListener("input", noteTyped, true);
     const mayTakeFocus = () => performance.now() - typedAt >= TYPING_MS &&
