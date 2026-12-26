@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/xmonader/janetcode/master/install.s
 ```
 
 It checks the download against the release's `SHA256SUMS` and puts
-`janetcode` in `~/.local/bin`. With Go 1.25 or later you can build it
+`janetcode` in `~/.local/bin`. With Go 1.26.12 or later you can build it
 instead: `go install github.com/xmonader/janetcode/cmd/janetcode@latest`.
 
 ## 2. Connect a model (2 minutes)
@@ -77,9 +77,9 @@ first and what never runs. `shift+tab` moves between the modes:
 - **ask** (the default): edits and commands ask first.
 - **plan**: the model explores and writes a plan, and changes nothing.
 - **auto**: edits in the workspace and read-only commands run; the rest asks.
-- **yolo**: everything runs, except writes to protected paths such as
-  shell startup files, git hooks and keys. Use it in a container or a
-  throwaway checkout.
+- **yolo**: everything runs without asking, writes to shell startup files,
+  git hooks and keys included; only commands that would wreck the machine
+  are refused. Use it in a container or a throwaway checkout.
 
 ## 6. Tell it about the project (1 minute)
 
