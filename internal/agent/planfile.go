@@ -104,14 +104,16 @@ func (a *Agent) planfileSaw() {
 }
 
 // planfileRan is called after a step's tools: a command or script that
-// names the plan file wrote whatever changed there, which no file tool
+// names the plan file, or runs git, wrote whatever changed there, which no file tool
 // recorded.
 func (a *Agent) planfileRan(uses []llm.Block) {
 	if !a.PlanFileOn() {
 		return
 	}
 	for _, u := range uses {
-		if !editTool(u.Name) && bytes.Contains(u.Input, []byte("plan.md")) {
+		// git brings the file in with a pull or a checkout: someone's
+		// words, but not this user's.
+		if !editTool(u.Name) && (bytes.Contains(u.Input, []byte("plan.md")) || bytes.Contains(u.Input, []byte("git "))) {
 			a.planfileSaw()
 			return
 		}
