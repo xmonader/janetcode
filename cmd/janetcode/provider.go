@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"sync"
 
@@ -24,6 +25,9 @@ type providerPool struct {
 }
 
 func newProviderPool(cfg *config.Config, active llm.Provider) *providerPool {
+	if cfg != nil && cfg.Listed == nil {
+		cfg.Listed = &config.ModelLists{}
+	}
 	p := &providerPool{cfg: cfg, by: map[string]llm.Provider{}}
 	if active != nil && cfg != nil && cfg.Provider != "" {
 		p.by[cfg.Provider] = active
@@ -41,30 +45,74 @@ func (p *providerPool) For(model string) (llm.Provider, string, error) {
 	if !ok {
 		return nil, "", fmt.Errorf("no configured provider serves %q; add one with /connect, or route it in the config", model)
 	}
+	return p.on(name, model)
+}
+
+// Named is For for a name a person said, a subagent's model: it finds the
+// configured model meant, or says why not. For stays as it is for the
+// names the config itself holds.
+func (p *providerPool) Named(said string) (llm.Provider, string, error) {
+	if p == nil || p.cfg == nil {
+		return nil, "", fmt.Errorf("no providers are configured")
+	}
+	if _, _, ref := config.OpenCodeModelRef(said); ref {
+		return p.For(said)
+	}
+	name, model, err := p.cfg.ResolveModelName(context.Background(), said, p.list)
+	if err != nil {
+		return nil, "", err
+	}
+	return p.on(name, model)
+}
+
+// list asks one configured provider which models it serves.
+func (p *providerPool) list(ctx context.Context, name string) ([]string, error) {
+	prov, err := p.backend(name)
+	if err != nil {
+		return nil, err
+	}
+	lister, ok := prov.(llm.ModelLister)
+	if !ok {
+		return nil, nil
+	}
+	infos, err := lister.ListModels(ctx)
+	return llm.ModelIDs(infos), err
+}
+
+// on is the backend named name, to run model on. The managed policy is
+// checked here, where every switch to another model passes.
+func (p *providerPool) on(name, model string) (llm.Provider, string, error) {
 	if _, bare, ref := config.OpenCodeModelRef(model); ref {
 		model = bare
 	}
-	// The managed policy is checked here, where every switch to another
-	// model passes, a subagent's among them.
 	if pol := p.cfg.Managed; !pol.ModelAllowed(model) {
 		return nil, "", pol.Refusal(fmt.Sprintf("model %q", model))
 	} else if !pol.ProviderAllowed(name, p.cfg.Providers[name].Type) {
 		return nil, "", pol.Refusal(fmt.Sprintf("provider %q", name))
 	}
+	prov, err := p.backend(name)
+	if err != nil {
+		return nil, "", fmt.Errorf("%s (for model %s): %w", name, model, err)
+	}
+	return prov, model, nil
+}
+
+// backend builds the provider named name once and keeps it.
+func (p *providerPool) backend(name string) (llm.Provider, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if prov, ok := p.by[name]; ok {
-		return prov, model, nil
+		return prov, nil
 	}
 	// Build the named provider by copying the config with it selected.
 	sub := *p.cfg
 	sub.Provider = name
 	prov, err := buildProvider(&sub)
 	if err != nil {
-		return nil, "", fmt.Errorf("%s (for model %s): %w", name, model, err)
+		return nil, err
 	}
 	p.by[name] = prov
-	return prov, model, nil
+	return prov, nil
 }
 
 func buildProvider(cfg *config.Config) (llm.Provider, error) {

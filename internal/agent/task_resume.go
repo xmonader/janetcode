@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -301,9 +302,14 @@ func (t *Task) restore(id string) (kid *subagent, note string, err error) {
 	var notes []string
 	cur := child.Settings()
 	model, prov, ok := s.Model, cur.Provider, s.Model == cur.Model
-	if !ok && t.Models != nil {
-		if p, resolved, err := t.Models(s.Model); err == nil {
-			prov, model, ok = p, resolved, true
+	// The saved id is one that ran; the config's own routing takes it
+	// when the lists that found it the first time are not to be had.
+	for _, route := range []func(string) (llm.Provider, string, error){t.Models, t.Parent.Route} {
+		if ok || route == nil {
+			continue
+		}
+		if p, resolved, err := route(s.Model); err == nil && (p != nil || resolved != "") {
+			prov, model, ok = cmp.Or(p, prov), cmp.Or(resolved, s.Model), true
 		}
 	}
 	if !ok {

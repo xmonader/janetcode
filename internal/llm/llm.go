@@ -687,6 +687,15 @@ type ModelLister interface {
 	ListModels(ctx context.Context) ([]ModelInfo, error)
 }
 
+// ModelIDs are the ids of a model list.
+func ModelIDs(list []ModelInfo) []string {
+	ids := make([]string, len(list))
+	for i, m := range list {
+		ids[i] = m.ID
+	}
+	return ids
+}
+
 // ErrNoAPIKey is returned when a provider is constructed without credentials.
 var ErrNoAPIKey = errors.New("llm: no API key configured")
 

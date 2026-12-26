@@ -141,6 +141,7 @@ func (s *server) fetchLiveModels() []modelGroup {
 				if err != nil {
 					return
 				}
+				cfg.Listed.Put(name, llm.ModelIDs(infos))
 				for _, mi := range infos {
 					ans[i].rows = append(ans[i].rows, modelRow{Model: mi.ID, Context: mi.ContextWindow, Live: true})
 				}

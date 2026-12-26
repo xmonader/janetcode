@@ -211,7 +211,10 @@ type agentDeps struct {
 	jobs    *tool.Jobs
 	// models resolves a model name to the backend serving it, so a job
 	// can be handed to a different model than the session's.
-	models   func(string) (llm.Provider, string, error)
+	models func(string) (llm.Provider, string, error)
+	// named resolves the name a person gave a subagent's model; nil uses
+	// models.
+	named    func(string) (llm.Provider, string, error)
 	version  string
 	readOnly bool
 	// autoEdits starts the session with file edits auto-accepted.
@@ -365,7 +368,7 @@ func newAgentBuilder(d agentDeps, sess *session.Session, history []llm.Message) 
 	return &agentBuilder{
 		d: d, sess: sess, history: history, off: envOff(),
 		cd:      agent.NewCD(d.cwd),
-		task:    &agent.Task{Root: d.cwd, Models: d.models, ReadOnlyStreamIdle: time.Duration(d.cfg.SubagentStreamIdle) * time.Second},
+		task:    newTask(d),
 		archive: agent.NewArchive(session.ArchiveDir(d.sessDir, d.cwd)),
 		ws:      tool.NewLocal(d.cwd),
 		seen:    &tool.Seen{},
@@ -373,6 +376,18 @@ func newAgentBuilder(d agentDeps, sess *session.Session, history []llm.Message) 
 		sb:      &shell.Sandbox{},
 		terms:   &tool.Terms{},
 	}
+}
+
+// newTask is the task tool before it has its parent.
+func newTask(d agentDeps) *agent.Task {
+	t := &agent.Task{Root: d.cwd, Models: d.named, ReadOnlyStreamIdle: time.Duration(d.cfg.SubagentStreamIdle) * time.Second}
+	if t.Models == nil {
+		t.Models = d.models
+	}
+	if d.cfg != nil {
+		t.Aliases = d.cfg.AliasNames
+	}
+	return t
 }
 
 // buildSteps is the build, in order. Naming the steps means a failure

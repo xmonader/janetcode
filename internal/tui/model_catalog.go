@@ -82,6 +82,7 @@ func (m *model) handleConfiguredModels(msg modelsMsg) {
 		c.loadErr = msg.provider + ": " + llm.Explain(msg.err, msg.provider, connectRemedies).String()
 		c.problem = "could not list models: " + llm.Explain(msg.err, msg.provider, connectRemedies).String() + " (" + msg.provider + ")"
 	} else if len(msg.models) > 0 {
+		m.opts.Config.Listed.Put(msg.provider, llm.ModelIDs(msg.models))
 		seen := map[string]bool{}
 		for _, mi := range msg.models {
 			seen[mi.ID] = true

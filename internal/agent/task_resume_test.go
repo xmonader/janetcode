@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -604,5 +605,21 @@ func TestRecoverContinuesAfterASecondCrash(t *testing.T) {
 		if got := results[id]; len(got) != 1 || !strings.Contains(got[0], "continued after the session restarted") {
 			t.Errorf("%s results = %q", id, got)
 		}
+	}
+}
+
+// A saved model id ran once. The name matching not finding it again (a
+// list that cannot be read now) does not move the child to another model.
+func TestResumeKeepsAModelOnlyTheConfigRoutes(t *testing.T) {
+	f := newResumeFixture(t)
+	f.killed()
+	f.rewrite(func(s *savedChild) { s.Model = "unlisted-model" })
+	p := &resumeProvider{}
+	parent, task := f.process(p)
+	task.Models = func(string) (llm.Provider, string, error) { return nil, "", errors.New("no model matches") }
+	parent.Route = func(name string) (llm.Provider, string, error) { return p, name, nil }
+	out, err := runTask(task, continueOne)
+	if err != nil || strings.Contains(out, "not available") || p.last().Model != "unlisted-model" {
+		t.Fatalf("out = %q, %v", out, err)
 	}
 }

@@ -2657,18 +2657,39 @@ permission, whatever the mode, as with the rest of `.janetcode/`.
 
 `task` takes a `model`, so a job can go to a cheaper or faster model for
 wide reading, or a stronger one for the part that has to be right, while
-the session stays where it is. A name resolves to whichever configured
-provider serves it: an explicit `routes` entry in the config first, then
-a provider that lists the model, then the family the name belongs to
-(`glm-*` is Zhipu, `claude-*` is Anthropic, `deepseek-*`, `kimi-*`,
-`grok-*`, `qwen*`) when that provider is configured, and the session's
-provider otherwise. Ask in words — "explore this codebase with glm-5" —
-and the model passes the name through.
+the session stays where it is. Say it the way you would to a person —
+"scout on glm 5.3 flash" — and it is matched against what this
+configuration has: the session's model, each provider's `models`, `routes`,
+the model slots, favourites, and the lists the providers serve (the ones the
+model picker already fetched; otherwise they are asked once, for at most
+five seconds, only when nothing local matches). The answer is that model or
+an error, never a different one:
 
-A name nothing serves is refused rather than sent to an endpoint that has
-never heard of it, and `/model` follows a name to another provider
-instead of setting it on the wrong one. `inspect providers` lists what is
-reachable.
+1. An exact id is used as written. When two providers serve it, a `routes`
+   entry decides, then the session's provider.
+2. Then a name from [`model_aliases`](configuration.md#naming-models-model_aliases),
+   or a slot name (`cheap`, `strong`, `advisor`, `vision`).
+3. An id written `vendor/model` that nothing lists is sent on as written:
+   many endpoints serve models no list shows.
+4. Otherwise every word must be in the id, ignoring case, spaces, dots,
+   dashes and the vendor prefix. Version numbers match exactly (5 is not
+   5.3, `k3` is not `k2`), and a word such as `flash`, `mini`, `pro`,
+   `:free`, `preview` or a date is never added or dropped: "glm 5.3" is
+   `z-ai/glm-5.3`, not its flash variant.
+
+Several matches ("sonnet", "deepseek") or none are an error that names up to
+five real ids, so the model asks you or picks one of those. A bare name that
+nothing lists is not sent to the session's provider to see what happens; add
+it to that provider's `models`, or write it as `vendor/model`. The report
+says which model ran whenever it is not the session's
+(`id=task-1 on z-ai/glm-5.3-flash`), and a continued subagent keeps its
+model. The managed policy's `allowed_models` is checked on the id found.
+
+`/model` and the model slots do not match words: they take ids, and follow
+an id to another provider by `routes`, a provider's `models`, then the
+family the name belongs to (`glm-*` is Zhipu, `claude-*` is Anthropic,
+`deepseek-*`, `kimi-*`, `grok-*`, `qwen*`). `inspect providers` lists what
+is reachable.
 
 ```json
 {
@@ -2688,6 +2709,10 @@ reachable.
 prompt, and the frontmatter may set `description`, a `tools` list
 (read-only tools only) and a `model`. The `task` tool's description lists
 them, so the model knows they exist.
+
+A `model` in a profile or a persona is matched as above; one that cannot be
+found is an error naming the file, before anything is started. `inherit`
+means the session's model. A `model` on the call itself wins over both.
 
 ```markdown
 ---

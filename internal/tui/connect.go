@@ -341,6 +341,7 @@ func (m *model) handleModels(msg modelsMsg) {
 	case len(msg.models) == 0:
 		c.loadErr = "the server lists no models"
 	default:
+		m.opts.Config.Listed.Put(c.name, llm.ModelIDs(msg.models))
 		current := ""
 		if c.name == m.opts.Config.Provider {
 			current = m.opts.Agent.Settings().Model

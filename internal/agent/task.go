@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -40,6 +41,9 @@ type Task struct {
 	// the part that has to be right. Without it the model parameter is
 	// refused rather than silently ignored.
 	Models func(model string) (llm.Provider, string, error)
+	// Aliases, when set, names the user's model aliases for the model
+	// parameter's description.
+	Aliases func() []string
 	// ReadOnlyStreamIdle is how long a read-only subagent's streamed call
 	// may produce nothing before it is ended (and asked again once). It
 	// can only shorten the provider's own stream_idle_timeout. Zero means
@@ -251,14 +255,14 @@ func (t *Task) profiles() []agentprofile.Profile {
 	return agentprofile.MergeProfiles(agentprofile.Builtins(), user)
 }
 func (*Task) Mutating() bool { return false }
-func (*Task) Schema() json.RawMessage {
+func (t *Task) Schema() json.RawMessage {
 	return json.RawMessage(`{"type":"object","properties":{
 "description":{"type":"string","description":"Short label for what the subagent is doing (shown to the user)"},
 "prompt":{"type":"string","description":"The full brief: goal, where to look, and exactly what to report"},
 "tools":{"type":"array","items":{"type":"string"},"description":"Optional: only these read-only tools are given to the subagent, e.g. [\"grep\",\"read_file\"]; list_dir and glob come with read_file"},
 "agent":{"type":"string","description":"Optional: name of a subagent profile. explore and general are built in (read-only); others come from .janetcode/agents/<name>.md"},
 "edit":{"type":"boolean","description":"Optional: let the subagent edit files and run commands in an isolated git worktree of the project. Its changes come back as a patch (also saved to a file) for you to review and apply with git apply; the real tree is untouched."},
-"model":{"type":"string","description":"Optional: run the job on this model instead of the session's, by name (e.g. glm-5). Use a cheaper or faster model for wide reading, or a stronger one for a job that has to be right."},
+"model":{"type":"string","description":` + t.modelParamJSON() + `},
 "continue":{"type":"string","description":"Optional: id of a previous subagent to send another prompt. Omit prompt to list ids."},
 "cancel":{"type":"string","description":"Optional: id of a running subagent to stop. The parent should use this when the user says to cancel that child."},
 "steer":{"type":"string","description":"Optional: id of a running subagent to inject a note into, delivered before its next model call. prompt is the note."},
@@ -538,23 +542,27 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 		}
 		pers = &p
 	}
-	// A model asked for by name is resolved to whatever backend serves it,
-	// which may not be the one running this session. Refusing is better
-	// than sending the name to an endpoint that does not have it — and it
-	// is resolved here, before anything is built, because an editing job
-	// checks the project out first and a later refusal would leave that
-	// worktree and its base snapshot behind with nothing holding them.
+	// A model named for the child is resolved to the exact id and the
+	// backend serving it, which may not be the one running this session.
+	// Refusing is better than running another model — and it is resolved
+	// here, before anything is built, because an editing job checks the
+	// project out first and a later refusal would leave that worktree and
+	// its base snapshot behind with nothing holding them.
 	var routedProv llm.Provider
 	var routedModel string
-	if in.Model != "" && in.Continue == "" {
-		if t.Models == nil {
-			return "", fmt.Errorf("this session cannot route to another model; run the job without model, or switch the session with /model")
-		}
-		prov, resolved, err := t.Models(in.Model)
+	if in.Continue == "" {
+		prov, resolved, err := t.childModel(in.Model, profile, pers)
 		if err != nil {
 			return "", err
 		}
 		routedProv, routedModel = prov, resolved
+	} else if in.Model != "" {
+		// Kept to say so if the continued child runs another.
+		_, resolved, err := t.ResolveModel(in.Model)
+		if err != nil {
+			return "", err
+		}
+		routedModel = resolved
 	}
 	var kid *subagent
 	var err error
@@ -575,6 +583,12 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 		t.mu.Lock()
 		kid = t.children[in.Continue]
 		added := kid == nil && restored != nil
+		if other := cmp.Or(kid, restored); other != nil && routedModel != "" {
+			if has := other.agent.Settings().Model; has != routedModel {
+				t.mu.Unlock()
+				return "", fmt.Errorf("subagent %s runs on %s and a continued one keeps its model; start a new task for %s", in.Continue, has, routedModel)
+			}
+		}
 		if added {
 			kid = restored
 			t.addLocked(in.Continue, kid)
@@ -666,39 +680,14 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 	}
 	if profile != nil && in.Continue == "" {
 		kid.agent.System += "\n\n# Agent: " + profile.Name + "\n" + profile.Body
-		// A profile names a model for the setup it was written for, and
-		// worked before there was any routing; it keeps the session's
-		// provider unless the caller asked for a model by name.
-		if profile.Model != "" && in.Model == "" {
-			model, prov := profile.Model, kid.agent.Settings().Provider
-			if t.Models != nil {
-				if p, resolved, err := t.Models(profile.Model); err == nil {
-					prov, model = p, resolved
-				}
-			}
-			window := t.Parent.WindowOf(model)
-			kid.agent.UpdateSettings(func(s *Settings) { s.Provider, s.Model, s.ContextWindow = prov, model, window })
-		}
 	}
 	if pers != nil {
 		kid.agent.System += "\n\n" + pers.Block()
-		// The persona's model and effort fill in after the call and the
-		// profile have had their say.
-		if pers.Model != "" && in.Model == "" && (profile == nil || profile.Model == "") {
-			model, prov := pers.Model, kid.agent.Settings().Provider
-			if t.Models != nil {
-				if p, resolved, err := t.Models(pers.Model); err == nil {
-					prov, model = p, resolved
-				}
-			}
-			window := t.Parent.WindowOf(model)
-			kid.agent.UpdateSettings(func(s *Settings) { s.Provider, s.Model, s.ContextWindow = prov, model, window })
-		}
 		if pers.Effort != "" {
 			kid.agent.UpdateSettings(func(s *Settings) { s.Effort = pers.Effort })
 		}
 	}
-	if routedProv != nil {
+	if routedProv != nil && in.Continue == "" {
 		// The child was built with the session's window; on another model
 		// it compacts and guards oversized output by that model's own.
 		window := t.Parent.WindowOf(routedModel)
@@ -808,7 +797,7 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 			if strings.TrimSpace(report) == "" {
 				report = "(the subagent ran out of time before reporting anything)"
 			}
-			return fmt.Sprintf("%s\n\n[subagent %q id=%s stopped after its %d-minute budget; continue it with task continue=%s]", report, in.Description, childID, minutes, childID), nil
+			return fmt.Sprintf("%s\n\n[subagent %q id=%s%s stopped after its %d-minute budget; continue it with task continue=%s]", report, in.Description, childID, t.ranOn(child), minutes, childID), nil
 		}
 		return fmt.Sprintf("cancelled %s", childID), nil
 	}
@@ -825,10 +814,10 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 			// Any other failure (a provider error, say) still cost the
 			// parent the child's tokens: keep what it found, if anything.
 			if !childDidWork(child) {
-				return "", fmt.Errorf("subagent failed after %s: %w", time.Since(start).Round(time.Millisecond), err)
+				return "", fmt.Errorf("subagent%s failed after %s: %w", t.ranOn(child), time.Since(start).Round(time.Millisecond), err)
 			}
 			report := partialFindings(child, fmt.Sprintf("failed (%v)", err), err)
-			return fmt.Sprintf("%s\n\n[subagent %q id=%s failed after %s; continue it with task continue=%s]", report, in.Description, childID, time.Since(start).Round(time.Millisecond), childID), nil
+			return fmt.Sprintf("%s\n\n[subagent %q id=%s%s failed after %s; continue it with task continue=%s]", report, in.Description, childID, t.ranOn(child), time.Since(start).Round(time.Millisecond), childID), nil
 		}
 		// The parent paid for the whole run; hand back what it found
 		// instead of an error with nothing in it.
@@ -877,11 +866,7 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 			report += "\n\n```diff\n" + patch + "\n```"
 		}
 	}
-	on := ""
-	if cm := child.Settings().Model; cm != "" && cm != t.Parent.Settings().Model {
-		on = " on " + cm
-	}
-	return fmt.Sprintf("%s\n\n[subagent %q id=%s%s: %d tool calls, %s, %s in / %s out; continue with task continue=%s]", report, in.Description, childID, on, countToolUses(child.Messages), time.Since(start).Round(time.Millisecond), tokens(child.Usage.InputTokens+child.Usage.CacheReadTokens), tokens(child.Usage.OutputTokens), childID), nil
+	return fmt.Sprintf("%s\n\n[subagent %q id=%s%s: %d tool calls, %s, %s in / %s out; continue with task continue=%s]", report, in.Description, childID, t.ranOn(child), countToolUses(child.Messages), time.Since(start).Round(time.Millisecond), tokens(child.Usage.InputTokens+child.Usage.CacheReadTokens), tokens(child.Usage.OutputTokens), childID), nil
 }
 
 // DefaultReadOnlyStreamIdle is how long a read-only subagent's model call
@@ -1079,7 +1064,7 @@ func (t *Task) runBackground(kid *subagent, childID, kind, desc, prompt string, 
 			if next == "" {
 				t.Parent.Attempts.Finish(kid.attempt, attemptOutcome(err, nil, runCtx), errText(err))
 				kid.done = true
-				kid.report = bgReport(label, childID, desc, time.Since(start), child, err)
+				kid.report = bgReport(label, childID+t.ranOn(child), desc, time.Since(start), child, err)
 				t.bill(kid, child)
 				t.mu.Unlock()
 				return
