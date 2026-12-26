@@ -983,7 +983,6 @@ func (b *agentBuilder) stepTurnHooks() error {
 	}
 	ag.Prepare = chainPrep(skill.TurnPrep(b.skillIn, b.d.mem),
 		firstTurnRepo(ag, b.cd, b.ws, b.seen, b.off["inline"], mapPrep))
-	wirePreresolve(b)
 	return nil
 }
 

@@ -974,21 +974,6 @@ line asking the model why the change is needed, and its answer is
 recorded as that edit's justification. It is off by default because it
 adds a line to what the model sees.
 
-`preresolve` (default off) looks up what a fresh session's first message
-names before the model sees it, in a repository too big to be sent whole
-(over 40 files or 32 KB). A path that is an indexed file, or the tail of
-exactly one, is sent whole when it is 6 KB or less (and counts as read),
-else as an outline of its definitions. A backticked name, or a code-shaped
-one in the prose (`parseConfig`, `max_retries`, `Cache.Get`), defined in
-at most three files, is sent as its definition's excerpt with the comment
-above it — Go measured by its own parser, Python by indentation, the rest
-by braces, at most 60 lines — followed by up to two test functions that
-mention it. A plain word counts only when it is part of exactly one
-compound definition name in the whole index ("refund" for
-`RefundWindowDays`). Everything goes in one `<resolved>` block of at most
-12 KB, after the repository map. Nothing runs: no model, no command, no
-language server.
-
 `route_cheap` is a model name; empty (the default) is off. When set,
 eligible continuations can use it for repository reads: `read_file`,
 `list_dir`, `glob`, `grep`, and `repo_map`. The cheap model receives only

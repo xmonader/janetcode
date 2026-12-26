@@ -148,7 +148,6 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 		"watch_ai":           "the terminal starts or stops its own watch (tui applyConfigKV)",
 		"show_thinking":      "read via cfg.ThinkingShown() when building each provider request",
 		"theme":              "read from cfg.Theme by the front-end's theme picker",
-		"preresolve":         "read from cfg.Preresolve when the session's turn preparation is wired: it acts on a first message only",
 		"memory":             "read via cfg.AutoMemory() where memory extraction is scheduled",
 		"recap_idle_minutes": "read from cfg.RecapIdleMinutes by the terminal on the first key after a break",
 		"followup":           "read via cfg.FollowupEnabled() by the terminal after a turn",
