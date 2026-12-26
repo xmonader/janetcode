@@ -5388,9 +5388,8 @@ holds goes to that session. The ✕ stops one. There are at most four beside
 the first.
 
 **They work in the same files.** Two sessions can overwrite each other's
-changes, and the page says so before it starts one. Use a
-[worktree](sessions.md) with a second `janetcode` when they need to be
-apart.
+changes, and the page says so before it starts one. Start a second
+`janetcode --web --worktree <branch>` when they need to be apart.
 
 Each live session is a `janetcode` process of its own, about 55 MB of
 memory before MCP servers, with its own MCP servers, background jobs, typed
