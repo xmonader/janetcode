@@ -28,6 +28,7 @@ var retiredKeys = map[string]string{
 	"probe_ledger":           nowAlwaysOn,
 	"cache_warming":          nowAlwaysOn,
 	"cache_warming_interval": "the warm interval is fixed at four minutes",
+	"localize_failures":      nowAlwaysOn,
 }
 
 // What a retired setting's sentence ends with.

@@ -662,7 +662,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.RouteCheap = d.cfg.RouteCheap
 	ag.StaleCheckNudge = d.cfg.StaleCheckNudge
 	ag.EffortControl = d.cfg.EffortControl
-	ag.LocalizeFailures = d.cfg.LocalizeFailures
+	ag.LocalizeFailures = true
 	ag.Localize = tree.Run
 	ag.SubagentMerge = d.cfg.SubagentMerge
 	ag.ProbeLedger = true

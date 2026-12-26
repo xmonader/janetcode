@@ -130,8 +130,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetStaleCheckNudge(cfg.StaleCheckNudge)
 	case "effort_control":
 		a.SetEffortControl(cfg.EffortControl)
-	case "localize_failures":
-		a.SetLocalizeFailures(cfg.LocalizeFailures)
 	case "subagent_merge":
 		a.SetSubagentMerge(cfg.SubagentMerge)
 	case "scope_justify":

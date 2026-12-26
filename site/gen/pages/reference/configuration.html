@@ -91,7 +91,6 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <div class="scroll"><table>
 <thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
 <tbody>
-<tr><td><code>localize_failures</code></td><td>when a test run goes red after the turn changed several hunks, rerun the failing tests on subsets of those hunks in a throwaway worktree and attach the fewest that still fail them, plus the functions the failing tests ran ranked by Ochiai (`go test` and `pytest`)</td></tr>
 <tr><td><code>subagent_merge</code></td><td>merge an editing subagent's work into the project when it finishes: edits that commute with what changed meanwhile are applied, read-set conflicts and overlaps go back to the subagent for one repair round</td></tr>
 <tr><td><code>stale_check_nudge</code></td><td>send a turn back once when its checks passed, it edited again afterwards and it then said it was done</td></tr>
 <tr><td><code>probe_memory</code></td><td>keep the probe ledger's discriminating probes in the repository under refs/janetcode/probes and replay them at later sessions' gates</td></tr>

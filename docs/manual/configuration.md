@@ -1160,7 +1160,7 @@ key=value` or through the two commands that group them:
 - `/features` lists the slots and the switches that use them --
   `escalate` (`escalate_after`), `advisor` (`advisor_mode`),
   `stale-nudge` (`stale_check_nudge`), `effort-ctl` (`effort_control`),
-  `localize` (`localize_failures`), `subagent-merge` (`subagent_merge`),
+  `subagent-merge` (`subagent_merge`),
   `plan-file` (`plan_file`) and the four decision consumers --
   with what each is set to and what still stands in its way.
   `/features <name> on|off` changes one.

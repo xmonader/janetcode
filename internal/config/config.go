@@ -263,12 +263,6 @@ type Config struct {
 	// Off by default, and idle on a provider that sends no tier or whose
 	// prompt cache keys on it (Anthropic).
 	EffortControl bool `json:"effort_control,omitempty"`
-	// LocalizeFailures attaches, to a red test run after a turn changed
-	// more than one hunk, the fewest of those hunks that still make the
-	// failing tests fail (delta debugging in a throwaway worktree) and
-	// the functions the failing tests ran ranked by Ochiai. Off by
-	// default: it reruns tests, up to a minute, while the model waits.
-	LocalizeFailures bool `json:"localize_failures,omitempty"`
 	// SubagentMerge has the harness merge an editing subagent's work into
 	// the project when it finishes: its read-set is validated, edits that
 	// commute with what changed meanwhile are applied, and conflicts go

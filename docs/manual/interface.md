@@ -4924,10 +4924,7 @@ with `mutate` gets no baseline, since the full run does not do mutation
 testing. Off by default until measured (`docs/benchmarks/orient-baseline`);
 `--eval-off baseline` turns it off for one run.
 
-#### Which hunk did it: `localize_failures`
-
-Off by default; `"localize_failures": true` (or `/features localize on`,
-or `--set localize_failures=true` for one headless run) turns it on.
+#### Which hunk did it
 
 When a test run comes back red after the turn changed two or more hunks
 -- the gate's run, or the model's own `go test` or `pytest` through bash -- janetcode
@@ -4949,7 +4946,8 @@ Most suspicious functions (Ochiai, from 3 tests run alone with coverage):
 - 1.00 calc/calc.go:12 Mul (failing tests ran it 1, passing 0), edited this turn
 ```
 
-Nothing is attached when the failing tests also fail without the turn's
+Nothing is rerun under `/sandbox` or on a `/ssh` or `/docker` workspace,
+and nothing is attached when the failing tests also fail without the turn's
 edits (the turn did not cause them), when the failure does not reproduce
 in the clean copy, or when the output names no test a known runner
 reports. The runners are `go test` and `pytest`. For pytest the project's

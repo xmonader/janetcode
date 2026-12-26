@@ -87,7 +87,7 @@ func wireEvalGate(ag *agent.Agent, root string, cfg *config.Config, off map[stri
 	// effort_control is the arm it says it is.
 	ag.EffortControl = cfg.EffortControl
 	// Localization rides the gate too, and is measured the same way.
-	ag.LocalizeFailures = cfg.LocalizeFailures
+	ag.LocalizeFailures = true
 	ag.Localize = tree.Run
 	ag.SubagentMerge = cfg.SubagentMerge
 	ag.ProbeLedger = true

@@ -23,10 +23,10 @@ import (
 // tool for it: a localize tool the model must choose to call is the kind
 // of mechanism this harness has measured going unused.
 //
-// It is opt-in. Nothing it does calls a model, but every localization
-// reruns the failing tests in a throwaway worktree, up to
-// localize.DefaultBudget, while the model waits, and whether that buys
-// fewer calls from red to green is unmeasured.
+// A session has it on. Nothing it does calls a model, but every
+// localization reruns the failing tests in a throwaway worktree, up to
+// localize.DefaultBudget, while the model waits, so it starts at a turn's
+// second red test run.
 
 // maxLocalizePerTurn bounds the localizations one turn pays for.
 const maxLocalizePerTurn = 3

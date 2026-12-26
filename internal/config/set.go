@@ -90,7 +90,6 @@ var setters = map[string]setter{
 	"ask_timeout_unattended": askWaitKey("ask_timeout_unattended", func(c *Config) *string { return &c.AskTimeoutUnattended }),
 	"stale_check_nudge":      boolKey(func(c *Config) *bool { return &c.StaleCheckNudge }),
 	"effort_control":         boolKey(func(c *Config) *bool { return &c.EffortControl }),
-	"localize_failures":      boolKey(func(c *Config) *bool { return &c.LocalizeFailures }),
 	"subagent_merge":         boolKey(func(c *Config) *bool { return &c.SubagentMerge }),
 	"plan_file":              boolKey(func(c *Config) *bool { return &c.PlanFile }),
 	"fingerprint":            boolKey(func(c *Config) *bool { return &c.Fingerprint }),
