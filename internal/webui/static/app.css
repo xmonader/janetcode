@@ -1600,6 +1600,15 @@ pre.sheetbody.dc { padding-left: 0; padding-right: 0; }
 }
 .file-chip button { display: inline-flex; color: var(--faint); padding: 0 0.1rem; font-size: 12px; }
 .file-chip button:hover { color: var(--bad); }
+.paste-chip .paste-open { color: var(--ink); font: inherit; padding: 0; }
+.paste-chip .paste-open:hover { color: var(--ink); text-decoration: underline; }
+.paste-edit { margin-bottom: 0.5rem; }
+.paste-edit[hidden] { display: none; }
+.paste-title { font-size: 0.76rem; color: var(--mute); margin-bottom: 0.25rem; }
+#paste-text { display: block; width: 100%; box-sizing: border-box; max-height: 40vh; resize: vertical; padding: 0.4rem 0.5rem; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--surface-2); color: var(--ink); font: 0.78rem/1.45 var(--mono); white-space: pre; }
+.paste-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.paste-acts .act { width: auto; padding: 0 0.6rem; font-size: 0.76rem; white-space: nowrap; }
+.paste-note { margin: 0 0 0.4rem; font-size: 0.76rem; color: var(--warn); }
 
 /* ---- jump-to-latest + find -------------------------------------------- */
 .to-latest {

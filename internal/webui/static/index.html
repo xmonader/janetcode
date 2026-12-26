@@ -285,6 +285,17 @@
         <div id="ac" class="ac" hidden></div>
         <div id="mode-menu" class="slash mode-menu" role="menu" aria-label="Permission mode" hidden></div>
         <div id="chips" class="chips-row" hidden></div>
+        <div id="paste-chips" class="chips-row" data-testid="paste-chips" hidden></div>
+        <div id="paste-edit" class="paste-edit" role="group" aria-labelledby="paste-title" hidden>
+          <div id="paste-title" class="paste-title"></div>
+          <textarea id="paste-text" rows="8" spellcheck="false" aria-labelledby="paste-title"></textarea>
+          <div class="paste-acts">
+            <button type="button" class="act" data-paste="done" title="Keep the changes (Esc)">Done</button>
+            <button type="button" class="act" data-paste="text">Put back as text</button>
+            <button type="button" class="act" data-paste="remove">Remove</button>
+          </div>
+        </div>
+        <p id="paste-note" class="paste-note" role="status" hidden></p>
         <textarea id="input" data-testid="composer" rows="1" placeholder="What should we do next?" aria-label="Message"></textarea>
         <div class="composer-bar">
           <div class="cb-tools">
@@ -561,6 +572,7 @@
 <script src="/static/workspacepane.js"></script>
 <script src="/static/approvals.js"></script>
 <script src="/static/holdsecret.js"></script>
+<script src="/static/paste.js"></script>
 <script src="/static/composer.js"></script>
 <script src="/static/palette.js"></script>
 <script src="/static/guest.js"></script>

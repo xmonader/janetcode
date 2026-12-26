@@ -114,7 +114,8 @@
     document.addEventListener("keydown", noteTyped, true);
     document.addEventListener("input", noteTyped, true);
     const mayTakeFocus = () => performance.now() - typedAt >= TYPING_MS &&
-      !(document.activeElement === input && input.value.trim() !== "");
+      !(document.activeElement === input && input.value.trim() !== "") &&
+      !document.activeElement?.closest("#paste-edit");
     const settle = () => { quietUntil = performance.now() + QUIET_MS; };
     // quiet swallows a key that landed on a card which has only just taken
     // the focus.

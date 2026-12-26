@@ -46,6 +46,8 @@
     commands: [],
     // the last prompt sent that was not a slash command (retry resends it).
     lastPrompt: "",
+    // that prompt starts like a command but is not one (a paste).
+    lastPlain: false,
     // /retry can carry on the last turn (from the status event).
     retryable: false,
     // the permission request on the approval card, or null.

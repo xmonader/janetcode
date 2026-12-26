@@ -471,6 +471,7 @@
     if (prevSession && h.session && prevSession !== h.session) {
       // Another conversation: its own draft, not the last one's.
       input.value = "";
+      paste.reset();
       restoreDraft();
       resize();
     }
@@ -746,7 +747,8 @@
   const applyGuest = guest.apply, shareWithGuest = guest.share;
   JanetQuote({ log, entry: (id) => S.latest.get(id), input, announce });
   const diffComments = JanetDiffComments({ log, statusEl, explain: control.explain, session: () => S.pageSession });
-  const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain,
+  const paste = JanetPaste({ input, icon, stick, follow, announce });
+  const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain, paste,
     setComposer: (t) => window.JanetApp.setComposer(t) });
 
   const hold = JanetHold();
@@ -783,7 +785,7 @@
 
   // The composer (send, history, @-complete, drafts, slash menu) lives in composer.js.
   const { resize, saveDraft, restoreDraft, mentionOf, slashEl, hideSlash } = JanetComposer({
-    S, esc, icon, post, input, form, openConnect: (...a) => openConnect(...a) });
+    S, esc, icon, post, input, form, openConnect: (...a) => openConnect(...a), paste });
 
   document.querySelector(".switches").addEventListener("click", async (ev) => {
     const b = ev.target.closest("button[data-cmd]");
@@ -1153,7 +1155,8 @@
       return;
     }
     if (ev.target.closest("[data-regen]")) {
-      if (lastUserText) await post("/api/prompt", { text: lastUserText });
+      // A message already sent is a prompt, even one a paste began with "/".
+      if (lastUserText) await post("/api/prompt", { text: lastUserText, plain: /^\s*[\/!]/.test(lastUserText) });
       return;
     }
     const copyTurn = ev.target.closest("[data-copyturn]");
@@ -1184,7 +1187,7 @@
     }
     if (ev.target.closest(".retry-btn")) {
       if (S.retryable) await post("/api/command", { text: "/retry" });
-      else if (S.lastPrompt) await post("/api/prompt", { text: S.lastPrompt });
+      else if (S.lastPrompt) await post("/api/prompt", { text: S.lastPrompt, plain: S.lastPlain });
       return;
     }
     const card = ev.target.closest(".link-card");

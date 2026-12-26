@@ -5,7 +5,7 @@
 // answered with a conflict, not applied to its neighbour.
 (function (global) {
   "use strict";
-  global.JanetQueue = function ({ icon, input, statusEl, explain, setComposer }) {
+  global.JanetQueue = function ({ icon, input, statusEl, explain, setComposer, paste }) {
     const list = document.getElementById("queue");
     let shown = "";
 
@@ -24,7 +24,10 @@
       }
       if (!r.ok) { statusEl.textContent = explain(await r.text()) || r.statusText; return; }
       if (action !== "edit") return;
-      const { text } = await r.json();
+      let { text } = await r.json();
+      // A big one comes back as a chip, as it was pasted, and so does one
+      // that starts like a command: sent again it is still a prompt.
+      text = paste.shrink(text, /^\s*[/!]/.test(text), "Queued text");
       // A draft stays where it is; the queued text goes under it.
       const draft = input.value.replace(/\s+$/, "");
       setComposer(draft ? draft + "\n\n" + text : text);

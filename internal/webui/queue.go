@@ -20,6 +20,10 @@ import (
 type queuedItem struct {
 	n    int
 	text string
+	// own marks a prompt from the composer: one that starts like a command
+	// (a paste did that) can be edited, since the page sends it back as a
+	// prompt. A guest's cannot.
+	own bool
 }
 
 func (s *server) newQueuedLocked(text string) queuedItem {
@@ -50,8 +54,11 @@ const queuePreview = 300
 // an entry of the next one, whose numbers start again.
 func (s *server) queueID(n int) string { return s.run + "-" + strconv.Itoa(n) }
 
-func editable(text string) bool {
-	return !strings.HasPrefix(text, settingMark) && !strings.HasPrefix(text, "/") && !strings.HasPrefix(text, "!")
+func (q queuedItem) editable() bool {
+	if strings.HasPrefix(q.text, settingMark) {
+		return false
+	}
+	return q.own || !strings.HasPrefix(q.text, "/") && !strings.HasPrefix(q.text, "!")
 }
 
 func (s *server) queueViews(items []queuedItem) []queueView {
@@ -61,7 +68,7 @@ func (s *server) queueViews(items []queuedItem) []queueView {
 		if r := []rune(text); len(r) > queuePreview {
 			text = string(r[:queuePreview]) + "…"
 		}
-		out = append(out, queueView{ID: s.queueID(q.n), Text: text, Setting: setting, Editable: editable(q.text)})
+		out = append(out, queueView{ID: s.queueID(q.n), Text: text, Setting: setting, Editable: q.editable()})
 	}
 	return out
 }
@@ -120,7 +127,7 @@ func (s *server) changeQueue(id, action string) (text string, status int, refuse
 		}
 		return text, 0, ""
 	case "edit":
-		if !editable(text) {
+		if !s.queued[i].editable() {
 			return "", http.StatusConflict, "this entry cannot be edited: delete it and type it again"
 		}
 	case "send":

@@ -7,7 +7,7 @@
 // mentions, the boot restores the draft, the palette focuses the input.
 (function (global) {
   "use strict";
-  global.JanetComposer = function ({ S, esc, icon, post, input, form, openConnect }) {
+  global.JanetComposer = function ({ S, esc, icon, post, input, form, openConnect, paste }) {
     const ac = document.getElementById("ac");
     let acItems = [];
     let acIdx = 0;
@@ -28,17 +28,25 @@
       chips.splice(Number(b.dataset.chip), 1);
       paintChips();
     });
-    function composedText() {
+    // composed is what a send carries: the file mentions, then the box with
+    // its pastes put back. plain says it starts with "/" or "!" only
+    // because a paste did: that is a prompt, not a command.
+    function composed() {
       const typed = input.value.trim();
       const mentions = chips.map(mentionOf).join(" ");
-      return [mentions, typed].filter(Boolean).join("\n");
+      const box = [mentions, typed].filter(Boolean).join("\n");
+      const text = paste.expand(box);
+      return { text, plain: COMMAND.test(text) && !COMMAND.test(box) };
     }
+    const COMMAND = /^\s*[\/!]/;
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (!slashEl.hidden) { acceptSlash(); return; }
-      const text = composedText();
-      if (!text) return;
-      if (!S.connected && !text.startsWith("/")) {
+      paste.done();
+      const { text, plain } = composed();
+      if (!text.trim()) return;
+      const command = !plain && text.startsWith("/");
+      if (!S.connected && !command) {
         // Keep what they typed: it sends once a provider is connected.
         openConnect("Connect a provider first. Your message is still in the composer.");
         return;
@@ -52,14 +60,14 @@
       resize();
       acHide();
       hideSlash();
-      const body = { text };
+      const body = plain ? { text, plain } : { text };
       const ok = await post("/api/prompt", body);
       // Recorded after the answer: a message holding a credential is not
       // written down until the user has said how it goes, and then only as
       // body.sent has it.
       if (ok || !body.held) {
-        histPush(body.sent || text);
-        if (!text.startsWith("/")) S.lastPrompt = body.sent || text;
+        histPush(body.sent || text, plain);
+        if (!command) { S.lastPrompt = body.sent || text; S.lastPlain = plain; }
       }
       if (!ok) {
         // Not sent: put it back rather than let it vanish. post has already
@@ -81,7 +89,14 @@
       idx: -1,
       draft: "",
     };
-    function histPush(text) {
+    // An entry marked PLAIN was a paste that starts like a command: it comes
+    // back as a chip, so sending it again is still a prompt.
+    const PLAIN = "\u2063";
+    function recalled(item) {
+      return item.startsWith(PLAIN) ? paste.shrink(item.slice(1), true) : item;
+    }
+    function histPush(text, plain) {
+      if (plain) text = PLAIN + text;
       if (!text || hist.items[hist.items.length - 1] === text) return;
       hist.items.push(text);
       if (hist.items.length > 200) hist.items.shift();
@@ -152,6 +167,7 @@
         if (input.value) localStorage.setItem(draftKey(), input.value);
         else localStorage.removeItem(draftKey());
       } catch (_) {}
+      paste.save(draftKey() + ":pastes");
     }
     function restoreDraft() {
       try {
@@ -160,7 +176,7 @@
           d = localStorage.getItem(LEGACY_DRAFT_KEY);
           if (d) { localStorage.setItem(draftKey(), d); localStorage.removeItem(LEGACY_DRAFT_KEY); }
         }
-        if (d && !input.value) { input.value = d; resize(); }
+        if (d && !input.value) { input.value = paste.restore(draftKey() + ":pastes", d); resize(); }
       } catch (_) {}
     }
     // Where on the screen the line holding position i starts. A textarea
@@ -211,6 +227,7 @@
     function resize() {
       input.style.height = "auto";
       input.style.height = Math.min(input.scrollHeight, 140) + "px";
+      paste.paint();
     }
     const slashEl = document.getElementById("slash");
     let slashItems = [];
@@ -279,13 +296,17 @@
       await acceptSlash();
     });
 
-    async function steer(text) {
+    async function steer() {
+      paste.done();
+      const draft = input.value.trim();
+      if (!draft) return;
       input.value = "";
       saveDraft();
       resize();
-      const body = { text };
-      if (!(await post("/api/steer", body)) && body.held) {
-        input.value = input.value ? text + "\n\n" + input.value : text;
+      if (!(await post("/api/steer", { text: paste.expand(draft) }))) {
+        // The turn may have ended under the key: nothing is lost.
+        input.value = input.value ? draft + "\n\n" + input.value : draft;
+        saveDraft();
         resize();
         input.focus();
       }
@@ -335,9 +356,7 @@
       }
       if (ev.key === "Enter" && !ev.shiftKey && (ev.ctrlKey || ev.metaKey) && S.running) {
         ev.preventDefault();
-        const text = input.value.trim();
-        if (!text) return;
-        await steer(text);
+        await steer();
         return;
       }
       if (ev.key === "Backspace" && input.value === "" && chips.length) {
@@ -353,7 +372,7 @@
       const up = ev.key === "ArrowUp";
       if ((up || ev.key === "ArrowDown") && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
         // Changed by anything but recall (a quote, an attachment) ends it.
-        if (hist.idx !== -1 && input.value !== hist.items[hist.idx]) hist.idx = -1;
+        if (hist.idx !== -1 && input.value !== hist.shown) hist.idx = -1;
         if (!(up ? hist.items.length : hist.idx !== -1) || !atEdge(up)) return;
         ev.preventDefault();
         if (up) {
@@ -366,16 +385,15 @@
         } else if (++hist.idx >= hist.items.length) {
           hist.idx = -1;
         }
-        input.value = hist.idx === -1 ? hist.draft : hist.items[hist.idx];
+        input.value = hist.shown = hist.idx === -1 ? hist.draft : recalled(hist.items[hist.idx]);
+        saveDraft();
         resize();
         return;
       }
       if (ev.key === "Escape") await escape(ev);
       if (ev.key === "s" && ev.ctrlKey && S.running) {
         ev.preventDefault();
-        const text = input.value.trim();
-        if (!text) return;
-        await steer(text);
+        await steer();
       }
     });
     return { resize, saveDraft, restoreDraft, mentionOf, slashEl, hideSlash };

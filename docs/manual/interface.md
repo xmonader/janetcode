@@ -876,6 +876,18 @@ In the web UI, selecting text inside a reply shows a Quote button by the
 selection (Tab reaches it). It puts the text into the composer as a `> `
 block at the cursor, leaving your draft as it was around it.
 
+A large paste into the web composer is kept aside in the same way: over ten
+lines or a thousand characters, the box holds `[paste #1 +240 lines]` where
+you pasted and a chip above it reads *Pasted text #1 · 240 lines*. The chip
+opens the text to read or change it (`esc` keeps the change), puts it back
+into the box, or removes it; Backspace removes the whole placeholder, and
+`ctrl+z` undoes any of this. Sending puts exactly the pasted text where the
+placeholder is, and `@path` words in it attach as they do in the terminal. A
+paste that begins with `/` or `!` is sent as a prompt, not run as a command.
+Recall, queue edits, steering, Retry and the credential card all carry the
+full text. A draft keeps its pastes across a reload, up to 200,000
+characters; past that the page says so.
+
 The web UI lists what is waiting above the composer. Each message can be
 edited (it leaves the queue and goes back into the composer, under any
 draft there), deleted, moved up or down, or sent now, which steers the

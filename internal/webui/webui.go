@@ -1022,9 +1022,11 @@ func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Text    string             `json:"text"`
 		Secrets agent.SecretChoice `json:"secrets"`
+		// Plain says the text is a prompt whatever it starts with: the
+		// page sets it when a paste put the "/" or "!" there.
+		Plain bool `json:"plain"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
+	if !readMessage(w, r, &body) {
 		return
 	}
 	text := strings.TrimSpace(body.Text)
@@ -1032,11 +1034,16 @@ func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "empty", http.StatusBadRequest)
 		return
 	}
-	line, safe, ok := s.secretsDecided(w, text, body.Secrets, true, strings.HasPrefix(text, "!"))
+	shell := !body.Plain && strings.HasPrefix(text, "!")
+	line, safe, ok := s.secretsDecided(w, text, body.Secrets, true, shell)
 	if !ok {
 		return
 	}
-	if err := s.submit(line); err != nil {
+	submit := s.submit
+	if body.Plain {
+		submit = s.submitTyped
+	}
+	if err := submit(line); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
@@ -1051,19 +1058,41 @@ func (s *server) submit(text string) error {
 		s.runShell(strings.TrimSpace(text[1:]))
 		return nil
 	}
+	return s.submitTyped(text)
+}
+
+// submitTyped sends a prompt the user typed or pasted.
+func (s *server) submitTyped(text string) error {
 	s.mu.Lock()
 	if s.byHand == nil {
 		s.byHand = map[string]bool{}
 	}
 	s.byHand[text] = true
 	s.mu.Unlock()
-	return s.submitPlain(text)
+	return s.queueOrStart(text, true)
+}
+
+// readMessage decodes a message the page sends, and says so when it is too
+// big rather than cutting it and calling what is left bad JSON.
+func readMessage(w http.ResponseWriter, r *http.Request, body any) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(body)
+	var tooBig *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooBig):
+		http.Error(w, "not sent: the message is over 1 MiB", http.StatusRequestEntityTooLarge)
+	case err != nil:
+		http.Error(w, "bad json", http.StatusBadRequest)
+	}
+	return err == nil
 }
 
 // submitPlain sends text to the model as a prompt, whatever it starts
 // with: no slash command or shell line is looked for. It queues behind a
 // running turn.
-func (s *server) submitPlain(text string) error {
+func (s *server) submitPlain(text string) error { return s.queueOrStart(text, false) }
+
+// queueOrStart is submitPlain; own says the composer sent it.
+func (s *server) queueOrStart(text string, own bool) error {
 	if strings.HasPrefix(text, settingMark) {
 		return fmt.Errorf("a prompt cannot start with a NUL byte")
 	}
@@ -1076,6 +1105,7 @@ func (s *server) submitPlain(text string) error {
 	s.mu.Lock()
 	if s.running {
 		s.enqueueLocked(text)
+		s.queued[len(s.queued)-1].own = own
 		n := len(s.queued)
 		s.mu.Unlock()
 		s.emit(envelope{Type: "notice", Notice: fmt.Sprintf("queued %d · sends when this turn ends", n)})
@@ -1347,8 +1377,7 @@ func (s *server) steer(w http.ResponseWriter, r *http.Request) {
 		Text    string             `json:"text"`
 		Secrets agent.SecretChoice `json:"secrets"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
+	if !readMessage(w, r, &body) {
 		return
 	}
 	text := strings.TrimSpace(body.Text)
