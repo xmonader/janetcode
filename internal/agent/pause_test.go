@@ -55,8 +55,20 @@ func TestPauseHoldsBeforeTheNextModelCallAndResumes(t *testing.T) {
 		}
 	})
 	done := make(chan error, 1)
-	go func() { done <- a.Run(context.Background(), "go", nil) }()
-	waitPaused(t, a)
+	// Said once the hold is in place, the machine's included.
+	held := make(chan struct{})
+	go func() {
+		done <- a.Run(context.Background(), "go", func(e Event) {
+			if e.Kind == EvPhase && e.Text == "paused" {
+				close(held)
+			}
+		})
+	}()
+	select {
+	case <-held:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the turn never paused")
+	}
 	time.Sleep(20 * time.Millisecond)
 	if len(f.requests) != 1 {
 		t.Fatalf("%d model calls while paused, want 1", len(f.requests))
