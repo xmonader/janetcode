@@ -95,6 +95,7 @@ var capabilitySpec = []struct {
 	{"agent profiles", ".janetcode/agents", false, true},
 	{"agent profiles", ".agents/agents", false, true},
 	{"agent profiles", ".claude/agents", false, true},
+	{"agent teams", ".janetcode/teams", false, true},
 	{"custom commands", ".janetcode/commands", false, true},
 	{"rules", ".janetcode/rules", false, true},
 	{"rules", ".claude/rules", false, true},
