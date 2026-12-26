@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// Asked reports whether the user's own words ask for a team of agents, and
-// which saved one they name, if any. It is read to point the model at the
-// team tool, so it prefers missing a vague request to taking ordinary talk
-// about code, people or products for one.
+// Asked reports whether the user's own words may ask for a team of agents,
+// and which saved one they name, if any. Patterns cannot tell a request
+// from talk about a program that has teams or agents in it, so this leans
+// to yes and the note it leads to leaves the judgement to the model.
 //
 // The caller passes what the user wrote themselves, without what they
 // quote or paste.
@@ -25,6 +25,9 @@ func Asked(words string, saved []string) (name string, asked bool) {
 		if s = strings.TrimSpace(s); s != "" && !asking.MatchString(s) {
 			sentences = append(sentences, s)
 		}
+	}
+	if hints.MatchString(teamThings.ReplaceAllString(strings.Join(sentences, ". "), "x")) {
+		return "", true
 	}
 	for _, s := range sentences {
 		for _, re := range teamAsks {
@@ -76,7 +79,25 @@ const (
 	otherJobs  = `test|check|document|plan|research|investigate|design|build|run|explore|translate|summari[sz]e`
 )
 
+// A role an agent is given, and a job as "ada to write", "ada writing".
+const (
+	roleNoun = `(?:builder|reviewer|tester|coder|critic|planner|architect|researcher|coordinator|implementer|auditor)`
+	jobForm  = `(?:to (?:` + strongJobs + `|` + otherJobs + `)|(?:writing|reviewing|fixing|implementing|coding|testing|checking|planning|researching|coordinating))`
+)
+
 var (
+	hints = regexp.MustCompile(`\b(?:sub-?)?agents\b` +
+		`|\b` + askVerb + `\b[^.]{0,40}\bteam\b|\bteam up\b` +
+		`|\bcoordinator agent\b` +
+		`|\b` + roleNoun + `\b.{0,60}\b(?:and|then|,) (?:an? |the )?(?:\w+ )?` + roleNoun + `\b` +
+		`|\bhands? (?:it )?(?:off|over) to \w+ (?:for|to)\b` +
+		`|\b(?:want|have|get|let|ask|need|use)\b.{1,60}\b` + jobForm + `\b.*\band (?:\w+ ){1,8}?` + jobForm + `\b`)
+
+	// teamThings are parts of a program named after a team, or a team of
+	// people: no hint of agents.
+	teamThings = regexp.MustCompile(`\bteams?(?:'s)? (?:page|table|model|endpoint|settings|management|screen|field|members?|record|row|view|form|api|lead|name|id|list|column|class)s?\b` +
+		`|\bteam of (?:\w+ )?(?:engineers|people|developers|users|players|the)\b`)
+
 	quotedSpans = regexp.MustCompile("`[^`\n]*`|\"[^\"\n]*\"|“[^”\n]*”")
 	sentenceEnd = regexp.MustCompile(`[.!?]+(?:\s|$)|\n+`)
 	// A question about teams is not a request for one.

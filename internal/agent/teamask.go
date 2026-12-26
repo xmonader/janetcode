@@ -56,9 +56,9 @@ func (a *Agent) withTeamNote(blocks []llm.Block) []llm.Block {
 	if _, refused := a.Tools.Withheld("team"); refused || !slices.Contains(a.Tools.Loadable(), "team") {
 		return blocks
 	}
-	note := `[The user asks for a team of agents. Load the team tool with tool_search {"query":"team"} and start one with it; do not use task or do the work yourself.]`
+	note := `[If the user is asking here for several agents to work on this, load the team tool with tool_search {"query":"team"} and start them with it, instead of task or doing the work yourself. If not, ignore this note.]`
 	if name != "" {
-		note = fmt.Sprintf(`[The user asks for the saved team %q. Load the team tool with tool_search {"query":"team"} and start it with {"team":%q,"task":...}.]`, name, name)
+		note = fmt.Sprintf(`[If the user is asking here for the saved team %q, load the team tool with tool_search {"query":"team"} and start it with {"team":%q,"task":...}. If not, ignore this note.]`, name, name)
 	}
 	return append(blocks[:len(blocks):len(blocks)], llm.Block{Type: llm.BlockText, Text: note, Synthetic: true})
 }

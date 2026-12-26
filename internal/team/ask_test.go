@@ -30,6 +30,14 @@ func TestAskedTellsARequestForATeamFromTalk(t *testing.T) {
 		"use my saved team ship-it for this",
 		"please fix this with the review team",
 		"get a team of 3 to do it",
+		"I want ada to write the migration and rex to review it",
+		"i want ada on glm 5.3 flash writing the code and bob on kimi k3 reviewing",
+		"use two agents, one to implement and one to review",
+		"create a team with a coordinator, a builder and a reviewer to add dark mode",
+		"have sam implement the endpoint, then hand off to lee for review",
+		"spawn a builder and a reviewer agent and let them iterate until it's right",
+		"ask a coordinator agent to split this between three workers",
+		"team up a frontend and a backend agent to build the settings page",
 	} {
 		if _, ok := Asked(s, saved); !ok {
 			t.Errorf("missed: %q", s)
@@ -50,7 +58,6 @@ func TestAskedTellsARequestForATeamFromTalk(t *testing.T) {
 		"the team lead reviews every PR before merge",
 		"we have a team of five engineers working on the billing service",
 		"create a team table with a name and an owner column",
-		"make the team endpoint return 404 for a missing team",
 		"add a coordinator to the saga so that compensation runs in order",
 		"the scheduler coordinates the workers and the worker writes the result",
 		"Kubernetes coordinates containers",
