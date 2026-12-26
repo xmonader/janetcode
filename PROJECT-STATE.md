@@ -16,9 +16,11 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   (2026-09-30, docs/notes/anthropic-live.md), not api.anthropic.com itself.
 - Windows: run under wine (tests + a live headless turn, docs/notes/
   windows-wine.md); PowerShell paths need a real Windows run (CI job).
-- Last release: v0.3.0 (2026-11-16), repo public. Built locally with
-  `make dist` + `gh release create` because Actions jobs do not start on
-  the account (billing); no GHCR image for v0.3.0.
+- Last release: v0.4.0 (2026-12-26), repo public, built and published by
+  release.yml from the tag. CI's Windows test job has failed since at least
+  2026-12-23 (many packages); the Windows binary is compiled, not tested.
+- Agent teams and spoken model names (2026-12-26): docs/manual/interface.md.
+  Website: site/, written by `go run ./site/gen`, published by pages.yml.
 - Rounds since 2026-09-24 (user expectations, qwengo parity 1-2, novel and
   wild ideas, t3code 2026-11-16): docs/notes/history.md and the CHANGELOG
   sections of the same names. Test broker: ai02
@@ -74,11 +76,10 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   `large` plus glm-5.3; `call_result` token savings need an A/B run
   (both in docs/notes/history.md, moved 2026-12-22).
 - Live-verify against api.anthropic.com itself (needs an sk-ant key).
-- Fix GitHub Actions billing; then ci/release.yml run again (GHCR image).
+- Make the Windows test job pass.
 - All GitHub issues #1-#12 closed (2026-11-16); #1-#3, #5, #8-#12 landed on
   master after v0.3.0 (CHANGELOG "Unreleased"), each closed with its commits.
-  Next release (v0.3.1/v0.4.0): `make release-gates` + `make repro-check`,
-  then `make dist` + `gh release create` while Actions billing is broken.
+  For a release: `make release-gates` + `make repro-check`, then push the tag.
 - t3code round, live checks left: phone approval end to end over tailscale serve (machine needs
   `doas tailscale up`, Tailscale 1.104.7 installed); a real `op read`; the
   ntfy hook against a real topic.

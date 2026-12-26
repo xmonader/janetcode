@@ -3,7 +3,20 @@
 User-visible changes. Commit-level detail is in `git log`; the reasoning
 and measurements behind each round are in `docs/notes/history.md`.
 
-## Unreleased
+## v0.4.0 (2026-12-26)
+
+The short version:
+
+- Ask for a team of named agents in plain words, with a role and a model for
+  each, and a coordinator if you want one.
+- Say which model does a side job the way you would say it aloud.
+- Review changes side by side, pause a turn, edit and reorder waiting messages,
+  and hold a side conversation that leaves no trace.
+- Follow and drive a running session from the browser.
+- A website that takes you from installing to a first change:
+  <https://xmonader.github.io/janetcode/>.
+- Two security and safety rounds over the whole program. Subagents that edit
+  now run their commands inside the session's sandbox.
 
 ### Website (2026-12-26)
 
