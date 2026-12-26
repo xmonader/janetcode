@@ -90,7 +90,7 @@ func wireEvalGate(ag *agent.Agent, root string, cfg *config.Config, off map[stri
 	ag.LocalizeFailures = cfg.LocalizeFailures
 	ag.Localize = tree.Run
 	ag.SubagentMerge = cfg.SubagentMerge
-	ag.ProbeLedger = cfg.ProbeLedger
+	ag.ProbeLedger = true
 	ag.TestContrast = true
 	ag.FingerprintDir = fingerprintDir(cfg)
 	ag.ProbeMemory, ag.ReadBlame = cfg.ProbeMemory, true

@@ -130,7 +130,6 @@
 <tr><td><code>subagent_merge</code></td><td>merge an editing subagent's work into the project when it finishes: edits that commute with what changed meanwhile are applied, read-set conflicts and overlaps go back to the subagent for one repair round</td></tr>
 <tr><td><code>stale_check_nudge</code></td><td>send a turn back once when its checks passed, it edited again afterwards and it then said it was done</td></tr>
 <tr><td><code>probe_memory</code></td><td>keep the probe ledger's discriminating probes in the repository under refs/janetcode/probes and replay them at later sessions' gates</td></tr>
-<tr><td><code>probe_ledger</code></td><td>keep the inline checks the model runs after editing</td></tr>
 <tr><td><code>numeric_claims_nudge</code></td><td>send a turn back once when its answer states a number ("40% faster", "allocations halved", "coverage 85%") that no benchmark, profile or coverage run in the session backs, or a speed change with no run before the edits</td></tr>
 <tr><td><code>diff_fuzz</code></td><td>seconds to fuzz a refactor's changed exported Go functions against the code before the turn, when the task says behaviour must not change; the first input they disagree on sends the turn back once; 0 is off</td></tr>
 <tr><td><code>spec_review</code></td><td>send a headless turn that changed files back once to re-read the task</td></tr>

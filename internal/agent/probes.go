@@ -36,11 +36,10 @@ import (
 //   - the spec review is told which probes were vacuous, so it rereads
 //     the rules those were meant to check instead of trusting them.
 //
-// It is opt-in (config probe_ledger), because it reruns commands the
-// model wrote and can send a turn back, and nothing on effbench has
-// measured it yet; JANETCODE_OFF=probes turns it off again. A probe is
+// A session has it on; JANETCODE_OFF=probes turns it off. A probe is
 // rerun through the bash tool itself, so the sandbox holds it, and only
-// when the permission rules would let that call run without asking.
+// when the current mode and rules would let that call run without
+// asking.
 
 // probeAssertRe is a script that can fail on purpose: an assert, a throw,
 // a raise or an explicit non-zero exit. A script with none of them exits
@@ -187,14 +186,6 @@ type probeGateState struct {
 	rounds int
 }
 
-// SetProbeLedger turns the probe ledger on or off for the turns that
-// follow.
-func (a *Agent) SetProbeLedger(on bool) {
-	a.featMu.Lock()
-	a.ProbeLedger = on
-	a.featMu.Unlock()
-}
-
 // ProbeLedgerOn is ProbeLedger, safe to read while a turn runs, and off
 // when JANETCODE_OFF names probes.
 func (a *Agent) ProbeLedgerOn() bool {
@@ -307,7 +298,11 @@ func (a *Agent) probeGate(ctx context.Context, g *probeGateState, emit func(Even
 		summary := fmt.Sprintf("%d new probe(s): %d discriminating, %d vacuous, %d unclassified · %d replayed · %d failing · %d frozen",
 			len(fresh), discriminating, vacuous, unclassified, replayed, len(failing), len(led.frozen))
 		a.logEvent(session.Event{Type: session.TypeNotice, Turn: a.turnN, Name: "probes/ledger", Output: summary})
-		emit(Event{Kind: EvNotice, Text: "probe ledger: " + summary})
+		// Said only when something was learned: a probe that would need
+		// approval is not run, and that is every one in the asking mode.
+		if discriminating+vacuous+replayed+len(failing) > 0 {
+			emit(Event{Kind: EvNotice, Text: "probe ledger: " + summary})
+		}
 	}
 	if len(failing) == 0 {
 		return false

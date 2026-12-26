@@ -25,6 +25,7 @@ var retiredKeys = map[string]string{
 	"read_blame":       nowAlwaysOn,
 	"cold_prune":       nowAlwaysOn,
 	"test_contrast":    nowAlwaysOn,
+	"probe_ledger":     nowAlwaysOn,
 }
 
 // What a retired setting's sentence ends with.

@@ -215,7 +215,7 @@ func evalToggles(cfg *config.Config, off map[string]bool, route string) *eval.To
 	}
 	for name, on := range map[string]bool{
 		"localize_failures": cfg.LocalizeFailures, "diff_fuzz": cfg.DiffFuzz > 0,
-		"probe_ledger": cfg.ProbeLedger, "probe_memory": cfg.ProbeMemory, "subagent_merge": cfg.SubagentMerge,
+		"probe_memory": cfg.ProbeMemory, "subagent_merge": cfg.SubagentMerge,
 		"numeric_claims_nudge": cfg.NumericClaimsNudge, "stale_check_nudge": cfg.StaleCheckNudge,
 		"effort_control": cfg.EffortControl, "scope_justify": cfg.ScopeJustify, "context_meter": cfg.ContextMeter,
 		"context_edit": cfg.ContextEdit, "outline_reads": cfg.OutlineReads,

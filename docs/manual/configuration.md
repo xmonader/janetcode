@@ -851,7 +851,7 @@ edits to the file are not sent back to it as yours. It is off by default
 because it adds text to the conversation, and a plan file that came
 with a cloned repository is not one you wrote.
 
-`probe_ledger` (default off) keeps the inline checks the model runs
+The probe ledger keeps the inline checks the model runs
 after it edits — a `python3 - <<'EOF'` script with asserts, a `node -e`
 that throws — instead of letting them vanish. At the end of a turn that
 changed something, each new one that still passes is run again against
@@ -863,8 +863,9 @@ edit breaks it the turn goes back with its output, at most twice a turn,
 and one left failing into the next turn is dropped as declined. One that
 passes on the old code too is vacuous, and the spec review is told so. A
 probe is rerun through the bash tool, under the session's sandbox, and
-only when the permission rules would let that call run without asking.
-`JANETCODE_OFF=probes` turns it off.
+only when the current mode and rules would let that call run without
+asking, so in the mode that asks, nothing is rerun unless a rule allows
+it. `JANETCODE_OFF=probes` turns it off.
 
 A session checks whether the
 tests a turn wrote show anything. When a turn changed both source and
@@ -893,7 +894,7 @@ imports built output; an untrusted verify file; under `/sandbox` with no
 verify command; on a `/ssh` or `/docker` workspace; and on Windows.
 `JANETCODE_OFF=testcontrast` turns it off.
 
-`probe_memory` (default off, and it turns `probe_ledger` on with it)
+`probe_memory` (default off)
 keeps the ledger's discriminating probes beyond the session, in the
 repository under `refs/janetcode/probes` — a ref that is never checked
 out and never moved by a plain `git push` or `git fetch`. Each entry is

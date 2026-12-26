@@ -665,7 +665,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.LocalizeFailures = d.cfg.LocalizeFailures
 	ag.Localize = tree.Run
 	ag.SubagentMerge = d.cfg.SubagentMerge
-	ag.ProbeLedger = d.cfg.ProbeLedger
+	ag.ProbeLedger = true
 	ag.TestContrast = true
 	ag.PlanFile = d.cfg.PlanFile
 	ag.FingerprintDir = fingerprintDir(d.cfg)

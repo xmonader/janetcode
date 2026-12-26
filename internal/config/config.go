@@ -283,11 +283,6 @@ type Config struct {
 	// to the project without the model applying a patch, and the repair
 	// round is a model call.
 	SubagentMerge bool `json:"subagent_merge,omitempty"`
-	// ProbeLedger keeps the model's inline checks: each is classified
-	// against the tree as it was before the turn's first change, and the
-	// ones that fail there and pass now are replayed at every later gate.
-	// Off by default: it reruns commands and can send a turn back.
-	ProbeLedger bool `json:"probe_ledger,omitempty"`
 	// PlanFile sends the user's edits to .janetcode/plan.md to the model
 	// between steps, only the change. Off by default: it adds text to the
 	// conversation, from a file a cloned repository may have brought.
