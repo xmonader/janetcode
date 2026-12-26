@@ -343,27 +343,29 @@ func TestTeamInTheBackgroundReportsLikeAForkAndAnswersToNames(t *testing.T) {
 
 func TestClosingStopsTheTeamAndKeepsItsPatch(t *testing.T) {
 	wrote := make(chan struct{})
+	var task *Task
 	prov := &teamProvider{script: map[string][]func(llm.Request) *llm.Response{
 		"ada": {callTool("write_file", `{"path":"half.txt","content":"half\n"}`), func(r llm.Request) *llm.Response {
+			// Paused before this answer is returned, so the member is held
+			// before its next call and still running at Close.
+			_ = task.liveTeam().engine.Pause()
 			close(wrote)
 			return toolCall("c", "read_file", `{"path":"half.txt"}`)
 		}},
 	}}
-	parent, task, _ := teamSession(t, prov)
+	parent, tk, _ := teamSession(t, prov)
+	task = tk
 	sess, err := session.New(t.TempDir(), t.TempDir(), "fake", "m")
 	if err != nil {
 		t.Fatal(err)
 	}
 	parent.Log = sess
-	var run *teamRun
-	// Held before its next call, so it is still running at Close.
 	task.SetTeamNotice(func(string) {})
 	if _, err := task.StartTeam(context.Background(), teamSpec(t, "## ada\nedit: yes\nx"), "go", false); err != nil {
 		t.Fatal(err)
 	}
-	run = task.liveTeam()
 	<-wrote
-	_ = run.engine.Pause()
+	run := task.liveTeam()
 	task.Close(context.Background())
 	logged, _ := json.Marshal(sess.Events())
 	if !strings.Contains(string(logged), "stopped") || !strings.Contains(string(logged), "Patch saved to") {
