@@ -24,6 +24,7 @@ var retiredKeys = map[string]string{
 	"reasoning_replay": "janetcode replays reasoning for the models and providers that need it",
 	"read_blame":       nowAlwaysOn,
 	"cold_prune":       nowAlwaysOn,
+	"test_contrast":    nowAlwaysOn,
 }
 
 // What a retired setting's sentence ends with.

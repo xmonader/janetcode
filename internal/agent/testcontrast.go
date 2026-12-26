@@ -26,9 +26,8 @@ import (
 // tree, once as it is and once with the turn's source changes put back.
 // When they pass both times the user is told, and the model once a turn.
 //
-// It is opt-in until measured: it runs the tests twice more and can send a
-// turn back. Every doubt ends in silence. JANETCODE_OFF=testcontrast turns
-// it off.
+// A session has it on. Every doubt ends in silence.
+// JANETCODE_OFF=testcontrast turns it off.
 
 // contrastBudget bounds one check, copy and both runs; past it nothing is
 // said. A variable so tests can shorten it.
@@ -44,13 +43,6 @@ type contrastState struct {
 	// found says the turn has a finding on the log, sent that the model
 	// has had its note.
 	found, sent bool
-}
-
-// SetTestContrast turns the check on or off for the turns that follow.
-func (a *Agent) SetTestContrast(on bool) {
-	a.featMu.Lock()
-	a.TestContrast = on
-	a.featMu.Unlock()
 }
 
 // TestContrastOn is TestContrast, safe to read while a turn runs, and off

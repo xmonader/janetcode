@@ -866,7 +866,7 @@ probe is rerun through the bash tool, under the session's sandbox, and
 only when the permission rules would let that call run without asking.
 `JANETCODE_OFF=probes` turns it off.
 
-`test_contrast` (default off until it has been measured) asks whether the
+A session checks whether the
 tests a turn wrote show anything. When a turn changed both source and
 tests, and the new or changed tests pass, they are run in a throwaway copy
 of the tree, and then again in that copy with the turn's source changes
@@ -890,7 +890,8 @@ cannot be narrowed (`make test`); a test is skipped; the tree is over
 64 MB; the project is installed into the Python environment, a
 `node_modules` package or `go.mod` points back into the tree, or a JS test
 imports built output; an untrusted verify file; under `/sandbox` with no
-verify command; and on Windows. `JANETCODE_OFF=testcontrast` turns it off.
+verify command; on a `/ssh` or `/docker` workspace; and on Windows.
+`JANETCODE_OFF=testcontrast` turns it off.
 
 `probe_memory` (default off, and it turns `probe_ledger` on with it)
 keeps the ledger's discriminating probes beyond the session, in the

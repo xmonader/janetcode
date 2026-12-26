@@ -92,7 +92,6 @@ var setters = map[string]setter{
 	"effort_control":         boolKey(func(c *Config) *bool { return &c.EffortControl }),
 	"localize_failures":      boolKey(func(c *Config) *bool { return &c.LocalizeFailures }),
 	"subagent_merge":         boolKey(func(c *Config) *bool { return &c.SubagentMerge }),
-	"test_contrast":          boolKey(func(c *Config) *bool { return &c.TestContrast }),
 	"probe_ledger":           boolKey(func(c *Config) *bool { return &c.ProbeLedger }),
 	"plan_file":              boolKey(func(c *Config) *bool { return &c.PlanFile }),
 	"fingerprint":            boolKey(func(c *Config) *bool { return &c.Fingerprint }),
