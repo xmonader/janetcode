@@ -5,6 +5,13 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Website (2026-12-26)
+
+- A step-by-step guide, features and reference at
+  <https://xmonader.github.io/janetcode/>.
+- `/permissions` no longer says that protected paths ask in every mode:
+  "Allow all" waives them, as it always has.
+
 ### Agents you can name (2026-12-26)
 
 - Agent teams: ask in plain words ("Maya coordinates, Ada writes the fix, Rex
