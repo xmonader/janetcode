@@ -122,6 +122,17 @@ back. Several stack; `/stash` lists them, `enter` takes one, `ctrl+d` then
 drafts live only as long as this janetcode process and are never written to
 disk, since they may hold secrets.
 
+### Undo in the prompt: ctrl+_
+
+`ctrl+_` undoes the last change to the prompt box, and `ctrl+y` puts it
+back. Terminals send `ctrl+_` for `ctrl+-` and `ctrl+/` as well. A step
+is a word with the space after it, or a run of backspaces over one, cut
+short by a pause of a second or by moving the cursor; a paste, a recalled
+prompt, a completion, a cleared line or an edit from `$EDITOR` is one step
+each. A paste chip comes back whole. The last 200 steps are kept, and
+they are dropped when the prompt is sent. In vim mode these keys work in
+both modes; `u` keeps its own steps.
+
 ### Finding an old prompt: ctrl+r
 
 `ctrl+r` searches the prompt history backwards the way a shell does. The
@@ -217,7 +228,7 @@ with the keys they have in your session (your changes included):
 The actions are `submit`, `newline`, `cancel`, `interrupt`, `quit`,
 `expand`, `background`, `steer`, `redraw`, `mode_cycle`, `agents`,
 `effort`, `next_favorite`, `palette`, `paste_image`, `copy_code`, `complete`, `history_prev`, `history_next`,
-`history_search`, `stash`, `external_editor`, `page_up`, `page_down`, `find`, `shell_input` and `voice`
+`history_search`, `stash`, `undo_input`, `redo_input`, `external_editor`, `page_up`, `page_down`, `find`, `shell_input` and `voice`
 (unbound until you give it a key: `"voice": "f5"` starts a recording and
 the same key stops it, as `/voice` does). A value is
 a key, a list of keys, or `""` to unbind the action; an action you name

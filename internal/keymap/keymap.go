@@ -52,6 +52,8 @@ const (
 	Palette        Action = "palette"
 	ShellInput     Action = "shell_input"
 	Stash          Action = "stash"
+	UndoInput      Action = "undo_input"
+	RedoInput      Action = "redo_input"
 )
 
 // Def is one action's entry in the table.
@@ -79,6 +81,9 @@ var Defs = []Def{
 	{Effort, []string{"alt+e"}, "cycle how hard the model thinks (/effort)"},
 	{NextFavorite, []string{"alt+j"}, "switch to the next favorite model (/model fav marks one)"},
 	{Stash, []string{"alt+z"}, "put the draft aside; on an empty prompt bring the last one back (/stash lists them)"},
+	// ctrl+_ is what terminals send for ctrl+- and ctrl+/ too.
+	{UndoInput, []string{"ctrl+_"}, "undo typing, deleting, pasting or a recall in the prompt (ctrl+- and ctrl+/ send it)"},
+	{RedoInput, []string{"ctrl+y"}, "redo what that undid"},
 	{PasteImage, []string{"ctrl+v"}, "paste a clipboard image into the prompt"},
 	{CopyCode, []string{"alt+y"}, "copy the last code block of the last reply (/copy code)"},
 	{Complete, []string{"tab"}, "complete a command, argument or @path; accept the suggested follow-up"},

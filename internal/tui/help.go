@@ -93,6 +93,9 @@ func (m *model) helpText() string {
 		keyed(k(keymap.HistoryPrev), "%s takes the last queued one back"),
 		"/queue edits, deletes, reorders or sends any of them",
 		keyed(k(keymap.Cancel), "%s cancels and gives them all back"))
+	helpLine(&sb,
+		keyed(k(keymap.UndoInput), "%s undoes typing in the prompt (ctrl+- and ctrl+/ too)"),
+		keyed(k(keymap.RedoInput), "%s redoes"))
 	helpLine(&sb, keyed(k(keymap.Stash), "%s stashes the draft, and on an empty prompt brings it back"), "/stash lists the stashed drafts")
 	helpLine(&sb, "@path attaches a file, image or directory listing to the prompt",
 		keyed(k(keymap.Complete), "%s completes the path"),

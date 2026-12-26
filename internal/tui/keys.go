@@ -349,6 +349,8 @@ var actionKeys = map[keymap.Action]keyAction{
 	keymap.Voice:          (*model).keyVoice,
 	keymap.CopyCode:       (*model).keyCopyCode,
 	keymap.Stash:          (*model).keyStash,
+	keymap.UndoInput:      (*model).keyUndoInput,
+	keymap.RedoInput:      (*model).keyRedoInput,
 }
 
 // fixedKeys are prompt keys that are not actions a user would move:
@@ -525,6 +527,7 @@ func (m *model) keySteer(msg tea.KeyMsg) (tea.Cmd, bool) {
 		m.steer(text)
 		m.hist.remember(text)
 		m.input.Reset()
+		m.edits.reset()
 		m.layout()
 	}
 	m.refresh(false)
@@ -700,6 +703,7 @@ func (m *model) keyEnter(tea.KeyMsg) (tea.Cmd, bool) {
 		m.turn.queued = append(m.turn.queued, text)
 		m.hist.remember(text)
 		m.input.Reset()
+		m.edits.reset()
 		m.layout()
 		m.status = joinKept(" · ", fmt.Sprintf("queued %d", len(m.turn.queued)), "sends when this turn ends",
 			keyed(m.keys.First(keymap.Steer), "%s would have steered it into this turn instead"),
@@ -712,6 +716,7 @@ func (m *model) keyEnter(tea.KeyMsg) (tea.Cmd, bool) {
 	m.input.Reset()
 	m.layout()
 	m.hist.remember(text)
+	m.edits.reset()
 	switch {
 	case strings.HasPrefix(text, "/"):
 		return m.command(text), true

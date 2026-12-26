@@ -27,6 +27,8 @@ import (
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Last of all: whatever this message put up outranks /diff view.
 	defer m.yieldDiffView()
+	m.edits.depth++
+	defer m.noteEdit(msg)
 	var cmds []tea.Cmd
 	if isShiftEnter(msg) {
 		m.shiftEnter()
