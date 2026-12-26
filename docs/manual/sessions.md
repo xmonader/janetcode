@@ -45,8 +45,9 @@ read it too, so the same calls ask first.
 
 The tool is deferred: its schema is in no request until the model loads it
 with `tool_search`, and until then it costs its name in that tool's list
-(nothing in a headless `-p` run). Where there is no `tool_search`, there is
-no `sessions` tool. It works in read-only and plan mode, in `-p`, over ACP
+(nothing in a headless `-p` run). A `memory` recall that
+finds nothing points to it when the project has earlier sessions. Where there
+is no `tool_search`, there is no `sessions` tool. It works in read-only and plan mode, in `-p`, over ACP
 and with `--safe-mode`; a subagent has it only once the session has loaded
 it, or when its profile names it. `JANETCODE_OFF=sessionrecall` removes it.
 

@@ -20,6 +20,9 @@ type Tool struct {
 	// "<session-id>#~<seq>", so a held entry can say which turn it came
 	// from (see Entry.Evidence). Nil or "" records none.
 	Origin func() string
+	// OnMiss says where else to look when a recall finds nothing. Nil or
+	// "" adds nothing.
+	OnMiss func(ctx context.Context) string
 }
 
 func (*Tool) Name() string { return "memory" }
@@ -76,7 +79,13 @@ func (t *Tool) Run(ctx context.Context, input json.RawMessage) (string, error) {
 			}
 		}
 		if len(hits) == 0 {
-			return "Nothing remembered matches that.", nil
+			miss := "Nothing remembered matches that."
+			if t.OnMiss != nil && strings.TrimSpace(in.Query) != "" {
+				if more := t.OnMiss(ctx); more != "" {
+					miss += " " + more
+				}
+			}
+			return miss, nil
 		}
 		t.Store.Touch(hits...)
 		var sb strings.Builder

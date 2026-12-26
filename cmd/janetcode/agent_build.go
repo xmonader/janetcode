@@ -863,6 +863,11 @@ func (b *agentBuilder) stepSearchTools() error {
 	past := &agent.SessionsTool{Parent: ag, Dir: d.sessDir, Root: b.cd.Dir}
 	if _, ok := ag.Tools.Get("tool_search"); !b.off["sessionrecall"] && (ok || matchAny(d.tools.core, past.Name())) {
 		ag.Tools.AddDeferred(past)
+		if m, ok := ag.Tools.Get("memory"); ok {
+			if mt, ok := m.(*memory.Tool); ok {
+				mt.OnMiss = past.Pointer
+			}
+		}
 	}
 	return nil
 }

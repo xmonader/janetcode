@@ -121,13 +121,14 @@ func TestSessionsReadRefusesOtherAndLive(t *testing.T) {
 
 func TestSessionsOutputIsBounded(t *testing.T) {
 	st, dir, cwd := sessionsFor(t)
-	long := strings.Repeat("flaky word ", 2000)
-	var turn []llm.Message
-	for range 30 {
-		turn = append(turn, pastSay(llm.RoleAssistant, long))
-	}
 	var last *session.Session
-	for range 8 {
+	for n := range 8 {
+		// Different text in each: the same one is listed once.
+		long := strings.Repeat("flaky word"+strings.Repeat("s", n)+" ", 2000)
+		var turn []llm.Message
+		for range 30 {
+			turn = append(turn, pastSay(llm.RoleAssistant, long))
+		}
 		last = pastSession(t, dir, cwd, turn, turn, turn)
 	}
 	out := runSessions(t, st, `{"query":"flaky"}`)
@@ -174,5 +175,43 @@ func TestSessionsCarriesTaint(t *testing.T) {
 	a.retaint(a.Messages)
 	if !a.Tainted() {
 		t.Error("the label was lost on reopening")
+	}
+}
+
+// The pointer a failed recall gives is only there when there is an earlier
+// session to find, the live one not counted.
+func TestSessionsPointer(t *testing.T) {
+	st, dir, cwd := sessionsFor(t)
+	st.Parent.Tools = tool.NewRegistry()
+	live := pastSession(t, dir, cwd, []llm.Message{pastSay(llm.RoleUser, "now")})
+	st.Parent.Log = live
+	pastSession(t, dir, t.TempDir(), []llm.Message{pastSay(llm.RoleUser, "another project")})
+	if got := st.Pointer(context.Background()); got != "" {
+		t.Errorf("points at nothing: %q", got)
+	}
+	pastSession(t, dir, cwd, []llm.Message{pastSay(llm.RoleUser, "before")})
+	if got := st.Pointer(context.Background()); !strings.Contains(got, `tool_search "sessions"`) {
+		t.Errorf("pointer %q", got)
+	}
+}
+
+// The same question asked in many later sessions does not hide the one
+// that has the answer.
+func TestSessionsRepeatedQuestionShownOnce(t *testing.T) {
+	st, dir, cwd := sessionsFor(t)
+	pastSession(t, dir, cwd, []llm.Message{
+		pastSay(llm.RoleUser, "the checkout test is flaky"),
+		pastSay(llm.RoleAssistant, "Fixed the flaky checkout test by freezing the clock."),
+		pastSay(llm.RoleUser, "is the flaky checkout test done?"),
+	})
+	for range 8 {
+		pastSession(t, dir, cwd, []llm.Message{pastSay(llm.RoleUser, "how did we fix the flaky checkout test?")})
+	}
+	out := runSessions(t, st, `{"query":"flaky checkout"}`)
+	if n := strings.Count(out, "how did we fix"); n > 2 { // snippet and title
+		t.Errorf("the question is listed again and again:\n%s", out)
+	}
+	if !strings.Contains(out, "freezing the clock") {
+		t.Errorf("the answer is not there:\n%s", out)
 	}
 }

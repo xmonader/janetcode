@@ -93,14 +93,37 @@ func (t *SessionsTool) live() string {
 	return ""
 }
 
+// Pointer tells a model whose recall found nothing that earlier sessions
+// can be searched; "" when there are none. Nothing in the first request
+// says what the tool is for, and models asked how something was fixed
+// before went from memory to git log without finding it.
+func (t *SessionsTool) Pointer(ctx context.Context) string {
+	any := false
+	if err := session.EachInProject(ctx, t.Dir, t.Root(), t.live(), nil, func(*session.Session) bool { any = true; return false }); err != nil || !any {
+		return ""
+	}
+	if t.Parent.Tools.Loaded(t.Name()) {
+		return "Earlier sessions of this project may say: search them with the sessions tool."
+	}
+	return `Earlier sessions of this project may say: load their search with tool_search "sessions".`
+}
+
 func (t *SessionsTool) search(ctx context.Context, words []string) (string, error) {
 	var sb strings.Builder
 	found := 0
+	// A question asked again matches itself in every session it was asked
+	// in, and would push out the one session that answered it.
+	seen := map[string]bool{}
 	err := session.EachInProject(ctx, t.Dir, t.Root(), t.live(), words, func(s *session.Session) bool {
 		events := s.Events()
 		snippet, turn, ok := bestMatch(events, words)
 		if !ok {
 			return true
+		}
+		if key := strings.Join(strings.Fields(snippet), " "); seen[key] {
+			return true
+		} else {
+			seen[key] = true
 		}
 		found++
 		fmt.Fprintf(&sb, "\n<earlier-session id=%q date=%q turn=\"%d\" title=%q>\n%s%s\n</earlier-session>",
@@ -117,9 +140,9 @@ func (t *SessionsTool) search(ctx context.Context, words []string) (string, erro
 	return oldRecord + " Read around a hit with session and turn." + sb.String(), nil
 }
 
-// bestMatch is the snippet of the message that best holds every word:
-// conversation before tool output, and the later of equals, which is
-// where the answer usually is.
+// bestMatch is the snippet of the message that best holds every word: what
+// the model answered, then what the user said, then tool output, and the
+// later of equals, which is where the answer usually is.
 func bestMatch(events []session.Event, words []string) (snippet string, turn int, ok bool) {
 	best := 0
 	eachRecorded(events, func(e session.Event, b llm.Block, call string) {
@@ -127,6 +150,9 @@ func bestMatch(events []session.Event, words []string) (snippet string, turn int
 		switch b.Type {
 		case llm.BlockText:
 			score = 2
+			if e.Message.Role == llm.RoleAssistant {
+				score = 3
+			}
 		case llm.BlockToolResult:
 		default:
 			return
