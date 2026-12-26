@@ -605,6 +605,7 @@ func newServer(life context.Context, opts Options) *server {
 		opts.Agent.Approver = s
 		opts.Agent.Asker = s
 		opts.Agent.LiveOutput = true
+		opts.Agent.TaskTool().SetTeamNotice(s.notice)
 		if opts.Agent.Cron != nil {
 			opts.Agent.Cron.SetOnNotice(s.notice)
 			opts.Agent.Cron.OnFire = func(id, prompt string) {

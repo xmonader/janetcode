@@ -150,7 +150,12 @@ func (t *Task) StartTeam(ctx context.Context, spec team.Spec, prompt string, for
 		Runner:  run,
 		CanWait: !foreground,
 		Clean:   cleanTeamText,
-		Notify:  func(s string) { t.teamSays(spec.Name+": "+s, foreground) },
+		Notify: func(s string) {
+			// Not after the session it ran in was left.
+			if t.current(run) {
+				t.teamSays(spec.Name+": "+s, foreground)
+			}
+		},
 	})
 	used := t.usedIDs()
 	t.mu.Lock()
@@ -399,7 +404,15 @@ func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member) (*t
 	t.inheritBudget(child)
 	child.forSubagent = true
 	child.StallRetries = 1
-	child.teamGate = func(ctx context.Context) error { return run.engine.Gate(ctx, m.name) }
+	child.teamGate = func(ctx context.Context) error {
+		// A member woken after its team ended is an ordinary subagent.
+		select {
+		case <-run.done:
+			return nil
+		default:
+			return run.engine.Gate(ctx, m.name)
+		}
+	}
 	return m, nil
 }
 
@@ -497,6 +510,12 @@ func cleanTeamText(s string) string {
 	return textfmt.Truncate(s)
 }
 
+func (t *Task) current(run *teamRun) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.team == run
+}
+
 // teamSays reports the team's progress to the user.
 func (t *Task) teamSays(text string, foreground bool) {
 	t.mu.Lock()
@@ -541,8 +560,9 @@ func (r *teamRun) run(ctx context.Context) string {
 		t.teamReports = append(t.teamReports, report)
 	}
 	notify := t.teamNotice
+	current := t.team == r
 	t.mu.Unlock()
-	if !foreground && notify != nil {
+	if !foreground && current && notify != nil {
 		notify(strings.SplitN(report, "\n", 2)[0])
 	}
 	return report

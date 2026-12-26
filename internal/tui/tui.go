@@ -65,6 +65,8 @@ type model struct {
 	waitingAsks []askMsg     // questions that arrived while others were up, in order
 	// send delivers messages from background goroutines into the loop.
 	send func(tea.Msg)
+	// team is what a running agent team has said and is not yet shown.
+	team teamNews
 	// titleGen invalidates generated titles once the user set one.
 	titleGen int
 
@@ -410,6 +412,9 @@ func (m *model) Init() tea.Cmd {
 		ag.Cron.SetOnFire(func(id, prompt string) {
 			send(cronFireMsg{id: id, prompt: prompt, isolated: ag.Cron.Isolated(id)})
 		})
+	}
+	if ag := m.opts.Agent; ag != nil {
+		ag.TaskTool().SetTeamNotice(m.team.add)
 	}
 	for _, n := range m.opts.Notes {
 		m.transcript.info(n)

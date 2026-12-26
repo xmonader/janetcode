@@ -33,6 +33,7 @@ import (
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/skill"
 	"github.com/xmonader/janetcode/internal/snapshot"
+	"github.com/xmonader/janetcode/internal/team"
 	"github.com/xmonader/janetcode/internal/tool"
 	"github.com/xmonader/janetcode/internal/trust"
 	"github.com/xmonader/janetcode/internal/weburl"
@@ -787,6 +788,8 @@ func (b *agentBuilder) stepKnowledge() error {
 	cfgPersonas := b.d.cfg.Personas
 	b.task.Personas = func() ([]persona.Persona, []string) { return persona.Load(cfgPersonas, project(), cfgDir) }
 	b.task.Profiles = func() []skill.Profile { return skill.LoadProfiles(project(), cfgDir) }
+	b.task.Teams = func() []team.File { return team.Load(project(), cfgDir) }
+	b.task.TeamDir, b.task.TeamForeground = cfgDir, b.d.headless
 	ag.Tools.Add(&skill.Tool{Skills: b.skills, Used: b.skillIn.MarkUsed})
 	// The indexes are the part of the system prompt that grows with use
 	// rather than with the code, so their share of the window is what is
@@ -854,6 +857,11 @@ func (b *agentBuilder) stepSearchTools() error {
 	ag.Tools.AddDeferred(tool.ReadManyFiles{Root: d.cwd, WS: b.ws, Seen: b.seen, Cache: b.files})
 	ag.Tools.AddDeferred(tool.Computer{Root: d.cwd})
 	ag.Tools.AddDeferred(&agent.AdvisorTool{Parent: ag})
+	// A team is subagents, so a session without the task tool has none.
+	// Deferred: nothing but its name is paid until one is asked for.
+	if _, ok := ag.Tools.Get("task"); ok {
+		ag.Tools.AddDeferred(&agent.TeamTool{Task: b.task})
+	}
 	// Notebooks are rare, so their edit tool is not in every request.
 	// read_file's rendering of a notebook names it, and tool_search loads
 	// it: that returns the schema in the same turn, which activating it

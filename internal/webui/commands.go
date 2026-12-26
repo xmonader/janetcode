@@ -34,7 +34,7 @@ var webCommands = []string{
 	"/pause", "/status", "/stats", "/perf", "/usage", "/budget", "/todos", "/jobs", "/memory", "/remember", "/forget", "/skills", "/curator", "/init",
 	"/pin", "/unpin", "/title", "/connect", "/model", "/routing", "/effort", "/context-window", "/fork", "/add-dir", "/admit", "/attach", "/btw", "/side", "/recap", "/copy", "/config", "/doctor",
 	"/settle", "/resume", "/goal", "/why", "/trajectory", "/agents", "/cd", "/worktree", "/ssh", "/docker", "/reload",
-	"/inspect", "/permissions", "/export", "/feedback", "/eval", "/proof", "/recipe", "/mcp", "/import-claude", "/personas", "/plugin", "/cua", "/trust", "/egress", "/share",
+	"/inspect", "/permissions", "/export", "/feedback", "/eval", "/proof", "/recipe", "/mcp", "/import-claude", "/team", "/personas", "/plugin", "/cua", "/trust", "/egress", "/share",
 }
 
 var webArgs = map[string]string{
@@ -396,6 +396,10 @@ var webDispatch = map[string]webHandler{
 	"/import-claude": func(s *server, arg string) (bool, error) {
 		home, _ := os.UserHomeDir()
 		s.showResult(claudeimport.Exec(claudeimport.Env{Home: home, Cwd: s.cwd(), ConfigPath: s.opts.ConfigPath, ConfigDir: s.opts.ConfigDir}, arg), nil)
+		return false, nil
+	},
+	"/team": func(s *server, arg string) (bool, error) {
+		s.team(arg)
 		return false, nil
 	},
 	"/personas": func(s *server, arg string) (bool, error) {

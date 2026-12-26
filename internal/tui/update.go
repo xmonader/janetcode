@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/cmdresult"
 	"github.com/xmonader/janetcode/internal/cron"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/memory"
@@ -213,6 +214,9 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		// no event arrives.
 		m.ticks++
 		expired := m.notice.expire()
+		if m.showTeamNews() {
+			m.refresh(false)
+		}
 		if m.ticks%10 == 0 && !m.turn.running {
 			// Someone may have checked out another branch in this tree
 			// (or in the session's worktree) from outside; follow it.
@@ -379,6 +383,11 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 			m.refresh(false)
 			return tea.SetWindowTitle(m.windowTitle()), true
 		}
+		return nil, true
+
+	case teamResultMsg:
+		m.showResult(cmdresult.Result(msg), nil)
+		m.refresh(false)
 		return nil, true
 
 	case cronNoticeMsg:

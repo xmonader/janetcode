@@ -16,6 +16,7 @@ import (
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/persona"
 	agentprofile "github.com/xmonader/janetcode/internal/skill/profile"
+	"github.com/xmonader/janetcode/internal/team"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
@@ -73,6 +74,13 @@ type Task struct {
 	teamStart   sync.Mutex
 	teamReports []string
 	teamNotice  func(string)
+	adhoc       *team.Spec // the latest team described in a tool call
+	// Teams supplies the team files, TeamDir is the config directory
+	// /team save writes in, and TeamForeground runs a team inside the
+	// call that starts it, for a run with nobody to come back to.
+	Teams          func() []team.File
+	TeamDir        string
+	TeamForeground bool
 }
 
 // maxChildren bounds how many subagents stay continuable. Each holds its

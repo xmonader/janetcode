@@ -160,6 +160,9 @@ var dispatch = map[string]cmdHandler{
 		m.agentsCommand(cmdArg(text, fields))
 		return nil, false
 	},
+	"/team": func(m *model, text string, fields []string) (tea.Cmd, bool) {
+		return m.teamCommand(cmdArg(text, fields)), true
+	},
 	"/personas": func(m *model, text string, fields []string) (tea.Cmd, bool) {
 		m.transcript.code(agent.PersonaReport(m.opts.Agent))
 		return nil, false

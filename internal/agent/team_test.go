@@ -274,6 +274,9 @@ func TestTeamInTheBackgroundReportsLikeAForkAndAnswersToNames(t *testing.T) {
 		t.Errorf("wake: %q %v", msg, err)
 	}
 	task.running.Wait()
+	if n := parent.FinishedForks(); len(n) != 1 || !strings.Contains(n[0], "done by ada") || strings.Contains(n[0], "error") {
+		t.Errorf("woken = %q", n)
+	}
 }
 
 func TestClosingStopsTheTeamAndKeepsItsPatch(t *testing.T) {
