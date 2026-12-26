@@ -98,6 +98,9 @@ type turnMonitor struct {
 	// outBoost doubles the output limit for the rest of a turn each time a
 	// reply in it hit the limit (see maxTokens).
 	outBoost int
+	// outRoom is what a refusal taught about the room for a reply (see
+	// outputroom.go). It outlasts the turn.
+	outRoom outputRoom
 	// planCuts counts the replies the plan budget ended this turn;
 	// planCutNow marks the latest reply as one of them until
 	// continueCutReply has answered it.

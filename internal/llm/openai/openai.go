@@ -564,6 +564,13 @@ func (p *Provider) learnDialect(err error) bool {
 	if ae.Detail != "" {
 		msg += " " + strings.ToLower(ae.Detail)
 	}
+	// Input plus output over the window names max_tokens too, but it says
+	// nothing about the field or the model's own output limit: learning
+	// either from it would cap every later reply. The caller shrinks the
+	// request that did not fit.
+	if _, ok := llm.ParseOutputOverflow(msg); ok {
+		return false
+	}
 	switch {
 	case !p.dialect.useMaxCompletion && strings.Contains(msg, "max_completion_tokens") && strings.Contains(msg, "max_tokens"):
 		p.dialect.useMaxCompletion = true

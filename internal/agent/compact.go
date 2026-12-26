@@ -660,7 +660,7 @@ func (a *Agent) summarise(ctx context.Context, head []llm.Message, instruction s
 		System:    a.systemPrompt(),
 		Messages:  msgs,
 		Tools:     a.turnTools(),
-		MaxTokens: s.MaxTokens,
+		MaxTokens: a.roomFor(s.Model, s.MaxTokens),
 		Effort:    s.Effort,
 		Schema:    schema,
 	}, nil)
@@ -674,7 +674,7 @@ func (a *Agent) summarise(ctx context.Context, head []llm.Message, instruction s
 		Model:     s.Model,
 		System:    instruction,
 		Messages:  append(append([]llm.Message{}, head...), llm.TextMessage(llm.RoleUser, "Now.")),
-		MaxTokens: s.MaxTokens,
+		MaxTokens: a.roomFor(s.Model, s.MaxTokens),
 		Effort:    s.Effort,
 	}, nil)
 	if err != nil {

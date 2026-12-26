@@ -166,7 +166,7 @@ func (a *Agent) callOn(ctx context.Context, prov llm.Provider, model string, rt 
 		System:    system,
 		Messages:  sent,
 		Tools:     defs,
-		MaxTokens: a.maxTokens(),
+		MaxTokens: a.roomFor(model, a.maxTokens()),
 		Effort:    effort,
 		// Off, the plan a reply reasoned out is gone by the next reply
 		// on the OpenAI-compatible path; see llm.Block.Via.

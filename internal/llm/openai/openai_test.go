@@ -1477,3 +1477,15 @@ func TestSessionAffinityHeaderSentOnEveryRequest(t *testing.T) {
 		t.Fatalf("header values = %q", seen)
 	}
 }
+
+// A request with no room for its max_tokens teaches the provider nothing:
+// a cap learned from it would hold for every later, smaller request.
+func TestNoRoomRefusalIsNotLearned(t *testing.T) {
+	p := &Provider{dialect: &dialect{lastMax: 8192}}
+	if p.learnDialect(&APIError{Status: 400, Message: "'max_tokens' or 'max_completion_tokens' is too large: 8192. This model's maximum context length is 32768 tokens and your request has 30000 input tokens (8192 > 32768 - 30000). None"}) {
+		t.Fatal("resent as a dialect quirk")
+	}
+	if p.dialect.maxOut != 0 || p.dialect.useMaxCompletion {
+		t.Fatalf("learned maxOut %d, useMaxCompletion %v", p.dialect.maxOut, p.dialect.useMaxCompletion)
+	}
+}

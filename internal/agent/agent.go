@@ -1114,6 +1114,18 @@ func (a *Agent) callRetryingStall(ctx context.Context, emit func(Event)) (*llm.R
 
 func (a *Agent) callStep(ctx context.Context, compactAt *int, emit func(Event)) (*llm.Response, error) {
 	resp, err := a.callRetryingStall(ctx, emit)
+	// A request whose input fits but leaves no room for max_tokens is sent
+	// again with less of it: the history is fine as it is.
+	if err != nil && ctx.Err() == nil && a.fitOutput(err, emit) {
+		first := err
+		resp, err = a.call(ctx, emit)
+		if err != nil && ctx.Err() == nil && !isContextOverflow(err) && isBadRequest(err) {
+			// The smaller limit is refused for something else (a server
+			// that needs more for reasoning): compact, as before.
+			a.outRoom = outputRoom{}
+			err = first
+		}
+	}
 	// A raised output limit the server refuses goes back to the configured
 	// one, which it has always accepted, rather than ending the turn.
 	var se llm.StatusError

@@ -488,6 +488,17 @@ continues in a new session file. A "too long" error that names the model's
 real limit lowers the threshold for the rest of the session. `/compact`
 does this on demand.
 
+Not every "too long" refusal needs that. When the provider says the input
+fits but input plus `max_tokens` does not, and gives the numbers, the
+request is sent once more with `max_tokens` cut to the room left, and
+later calls to that model stay within it. Nothing is summarised and the
+threshold stays where it was. This needs room for a useful reply: at
+least 4k tokens, or an eighth of a window under 32k, and never under 1k.
+With less than that, or a message that does not state the numbers
+exactly, the history is compacted as above. The wordings read are
+Anthropic's, OpenAI's and OpenAI-compatible servers', vLLM's and Hugging
+Face TGI's.
+
 A summary is the last resort. Before paying for one, old tool results are
 deduplicated and trimmed, and then condensed into one-line
 placeholders in attention order (a command re-run later goes first, then
