@@ -158,6 +158,14 @@ func (m *model) submitAs(text, note string) tea.Cmd {
 		m.refresh(false)
 		return nil
 	}
+	// Nor one beside a side conversation: the main one stays as it was
+	// left until the user is back.
+	if m.side != nil {
+		m.turn.queued = append(m.turn.queued, text)
+		m.note("a prompt waits until you leave the side conversation")
+		m.refresh(false)
+		return nil
+	}
 	if m.opts.Agent.Settings().Provider == nil {
 		m.transcript.errorf("not connected to a provider yet: run /connect")
 		m.refresh(false)

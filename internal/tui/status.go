@@ -239,6 +239,9 @@ func (m *model) statusState() string {
 		st = m.styles.key
 	}
 	s := st.Render(mode)
+	if m.side != nil {
+		s = m.styles.warn.Bold(true).Render("SIDE") + m.styles.faint.Render(" · ") + s
+	}
 	if chip := m.vimChip(); chip != "" {
 		s += m.styles.faint.Render(" · ") + chip
 	}
@@ -364,8 +367,12 @@ func (m *model) statusView() string {
 		left = m.spinner.View() + " " + m.styles.dim.Render(m.turn.phaseText()+" · "+el+hint)
 	case m.limit.wait.Pending():
 		left = m.styles.warn.Render(m.limit.wait.Status())
+	case m.side != nil && m.side.running:
+		left = m.spinner.View() + " " + m.styles.dim.Render("answering · "+textfmt.Duration(time.Since(m.side.started))+" · esc to cancel")
 	case m.status != "":
 		left = m.styles.dim.Render(m.status)
+	case m.side != nil:
+		left = m.styles.dim.Render("side conversation · /side done leaves")
 	case m.opts.Agent.Settings().Provider == nil:
 		// "ready" with nothing to send to was a promise the next
 		// prompt broke.
@@ -531,7 +538,7 @@ func (m *model) contextGauges() []string {
 // comment in styles.go says what each colour means.
 func (m *model) inputBox() lipgloss.Style {
 	switch {
-	case m.pending != nil:
+	case m.pending != nil, m.side != nil:
 		return m.styles.boxWarn
 	case m.turn.running:
 		return m.styles.boxBusy
@@ -573,6 +580,13 @@ func (m *model) placeholder() string {
 		return m.pendingKeys()
 	case m.opts.Agent.Settings().Provider == nil:
 		return fitPhrase(room, "No provider yet · /connect picks one", "/connect")
+	case m.side != nil && m.side.running:
+		return fitPhrase(room, "the side answer is coming · esc cancels it", "esc cancels")
+	case m.side != nil:
+		return fitPhrase(room,
+			"Ask on the side · /side keep brings the last answer back · /side done discards",
+			"Ask on the side · /side done discards",
+			"Ask on the side")
 	case m.turn.running:
 		// Both intents, at every width. Queueing and steering are one
 		// keystroke apart and the difference — after this turn, or into
@@ -707,7 +721,11 @@ func (m *model) footerView() string {
 	if m.mode() == modeShell {
 		lines = m.shellInputLines()
 	}
-	parts = append(parts, box.Width(m.width-2-m.gutter()).Render(strings.Join(lines, "\n")))
+	input := box.Width(m.width - 2 - m.gutter()).Render(strings.Join(lines, "\n"))
+	if m.side != nil {
+		input = m.sideTitle(box, input)
+	}
+	parts = append(parts, input)
 	parts = append(parts, m.statusLineView()...)
 	out := strings.Join(parts, "\n")
 	// The whole footer — the notice row, the menu and the input box —

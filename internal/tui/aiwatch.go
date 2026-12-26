@@ -114,7 +114,7 @@ func (m *model) receiveAI(msg aiWatchMsg) {
 // deliverAI sends the oldest held message once nothing is waiting for the
 // user. During a turn it queues, as a typed message does.
 func (m *model) deliverAI() tea.Cmd {
-	if len(m.ai.held) == 0 || m.pending != nil || m.asking != nil || m.mode().modal() {
+	if len(m.ai.held) == 0 || m.side != nil || m.pending != nil || m.asking != nil || m.mode().modal() {
 		return nil
 	}
 	text := m.ai.held[0]

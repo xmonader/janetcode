@@ -71,7 +71,8 @@ var Commands = withEveryday(withIdle([]Command{
 	{Name: "/add-dir", Args: "<path>", Help: "grant file tools another local directory for this session"},
 	{Name: "/admit", Args: "[path...|mode explicit|workspace|remove path|clear]", Help: "file admission: which files the model may edit; alone shows the mode and what is admitted, a path admits it, mode explicit refuses edits to anything else"},
 	{Name: "/attach", Args: "<path...>", Help: "attach files or directories as read-only context; they cannot be edited until admitted"},
-	{Name: "/btw", Args: "<question>", Help: "ask a side question that is not stored as a user turn"},
+	{Name: "/btw", Args: "<question>", Help: "ask a side question that is not stored as a user turn; /side is for a conversation of several turns"},
+	{Name: "/side", Args: "[question | done | keep]", Help: "a side conversation that starts from this one, can only read, and leaves no trace: done discards it, keep brings its last answer back"},
 	{Name: "/recap", Args: "", Help: "a short \"where was I\" summary of the session so far; shown to you only, never added to the conversation (recap_idle_minutes writes one on its own when you return from a break)"},
 	{Name: "/copy", Args: "[n | <file> | code [n] | all]", Help: "copy the last assistant reply to the clipboard; n an earlier one (2 is the one before last); a file name such as out.md writes the last reply there instead, never over an existing file; code copies its last code block, code n its nth, without fences or styling; all copies the conversation as markdown (your prompts, the replies, a line per tool call; secrets redacted)", KeyHelp: "; alt+y copies the last code block"},
 	{Name: "/config", Args: "[key=value]", Help: "set a catalogued config key, or list settable keys"},
@@ -174,7 +175,7 @@ var Commands = withEveryday(withIdle([]Command{
 // /budget is here for a different reason from the rest: the ceiling is
 // read by the turn that is running, so writing it from the key handler
 // while a turn is in flight would be a data race on the agent.
-var idleOnly = []string{"/recover", "/retry", "/compact", "/compact-fast", "/clear", "/new", "/resume", "/sessions", "/fork", "/connect", "/model", "/undo", "/redo", "/budget", "/cd", "/worktree", "/ssh", "/docker", "/eval", "/recipe", "/commit", "/pr", "/pr-comments", "/issue"}
+var idleOnly = []string{"/recover", "/retry", "/compact", "/compact-fast", "/clear", "/new", "/resume", "/sessions", "/fork", "/connect", "/model", "/undo", "/redo", "/budget", "/cd", "/worktree", "/ssh", "/docker", "/eval", "/recipe", "/commit", "/pr", "/pr-comments", "/issue", "/side"}
 
 // withIdle sets Idle on every command idleOnly names. It runs as part of
 // initialising Commands, so no reader ever sees the table without it.

@@ -122,7 +122,7 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		first := m.chord
 		m.chord = ""
 		if a, ok := m.keys.Lookup(first + " " + name); ok {
-			return actionKeys[a](m, msg)
+			return m.runAction(a, msg)
 		}
 		m.status = first + " " + name + " is not bound · /help keys lists the keys"
 		m.refresh(false)
@@ -138,7 +138,7 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return cmd, true
 	}
 	if a, ok := m.keys.Lookup(name); ok {
-		return actionKeys[a](m, msg)
+		return m.runAction(a, msg)
 	}
 	if act, ok := fixedKeys[name]; ok {
 		return act(m, msg)
@@ -387,6 +387,10 @@ func (m *model) keyNewline(tea.KeyMsg) (tea.Cmd, bool) {
 // clear typed text, else quit. A second press while a cancel is pending
 // forces the quit.
 func (m *model) keyInterrupt(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if m.side != nil && m.side.running {
+		m.cancelSide()
+		return nil, true
+	}
 	if m.turn.running && !m.turn.cancelling {
 		m.cancelTurn()
 		return nil, true
@@ -452,6 +456,10 @@ func (m *model) keyEscape(tea.KeyMsg) (tea.Cmd, bool) {
 		m.restoreQueued()
 		return nil, true
 	}
+	if m.side != nil && m.side.running {
+		m.cancelSide()
+		return nil, true
+	}
 	if draft, ok := m.hist.cancel(); ok {
 		m.setInput(draft)
 		m.refresh(false)
@@ -462,6 +470,9 @@ func (m *model) keyEscape(tea.KeyMsg) (tea.Cmd, bool) {
 		m.layout()
 		m.refresh(false)
 		return nil, true
+	}
+	if m.side != nil {
+		return m.sideEscape(), true
 	}
 	// Idle with nothing typed: esc esc lists the earlier prompts, the
 	// quick way back to before one.
@@ -736,6 +747,9 @@ func (m *model) keyEnter(tea.KeyMsg) (tea.Cmd, bool) {
 func (m *model) sendLine(text string) tea.Cmd {
 	m.hist.remember(m.promptSafe(text))
 	m.edits.reset() // undo must not bring a sent message, or its key, back
+	if m.side != nil && !strings.HasPrefix(text, "/") {
+		return m.askSide(text)
+	}
 	if m.turn.running && !strings.HasPrefix(text, "/") {
 		// Queue it; finishTurn sends it once the model is done.
 		m.turn.queued = append(m.turn.queued, text)

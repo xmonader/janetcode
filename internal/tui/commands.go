@@ -281,6 +281,9 @@ var dispatch = map[string]cmdHandler{
 	"/recap": func(m *model, text string, fields []string) (tea.Cmd, bool) {
 		return m.recapCommand(false), true
 	},
+	"/side": func(m *model, text string, fields []string) (tea.Cmd, bool) {
+		return m.sideCommand(cmdArg(text, fields)), true
+	},
 	"/btw": func(m *model, text string, fields []string) (tea.Cmd, bool) {
 		return m.btwCommand(cmdArg(text, fields)), true
 	},
@@ -430,6 +433,11 @@ func (m *model) command(text string) tea.Cmd {
 			m.refresh(false)
 			return nil
 		}
+	}
+	if m.side != nil && !sideCommands[slash.Canonical(fields[0])] {
+		m.transcript.errorf("%s is not available in a side conversation · /side done leaves it", fields[0])
+		m.refresh(false)
+		return nil
 	}
 	m.noteUse(fields[0])
 	defer m.observeCommand(fields)

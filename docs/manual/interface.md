@@ -908,6 +908,7 @@ ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, 
 /admit [path...|mode explicit|workspace|remove path|clear]  (file admission: which files the model may edit)
 /attach <path...>  (attach files or directories as read-only context)
 /btw <question>  (side question; not stored as a user turn)
+/side [question | done | keep]  (a side conversation of several turns; see below)
 /copy [n | file | code [n] | all]  (copy the last reply; 2 the one before; code its last code block, code n the nth; all the conversation as markdown)
 /copy out.md       (write the last reply to a file; terminal only, like n)
 /config [key=value]  (set a catalogued config key)
@@ -4217,13 +4218,42 @@ session record and restored on `-c`/`-r` of that session (`/loop off`
 cancels them). `/fork [title]` copies the conversation and continues in
 the copy; `/fork stay [title]` lists the copy and stays here. `/add-dir <path>` grants file tools
 another local root for this session. `/btw` asks a side question that is
-not stored as a user turn; `/copy` copies the last reply; `/config key=value`
+not stored as a user turn, and `/side` holds a longer side conversation (below); `/copy` copies the last reply; `/config key=value`
 sets a catalogued setting; `/doctor` prints the same checkup as
 `janetcode --doctor` without changing files — including the `would fix:`
 lines, which say what `janetcode --doctor --fix` would repair, and the
 `needs you:` lines it never will (trusting a project's `verify.json`). Repairing
 is the command line's job, so a running session never changes files
 behind you.
+
+### Side conversations
+
+`/side [question]` opens a conversation beside the current one, starting
+from everything said so far, with the same model. `/btw` asks one
+question; here you can go back and forth. The screen shows only the side
+conversation, the status line starts with `SIDE` and the input box's
+border names it.
+
+- **What it can do.** It can read, search and fetch, and nothing else:
+  edits, commands, the to-do list, memory, subagents and questions to you
+  are refused when called. The request still lists every tool, so that it
+  stays identical to the main conversation's and the provider's prompt
+  cache is reused: the side conversation costs about what the same
+  messages would cost in the main one. That spend counts in the session's
+  usage, budget and spend caps.
+- **Leaving.** `/side done`, or esc twice on an empty prompt, discards it.
+  The main conversation is as you left it, scroll position included, and
+  nothing about the side one is saved except what it cost. `/side keep`
+  shows what would be added — the last answer, and only that — and a
+  second `/side keep` adds it, as context for your next turn, and returns.
+- **What waits.** `/side` starts only between turns. Inside, commands
+  other than `/side`, `/help`, `/vim` and `/quit`, `!` commands, and the
+  keys that steer a turn or change the mode, effort or model are refused.
+  A prompt that janetcode itself would send meanwhile waits until you
+  leave, and a `/loop` firing is skipped (an `--isolated` one still runs).
+- A side conversation that outgrows the context window ends with the
+  provider's error: it is never compacted. Quitting, or a crash, loses it.
+- Terminal only: the web interface has `/btw`.
 
 ### The sandbox
 

@@ -47,8 +47,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		// After the key, so a /model or /effort it entered is seen.
 		defer m.cacheNotice()
-		m.autoRecap(time.Now())
-		m.showAwayNotes()
+		if m.side == nil {
+			m.autoRecap(time.Now())
+			m.showAwayNotes()
+		}
 		// A word that spells a key name is text, not that key. It is
 		// delivered one character at a time, which is what was typed, so
 		// neither this model nor the textarea can mistake it. Not at a
@@ -69,7 +71,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case spinner.TickMsg:
-		if m.turn.running || (m.connect != nil && m.connect.loading) {
+		if m.turn.running || (m.side != nil && m.side.running) || (m.connect != nil && m.connect.loading) {
 			var cmd tea.Cmd
 			m.spinner, cmd = m.spinner.Update(msg)
 			cmds = append(cmds, cmd)
@@ -77,8 +79,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	default:
-		for _, h := range []func(tea.Msg) (tea.Cmd, bool){m.updateTerminal, m.updateTurn, m.updateBackground} {
+		for _, h := range []func(tea.Msg) (tea.Cmd, bool){m.updateSide, m.updateTerminal} {
 			if cmd, handled := h(msg); handled {
+				return m, cmd
+			}
+		}
+		for _, h := range []func(tea.Msg) (tea.Cmd, bool){m.updateTurn, m.updateBackground} {
+			if cmd, handled := m.onMain(msg, h); handled {
 				return m, cmd
 			}
 		}
@@ -212,6 +219,12 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if m.turn.running || m.ov.kind != "" || m.asking != nil {
 			m.refresh(false)
+		} else if m.side != nil {
+			// Job and fork notes join the history; they are read once
+			// the side conversation is left.
+			if expired || m.side.running {
+				m.refresh(false)
+			}
 		} else if notes := m.opts.Jobs.Finished(); len(notes) > 0 {
 			for _, n := range notes {
 				m.note(strings.SplitN(n, "\n", 2)[0])
@@ -351,7 +364,7 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 		return cmd, true
 
 	case followupMsg:
-		if msg.gen == m.followupGen && m.followupOn && !m.turn.running && strings.TrimSpace(m.input.Value()) == "" {
+		if msg.gen == m.followupGen && m.followupOn && !m.turn.running && m.side == nil && strings.TrimSpace(m.input.Value()) == "" {
 			m.followup = msg.text
 			m.refresh(false)
 		}
@@ -376,6 +389,10 @@ func (m *model) updateTurn(msg tea.Msg) (tea.Cmd, bool) {
 		// Its own subagent, so a running turn is no reason to wait.
 		if msg.isolated {
 			m.fireIsolated(msg.id, msg.prompt)
+			return nil, true
+		}
+		if m.side != nil {
+			m.note("loop " + msg.id + " skipped · a side conversation is open")
 			return nil, true
 		}
 		if m.turn.running {

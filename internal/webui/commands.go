@@ -32,7 +32,7 @@ var webCommands = []string{
 	"/help", "/clear", "/recover", "/retry", "/compact", "/compact-fast", "/yolo", "/afk", "/auto", "/edits", "/sandbox", "/review", "/security-review", "/commit", "/pr", "/pr-comments", "/issue", "/loop",
 	"/readonly", "/dryrun", "/plan", "/accept", "/verbose", "/undo", "/redo", "/changes", "/tour", "/checkpoints", "/diff", "/open", "/context",
 	"/status", "/stats", "/perf", "/usage", "/budget", "/todos", "/jobs", "/memory", "/remember", "/forget", "/skills", "/curator", "/init",
-	"/pin", "/unpin", "/title", "/connect", "/model", "/routing", "/effort", "/context-window", "/fork", "/add-dir", "/admit", "/attach", "/btw", "/recap", "/copy", "/config", "/doctor",
+	"/pin", "/unpin", "/title", "/connect", "/model", "/routing", "/effort", "/context-window", "/fork", "/add-dir", "/admit", "/attach", "/btw", "/side", "/recap", "/copy", "/config", "/doctor",
 	"/settle", "/resume", "/goal", "/why", "/trajectory", "/agents", "/cd", "/worktree", "/ssh", "/docker", "/reload",
 	"/inspect", "/permissions", "/export", "/feedback", "/eval", "/proof", "/recipe", "/mcp", "/import-claude", "/personas", "/plugin", "/cua", "/trust", "/egress", "/share",
 }
@@ -303,6 +303,10 @@ var webDispatch = map[string]webHandler{
 	},
 	"/attach": func(s *server, arg string) (bool, error) {
 		s.admit(arg, true)
+		return false, nil
+	},
+	"/side": func(s *server, arg string) (bool, error) {
+		s.errf("side conversations are in the terminal only; here, /btw <question> asks one side question")
 		return false, nil
 	},
 	"/btw": func(s *server, arg string) (bool, error) {

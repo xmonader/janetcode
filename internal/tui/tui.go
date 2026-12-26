@@ -136,6 +136,9 @@ type model struct {
 	// turn is the running turn: whether there is one, how to stop it,
 	// what it is doing, and what is waiting behind it.
 	turn turnState
+	// side is the open /side conversation, whose transcript is on screen
+	// in place of the main one; nil outside one.
+	side *sideState
 	// openedAt is when this window opened. /stats used startedAt, which
 	// is the turn clock: before the first turn it was the zero time and
 	// the session was reported as up for 2562047h47m16.854775807s.
