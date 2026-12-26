@@ -1024,7 +1024,7 @@ func (m *model) cmdCompact(text string, fields []string) (tea.Cmd, bool) {
 		m.transcript.errorf("not connected to a provider yet: run /connect (/compact-fast prunes without one)")
 		return nil, false
 	}
-	return m.compact(), true
+	return m.compact(cmdArg(text, fields)), true
 }
 
 func (m *model) cmdCompactFast(text string, fields []string) (tea.Cmd, bool) {

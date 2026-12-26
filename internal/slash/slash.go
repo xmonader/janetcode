@@ -59,7 +59,7 @@ var Commands = withEveryday(withIdle([]Command{
 	// No args here on purpose: enter on /help in the menu should print
 	// the sheet, not wait for a topic. /help <topic> still works typed.
 	{Name: "/help", Args: "", Help: "the everyday keys and commands; all lists every one; /help <topic> searches every feature and the manual"},
-	{Name: "/compact", Args: "", Help: "summarise the conversation to free context"},
+	{Name: "/compact", Args: "[what to keep]", Help: "summarise the conversation to free context; text after it says what the summary must keep in detail"},
 	{Name: "/compact-fast", Args: "", Help: "prune old tool results and thinking without a summary call"},
 	{Name: "/clear", Args: "", Help: "start a new session"},
 	{Name: "/recover", Args: "", Help: "carry on the turn this session died in: finished tool results kept, running reads rerun, running changes described, not repeated"},

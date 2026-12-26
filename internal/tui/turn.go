@@ -258,8 +258,9 @@ func onOff(v bool) string {
 	return "off"
 }
 
-// compact summarises the history in the background like a turn.
-func (m *model) compact() tea.Cmd {
+// compact summarises the history in the background like a turn. focus is
+// what the user asked it to keep, or "".
+func (m *model) compact(focus string) tea.Cmd {
 	m.startTurn("compacting context")
 	m.turn.compacting = true
 	ctx, cancel := context.WithCancel(m.life)
@@ -270,7 +271,12 @@ func (m *model) compact() tea.Cmd {
 	go func() {
 		// Compaction appends the summary and the seqs it replaces to the
 		// same log; the session file stays as it is.
-		err := ag.ForceCompact(ctx, queue.push)
+		var err error
+		if focus == "" {
+			err = ag.ForceCompact(ctx, queue.push)
+		} else {
+			err = ag.FocusCompact(ctx, focus, queue.push)
+		}
 		if errors.Is(err, agent.ErrNothingToCompact) {
 			err = nil
 		}

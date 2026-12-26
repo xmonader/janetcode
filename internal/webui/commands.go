@@ -749,7 +749,16 @@ func (s *server) noteInterrupted() {
 
 func (s *server) cmdCompact(arg string) (bool, error) {
 	ag := s.opts.Agent
-	s.runBusy("compacting context", func(ctx context.Context) { _ = ag.CompactManual(ctx, s.apply) })
+	s.runBusy("compacting context", func(ctx context.Context) {
+		if arg == "" {
+			_ = ag.CompactManual(ctx, s.apply)
+			return
+		}
+		// Asked for something in particular: a failure to do it is said.
+		if err := ag.FocusCompact(ctx, arg, s.apply); err != nil && ctx.Err() == nil {
+			s.errf("%v", err)
+		}
+	})
 	return false, nil
 }
 

@@ -207,18 +207,18 @@ func (a *Agent) EstimateTokens() int {
 // so the pending request is not lost. force skips the "pruning was
 // enough" shortcut.
 func (a *Agent) Compact(ctx context.Context, emit func(Event)) error {
-	return a.compact(ctx, emit, false, "auto")
+	return a.compact(ctx, emit, false, "auto", "")
 }
 
 // CompactManual is Compact asked for by the user, which is what compaction
 // hooks are told.
 func (a *Agent) CompactManual(ctx context.Context, emit func(Event)) error {
-	return a.compact(ctx, emit, false, "manual")
+	return a.compact(ctx, emit, false, "manual", "")
 }
 
 // ForceCompact always writes a summary, for an explicit user request.
 func (a *Agent) ForceCompact(ctx context.Context, emit func(Event)) error {
-	return a.compact(ctx, emit, true, "manual")
+	return a.compact(ctx, emit, true, "manual", "")
 }
 
 // CompactFast prunes old tool results and drops thinking from earlier
@@ -334,7 +334,7 @@ func boundPending(m llm.Message, limit int) llm.Message {
 	return out
 }
 
-func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigger string) error {
+func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigger, focus string) error {
 	if emit == nil {
 		emit = func(Event) {}
 	}
@@ -367,7 +367,7 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 	}
 
 	pre := a.hookInput(hook.PreCompact)
-	pre.Tokens, pre.Trigger = before, trigger
+	pre.Tokens, pre.Trigger, pre.CustomInstructions = before, trigger, focus
 	hookNotes := a.runHook(ctx, pre, emit).Notes
 
 	// The log seqs of the messages about to be replaced, aligned with
@@ -425,13 +425,14 @@ func (a *Agent) compact(ctx context.Context, emit func(Event), force bool, trigg
 		a.working.absorb(head)
 		instruction = workingSystem + "\n\nPrevious working memory (update it):\n" + a.working.modelSections() + "\n\nWrite the updated JSON object now."
 	}
+	instruction += focusInstruction(focus)
 	var schema *llm.Schema
 	if typed {
 		schema = workingSchema
 	}
 	var summary string
 	var usage llm.Usage
-	if typed && !a.Off["richskip"] && a.working.rich(head) {
+	if typed && focus == "" && !a.Off["richskip"] && a.working.rich(head) {
 		// The harness observed enough of this head itself — which files
 		// changed, what ran and how it exited — and the model-maintained
 		// sections already exist from an earlier summary. Carry them

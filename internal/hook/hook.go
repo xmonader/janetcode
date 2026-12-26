@@ -389,6 +389,9 @@ type Input struct {
 	Reason string `json:"reason,omitempty"`
 	// Trigger is manual or auto (pre_compact, post_compact).
 	Trigger string `json:"trigger,omitempty"`
+	// CustomInstructions is what the user asked a compaction to keep
+	// (/compact <focus>, pre_compact).
+	CustomInstructions string `json:"custom_instructions,omitempty"`
 	// Summary is what replaced the compacted history (post_compact).
 	Summary string `json:"summary,omitempty"`
 	// Kind is the notification type: permission_prompt or idle_prompt
