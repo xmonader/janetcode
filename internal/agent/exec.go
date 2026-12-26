@@ -762,7 +762,7 @@ func (a *Agent) applyDecision(d Decision, reason string, suggested perm.Rule, na
 		}
 		msg := DeniedMessage
 		if reason = strings.TrimSpace(reason); reason != "" {
-			msg += " The user said: " + reason
+			msg += " The user said: " + a.sharedReason(reason, emit)
 		}
 		return msg
 	}
