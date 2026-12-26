@@ -183,7 +183,8 @@
   async function refresh() {
     clearTimeout(timer);
     const next = await read();
-    if (next) {
+    // Anything else that answers, such as a proxy, is not the list.
+    if (next && Array.isArray(next.sessions)) {
       data = next;
       announce();
       paintNeeds();

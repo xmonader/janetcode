@@ -971,6 +971,8 @@ await idle();
 
   // Several files: each block names its own, and a name with an @ in it, like
   // one in the lines, attaches nothing.
+  writeFileSync(join(WORK, 'sel.txt'), 'a\n');
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'small'], { cwd: WORK });
   writeFileSync(join(WORK, 'sel.txt'), 'see @card.txt\n');
   writeFileSync(join(WORK, '@at.txt'), 'x\n');
   execFileSync('git', ['add', '-N', '@at.txt'], { cwd: WORK });
@@ -982,6 +984,8 @@ await idle();
   await selectAll(sheet);
   await offered();
   await altA();
+  await js(`document.querySelector('#paste-chips .paste-open')?.click()`);
+  await js(`document.querySelector('#paste-edit [data-paste="text"]').click()`);
   const two = await draft();
   check('a selection over two files names both', two.includes('\\@at.txt, line 1\n```diff\n') && /(^|\n)sel\.txt, /.test(two) && two.includes('+see @card.txt'), JSON.stringify(two));
   const heardBefore = heard.length;
