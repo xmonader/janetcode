@@ -695,6 +695,7 @@
   const control = JanetControl();
   const guest = JanetGuest({ post, statusEl });
   const applyGuest = guest.apply, shareWithGuest = guest.share;
+  JanetQuote({ log, entry: (id) => S.latest.get(id), input, announce });
   const diffComments = JanetDiffComments({ log, statusEl, explain: control.explain });
   const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain,
     setComposer: (t) => window.JanetApp.setComposer(t) });

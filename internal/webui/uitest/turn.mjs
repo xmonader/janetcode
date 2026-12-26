@@ -271,6 +271,44 @@ check('Send clears the tray', await until(`document.getElementById('draft-tray')
 check('…and the comment reaches the model', await (async () => { for (let i = 0; i < 80; i++) { if (heard.some((h) => h.includes('and this one') && h.includes('notes.txt:3'))) return true; await sleep(100); } return false; })(), JSON.stringify(heard.slice(-2)).slice(0, 400));
 await until(`document.getElementById('stop').hidden`, 15000);
 
+// 8. Quoting a reply: a selection inside it offers Quote, which puts the
+// text into the composer as a quote and keeps the draft.
+await send('short quote');
+await until(`document.getElementById('stop').hidden && [...document.querySelectorAll('#log article.turn:not(.you) .md')].some((n) => n.textContent.trim() === 'ok')`, 15000);
+const theReply = `[...document.querySelectorAll('#log article.turn:not(.you) .md')].filter((n) => n.textContent.trim() === 'ok').pop()`;
+const select = (node) => js(`(() => { const r = document.createRange(); r.selectNodeContents(${node}); const s = getSelection(); s.removeAllRanges(); s.addRange(r); })()`);
+const quoteShown = `!document.querySelector('.quote-btn').hidden`;
+await select(`[...document.querySelectorAll('#log article.turn.you .bubble')].pop()`);
+await sleep(300);
+check('a selection in your own message offers no Quote', !(await js(quoteShown)));
+await select(theReply);
+check('a selection in a reply offers Quote', await until(quoteShown, 3000));
+await js(`getSelection().removeAllRanges()`);
+check('…which goes with the selection', await until(`document.querySelector('.quote-btn').hidden`, 3000));
+await js(`(() => { const i = document.getElementById('input'); i.value = 'before after'; i.focus(); i.setSelectionRange(6, 6); i.blur(); })()`);
+await select(theReply);
+await until(quoteShown, 3000);
+const box = await js(`(() => { const r = document.querySelector('.quote-btn').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
+check('clicking it inserts the quote at the cursor', await until(`document.getElementById('input').value === 'before\\n\\n> ok\\n\\n after'`, 3000), JSON.stringify(await js(`document.getElementById('input').value`)));
+check('…with the composer focused', await js(`document.activeElement.id === 'input'`));
+await js(`(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles:true})); i.blur(); })()`);
+await select(theReply);
+await until(quoteShown, 3000);
+await key('Tab', 'Tab', 9);
+check('Tab reaches the button', await js(`document.activeElement.matches('.quote-btn')`));
+await key('Enter', 'Enter', 13, '\r');
+check('…and Enter quotes', await until(`document.getElementById('input').value === '> ok\\n\\n'`, 3000), JSON.stringify(await js(`document.getElementById('input').value`)));
+await cmd('Emulation.setTouchEmulationEnabled', { enabled: true });
+await js(`(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles:true})); i.blur(); })()`);
+await select(theReply);
+await until(quoteShown, 3000);
+const at = await js(`(() => { const r = document.querySelector('.quote-btn').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+check('a tap quotes', await until(`document.getElementById('input').value === '> ok\\n\\n'`, 3000), JSON.stringify(await js(`document.getElementById('input').value`)));
+await cmd('Emulation.setTouchEmulationEnabled', { enabled: false });
+
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();
 model.close();

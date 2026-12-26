@@ -752,6 +752,10 @@ row above it says what is queued and how to steer it instead. `↑` with an
 empty prompt takes the last queued message back to edit, and cancelling a
 turn hands all queued text back to the input, joined by blank lines.
 
+In the web UI, selecting text inside a reply shows a Quote button by the
+selection (Tab reaches it). It puts the text into the composer as a `> `
+block at the cursor, leaving your draft as it was around it.
+
 The web UI lists what is waiting above the composer. Each message can be
 edited (it leaves the queue and goes back into the composer, under any
 draft there), deleted, moved up or down, or sent now, which steers the

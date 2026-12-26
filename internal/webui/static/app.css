@@ -1273,6 +1273,10 @@ pre.sheetbody.dc { padding-left: 0; padding-right: 0; }
 .dc-draft .dc-ref { color: var(--mute); font-family: var(--mono); }
 .dc-draft .dc-text { flex: 1; min-width: 10rem; white-space: pre-wrap; }
 .dc-box textarea { flex: 1 1 100%; min-width: 0; resize: vertical; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); color: var(--ink); font: inherit; }
+.quote-btn { position: fixed; z-index: 40; padding: 0.3rem 0.8rem; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); font: 600 0.8rem var(--sans); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); cursor: pointer; }
+.quote-btn[hidden] { display: none; }
+@media (hover: none) { .quote-btn { padding: 0.6rem 1.1rem; } }
+.md .codehead { user-select: none; }
 .queue { list-style: none; margin: 0 0 0.5rem; padding: 0; max-height: 9rem; overflow-y: auto; }
 .queue li { display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface-2); font-size: 0.8rem; }
 .queue li + li { margin-top: 0.25rem; }
