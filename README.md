@@ -7,7 +7,8 @@ OpenAI-compatible endpoint (OpenAI, xAI, Qwen, DeepSeek, OpenRouter, vLLM,
 Ollama).
 
 New here? [Getting started](docs/getting-started.md) is ten minutes from
-install to a reviewed change.
+install to a reviewed change. The same path, step by step, is on the
+[website](https://xmonader.github.io/janetcode/).
 
 ## Install
 
