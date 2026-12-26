@@ -76,7 +76,7 @@ func (s *server) downloadable(abs string) (root, rel string, err error) {
 			continue
 		}
 		// Both spellings: the name asked for and where it leads.
-		if s.private(r, abs) || s.private(r, real) {
+		if s.private(r, abs) || real != abs && s.private(r, real) {
 			return "", "", errProtected
 		}
 		return r, rel, nil
