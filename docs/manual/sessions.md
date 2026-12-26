@@ -30,6 +30,26 @@ three letters, showing the matching line under each conversation.
 `janetcode --show <id>` prints a saved conversation as Markdown without
 opening it.
 
+## The model looking back
+
+Ask "how did we fix the flaky test last week?" and the model can look. It
+has a read-only `sessions` tool over the earlier sessions recorded for this
+project directory, never another project's and never the one in progress.
+With a `query` it gets up to five sessions, newest first, that have a
+message holding all the words (id, date, title, turn, one line); with a
+`session` and `turn` it reads that turn and the ones beside it, at most
+8 KB. Secrets are redacted, and the result says it is an old record rather
+than instructions. If the session quoted had read untrusted content (a
+fetched page, an MCP answer, a dependency), this one is marked as having
+read it too, so the same calls ask first.
+
+The tool is deferred: its schema is in no request until the model loads it
+with `tool_search`, and until then it costs its name in that tool's list
+(nothing in a headless `-p` run). Where there is no `tool_search`, there is
+no `sessions` tool. It works in read-only and plan mode, in `-p`, over ACP
+and with `--safe-mode`; a subagent has it only once the session has loaded
+it, or when its profile names it. `JANETCODE_OFF=sessionrecall` removes it.
+
 ## One process per session
 
 A session is run by one janetcode process at a time. The process that
