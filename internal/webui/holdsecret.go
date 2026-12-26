@@ -15,13 +15,12 @@ import (
 // and the page asks and sends it again. The server keeps nothing meanwhile.
 //
 // line is what to act on. safe is what may be written down, the page's
-// input history included.
-func (s *server) secretsDecided(w http.ResponseWriter, text string, choice agent.SecretChoice, attach bool) (line, safe string, ok bool) {
+// input history included. shell says text will run as a command.
+func (s *server) secretsDecided(w http.ResponseWriter, text string, choice agent.SecretChoice, attach, shell bool) (line, safe string, ok bool) {
 	ag := s.opts.Agent
 	if ag == nil {
 		return text, text, true
 	}
-	shell := strings.HasPrefix(text, "!")
 	found := agent.FindSecrets(s.cwd(), text, attach && !shell)
 	if len(found) == 0 {
 		return text, ag.PromptSecrets.Written(text), true

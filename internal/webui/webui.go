@@ -1032,7 +1032,7 @@ func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "empty", http.StatusBadRequest)
 		return
 	}
-	line, safe, ok := s.secretsDecided(w, text, body.Secrets, true)
+	line, safe, ok := s.secretsDecided(w, text, body.Secrets, true, strings.HasPrefix(text, "!"))
 	if !ok {
 		return
 	}
@@ -1363,7 +1363,8 @@ func (s *server) steer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "nothing is running", http.StatusConflict)
 		return
 	}
-	line, safe, ok := s.secretsDecided(w, text, body.Secrets, false)
+	// Steering text is never a shell line, so what is chosen is what is sent.
+	line, safe, ok := s.secretsDecided(w, text, body.Secrets, false, false)
 	if !ok {
 		return
 	}
@@ -1385,7 +1386,8 @@ func (s *server) command(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
-	line, safe, ok := s.secretsDecided(w, strings.TrimSpace(body.Text), body.Secrets, true)
+	cmd := strings.TrimSpace(body.Text)
+	line, safe, ok := s.secretsDecided(w, cmd, body.Secrets, true, strings.HasPrefix(cmd, "!"))
 	if !ok {
 		return
 	}
