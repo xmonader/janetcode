@@ -24,6 +24,9 @@ const cacheWarmMaxPerTurn = 3
 // a minute inside the provider's five-minute lifetime.
 const DefaultCacheWarmInterval = 4 * time.Minute
 
+// anthropicCacheLifetime is the lifetime a warm is meant for.
+const anthropicCacheLifetime = 5 * time.Minute
+
 // cacheWarmState is the last request that went out and the warms of this
 // turn. The snapshot is written on the agent goroutine; the warm goroutine
 // only ever reads the copy it was started with.
@@ -46,7 +49,10 @@ func (a *Agent) noteWarmable(prov llm.Provider, model string, req llm.Request) {
 	w, ok := prov.(llm.CacheWarmer)
 	a.warm.mu.Lock()
 	defer a.warm.mu.Unlock()
-	if !ok {
+	// A provider that states a longer lifetime keeps the entry through any
+	// tool call worth warming for: a one-hour cache_ttl, or a server that
+	// only speaks the protocol and has a cache of its own.
+	if l, stated := prov.(llm.CacheLifetime); !ok || stated && l.CacheLifetime() > anthropicCacheLifetime {
 		a.warm.prov = nil
 		return
 	}
@@ -104,7 +110,8 @@ func (a *Agent) startCacheWarm(ctx context.Context) func() {
 				return
 			case <-timer.C:
 			}
-			if !a.reserveWarm() {
+			// A warm is a billed call: none past a cap on spend.
+			if _, over := a.overBudget(); over || a.Spend.Check() != nil || !a.reserveWarm() {
 				return
 			}
 			u, err := prov.WarmCache(wctx, req)
@@ -117,6 +124,7 @@ func (a *Agent) startCacheWarm(ctx context.Context) func() {
 			a.debugf("cache warm: %+v", u)
 			a.touchCache(time.Now())
 			a.addSideUsage(model, u)
+			a.chargeBudget(model, u)
 			a.chargeSpend(model, &llm.Response{Usage: u})
 			timer.Reset(a.CacheWarm)
 		}

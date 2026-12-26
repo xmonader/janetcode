@@ -142,6 +142,21 @@ func (a *Agent) streamAccounted(ctx context.Context, p llm.Provider, req llm.Req
 	return resp, err
 }
 
+// chargeBudget counts a call that did not go through streamAccounted, a
+// cache warm, against the run's --max-cost account.
+func (a *Agent) chargeBudget(model string, u llm.Usage) {
+	b := a.sharedAccount()
+	if b == nil {
+		return
+	}
+	if cost, ok := u.CallCost(a.PriceOf(model)); ok {
+		b.mu.Lock()
+		b.spent += cost
+		b.known = true
+		b.mu.Unlock()
+	}
+}
+
 // streamedUsage uses provider figures when present. A failed stream that
 // generated tokens but ended before its usage frame is estimated from the
 // request and generated output. A failure before generation is not billed

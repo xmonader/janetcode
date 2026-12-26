@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -116,5 +117,39 @@ func TestCacheWarmSkippedForProviderWithoutIt(t *testing.T) {
 	}
 	if a.Usage.InputTokens != 2 {
 		t.Fatalf("usage = %+v", a.Usage)
+	}
+}
+
+// longLived is a warmable provider whose cache outlives any warm interval:
+// a one-hour cache_ttl, or another server's own cache.
+type longLived struct{ *warmFake }
+
+func (longLived) CacheLifetime() time.Duration { return time.Hour }
+
+func TestCacheWarmSkippedWhenTheCacheLivesAnHour(t *testing.T) {
+	f := &warmFake{fake: fake{responses: []*llm.Response{toolCall("t1", "nap", `{}`), text("ok")}}}
+	a := warmAgent(f, time.Millisecond, 50*time.Millisecond)
+	a.Provider = longLived{f}
+	if err := a.Run(context.Background(), "go", nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.warms.Load(); n != 0 {
+		t.Fatalf("warms = %d", n)
+	}
+}
+
+// Warms count against --max-cost, and none is bought once it is reached.
+func TestCacheWarmStopsAtMaxCost(t *testing.T) {
+	f := &warmFake{fake: fake{responses: []*llm.Response{toolCall("t1", "nap", `{}`), text("ok")}}}
+	a := warmAgent(f, 20*time.Millisecond, 300*time.Millisecond)
+	// A warm reads 1000 cached tokens: $1 at this price, the cap.
+	a.Price = &llm.Price{CacheRead: 1000}
+	a.SetMaxCost(1)
+	err := a.Run(context.Background(), "go", nil)
+	if !errors.Is(err, ErrBudget) {
+		t.Fatalf("err = %v, want the budget", err)
+	}
+	if n := f.warms.Load(); n != 1 {
+		t.Fatalf("warms = %d, want the one that reached the cap", n)
 	}
 }
