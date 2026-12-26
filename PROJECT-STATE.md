@@ -32,6 +32,10 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
   Needs Go 1.26.12; `make vuln` is a gate. Known limits: a missing cache-write rate still
   prices as $0; a login in one process during a token refresh in another can
   still be overwritten.
+- Terminal and web interface round (2026-12-26, CHANGELOG Unreleased): 12
+  features from a survey of other agents. Owed: Shift+Enter settings tried in
+  real terminals, `caffeinate` on a Mac, a real plan limit resetting. Not
+  built: PR checks in the UI, VS Code native diffs.
 - Off-by-default features run on real cases (2026-12-23), with the numbers:
   docs/notes/feature-evaluation.md. `diff_fuzz` needs a working `bwrap`.
 - Features from other coding agents (2026-12-24, CHANGELOG Unreleased): checked
