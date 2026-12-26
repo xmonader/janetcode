@@ -24,7 +24,7 @@
 
   const esc = (s) => global.JanetRender.esc(s);
   // downloadURL is the server's copy of a file (download.go).
-  const downloadURL = (path) => "/api/download?path=" + encodeURIComponent(path);
+  const downloadURL = (path) => global.JanetPath("/api/download?path=" + encodeURIComponent(path));
   // actions is the buttons for one file reference, as markup.
   function actions(ref) {
     if (!ref || !ref.path) return "";

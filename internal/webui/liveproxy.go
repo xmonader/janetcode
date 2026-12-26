@@ -88,13 +88,19 @@ func (s *server) liveProxy(w http.ResponseWriter, r *http.Request) {
 		giveClientCookie(w, r)
 	}
 	// The child answers to its own loopback name, so what it says about
-	// framing is not about this server: guard's headers stand, except for a
-	// model's page, whose sandbox only the child writes.
-	if strings.HasPrefix(path, "/page/") {
+	// framing is not about this server: guard's headers stand, except where
+	// ownPolicy says otherwise.
+	if ownPolicy(path) {
 		w.Header().Del("Content-Security-Policy")
 		w.Header().Del("X-Frame-Options")
 	}
 	proxy.ServeHTTP(w, r)
+}
+
+// ownPolicy is whether a child's answer carries a sandbox only it writes: a
+// model's page, or a file to download.
+func ownPolicy(path string) bool {
+	return strings.HasPrefix(path, "/page/") || path == "/api/download"
 }
 
 // dropped are the request headers that carry the client's credentials or
@@ -143,7 +149,7 @@ func scrubChildResponse(h http.Header, prefix, path string) {
 	for _, k := range []string{"Set-Cookie", "Clear-Site-Data", "Service-Worker-Allowed", "Refresh", "Link", "Strict-Transport-Security"} {
 		h.Del(k)
 	}
-	if !strings.HasPrefix(path, "/page/") {
+	if !ownPolicy(path) {
 		h.Del("Content-Security-Policy")
 		h.Del("X-Frame-Options")
 	}

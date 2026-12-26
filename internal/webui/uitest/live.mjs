@@ -183,6 +183,21 @@ try {
   check('its card is in its own page', await until(`!document.getElementById('ask').hidden && document.getElementById('ask-line').textContent.includes('hidden.txt')`));
   await js(`document.querySelector('#ask [data-d="allow"]').click()`);
   check('answered there, the file is written', await logHas('Done.') && existsSync(join(WORK, 'hidden.txt')));
+  // Its files and its Pause button are its own process's, not the main one's.
+  const got = await js(`(async () => {
+    for (let i = 0; i < 50 && !document.querySelector('.turn-downloads .dl-get'); i++) await new Promise((r) => setTimeout(r, 100));
+    const a = document.querySelector('.turn-downloads .dl-get');
+    if (!a) return 'no card';
+    const r = await fetch(a.href);
+    return [new URL(a.href).pathname, r.status, r.headers.get('content-security-policy'), r.headers.get('content-disposition')].join(' | ');
+  })()`);
+  check('a download comes from its own session, still sandboxed', got.startsWith('/s/1/api/download | 200 | ') && got.includes('sandbox') && got.includes('attachment'), got);
+  await send('hold three');
+  check('its turn can be paused', await until(`!document.getElementById('pause').hidden`));
+  await js(`document.getElementById('pause').click()`);
+  check('…from its own page', await until(`document.getElementById('pause').dataset.state === 'pending'`));
+  release('hold three');
+  check('…and the reply still arrives', await logHas('ok hold three'));
 
   // What a child's commands see.
   await send('env');
