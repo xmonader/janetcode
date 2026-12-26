@@ -2836,6 +2836,30 @@ that replaced it are marked. Comments work the same in both, a removed
 line's on the left, and the browser remembers the choice. A narrower sheet
 is unified.
 
+### Reviewing a large diff (web)
+
+The `/diff` sheet and the `/checkpoints diff` sheet are laid out by file.
+Each file has a header with its status (new, deleted, renamed, copied, mode
+changed, binary) and its added and removed lines; the header folds and
+unfolds it. With more than one file there is also a list of them, beside the
+diff when the sheet is wide and folded above it when it is not, with **Fold
+all** and **Unfold all**. Choosing a file in the list unfolds it and jumps
+to it.
+
+Some files start folded, and the header says why: lock files, minified and
+generated code (by name, or a "Code generated ... DO NOT EDIT" or
+"@generated" line at the top), vendored and `dist/` folders, files with more
+than 500 lines of diff, and, after the first 2,000 lines of a diff, the rest
+of it. The lines of a folded file are not put in the page until it is
+opened; Ctrl+F opens the folded files that hold what you search for.
+
+Tick **Reviewed** to fold a file and count it ("3 of 12 reviewed"). The tick
+belongs to the file's diff as it was: if that changes, a later sheet shows
+the file unticked and "changed since you reviewed it". This browser keeps
+the ticks per session, as hashes rather than text, for the last 20 sessions.
+A file with an unsent comment says so in its header and in the list, folded
+or not; press that to go to the comment.
+
 ### Opening files in your editor (web)
 
 Changed files on the Files tab, tool cards that name a file and the file
