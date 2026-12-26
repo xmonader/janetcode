@@ -16,4 +16,5 @@ func applySafeMode(cfg *config.Config) {
 	cfg.Hooks = hook.Config{}
 	cfg.MCPServers = nil
 	cfg.AutoApprove = false
+	cfg.ApproverModel = ""
 }

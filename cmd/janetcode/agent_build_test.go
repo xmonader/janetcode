@@ -329,3 +329,21 @@ func TestPathInstructionsFollowSafeMode(t *testing.T) {
 		}
 	}
 }
+
+// --safe-mode keeps the approver model off, also for a later /config.
+func TestSafeModeHasNoApproverModel(t *testing.T) {
+	for _, safe := range []bool{false, true} {
+		d, sess := buildTestDeps(t)
+		d.safe = safe
+		d.cfg.ApproverModel = "cheap-judge"
+		b, err := buildAgent(d, sess, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ag := b.agent
+		ag.SetApproverModel("cheap-judge")
+		if got := ag.ApproverModel(); (got == "") != safe {
+			t.Errorf("safe %v: approver %q", safe, got)
+		}
+	}
+}

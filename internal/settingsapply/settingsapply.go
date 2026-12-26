@@ -108,6 +108,8 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetRouteCheap(cfg.RouteCheap)
 	case "advisor_model":
 		a.SetAdvisorModel(cfg.AdvisorModel)
+	case "approver_model":
+		a.SetApproverModel(cfg.ApproverModel)
 	case "strong_model":
 		// Changing the slot invalidates the cached resolution, exactly as
 		// /config route_cheap does for the cheap one.

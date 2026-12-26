@@ -500,6 +500,11 @@ type Config struct {
 	// Empty uses the session model. The tool is never on the always-on
 	// schema list.
 	AdvisorModel string `json:"advisor_model,omitempty"`
+	// ApproverModel, when set, may approve low-risk bash commands in auto
+	// mode in place of the prompt. Empty, the default, is off. Only the
+	// user's own config and the managed policy set it: no file of a
+	// project reaches this struct.
+	ApproverModel string `json:"approver_model,omitempty"`
 	// Decisions configures the optional TypeSafe Jev decision client
 	// (internal/jev): typed answers to narrow questions around the agent
 	// loop. Nil means the feature is invisible. When the block is
@@ -1221,6 +1226,10 @@ func load(path string, getenv func(string) string, ov Overrides) (*Config, error
 			cfg.Notes = append(cfg.Notes, fmt.Sprintf("%s is off: %v", SlotKey(n), pol.Refusal(fmt.Sprintf("model %q", strings.TrimSpace(*f)))))
 			*f = ""
 		}
+	}
+	if m := strings.TrimSpace(cfg.ApproverModel); m != "" && !pol.ModelAllowed(m) {
+		cfg.Notes = append(cfg.Notes, fmt.Sprintf("approver_model is off: %v", pol.Refusal(fmt.Sprintf("model %q", m))))
+		cfg.ApproverModel = ""
 	}
 	if len(cfg.FallbackModels) > 0 {
 		kept := cfg.FallbackModels[:0:0]

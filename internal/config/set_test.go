@@ -34,7 +34,7 @@ func TestEverySettableKeyRefusesJunk(t *testing.T) {
 	// Keys whose value is an opaque name this package cannot check: a
 	// model id, a route, a theme. They are validated where they are used.
 	free := map[string]bool{
-		"route_cheap": true, "advisor_model": true, "strong_model": true,
+		"route_cheap": true, "advisor_model": true, "approver_model": true, "strong_model": true,
 		"vision_model": true, "theme": true, "model": true,
 		"voice.model": true, "voice.recorder": true,
 	}

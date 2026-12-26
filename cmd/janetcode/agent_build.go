@@ -568,6 +568,10 @@ func (b *agentBuilder) stepCore() error {
 	ag.Root = d.cwd
 	ag.Files = b.files
 	ag.AdvisorModel = d.cfg.AdvisorModel
+	ag.SetApproverModel(d.cfg.ApproverModel)
+	if d.safe {
+		ag.ForbidApprover()
+	}
 	ag.AdvisorMode = d.cfg.AdvisorMode
 	ag.Spend = d.cfg.Spend.Guard(os.Getenv, nil)
 	ag.AdvisorMaxConsults = d.cfg.AdvisorMaxConsults

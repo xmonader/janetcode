@@ -83,8 +83,10 @@ var setters = map[string]setter{
 	// experiment is ended.
 	"route_cheap":   stringKey(func(c *Config) *string { return &c.RouteCheap }),
 	"advisor_model": stringKey(func(c *Config) *string { return &c.AdvisorModel }),
-	"strong_model":  stringKey(func(c *Config) *string { return &c.StrongModel }),
-	"vision_model":  stringKey(func(c *Config) *string { return &c.VisionModel }),
+	// Empty is how the approver is turned off again.
+	"approver_model": stringKey(func(c *Config) *string { return &c.ApproverModel }),
+	"strong_model":   stringKey(func(c *Config) *string { return &c.StrongModel }),
+	"vision_model":   stringKey(func(c *Config) *string { return &c.VisionModel }),
 
 	// The features the slots exist for. Each was configurable in the
 	// file and nowhere else, which made "is the cascade on?" a question
@@ -414,7 +416,7 @@ func ApplyKV(cfg *Config, key, val string) (any, error) {
 	}
 	// A slot runs calls of its own, so it is held to the same list. An
 	// empty slot is the session's own model, which is already allowed.
-	if key != "model" && isSlotKey(key) && val != "" && !cfg.Managed.ModelAllowed(val) {
+	if key != "model" && (isSlotKey(key) || key == "approver_model") && val != "" && !cfg.Managed.ModelAllowed(val) {
 		return nil, cfg.Managed.Refusal(fmt.Sprintf("model %q", val))
 	}
 	return set(cfg, val)
