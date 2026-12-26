@@ -21,6 +21,8 @@ import (
 type diffSheet struct {
 	Diff   bool   `json:"diff"`
 	Prefix string `json:"prefix,omitempty"`
+	// Files is what each file header's copy and open buttons act on.
+	Files map[string]*fileRef `json:"files,omitempty"`
 }
 
 func (s *server) diffSheetEntry(path string) {
@@ -28,7 +30,11 @@ func (s *server) diffSheetEntry(path string) {
 	prefix, err := gitx.RunBytes(s.life, s.cwd(), nil, "rev-parse", "--show-prefix")
 	var data any
 	if err == nil {
-		data = diffSheet{Diff: true, Prefix: strings.TrimSpace(string(prefix))}
+		sheet := diffSheet{Diff: true, Prefix: strings.TrimSpace(string(prefix))}
+		if top, err := gitx.RunBytes(s.life, s.cwd(), nil, "rev-parse", "--show-toplevel"); err == nil {
+			sheet.Files = s.diffFiles(strings.TrimSpace(string(top)), body)
+		}
+		data = sheet
 	}
 	s.add(entry{Kind: "sheet", Name: "diff", Text: body, Data: data})
 }

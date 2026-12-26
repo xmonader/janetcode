@@ -79,6 +79,19 @@
       return lines;
     }
 
+    // files names each file header of the patch: the name to look up the
+    // server's reference under, and the first line the patch changes.
+    function fileHeads(lines) {
+      let head = null;
+      for (const l of lines) {
+        if (l.raw.startsWith("diff --git ")) { head = l; head.file = { name: "", line: 0 }; }
+        else if (!head) continue;
+        else if (!l.k && l.raw.startsWith("--- a/")) head.file.name = l.raw.slice(6).replace(/\t$/, "");
+        else if (!l.k && l.raw.startsWith("+++ b/")) head.file.name = l.raw.slice(6).replace(/\t$/, "");
+        else if ((l.k === "+" || l.k === "-") && !head.file.line) head.file.line = l.n;
+      }
+    }
+
     // cell is one line as drawn: the whole row in the unified view (side
     // ""), or one half of a pair. Only one cell of a line takes comments.
     function cell(sheet, l, side) {
@@ -104,6 +117,8 @@
       const text = el("span", "dl-text", l.runs ? l.raw[0] : l.raw);
       for (const [t, changed] of l.runs || []) text.append(changed ? el("span", "mark", t) : t);
       row.append(gutter, num, text);
+      const ref = l.file && sheet.files[l.file.name];
+      if (ref) row.insertAdjacentHTML("beforeend", JanetEditor.actions({ ...ref, line: l.file.line }));
       return row;
     }
 
@@ -155,10 +170,11 @@
     });
 
     // build draws a /diff sheet's body into pre.
-    function build(pre, text, prefix) {
+    function build(pre, text, prefix, files) {
       pre.classList.add("dc");
       const lines = parse(text, prefix || "");
-      sheets.set(pre, { lines, rows: JanetDiffView.layout(lines), wide: false });
+      fileHeads(lines);
+      sheets.set(pre, { lines, rows: JanetDiffView.layout(lines), files: files || {}, wide: false });
       const seg = el("span", "seg dv-seg");
       seg.setAttribute("role", "group");
       seg.setAttribute("aria-label", "Diff layout");

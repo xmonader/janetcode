@@ -159,9 +159,10 @@
         ? `<span class="dstat">${stat.add ? `<span class="a">+${stat.add}</span>` : ""}${stat.del ? `<span class="d">−${stat.del}</span>` : ""}</span>` : "";
       const mark = st === "Done" ? "" : `<span class="st">${st}</span>`;
       const expandable = !!(e.preview || e.output);
+      const fileActions = JanetEditor.actions(e.file);
       let html = bar + `<div class="tool ${stCls} tk-${kind.k}${open ? " open" : ""}${expandable ? "" : " flat"}"${bodyHidden ? " hidden" : ""}>` +
         `<div class="head"><span class="ti">${icon(kind.icon)}</span><b>${esc(e.name || "")}</b><span class="sum">${esc(e.summary || "")}</span>` +
-        `<span class="tail">${statHTML}${e.dur ? `<span class="dur">${esc(e.dur)}</span>` : ""}${mark}${expandable ? `<span class="chev">${icon(open ? "chevron-down" : "chevron-right")}</span>` : ""}</span></div>`;
+        `<span class="tail">${fileActions}${statHTML}${e.dur ? `<span class="dur">${esc(e.dur)}</span>` : ""}${mark}${expandable ? `<span class="chev">${icon(open ? "chevron-down" : "chevron-right")}</span>` : ""}</span></div>`;
       if (open && e.preview) html += `<pre class="diff">${diffHTML(e.preview)}</pre>`;
       if (open && e.output) {
         html += kind.k === "cmd"
@@ -192,7 +193,7 @@
       n.className = "turn sheet";
       n.innerHTML = `<div class="k">${esc(e.name || "")}<button type="button" class="act copy-btn sheet-copy" data-copy="${e.id}" title="Copy output" aria-label="Copy output">${icon("copy")}</button></div><pre class="sheetbody">${esc(e.text || "")}</pre>`;
       // Only /diff's own sheet: its numbers are the ones a comment takes.
-      if (e.data && e.data.diff) diffComments.build(n.querySelector("pre"), e.text || "", e.data.prefix);
+      if (e.data && e.data.diff) diffComments.build(n.querySelector("pre"), e.text || "", e.data.prefix, e.data.files);
     } else if (e.kind === "error") {
       n.className = "turn err";
       const x = e.data && e.data.headline ? e.data : null;

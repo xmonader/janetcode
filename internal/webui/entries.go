@@ -34,6 +34,8 @@ type entry struct {
 	Gone    bool   `json:"gone,omitempty"`
 	Running bool   `json:"running,omitempty"`
 	CallID  string `json:"call_id,omitempty"`
+	// File is the file a finished tool call named (see paths.go).
+	File *fileRef `json:"file,omitempty"`
 	// At is when the entry was created, for the hover timestamp.
 	At time.Time `json:"at,omitempty"`
 	// TokIn, TokOut and Ms are the turn's bill and wall time, stamped on
@@ -163,7 +165,7 @@ func (s *server) apply(ev agent.Event) {
 			s.closeOpen()
 			s.add(entry{Kind: "verdict", Text: "◎ " + present.GoalEnded(ev.Output), Tone: present.ToneWarn})
 		}
-		s.updateTool(ev.Call, func(e *entry) {
+		done := s.updateTool(ev.Call, func(e *entry) {
 			if ev.Call != nil {
 				e.Name, e.CallID = ev.Call.Name, ev.Call.ID
 				if ev.Call.Preview != "" {
@@ -180,6 +182,9 @@ func (s *server) apply(ev agent.Event) {
 			e.Output, e.Error, e.Dur = end.Output, end.Failed, end.Label
 			e.Denied = ev.Denied
 		})
+		if ev.Call != nil {
+			s.setFile(done.ID, s.toolFile(done.Name, string(ev.Call.Input), done.Preview))
+		}
 		if ev.Call != nil && ev.Call.Name == "render_html" && !ev.IsError {
 			s.addPage(ev.Output)
 		}
@@ -234,6 +239,14 @@ func (s *server) apply(ev agent.Event) {
 	case agent.EvCompacted:
 		s.closeOpen()
 		s.add(entry{Kind: "notice", Text: "⇣ " + present.Compacted(ev.Text)})
+	}
+}
+
+// setFile gives a finished tool row the file it named. The path is looked
+// up outside the thread's lock: it asks the filesystem.
+func (s *server) setFile(id string, ref *fileRef) {
+	if ref != nil {
+		s.update(id, func(e *entry) { e.File = ref })
 	}
 }
 

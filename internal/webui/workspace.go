@@ -48,6 +48,8 @@ type workspace struct {
 	Terminals []termItem     `json:"terminals,omitempty"`
 	Ptc       []ptcItem      `json:"ptc,omitempty"`
 	Branch    string         `json:"branch,omitempty"`
+	// Editor says the asking browser can open files in an editor here.
+	Editor bool `json:"editor,omitempty"`
 	// Ctx feeds the context-meter popover on the ctx chip.
 	Ctx *ctxMeter `json:"ctx,omitempty"`
 }
@@ -86,6 +88,8 @@ type fileItem struct {
 	Turn int    `json:"turn,omitempty"`
 	// Call is the tool call that made the change.
 	Call string `json:"call,omitempty"`
+	// File is what the row's copy and open buttons act on.
+	File *fileRef `json:"file,omitempty"`
 }
 
 // checkItem is one verification the harness ran at the end of a turn, with
@@ -159,7 +163,9 @@ type memItem struct {
 }
 
 func (s *server) workspaceAPI(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.workspace())
+	ws := s.workspace()
+	ws.Editor = s.canOpenEditor(r)
+	writeJSON(w, ws)
 }
 
 func (s *server) workspace() workspace {
@@ -179,12 +185,13 @@ func (s *server) workspace() workspace {
 		if c.Undone {
 			continue
 		}
-		add, del := c.Stats()
+		add, del, line := changeStats(c)
+		ref := s.fileRef(c.Path, line)
 		path := c.Path
 		if s.cwd() != "" {
 			path = textfmt.RelTo(s.cwd(), path)
 		}
-		ws.Files = append(ws.Files, fileItem{Seq: c.Seq, Path: path, Tool: c.Tool, Add: add, Del: del, Turn: c.Turn, Call: c.Call})
+		ws.Files = append(ws.Files, fileItem{Seq: c.Seq, Path: path, Tool: c.Tool, Add: add, Del: del, Turn: c.Turn, Call: c.Call, File: ref})
 	}
 	for _, c := range ag.TurnChecks() {
 		ws.Checks = append(ws.Checks, checkItem{Turn: c.Turn, Command: c.Command, Failed: c.Failed, Calls: c.Calls})
@@ -293,6 +300,27 @@ func (s *server) changeAPI(w http.ResponseWriter, r *http.Request) {
 		"tool": c.Tool,
 		"diff": formatHunks(c),
 	})
+}
+
+// changeStats counts a change's added and removed lines and finds the
+// first one in the new file, from one diff: the pane asks twice a second.
+func changeStats(c agent.Change) (add, del, line int) {
+	for _, h := range c.Hunks() {
+		a, d := h.Stats()
+		add, del = add+a, del+d
+		if line != 0 {
+			continue
+		}
+		n := h.NewStart
+		for _, l := range h.Lines {
+			if strings.HasPrefix(l, "+") || strings.HasPrefix(l, "-") {
+				line = max(n, 1)
+				break
+			}
+			n++
+		}
+	}
+	return add, del, line
 }
 
 func formatHunks(c agent.Change) string {
@@ -519,6 +547,7 @@ func (s *server) replayHistory(msgs []llm.Message, models ...[]string) {
 					e.Error = end.Failed
 					e.Output = textfmt.Clip(end.Output, 4000)
 				})
+				s.setFile(id, s.toolFile(toolNames[b.ToolUseID], inputs[b.ToolUseID], ""))
 				if !b.IsError && toolNames[b.ToolUseID] == "render_html" {
 					s.addPage(b.Text)
 				}

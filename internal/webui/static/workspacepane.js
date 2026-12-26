@@ -20,6 +20,7 @@
     // with its name emphasised, and a unified diff that opens in place.
     const openFileRows = new Set();
     const diffCache = new Map();
+    let painted = "";
     function fileBadge(f) {
       if (!f.add && !f.del) return "U";
       if (/^(write_file|write|create_file)$/.test(f.tool || "") && !f.del) return "A";
@@ -32,6 +33,7 @@
       tabCount("files", files.length);
       if (!files.length) {
         el.innerHTML = `<li class="quiet">No files changed</li>`;
+        painted = "";
         sum.hidden = true;
         return;
       }
@@ -39,16 +41,21 @@
       for (const f of files) { add += f.add || 0; del += f.del || 0; }
       sum.hidden = false;
       sum.innerHTML = `${files.length} change${files.length === 1 ? "" : "s"} <span class="add">+${add}</span> <span class="del">−${del}</span>`;
-      el.innerHTML = files.map((f) => {
+      const rows = files.map((f) => {
         const slash = f.path.lastIndexOf("/");
         const dir = slash >= 0 ? f.path.slice(0, slash + 1) : "";
         const open = openFileRows.has(f.seq);
         const b = fileBadge(f);
         return `<li class="frow${open ? " open" : ""}" data-seq="${f.seq}"><div class="frow-h" title="${esc(f.path)}"><span class="fbadge b-${b}">${b}</span>` +
           `<span class="fpath"><span class="fdir">${esc(dir)}</span><b>${esc(f.path.slice(slash + 1))}</b></span>` +
-          `<span class="fstat"><span class="add">+${f.add || 0}</span> <span class="del">−${f.del || 0}</span></span></div>` +
+          `<span class="fstat"><span class="add">+${f.add || 0}</span> <span class="del">−${f.del || 0}</span></span>${JanetEditor.actions(f.file)}</div>` +
           (open ? `<pre class="diff fdiff">${diffCache.has(f.seq) ? diffHTML(diffCache.get(f.seq)) : "Loading…"}</pre>` : "") + `</li>`;
       }).join("");
+      // Every status tick repaints; leave unchanged rows alone, or a
+      // button holding the keyboard's focus is replaced under it.
+      if (rows === painted) return;
+      painted = rows;
+      el.innerHTML = rows;
     }
     async function refreshWorkspace() {
       try {
@@ -59,6 +66,7 @@
           const cls = t.status === "completed" || t.status === "done" ? "done" : t.status === "in_progress" ? "doing" : "";
           return `<li class="${cls}">${esc(t.text)}</li>`;
         }).join("");
+        JanetEditor.setCan(ws.editor);
         paintFiles(ws.files || []);
         document.getElementById("undo-btn").hidden = !ws.can_undo;
         tabCount("jobs", (ws.jobs || []).length);

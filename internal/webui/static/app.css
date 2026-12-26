@@ -2878,6 +2878,17 @@ body.page-full-open { overflow: hidden; }
 .guest-reqs .guest-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 #share-btn.on { color: var(--accent); }
 
+/* ---- copy path and open in editor (editorlinks.js) -------------------- */
+.fa { flex: none; display: inline-flex; gap: 2px; font-family: var(--sans); white-space: normal; }
+.fa-btn { width: 24px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--mute); font-size: 0.78rem; opacity: 0; }
+.fa-btn:hover { background: var(--surface-2); color: var(--ink); }
+.tool .head:hover .fa-btn, .frow-h:hover .fa-btn, .dl:hover .fa-btn, .fa-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .fa-btn { opacity: 0.8; } }
+/* Opening needs an editor on this machine: the server says when. */
+.fa-open { display: none; }
+html[data-editor="1"] .fa-open { display: inline-flex; }
+#editor-seg { flex-wrap: wrap; }
+
 /* ---- /diff sheet: side by side and changed words ---------------------- */
 .dc .dl .mark { border-radius: 2px; }
 .dc .dl.add .mark { background: var(--diff-add-bg); }

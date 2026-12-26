@@ -408,6 +408,15 @@
           <span>Play a sound when a turn finishes</span>
           <button type="button" id="sound-btn" class="switch" role="switch" aria-checked="false"></button>
         </label>
+        <div id="editor-set" hidden>
+          <h3>Open files in</h3>
+          <div class="seg" id="editor-seg" role="group" aria-label="Editor">
+            <button type="button" data-editor-id="vscode">VS Code</button>
+            <button type="button" data-editor-id="cursor">Cursor</button>
+            <button type="button" data-editor-id="zed">Zed</button>
+            <button type="button" data-editor-id="none">None</button>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -515,6 +524,7 @@
 <script src="/static/markdown.js"></script>
 <script src="/static/format.js"></script>
 <script src="/static/render.js"></script>
+<script src="/static/editorlinks.js"></script>
 <script src="/static/trajectory.js"></script>
 <script src="/static/liveoutput.js"></script>
 <script src="/static/toolgroups.js"></script>
