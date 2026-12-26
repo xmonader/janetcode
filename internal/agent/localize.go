@@ -76,7 +76,10 @@ func (a *Agent) localizeBash(ctx context.Context, name string, input []byte, out
 // and returns the text to append to it, with its leading blank line, or
 // "" when there is nothing to say.
 func (a *Agent) localizeFailure(ctx context.Context, output string, emit func(Event)) string {
-	if !a.LocalizeOn() || a.Localize == nil || a.readOnly() || a.DryRunOn() {
+	// The reruns are direct processes on this machine, so they are left
+	// out where the turn's commands are not: under /sandbox, and on a
+	// remote workspace.
+	if !a.LocalizeOn() || a.Localize == nil || a.readOnly() || a.DryRunOn() || a.Sandbox.Enabled() || !a.localTree() {
 		return ""
 	}
 	edits := a.turnEdits()
@@ -132,3 +135,7 @@ func localizeKey(edits []localize.Edit, output string) string {
 	h.Write([]byte(strings.Join(fails, "\n")))
 	return hex.EncodeToString(h.Sum(nil))
 }
+
+// localTree reports whether the turn's files and commands are on this
+// machine, not on a /ssh or /docker workspace.
+func (a *Agent) localTree() bool { return a.Workspace == nil || a.Workspace.Local() }

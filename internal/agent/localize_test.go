@@ -13,6 +13,7 @@ import (
 	"github.com/xmonader/janetcode/internal/localize"
 	"github.com/xmonader/janetcode/internal/localize/tree"
 	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/snapshot"
 	"github.com/xmonader/janetcode/internal/tool"
 	"github.com/xmonader/janetcode/internal/verify"
@@ -263,6 +264,41 @@ func TestAPatchAppliedByBashIsLocalized(t *testing.T) {
 			if len(files) != 1 || string(files[0].before) != dirty || string(files[0].after) != after {
 				t.Errorf("turn files = %+v", files)
 			}
+		})
+	}
+}
+
+// The reruns are unconfined local processes: none under /sandbox or on a
+// remote workspace.
+func TestNoLocalizationUnderASandboxOrOnARemoteWorkspace(t *testing.T) {
+	for name, confine := range map[string]func(*Agent){
+		"sandbox": func(a *Agent) {
+			a.Sandbox = &shell.Sandbox{}
+			if err := a.Sandbox.Enable(); err != nil {
+				t.Skip(err)
+			}
+		},
+		"remote": func(a *Agent) {
+			a.Workspace = tool.NewLocal(a.Root)
+			a.Workspace.Set(fakeRemote{root: "/srv/app"})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, root := newAgent(t, &fake{}, nil)
+			a.Root = root
+			a.SetLocalizeFailures(true)
+			confine(a)
+			a.Localize = func(context.Context, localize.Request) localize.Report {
+				t.Fatal("localized")
+				return localize.Report{}
+			}
+			a.turnN = 1
+			p := filepath.Join(root, "a.txt")
+			a.record(Change{Turn: 1, Path: p, Existed: true, Before: []byte("a\n1\n2\n3\n4\n5\n6\n7\n8\n9\nb\n"), After: []byte("A\n1\n2\n3\n4\n5\n6\n7\n8\n9\nB\n")})
+			if err := os.WriteFile(p, []byte("A\n1\n2\n3\n4\n5\n6\n7\n8\n9\nB\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			a.localizeFailure(context.Background(), "--- FAIL: TestA (0.00s)\nFAIL\tm\t0.1s\n", func(Event) {})
 		})
 	}
 }

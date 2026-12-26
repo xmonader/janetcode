@@ -250,3 +250,15 @@ func TestTestContrastNodeTest(t *testing.T) {
 		})
 	}
 }
+
+// The reruns are local processes, so a remote workspace has none.
+func TestTestContrastStaysOffARemoteWorkspace(t *testing.T) {
+	root := goContrastProject(t)
+	ws := tool.NewLocal(root)
+	ws.Set(fakeRemote{root: "/srv/app"})
+	f, _, notices := contrastTurn(t, root, "clamp the sum at 10",
+		[][2]string{{"calc.go", clampedSum}, {"calc_test.go", vacuousTest}}, "go test ./...", func(a *Agent) { a.Workspace = ws })
+	if len(f.requests) != 4 || strings.Contains(strings.Join(notices, "\n"), "test contrast") {
+		t.Fatalf("%d model calls: %q", len(f.requests), notices)
+	}
+}
