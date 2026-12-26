@@ -55,6 +55,7 @@ func (m *model) cdCommand(arg string) {
 	m.opts.Cwd = cd.Dir()
 	m.transcript.cwd = m.opts.Cwd
 	m.status = status
+	m.reportCwd()
 	m.refresh(false)
 }
 
@@ -74,6 +75,8 @@ func (m *model) retargetWorkspace(kind, arg string, dial func(string) (tool.Host
 		return
 	}
 	m.status = status
+	// "off" comes back to a directory of this machine.
+	m.reportCwd()
 	m.refresh(false)
 }
 

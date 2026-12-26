@@ -407,6 +407,7 @@ func (m *model) Init() tea.Cmd {
 	for _, n := range m.opts.Notes {
 		m.transcript.info(n)
 	}
+	m.reportCwd()
 	m.startMCP()
 	if m.opts.WatchAI || (m.opts.Config != nil && m.opts.Config.WatchAI) {
 		m.startWatchAI()

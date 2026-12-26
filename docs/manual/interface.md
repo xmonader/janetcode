@@ -780,6 +780,11 @@ janetcode tells the terminal what is happening, so the terminal can help:
   `JANETCODE_NOTIFY=0` turns notifications and the bell off.
 - **The window and tab title** is the session title once one has been
   generated, and the working directory before that.
+- **The working directory** (OSC 7) is sent at start and after `/cd` and
+  `/worktree`, so a new tab or split opens there in terminals that follow
+  it. Not under `/ssh` or `/docker`, nor in plain or screen-reader mode.
+  Under tmux the sequence is for tmux itself, which keeps it as the pane's
+  path and does not have to forward it to the terminal outside.
 
 At a permission prompt: `y` allow once, `a` allow that tool for the session,
 `r` save the rule shown on the key line, `←`/`→` (or `shift+tab`/`tab`)
