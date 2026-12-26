@@ -2,7 +2,7 @@ title: Subagents and models
 desc: Switch models, give short names to them, and send part of a job to a subagent on another model.
 ---
 <h1>Subagents and models</h1>
-<p class="lede">At the end, you can switch models and send a side job to a cheaper one.</p>
+<p class="lede">At the end, you can switch models, send a side job to a cheaper one and set up a team.</p>
 <p>A <em>subagent</em> is a second, separate conversation that does one job and reports back. Its reading does not fill your main one.</p>
 
 <h2 id="switch">Switch model</h2>
@@ -25,6 +25,13 @@ desc: Switch models, give short names to them, and send part of a job to a subag
 <h2 id="watch">Watch them</h2>
 <pre class="ask"><code>/agents</code></pre>
 <p>It lists subagents; <kbd>enter</kbd> opens one and <kbd>esc</kbd> goes back. <kbd>ctrl+c</kbd> closes the list. <code>/review</code> sends two subagents over your current diff to look for bugs and missing tests.</p>
+
+<h2 id="team">Set up a team</h2>
+<p>For a bigger job, name several agents and say who does what:</p>
+<pre class="ask"><code>Maya coordinates. Ada fixes the login crash. Rex reviews it for security and can send it back to Ada.</code></pre>
+<p>janetcode lists the team and starts it. They work in a copy of the project, and you get one patch at the end. Your own files do not change until it is applied. You can name a model for each: "Rex on glm 5.3 flash". Leave Maya out and the work simply goes from one to the next.</p>
+<pre class="ask"><code>/team status</code></pre>
+<p><code>/team pause</code>, <code>/team resume</code> and <code>/team stop</code> control it, and <code>/team message Ada keep the diff small</code> talks to one member. A team costs several times what one agent does, so keep it for work that needs a second pair of eyes.</p>
 
 <h2 id="own">Define your own</h2>
 <p>A file like this gives a subagent its own instructions, tools and model:</p>

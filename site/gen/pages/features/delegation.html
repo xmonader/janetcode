@@ -7,6 +7,8 @@ desc: Send jobs to subagents, give them profiles, and use extra models for parti
 <p>The built-in <code>explore</code> agent only reads. Several run at once. An editing subagent works in its own git checkout and returns a patch.</p>
 <h2>Commands</h2>
 <p><code>/review</code> and <code>/security-review</code> send two subagents over your current diff. <code>/agents new &lt;brief&gt;</code> starts one; <code>/agents steer &lt;id&gt; &lt;note&gt;</code> adds a note to it.</p>
+<h2>Teams</h2>
+<p>Named agents with their own roles and models hand one job to each other, in a fixed order or under a coordinator. Ask in plain words; <code>/team</code> pauses, messages and stops them, and <code>/team save &lt;name&gt;</code> keeps a team to run again. See <a href="@guide/models.html#team">set up a team</a>.</p>
 <h2>Profiles</h2>
 <p><code>.janetcode/agents/&lt;name&gt;.md</code> sets instructions, tools, model and limits. See the <a href="@guide/models.html">guide</a>.</p>
 <h2>Extra models</h2>
