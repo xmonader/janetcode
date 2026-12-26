@@ -54,6 +54,9 @@ type Bash struct {
 	// of the package it changed had passed, and sat ten minutes for a
 	// kill and no output. Zero is off.
 	HoldLimit time.Duration
+	// KillOnTimeout keeps the hard timeout even with Jobs: for a subagent,
+	// which would not hear of the job it left behind.
+	KillOnTimeout bool
 	// Verified, when set, names the check that passed after the turn's
 	// last edit ("" when none did). A held command's note then says so as
 	// a fact: told only "if a narrower test has passed, finish", the
@@ -303,6 +306,20 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		// that raced with it hears that it did not happen.
 		fg.hand(0)
 	case <-ctx.Done():
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) && !inline && t.movable(turnCtx, in.Command, out, in.TimeoutMS, timeout, def) {
+			if job, perr := t.Jobs.adoptTimedOut(in.Command, cmd, out, wait, pipe.hand()); perr == nil {
+				promoted = true
+				fg.hand(job.ID)
+				t.Cache.invalidate()
+				next := t.verifiedNote()
+				if next == "" {
+					next = "Do not run it again: wait for it or kill it with the job tool."
+				}
+				return fmt.Sprintf("Still running after %s, its timeout, so it was moved to background job %d (pid %d) instead of being killed; its output goes on being collected in %s, and it is stopped after %s more.\nOutput so far:\n%s\n\n%s", timeout, job.ID, job.Pid, job.OutPath, timedOutLifetime, soFar(out), next), nil
+			}
+			// Not handed over: it dies at its timeout as before.
+			pipe.unhand()
+		}
 		// Cancelled or out of time: kill the process group and reap. A
 		// promotion racing with the cancel hears the same no.
 		killCmd()
@@ -330,15 +347,11 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 		promoted = true
 		fg.hand(job.ID)
 		t.Cache.invalidate()
-		next := "If a narrower test of what you changed has already passed, this whole run is not needed: finish without it. Otherwise read or wait for it with the job tool."
-		if t.Verified != nil {
-			if c := t.Verified(); c != "" {
-				c, _, _ = strings.Cut(c, "\n") // an inline script: its first line names it
-				c = textfmt.TruncateTo(c, 120)
-				next = fmt.Sprintf("Your change is already checked: `%s` passed after your last edit. Do not wait for this run: finish now, and say in your answer that this full run was left unfinished in the background.", c)
-			}
+		next := t.verifiedNote()
+		if next == "" {
+			next = "If a narrower test of what you changed has already passed, this whole run is not needed: finish without it. Otherwise read or wait for it with the job tool."
 		}
-		return fmt.Sprintf("Still running after %s, so it was moved to background job %d (pid %d) instead of holding the turn; nothing it has done is lost and its output goes on being collected in %s.\nOutput so far:\n%s\n\n%s", t.HoldLimit, job.ID, job.Pid, job.OutPath, textfmt.TruncateTo(tailString(out.String(), 1500), 1500), next), nil
+		return fmt.Sprintf("Still running after %s, so it was moved to background job %d (pid %d) instead of holding the turn; nothing it has done is lost and its output goes on being collected in %s.\nOutput so far:\n%s\n\n%s", t.HoldLimit, job.ID, job.Pid, job.OutPath, soFar(out), next), nil
 	case <-promoteChan(fg):
 		job, perr := t.Jobs.AdoptWith(in.Command, cmd, out, wait, pipe.hand())
 		if perr != nil {
@@ -429,6 +442,25 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	// tree has nothing new to report.
 	changed := t.Seen.AfterCommand(ctx, t.WS, root, in.Command)
 	return result + changed + probe + t.Nudge.Hint(in.Command), nil
+}
+
+// verifiedNote tells the model not to wait for a moved command when its
+// change is already checked; "" when no check has passed.
+func (t Bash) verifiedNote() string {
+	if t.Verified == nil {
+		return ""
+	}
+	c := t.Verified()
+	if c == "" {
+		return ""
+	}
+	c, _, _ = strings.Cut(c, "\n") // an inline script: its first line names it
+	return fmt.Sprintf("Your change is already checked: `%s` passed after your last edit. Do not wait for this run: finish now, and say in your answer that this full run was left unfinished in the background.", textfmt.TruncateTo(c, 120))
+}
+
+// soFar is the end of a moved command's output, for its result.
+func soFar(out *swapBuffer) string {
+	return textfmt.TruncateTo(tailString(out.String(), 1500), 1500)
 }
 
 // changedAfterCut is the Seen check for a command that was killed on its

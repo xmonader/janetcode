@@ -52,3 +52,22 @@ func TestForkBashDiffDoesNotClearParentGuard(t *testing.T) {
 		t.Fatalf("fork write refused after being shown the diff: %v", err)
 	}
 }
+
+// A fork hears of no job's end, so its commands keep the hard timeout.
+func TestForkBashKillsAtItsTimeout(t *testing.T) {
+	parent := &Agent{Model: "m"}
+	task := &Task{Parent: parent}
+	parent.Tools = tool.NewRegistry(tool.Bash{Root: t.TempDir(), Jobs: &tool.Jobs{}}, task)
+	fork, err := task.forkChild()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := fork.Tools.Get("bash")
+	if !b.(tool.Bash).KillOnTimeout {
+		t.Fatal("a fork's command may be moved to a job")
+	}
+	own, _ := parent.Tools.Get("bash")
+	if own.(tool.Bash).KillOnTimeout {
+		t.Fatal("the parent's bash changed")
+	}
+}

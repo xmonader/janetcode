@@ -421,7 +421,7 @@ func (a *Agent) runProbe(ctx context.Context, cmd, dir string) probeResult {
 	if !a.probeAllowed(t, input) {
 		return probeResult{}
 	}
-	out, err := t.Run(ctx, input)
+	out, err := t.Run(tool.WithTimeoutKill(ctx), input)
 	if err != nil {
 		return probeResult{}
 	}

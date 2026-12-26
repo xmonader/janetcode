@@ -907,6 +907,10 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 		shown := call
 		runCtx = tool.WithLive(runCtx, func(tail string) { emit(Event{Kind: EvToolOutput, Call: &shown, Text: tail}) })
 	}
+	// A script's own call waits for the result: it cannot follow a job.
+	if nested {
+		runCtx = tool.WithTimeoutKill(runCtx)
+	}
 	res, err := a.runSafelyResult(runCtx, t, u.Input)
 	dur := time.Since(start)
 	out := res.Text

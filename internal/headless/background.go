@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,15 +85,18 @@ func settleBackground(ctx context.Context, opts Options, err error) error {
 	if len(running) == 0 {
 		return err
 	}
-	if err == nil && !opts.NoWaitBackground && ctx.Err() == nil {
+	// A command moved here at its timeout was never asked to outlive the
+	// turn: it would have been killed before, so it is not waited for.
+	wanted := slices.DeleteFunc(slices.Clone(running), func(j tool.Job) bool { return j.TimedOut })
+	if err == nil && !opts.NoWaitBackground && ctx.Err() == nil && len(wanted) > 0 {
 		var names []string
-		for _, j := range running {
+		for _, j := range wanted {
 			names = append(names, fmt.Sprintf("%d (%s)", j.ID, textfmt.ClipBytes(j.Command, 60)))
 		}
 		if opts.Stderr != nil {
-			fmt.Fprintf(opts.Stderr, "[background] waiting for %d job(s): %s (Ctrl+C stops them)\n", len(running), strings.Join(names, ", "))
+			fmt.Fprintf(opts.Stderr, "[background] waiting for %d job(s): %s (Ctrl+C stops them)\n", len(wanted), strings.Join(names, ", "))
 		}
-		for _, j := range running {
+		for _, j := range wanted {
 			if _, werr := jobs.Wait(ctx, j.ID); werr != nil {
 				break
 			}

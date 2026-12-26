@@ -2333,6 +2333,31 @@ log, `k` kills the highlighted job, esc closes. `/jobs kill <n>` and
 `/jobs stdin <n> <text>` still work typed, in the terminal and in
 `--web`. Every job is stopped when janetcode exits.
 
+#### A command that reaches its timeout
+
+A foreground command that reaches its timeout is not killed: it becomes a
+background job, as `ctrl+g` would make it, and the model is given the job
+id, the output so far and the fact that it is still running. A slow build
+or test keeps the work it has done instead of being run again.
+
+Nobody chose to keep such a job, so it is bounded. It is stopped an hour
+after it was moved, or once it has printed 64 MiB, at most three of them
+run at once, and a `-p` run kills the ones still running when it ends
+instead of waiting for them.
+
+The command is killed at its timeout, as before, when:
+
+- the call asked for a timeout shorter than the default two minutes,
+- it looks like a server or watcher (the result says to use
+  `background: true`),
+- it is an inline script handed to an interpreter,
+- it runs in the sandbox, over ssh or in a docker container,
+- it printed more than 8 MiB already, or three moved commands are running,
+- it is a subagent's, a script's or one janetcode runs for itself; verify
+  commands and gates have their own hard timeouts.
+
+A command that bounds itself (`timeout 600 make`) keeps that bound.
+
 #### Commands that ask questions
 
 No command the model runs has a terminal: each starts in a session of

@@ -291,6 +291,12 @@ func (t *Task) forkChild() (*Agent, error) {
 			}
 			tl = sb.WithSeen(forkSeen)
 		}
+		// A fork never hears that a job ended, so its commands keep the
+		// hard timeout.
+		if b, ok := tl.(tool.Bash); ok {
+			b.KillOnTimeout = true
+			tl = b
+		}
 		ts = append(ts, tl)
 	}
 	if len(ts) == 0 {

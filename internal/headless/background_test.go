@@ -19,16 +19,23 @@ import (
 // answers, and returns the stream-json lines and stderr.
 func bgRun(t *testing.T, ctx context.Context, command string, opts Options) (lines []map[string]any, stderr string, took time.Duration, err error) {
 	t.Helper()
+	return bashRun(t, ctx, tool.Bash{}, map[string]any{"command": command, "background": true}, opts)
+}
+
+// bashRun is bgRun for any bash tool and call.
+func bashRun(t *testing.T, ctx context.Context, bash tool.Bash, input map[string]any, opts Options) (lines []map[string]any, stderr string, took time.Duration, err error) {
+	t.Helper()
 	root := t.TempDir()
 	jobs := &tool.Jobs{Dir: t.TempDir()}
-	in, _ := json.Marshal(map[string]any{"command": command, "background": true})
+	bash.Root, bash.Jobs = root, jobs
+	in, _ := json.Marshal(input)
 	f := &fake{responses: []*llm.Response{
 		{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{
 			{Type: llm.BlockToolUse, ID: "b1", Name: "bash", Input: in},
 		}}, StopReason: llm.StopToolUse},
 		{Message: llm.TextMessage(llm.RoleAssistant, "started"), StopReason: llm.StopEndTurn},
 	}}
-	ag := &agent.Agent{Provider: f, Tools: tool.NewRegistry(tool.Bash{Root: root, Jobs: jobs}), Model: "m", Jobs: jobs, AutoApprove: true}
+	ag := &agent.Agent{Provider: f, Tools: tool.NewRegistry(bash), Model: "m", Jobs: jobs, AutoApprove: true}
 	sess, serr := session.New(t.TempDir(), root, "fake", "m")
 	if serr != nil {
 		t.Fatal(serr)
@@ -80,6 +87,22 @@ func TestRunWaitsForBackgroundJob(t *testing.T) {
 	}
 	if results != 1 || lines[len(lines)-1]["type"] != "result" {
 		t.Fatalf("want exactly one result, last: %v", lines)
+	}
+}
+
+// A command moved to a job at its timeout would have been killed before:
+// the run does not sit waiting for it.
+func TestRunDoesNotWaitForACommandMovedAtItsTimeout(t *testing.T) {
+	lines, stderr, took, err := bashRun(t, context.Background(), tool.Bash{DefaultTimeout: 200 * time.Millisecond}, map[string]any{"command": "sleep 30"}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if took > 10*time.Second || strings.Contains(stderr, "waiting") {
+		t.Fatalf("took %s, stderr %q", took, stderr)
+	}
+	jobs, results := bgLines(lines)
+	if len(jobs) != 2 || jobs[1]["status"] != "killed" || results != 1 {
+		t.Fatalf("lines = %v", lines)
 	}
 }
 

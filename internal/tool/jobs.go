@@ -32,8 +32,11 @@ type Job struct {
 	Done    bool
 	// Killed is set when Kill stopped the job, so an observer can tell a
 	// job that was stopped from one that failed on its own.
-	Killed  bool
-	OutPath string
+	Killed bool
+	// TimedOut marks a foreground command moved here when it reached its
+	// timeout (see bash_timeout.go).
+	TimedOut bool
+	OutPath  string
 	// notified is set once Finished reported the job.
 	notified bool
 	cmd      *exec.Cmd
@@ -73,8 +76,10 @@ type Jobs struct {
 	// Sandbox, when enabled, wraps local commands the same way Bash does.
 	Sandbox *shell.Sandbox
 	mu      sync.Mutex
-	jobs    []*Job
-	next    int
+	// timedOutMu makes counting and adding a moved command one step.
+	timedOutMu sync.Mutex
+	jobs       []*Job
+	next       int
 	// observers hear of every job as it starts and as it ends.
 	observers map[int]func(Job)
 	nextObs   int
