@@ -118,8 +118,10 @@
     const n = needing().length;
     chip.hidden = !n;
     chip.textContent = n + (n === 1 ? " needs you" : " need you");
+    // The title is repainted only for a new count: the rest of it is app.js's.
+    if (n === (global.JanetNeeds || 0) || !global.JanetApp) return;
     global.JanetNeeds = n;
-    if (global.JanetApp) global.JanetApp.repaintTitle();
+    global.JanetApp.repaintTitle();
   }
   // The next one down the list from this session, going round.
   function goNeeding() {
