@@ -26,6 +26,10 @@ import (
 // of the three handlers below.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
+	if isShiftEnter(msg) {
+		m.shiftEnter()
+		return m, nil
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		return m, m.resize(msg)

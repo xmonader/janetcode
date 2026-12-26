@@ -63,7 +63,7 @@ permission prompt floats as a card over the composer with a scrim, so the
 conversation behind it stays readable but inert until you answer.
 
 ```
-enter            send        ctrl+j / alt+enter   newline
+enter            send        ctrl+j / alt+enter   newline (shift+enter: see below)
 up / down        recall earlier prompts          tab   complete a /command
                  or its argument (/resume, /model, /forget, /undo, /open, /diff);
                  a name matches on its letters in order, so /rsm finds /resume
@@ -86,6 +86,31 @@ alt+y            copy the last code block of the last reply (/copy code)
 ctrl+r           search the prompt history backwards as you type
 ctrl+x ctrl+e    write the prompt in $VISUAL / $EDITOR
 ```
+
+### Shift+Enter
+
+`ctrl+j` and `alt+enter` break the line in every terminal. Shift+Enter can
+too, but most terminals send it as plain Enter, and janetcode does not turn
+on a keyboard protocol to change that: those protocols also re-encode
+`ctrl+c`, `esc` and the alt keys in ways it cannot read. Tell the terminal
+to send ESC followed by CR, which is what `alt+enter` sends:
+
+```
+VS Code (keybindings.json)
+  { "key": "shift+enter", "command": "workbench.action.terminal.sendSequence",
+    "args": { "text": "\u001b\r" }, "when": "terminalFocus" }
+kitty (kitty.conf)        map shift+enter send_text all \x1b\r
+WezTerm (wezterm.lua)     { key = "Enter", mods = "SHIFT", action = wezterm.action.SendString "\x1b\r" }
+Alacritty (keyboard.bindings)
+                          { key = "Return", mods = "Shift", chars = "\u001b\r" }
+iTerm2                    Profiles > Keys > Key Mappings: Shift+Return, Send Hex Codes, 0x1b 0x0d
+Windows Terminal          { "keys": "shift+enter", "command": { "action": "sendInput", "input": "\u001b\r" } }
+```
+
+A terminal that already sends Shift+Enter as `ESC [13;2u` or
+`ESC [27;2;13~` is understood too. Inside tmux prefer ESC CR: tmux can turn
+the other two back into a plain Enter. In a dialog or an approval prompt
+those two sequences do nothing.
 
 ### Finding an old prompt: ctrl+r
 

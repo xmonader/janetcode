@@ -62,6 +62,7 @@ func (m *model) helpText() string {
 		keyed(every(keymap.Newline), "%s newline"),
 		keyed(m.keyPair(keymap.HistoryPrev, keymap.HistoryNext), "%s recall prompts, or move in an open menu"),
 		keyed(m.keyPair(keymap.Complete, keymap.Submit), "%s accept a menu row"))
+	sb.WriteString("  shift+enter breaks the line too once the terminal is set to send it (manual: Shift+Enter)\n")
 	helpLine(&sb, "/command names match on their letters in order (/rsm finds /resume)",
 		keyed(k(keymap.Complete), "%s completes the argument of "+completedCommands()))
 	escEsc := ""
