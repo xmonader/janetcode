@@ -128,6 +128,9 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 		}
 	}
 	sb.WriteString(name + " " + t.styles.dim.Render(summary))
+	if present.PrivateShell(e.call.ID) {
+		sb.WriteString(t.styles.faint.Render(" · " + present.NotShared))
+	}
 	if !e.done && !e.running && !pendingHere && o.preview != nil && liveEdit(e.call.Name) {
 		// The arguments are complete but the call has not run: show what
 		// it would do now, while the model is still writing the rest of

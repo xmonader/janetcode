@@ -867,6 +867,7 @@ alt+i            type a line into the running command (a y/n, a password), or th
 ctrl+x           write the prompt in $VISUAL or $EDITOR (vi if neither is set); what you save becomes the prompt, a non-zero exit (vim's :cq) keeps it as it was
 ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, pngpaste on macOS)
 !command         run a shell command here; its output is shown and shared with the model
+!!command        the same, shown to you only: nothing is added to the conversation (also in the web)
 /help      /quit      /clear (new session)     /yolo (toggle auto-approve)   /auto (edits and known-safe reads)   /edits (edits go through, commands ask)
 /plan <request> (plan mode: explore, write a plan to .janetcode/plan.md)
 /plan review | comment <line> <text> | changes | approve  (read the plan, annotate a line, send the comments back, execute)

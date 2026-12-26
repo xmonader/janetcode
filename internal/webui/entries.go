@@ -153,6 +153,9 @@ func (s *server) apply(ev agent.Event) {
 			e.CallID = ev.Call.ID
 			e.Running = true
 			e.Summary = present.ToolSummary(ev.Call.Name, string(ev.Call.Input), 80, cwd)
+			if present.PrivateShell(ev.Call.ID) {
+				e.Summary += " · " + present.NotShared
+			}
 			if ev.Call.Preview != "" {
 				e.Preview = ev.Call.Preview
 			}

@@ -102,6 +102,7 @@ func (m *model) helpText() string {
 		keyed(k(keymap.Complete), "%s completes the path"),
 		keyed(k(keymap.PasteImage), "%s pastes a clipboard image"))
 	sb.WriteString("  !command runs a shell command here and shares its output with the model\n")
+	sb.WriteString("  !!command runs it for you alone: nothing is added to the conversation\n")
 	helpLine(&sb,
 		keyed(every(keymap.ModeCycle), "%s cycles ask → plan → auto → yolo"),
 		keyed(every(keymap.Effort), "%s cycles how hard the model thinks (/effort)"),

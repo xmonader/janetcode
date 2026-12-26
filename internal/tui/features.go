@@ -86,7 +86,7 @@ var keyFeatures = []feature.Feature{
 		When:   "you are about to paste a long file or a stack trace: the reference costs a fraction of the paste",
 		Topics: []string{"attach", "file", "paste", "reference", "mention"}},
 	{Name: "!command", Kind: feature.KindKey, Manual: "interface", Invoke: "!command",
-		What:   "run a shell command here and share its output with the model",
+		What:   "run a shell command here and share its output with the model; !! instead shows it only to you",
 		When:   "you want the model to see a command's real output without it asking for permission to run it",
 		Topics: []string{"shell", "run", "bash", "output"}},
 	{Name: "r", Kind: feature.KindKey, Manual: "interface", Invoke: "r (at a permission prompt)",

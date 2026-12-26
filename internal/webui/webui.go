@@ -31,6 +31,7 @@ import (
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/memory"
 	"github.com/xmonader/janetcode/internal/perm"
+	"github.com/xmonader/janetcode/internal/present"
 	"github.com/xmonader/janetcode/internal/prompt"
 	"github.com/xmonader/janetcode/internal/quota"
 	"github.com/xmonader/janetcode/internal/session"
@@ -1324,6 +1325,9 @@ func (s *server) command(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) runShell(cmdline string) {
+	// "!!command" as in the terminal: shown here, never sent.
+	cmdline, private := strings.CutPrefix(cmdline, "!")
+	cmdline = strings.TrimSpace(cmdline)
 	if cmdline == "" {
 		s.add(entry{Kind: "error", Text: "usage: !<command>", Error: true})
 		return
@@ -1334,7 +1338,11 @@ func (s *server) runShell(cmdline string) {
 		return
 	}
 	input, _ := json.Marshal(map[string]string{"command": cmdline})
-	call := agent.ToolCall{ID: fmt.Sprintf("shell-%d", time.Now().UnixNano()), Name: "shell", Input: input}
+	id := "shell-"
+	if private {
+		id = present.PrivateShellPrefix
+	}
+	call := agent.ToolCall{ID: fmt.Sprintf("%s%d", id, time.Now().UnixNano()), Name: "shell", Input: input}
 	s.apply(agent.Event{Kind: agent.EvToolRun, Call: &call})
 	s.emitStatus()
 	cwd := s.cwd()
@@ -1352,7 +1360,9 @@ func (s *server) runShell(cmdline string) {
 			out = "(no output)"
 		}
 		s.apply(agent.Event{Kind: agent.EvToolResult, Call: &call, Output: out, IsError: isErr, Duration: time.Since(start)})
-		s.opts.Agent.AddContext("I ran `" + cmdline + "`:\n" + out)
+		if !private {
+			s.opts.Agent.AddContext("I ran `" + cmdline + "`:\n" + out)
+		}
 		s.finish(nil)
 	}()
 }

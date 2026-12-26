@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/present"
 	"github.com/xmonader/janetcode/internal/textfmt"
 	"github.com/xmonader/janetcode/internal/tool"
 )
@@ -26,11 +27,13 @@ type shellDoneMsg struct {
 
 // shell runs a command the user typed with a "!" prefix in the project
 // directory, shows it like a tool call, and hands the output to the model
-// as context for the next turn.
+// as context for the next turn. A second "!" (so "!!command" was typed)
+// keeps the command and its output out of the conversation.
 func (m *model) shell(cmdline string) tea.Cmd {
-	cmdline = m.inflatePastes(cmdline)
+	cmdline, private := strings.CutPrefix(cmdline, "!")
+	cmdline = strings.TrimSpace(m.inflatePastes(cmdline))
 	if cmdline == "" {
-		m.transcript.errorf("usage: !<command> · runs in %s and shares the output with the model", shortPath(m.opts.Cwd))
+		m.transcript.errorf("usage: !<command> · runs in %s and shares the output with the model; !!<command> shows it only to you", shortPath(m.opts.Cwd))
 		m.refresh(false)
 		return nil
 	}
@@ -47,7 +50,11 @@ func (m *model) shell(cmdline string) tea.Cmd {
 	m.observeBang(m.promptSafe(cmdline))
 	m.noteUse("!command")
 	input, _ := json.Marshal(map[string]string{"command": cmdline})
-	call := agent.ToolCall{ID: fmt.Sprintf("shell-%d", time.Now().UnixNano()), Name: "shell", Input: input}
+	id := "shell-"
+	if private {
+		id = present.PrivateShellPrefix
+	}
+	call := agent.ToolCall{ID: fmt.Sprintf("%s%d", id, time.Now().UnixNano()), Name: "shell", Input: input}
 	m.transcript.apply(agent.Event{Kind: agent.EvToolRun, Call: &call})
 	m.startTurn("running your command")
 	ctx, cancel := context.WithCancel(m.life)
@@ -87,14 +94,21 @@ func (m *model) finishShell(msg shellDoneMsg) {
 		}
 	}
 	m.transcript.apply(agent.Event{Kind: agent.EvToolResult, Call: &msg.call, Output: out, IsError: isErr, Duration: msg.dur})
-	var in struct{ Command string }
-	json.Unmarshal(msg.call.Input, &in)
-	m.opts.Agent.AddContext(fmt.Sprintf("I ran this command myself in %s:\n$ %s\n<output>\n%s\n</output>", m.opts.Cwd, in.Command, strings.TrimRight(out, "\n")))
+	private := present.PrivateShell(msg.call.ID)
+	if !private {
+		var in struct{ Command string }
+		json.Unmarshal(msg.call.Input, &in)
+		m.opts.Agent.AddContext(fmt.Sprintf("I ran this command myself in %s:\n$ %s\n<output>\n%s\n</output>", m.opts.Cwd, in.Command, strings.TrimRight(out, "\n")))
+	}
 	m.status = "ran in " + textfmt.Duration(msg.dur)
 	if failed != "" {
 		m.status += " · " + failed
 	}
-	m.status += " · output shared with the model"
+	if private {
+		m.status += " · " + present.NotShared
+	} else {
+		m.status += " · output shared with the model"
+	}
 	if len(m.turn.queued) > 0 {
 		m.status += " · sending queued prompt"
 	}

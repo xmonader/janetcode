@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/xmonader/janetcode/internal/present"
 	"github.com/xmonader/janetcode/internal/session"
 )
 
@@ -503,7 +504,8 @@ func guestEntry(e *entry) *entry {
 	if e.Gone {
 		return &entry{ID: e.ID, Gone: true}
 	}
-	if !guestEntryKinds[e.Kind] {
+	// A "!!command" was run for the owner alone.
+	if !guestEntryKinds[e.Kind] || present.PrivateShell(e.CallID) {
 		return nil
 	}
 	return &entry{
