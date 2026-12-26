@@ -95,7 +95,7 @@ func PermissionSummary(p Permissions, change string) string {
 			asks = append(asks, "file edits", "shell commands", "web fetches and searches", "MCP tools that change things")
 		}
 		if p.Protected > 0 {
-			asks = append(asks, "protected paths (dotfiles, git hooks, keys), in every mode but Allow all")
+			asks = append(asks, "protected paths (dotfiles, git hooks, keys), unless Allow all")
 		}
 		if len(p.Ask) > 0 {
 			asks = append(asks, fmt.Sprintf("what the %s below match, in every mode", textfmt.Plural(len(p.Ask), "ask rule")))
