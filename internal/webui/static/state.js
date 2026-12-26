@@ -11,6 +11,7 @@
 //   modemenu.js      permission-mode menu        sessionsrail.js sessions rail
 //   workspacepane.js Changes/Jobs/Agents/Plan    approvals.js ask/questions/secret
 //   composer.js      send, history, @-complete, drafts, slash menu
+//   holdsecret.js    the card for a message that holds a credential
 //   palette.js       Ctrl+K palette              guest.js     guest links
 //
 // STATE MAP, fields of S (W = writes, R = reads):

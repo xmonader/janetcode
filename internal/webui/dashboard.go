@@ -16,6 +16,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/cron"
+	"github.com/xmonader/janetcode/internal/secret"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -278,6 +279,10 @@ func (s *server) dashReply(b dashBody) (int, error) {
 	text := strings.TrimSpace(b.Text)
 	if text == "" {
 		return http.StatusBadRequest, dashErr("a reply is required")
+	}
+	// A reply from here has nowhere to ask what to do with a credential.
+	if found := agent.FindSecrets(s.cwd(), text, true); len(found) > 0 {
+		return http.StatusConflict, dashErr("not sent: the reply looks like it holds " + secret.Kinds(found) + "; open the session and send it there")
 	}
 	if s.isLive(b.ID) {
 		s.mu.Lock()

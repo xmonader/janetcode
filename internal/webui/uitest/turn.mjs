@@ -311,6 +311,40 @@ await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 check('a tap quotes', await until(`document.getElementById('input').value === '> ok\\n\\n'`, 3000), JSON.stringify(await js(`document.getElementById('input').value`)));
 await cmd('Emulation.setTouchEmulationEnabled', { enabled: false });
 
+// A message holding a credential is held: nothing reaches the model or the
+// input history until the card is answered. Assembled so no key shape sits
+// in the source.
+const KEY = 'ghp_' + 'z9Y8'.repeat(9);
+const cardShown = `!document.getElementById('hold-card').hidden`;
+await idle();
+let before = heard.length;
+await send('use ' + KEY + ' for it');
+check('a message with a credential brings up the card', await until(cardShown, 5000));
+check('…which names the kind and not the value', await js(`(() => { const c = document.getElementById('hold-card').innerText; return c.includes('a GitHub token') && !c.includes(${JSON.stringify(KEY)}); })()`));
+check('…with the least revealing choice focused', await js(`document.activeElement.dataset.choice === 'reference'`));
+await sleep(300);
+check('…and nothing is sent or remembered meanwhile', heard.length === before && !(await js(`Object.values(localStorage).join(' ').includes(${JSON.stringify(KEY)})`)));
+await key('Escape', 'Escape', 27);
+check('esc goes back to editing', await until(`!(${cardShown}) && document.getElementById('input').value === 'use ${KEY} for it'`, 3000));
+await js(`document.getElementById('send').click()`);
+await until(cardShown, 5000);
+await js(`document.querySelector('#hold-card [data-choice="redact"]').click()`);
+check('redacted, it is sent without the value', await until(`document.getElementById('log').innerText.includes('use [redacted] for it')`, 8000) && heard.length > before && heard.slice(before).every(h => !h.includes(KEY)) && heard.at(-1).includes('use [redacted]'), heard.at(-1));
+await idle();
+check('…and the history holds what was sent', await js(`(() => { const h = localStorage.getItem('janetcode-hist') || ''; return h.includes('use [redacted] for it') && !h.includes(${JSON.stringify(KEY)}); })()`));
+
+// A note steering a running turn is held the same way.
+await send('hold on');
+await until(`document.body.classList.contains('busy') || !!document.getElementById('cancel')?.offsetParent`, 5000);
+await sleep(300);
+await js(`(() => { const i = document.getElementById('input'); i.value = 'also ' + ${JSON.stringify(KEY)}; i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })); })()`);
+check('a steering note with a credential is held', await until(cardShown, 5000));
+await js(`document.querySelector('#hold-card [data-choice=""]').click()`);
+check('…and comes back to the composer', await until(`document.getElementById('input').value === 'also ${KEY}'`, 3000));
+await js(`(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+release();
+await idle();
+
 check('no uncaught exceptions in the page', pageErrors.length === 0, pageErrors.join(' | '));
 ws.close();
 model.close();

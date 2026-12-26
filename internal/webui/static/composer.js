@@ -44,8 +44,6 @@
         openConnect("Connect a provider first. Your message is still in the composer.");
         return;
       }
-      if (!text.startsWith("/")) S.lastPrompt = text;
-      histPush(text);
       const draft = input.value, attached = chips.slice();
       input.value = "";
       saveDraft();
@@ -54,10 +52,20 @@
       resize();
       acHide();
       hideSlash();
-      if (!(await post("/api/prompt", { text }))) {
+      const body = { text };
+      const ok = await post("/api/prompt", body);
+      // Recorded after the answer: a message holding a credential is not
+      // written down until the user has said how it goes, and then only as
+      // body.sent has it.
+      if (ok || !body.held) {
+        histPush(body.sent || text);
+        if (!text.startsWith("/")) S.lastPrompt = body.sent || text;
+      }
+      if (!ok) {
         // Not sent: put it back rather than let it vanish. post has already
-        // said why in the status line.
-        if (!input.value) { input.value = draft; saveDraft(); }
+        // said why in the status line. A held one is not saved as a draft.
+        if (body.held) input.value = input.value ? draft + "\n\n" + input.value : draft;
+        else if (!input.value) { input.value = draft; saveDraft(); }
         if (!chips.length) chips.push(...attached);
         paintChips();
         resize();
@@ -244,6 +252,17 @@
       await acceptSlash();
     });
 
+    async function steer(text) {
+      input.value = "";
+      saveDraft();
+      resize();
+      const body = { text };
+      if (!(await post("/api/steer", body)) && body.held) {
+        input.value = input.value ? text + "\n\n" + input.value : text;
+        resize();
+        input.focus();
+      }
+    }
     input.addEventListener("keydown", async (ev) => {
       if (!ac.hidden) {
         if (ev.key === "ArrowDown") { ev.preventDefault(); acIdx = Math.min(acIdx + 1, acItems.length - 1); acDraw(); return; }
@@ -261,9 +280,7 @@
         ev.preventDefault();
         const text = input.value.trim();
         if (!text) return;
-        input.value = "";
-        resize();
-        await post("/api/steer", { text });
+        await steer(text);
         return;
       }
       if (ev.key === "Backspace" && input.value === "" && chips.length) {
@@ -314,8 +331,7 @@
         ev.preventDefault();
         const text = input.value.trim();
         if (!text) return;
-        input.value = "";
-        await post("/api/steer", { text });
+        await steer(text);
       }
     });
     return { resize, saveDraft, restoreDraft, mentionOf, slashEl, hideSlash };

@@ -209,6 +209,19 @@ longer waiting is refused with `409` and reaches nothing.
 | secret | `secret.id` in both | `POST /api/secret` `{"id", "value"}` or `{"id", "declined": true}`; without `id` it is refused with `400` |
 | a dashboard row | `prompt` in `GET /api/dashboard` | `POST /api/dashboard/reply` `{"id": <session>, "for": <prompt>, "text"}`; a row with no `prompt` is replied to without `for` |
 
+## A message that holds a credential
+
+`POST /api/prompt`, `/api/steer` and `/api/command` answer `428` when the
+text, or a file it `@mentions`, holds something that is unmistakably a
+credential, and do nothing with it: `{"error", "held": <the kinds, never a
+value>, "shell": <true for a !command>}`. Send the same request again with
+`"secrets"` set to `"reference"` (keep it as a session secret and name the
+variable instead), `"redact"` or `"send"`; any other value is `400`. An
+accepted request answers `{"ok": "1", "text"}`, where `text` is the message
+as it may be written down, in an input history for one.
+`POST /api/dashboard/reply` refuses such a reply with `409`. The interface
+manual says what is recognised. `-p` and ACP are unaffected.
+
 ## Ordering
 
 - **Prompts** queue first-in first-out behind the running turn. A turn

@@ -704,6 +704,10 @@
   const queueList = JanetQueue({ icon, input, statusEl, explain: control.explain,
     setComposer: (t) => window.JanetApp.setComposer(t) });
 
+  const hold = JanetHold();
+  // post reports whether the server took the request. A message holding a
+  // credential is asked about first (holdsecret.js): body.held says that
+  // happened, and body.sent is the message as it may be written down.
   async function post(path, body) {
     let r;
     try {
@@ -715,6 +719,18 @@
     } catch (e) {
       statusEl.textContent = S.localNote = "Cannot reach janetcode. Is it still running?";
       return false;
+    }
+    if (r.status === 428) {
+      body.held = true;
+      const choice = await hold.ask(await r.json());
+      if (!choice) {
+        statusEl.textContent = "Not sent.";
+        return false;
+      }
+      return post(path, Object.assign(body, { secrets: choice }));
+    }
+    if (r.ok && body && body.text) {
+      try { body.sent = (await r.json()).text; } catch (_) {}
     }
     if (!r.ok) statusEl.textContent = control.explain(await r.text()) || r.statusText;
     return r.ok;

@@ -203,6 +203,17 @@
           <button type="button" class="ghost" data-d="cancel">Stop</button>
         </div>
       </div>
+      <div id="hold-card" class="ask" data-testid="hold-card" role="alertdialog" aria-labelledby="hold-title" hidden>
+        <p id="hold-title">Not sent yet: this looks like it holds a credential</p>
+        <p id="hold-kinds" class="empty-sub" data-testid="hold-kinds"></p>
+        <p id="hold-help" class="empty-sub"></p>
+        <div class="ask-actions">
+          <button type="button" class="primary" data-choice="reference" data-testid="hold-reference">Keep it private</button>
+          <button type="button" data-choice="redact" data-testid="hold-redact">Send it redacted</button>
+          <button type="button" data-choice="send" data-testid="hold-send">Send as is</button>
+          <button type="button" class="ghost" data-choice="" data-testid="hold-edit">Go back and edit</button>
+        </div>
+      </div>
       <form id="secret-card" class="ask" data-testid="secret-card" autocomplete="off" hidden>
         <p id="secret-title"></p>
         <p id="secret-why" class="empty-sub"></p>
@@ -518,6 +529,7 @@
 <script src="/static/sessionsrail.js"></script>
 <script src="/static/workspacepane.js"></script>
 <script src="/static/approvals.js"></script>
+<script src="/static/holdsecret.js"></script>
 <script src="/static/composer.js"></script>
 <script src="/static/palette.js"></script>
 <script src="/static/guest.js"></script>

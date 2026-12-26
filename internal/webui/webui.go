@@ -972,7 +972,8 @@ func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Text string `json:"text"`
+		Text    string             `json:"text"`
+		Secrets agent.SecretChoice `json:"secrets"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
@@ -983,11 +984,15 @@ func (s *server) prompt(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "empty", http.StatusBadRequest)
 		return
 	}
-	if err := s.submit(text); err != nil {
+	line, safe, ok := s.secretsDecided(w, text, body.Secrets, true)
+	if !ok {
+		return
+	}
+	if err := s.submit(line); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
-	writeJSON(w, map[string]string{"ok": "1"})
+	writeJSON(w, map[string]string{"ok": "1", "text": safe})
 }
 
 func (s *server) submit(text string) error {
@@ -1266,7 +1271,8 @@ func (s *server) steer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Text string `json:"text"`
+		Text    string             `json:"text"`
+		Secrets agent.SecretChoice `json:"secrets"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
@@ -1284,9 +1290,13 @@ func (s *server) steer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "nothing is running", http.StatusConflict)
 		return
 	}
-	s.opts.Agent.Steer(text)
-	s.emit(envelope{Type: "notice", Notice: "steering: " + textfmt.OneLine(text)})
-	writeJSON(w, map[string]string{"ok": "1"})
+	line, safe, ok := s.secretsDecided(w, text, body.Secrets, false)
+	if !ok {
+		return
+	}
+	s.opts.Agent.Steer(line)
+	s.emit(envelope{Type: "notice", Notice: "steering: " + textfmt.OneLine(safe)})
+	writeJSON(w, map[string]string{"ok": "1", "text": safe})
 }
 
 func (s *server) command(w http.ResponseWriter, r *http.Request) {
@@ -1295,17 +1305,22 @@ func (s *server) command(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Text string `json:"text"`
+		Text    string             `json:"text"`
+		Secrets agent.SecretChoice `json:"secrets"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
-	if err := s.runCommand(strings.TrimSpace(body.Text)); err != nil {
+	line, safe, ok := s.secretsDecided(w, strings.TrimSpace(body.Text), body.Secrets, true)
+	if !ok {
+		return
+	}
+	if err := s.runCommand(line); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
-	writeJSON(w, map[string]string{"ok": "1"})
+	writeJSON(w, map[string]string{"ok": "1", "text": safe})
 }
 
 func (s *server) runShell(cmdline string) {
