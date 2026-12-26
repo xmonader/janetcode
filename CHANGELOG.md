@@ -41,6 +41,11 @@ Long and interrupted work:
 - `/side` in the terminal holds a side conversation: it starts from this one,
   can only read, and leaves no trace. `/side keep` brings its last answer
   back.
+- `/pause` holds a running turn before its next model call, and again lets it
+  go on with the conversation unchanged. The web page has a Pause button.
+- The web page offers the files a turn made for download, with previews of
+  images, and a Download button beside Copy path. Credential files are never
+  offered, nor anything outside the session's directories.
 - `/loop --isolated` runs each firing in a fresh read-only subagent, so it
   does not send the conversation again.
 
