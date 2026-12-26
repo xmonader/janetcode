@@ -82,6 +82,8 @@ var DefaultProtectedPaths = []string{
 	// config directory are already guarded by tool.SelfPath; this one is
 	// named here too so the set reads as what it is.
 	"**/.janetcode/permissions.json",
+	// Worktree setup runs commands on creation and removal.
+	"**/.janetcode/worktree.json",
 	// Anything that runs at login or on a timer.
 	"~/Library/LaunchAgents/**", "~/.config/systemd/user/**", "/etc/systemd/system/**", "/etc/cron.d/**", "~/.config/autostart/**",
 }

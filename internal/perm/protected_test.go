@@ -26,6 +26,7 @@ func TestProtectedDefaults(t *testing.T) {
 		filepath.Join(root, ".git", "config"),
 		filepath.Join(root, ".git", "hooks", "pre-commit"),
 		filepath.Join(root, ".janetcode", "permissions.json"),
+		filepath.Join(root, ".janetcode", "worktree.json"),
 		"/etc/profile",
 	} {
 		if pat, ok := p.MatchPath(abs); !ok {

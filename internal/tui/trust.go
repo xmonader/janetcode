@@ -42,7 +42,7 @@ func (m *model) trustPicker() tea.Cmd {
 		title: "Trust " + shortPath(m.opts.Cwd) + "?",
 		hint:  hint,
 		rows: []row{
-			{key: "full", cells: []string{"full", "skills, agents, commands, rules, and hooks, MCP, verify, allow rules, recipes"}, name: "full"},
+			{key: "full", cells: []string{"full", "skills, agents, commands, rules, and hooks, MCP, verify, allow rules, recipes, worktree setup"}, name: "full"},
 			{key: "instructions", cells: []string{"instructions", "skills, agents, commands and rules only; nothing the project ships runs"}, name: "instructions"},
 			{key: "session", cells: []string{"full, this session only", "nothing is written down"}, name: "session"},
 			{key: "untrusted", cells: []string{"untrusted", "use none of it, and remember that"}, name: "untrusted"},

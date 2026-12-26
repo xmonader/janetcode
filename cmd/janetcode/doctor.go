@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xmonader/janetcode/internal/cmdresult"
 	"github.com/xmonader/janetcode/internal/awake"
+	"github.com/xmonader/janetcode/internal/cmdresult"
 	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/cua"
 	"github.com/xmonader/janetcode/internal/doctorfix"
@@ -37,6 +37,7 @@ import (
 	"github.com/xmonader/janetcode/internal/treesitter"
 	"github.com/xmonader/janetcode/internal/trust"
 	"github.com/xmonader/janetcode/internal/verify"
+	"github.com/xmonader/janetcode/internal/worktree"
 )
 
 // doctor prints what janetcode found on this machine and whether it can
@@ -505,6 +506,16 @@ func doctorProject(w io.Writer, row func(bool, string, string), warn func(string
 		info("verify", "no verification commands ("+verify.ProjectFile+"; /verify set <cmd> adds one)")
 	} else {
 		row(true, "verify", fmt.Sprintf("%s in %s · %s", plural(len(vc.Commands), "command"), verify.ProjectFile, trustNote(ts.Trusted(trust.VerifyKey(cwd), hash), "/verify trust")))
+	}
+
+	if wc, hash, err := worktree.LoadProject(cwd); err != nil {
+		row(false, "worktree setup", err.Error())
+	} else if hash != "" {
+		wtTrustDir := cwd
+		if mainRoot, _, merr := worktree.MainCheckout(context.Background(), cwd); merr == nil {
+			wtTrustDir = mainRoot
+		}
+		row(true, "worktree setup", fmt.Sprintf("%d copy pattern(s), %s · %s", len(wc.Copy), plural(len(wc.Setup), "setup command"), trustNote(ts.Trusted(trust.WorktreeKey(wtTrustDir), hash), "/worktree trust")))
 	}
 
 	if pol, err := managed.Load(os.Getenv); err != nil {

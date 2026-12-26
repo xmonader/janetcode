@@ -21,6 +21,7 @@ func TestSelfPath(t *testing.T) {
 		{filepath.Join(root, ".mcp.json"), "MCP"},
 		{filepath.Join(root, ".janetcode"), "project settings"},
 		{filepath.Join(root, ".janetcode", "hooks.json"), "project settings"},
+		{filepath.Join(root, ".janetcode", "worktree.json"), "project settings"},
 		{filepath.Join(root, ".janetcode", "skills", "x", "SKILL.md"), "project settings"},
 		{filepath.Join(cfg, "janetcode", "config.json"), "configuration"},
 		{filepath.Join(data, "janetcode", "memory", "p", "x.md"), "memory"},

@@ -59,7 +59,7 @@ janetcode -p "prompt" [flags]     one prompt, headless, then exit
 | `--what-if-keep` | with `--what-if`: leave the worktree on disk instead of removing it, and print its path |
 | `--json` | with `--what-if`: write the comparison report as JSON to stdout instead of text |
 | `--sessions` | list the sessions recorded for this directory |
-| `--worktree <branch>` | run the session in a git worktree on that branch |
+| `--worktree <branch>` | run the session in a git worktree on that branch (running a trusted `.janetcode/worktree.json` on first creation) |
 | `--until "<cmd>"` | keep going until the command exits 0, at most five rounds |
 | `--off-peak-by <deadline>` | wait for the model's off-peak hours that still finish by the deadline, then run `-p` or `--eval` (`--off-peak-estimate` says how long it takes). See [Off-peak scheduling](#off-peak-scheduling) |
 | `--watch "<cmd>"` | stay running, re-run the command when files change, fix failures |

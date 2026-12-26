@@ -22,6 +22,7 @@ import (
 	"github.com/xmonader/janetcode/internal/prompt"
 	"github.com/xmonader/janetcode/internal/rates"
 	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/trust"
 	"github.com/xmonader/janetcode/internal/worktree"
 )
 
@@ -144,15 +145,37 @@ func openWorktree(o *options, cwd string) (string, func(), error) {
 	if o.wtBranch == "" {
 		return cwd, func() {}, nil
 	}
-	wt, err := worktree.Open(context.Background(), cwd, o.wtBranch)
+	cfgPath, err := config.Path()
 	if err != nil {
+		return cwd, func() {}, err
+	}
+	gate, err := newTrustGate(filepath.Dir(cfgPath), o.trustLevel, os.Getenv)
+	if err != nil {
+		return cwd, func() {}, err
+	}
+	ts := trust.Store{Path: filepath.Join(filepath.Dir(cfgPath), "mcp-trust.json")}
+	if o.safeMode {
+		ts.Path = "" // nothing of the project's is trusted in safe mode
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	wt, note, err := worktree.NewManaged(ctx, cwd, o.wtBranch, worktree.CommandOpts{
+		Store: ts,
+		Gate:  gate,
+		Progress: func(line string) {
+			fmt.Fprintln(os.Stderr, line)
+		},
+	})
+	if err != nil {
+		// A failed setup leaves the worktree in place (path in err) and
+		// does not move this process into a half-set-up checkout.
 		return cwd, func() {}, err
 	}
 	verb := "reusing"
 	if wt.Created {
 		verb = "created"
 	}
-	fmt.Fprintf(os.Stderr, "worktree: %s %s on branch %s\n", verb, wt.Path, wt.Branch)
+	fmt.Fprintf(os.Stderr, "worktree: %s %s on branch %s%s\n", verb, wt.Path, wt.Branch, note)
 	report := func() {
 		fmt.Fprintf(os.Stderr, "worktree: branch %s has %s (%s)\nmerge it with: git merge %s\n", wt.Branch, wt.Summarize(context.Background()), wt.Path, wt.Branch)
 	}

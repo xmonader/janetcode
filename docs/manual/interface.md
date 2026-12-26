@@ -1887,7 +1887,8 @@ conversation the extractor is sent.
 
 A repository can ship more than code: skills and agent profiles the
 model reads, custom commands, path-scoped rules, and files that run
-things — hooks, MCP servers, verify commands, allow rules and recipes.
+things — hooks, MCP servers, verify commands, allow rules, recipes and
+worktree setup commands.
 None of it is used until you say how far to trust the project. The first
 time a session opens in a directory that ships any of it, the terminal
 asks, and the browser puts the same question at the top of the page:
@@ -1896,7 +1897,7 @@ asks, and the browser puts the same question at the top of the page:
 |---|---|
 | `untrusted` | nothing it ships is used |
 | `instructions` | its skills, agent profiles, custom commands and rules |
-| `full` | also its hooks, `.mcp.json` servers, `verify.json`, the allow rules in `permissions.json` and its recipes |
+| `full` | also its hooks, `.mcp.json` servers, `verify.json`, the allow rules in `permissions.json`, its recipes and worktree setup (`worktree.json`) |
 
 `/trust` shows the level, where it came from and every file it governs;
 `/trust full`, `/trust instructions` or `/trust untrusted` sets it, and a
@@ -1911,7 +1912,7 @@ so an edited hook, a new skill or a changed `.mcp.json` undoes it and the
 question comes back. Files janetcode writes for you — `/verify set`, a
 saved recipe, `/mcp add` — keep the level you chose. Choosing
 `untrusted` also withdraws the older per-file approvals (`/hooks trust`,
-`/verify trust`, `/mcp trust`, `/permissions trust`), which still work on
+`/verify trust`, `/worktree trust`, `/mcp trust`, `/permissions trust`), which still work on
 their own for a project nobody has chosen a level for. Every change of
 level is written to the session log with the project and the files it
 affects.
@@ -2002,7 +2003,7 @@ the other settings are not imported; the preview names them.
 
 Everything that decides what janetcode may do without asking is a file:
 the config file, `.mcp.json`, everything under `.janetcode/` (hooks,
-permission rules, verification, rules, skills, commands) and the memory
+permission rules, verification, worktree setup, rules, skills, commands) and the memory
 store. A model that can write files can therefore widen its own
 permissions and then use them — and `--yolo`, auto-edit mode and a saved
 allow rule are exactly the settings under which that would happen
@@ -2043,8 +2044,9 @@ work either — the ones whose effect outlives the session:
 - keys and cloud credentials (`**/.ssh/**`, `**/.aws/credentials`,
   `~/.gnupg/**`, `~/.kube/config`), and who may log in: `sshd_config` and
   `sudoers` under `/etc`
-- `.janetcode/permissions.json`, the trust store, and janetcode's own
-  binary when it sits inside the workspace
+- `.janetcode/permissions.json`, `.janetcode/worktree.json` (whose setup
+  commands run on worktree creation and removal), the trust store, and
+  janetcode's own binary when it sits inside the workspace
 - what runs at login or on a timer (LaunchAgents, user systemd units,
   `/etc/cron.d/**`, autostart)
 
@@ -2402,13 +2404,71 @@ janetcode --worktree try/new-parser
 /worktree new try/parser       make (or reuse) the worktree and move the session into it
 /worktree list                 every managed worktree: * marks the one you are in,
                                with "uncommitted changes" and "N commit(s) ahead"
-/worktree remove try/parser    delete the checkout; the branch is kept
-/worktree remove try/parser --force   discard a checkout that has uncommitted changes
+/worktree remove try/parser    run teardown, then delete the checkout; the branch is kept
+/worktree remove try/parser --force   discard one with uncommitted changes, or whose teardown failed
+/worktree trust                trust this project's .janetcode/worktree.json by content
 ```
 
 `remove` refuses a checkout with uncommitted changes unless `--force` is
 given, refuses the one the session is working in, and never deletes the
 branch, so committed work is not lost. It works in the web UI too.
+
+#### Worktree setup, copy and teardown (`.janetcode/worktree.json`)
+
+A repository can say how a fresh worktree becomes ready to work in:
+
+```json
+{"copy": [".env", "config/local.*"], "setup": ["npm ci"],
+ "teardown": ["npm run clean"], "timeout_seconds": 600}
+```
+
+The file is read from the **main checkout**, never from the branch or
+worktree. Only when a managed worktree is **newly created** — by
+`/worktree new` or `janetcode --worktree <branch>` (`-w`) — and is trusted,
+janetcode copies the `copy` files from the main checkout, then runs the
+`setup` commands in the new worktree in order, stopping at the first
+failure. Reusing an existing worktree runs neither copy nor setup again.
+
+- **Trust.** `worktree.json` is listed and hashed in project trust exactly
+  like `verify.json` and `hooks.json` (see [Project trust](#project-trust)):
+  project level `full` (for this run too with `--trust full`) allows it, or
+  `/worktree trust` approves its exact content when the project has no
+  non-full level. Editing it — or adding it to a trusted project — changes
+  the hash/fingerprint and asks again. An untrusted file copies nothing and
+  runs nothing: a new worktree still opens and moves the session there, and
+  the message says it was skipped and how to trust it. Teardown of an
+  untrusted file is also skipped with a note, and removal goes ahead.
+- **Copy rules.** Patterns are relative to the main checkout, globs such as
+  `config/local.*` are allowed, and absolute paths, `..` segments,
+  backslashes and `.git` are refused. Symlinks are never followed out of
+  the main checkout (a symlink resolving outside it fails the copy; one
+  resolving inside is copied as a regular file). Directories and unmatched
+  patterns are skipped, existing destination files are never overwritten,
+  and file modes are kept. Copied paths are appended to the repository's
+  local `.git/info/exclude` (never committed) so they do not show as
+  uncommitted changes or get swept into `git add .`; setup itself never
+  stages or commits anything.
+- **Commands and timeout.** Commands run through the same shell helper as
+  verification commands, in their worktree, with credentials scrubbed from
+  the environment, non-interactive settings and bounded output. Each
+  command has a `timeout_seconds` limit (default 600) and dies with its
+  process group on cancellation. They run off the UI goroutine with the
+  current step shown in the status line; `esc` cancels them in the TUI and
+  web UI, and Ctrl-C cancels setup during `--worktree` startup. Progress
+  lines, commands and failure output are redacted for secrets and stripped
+  of unsafe escape sequences.
+- **Failure and teardown.** A failed setup stops later commands and leaves
+  the worktree on disk; the error names the worktree, the command, its exit
+  code and the last lines of its output. `/worktree new` then leaves your
+  session where it was, and `--worktree` stops startup. `teardown` runs in
+  the worktree just before `/worktree remove` (after the dirty/unmerged
+  safety checks, from the main checkout's `worktree.json`); if teardown
+  fails, removal stops unless `--force` is given, which removes anyway and
+  says teardown failed. Throwaway worktrees (subagent editing worktrees,
+  `--what-if`, scratch checkouts) are never touched by this file.
+
+Writing `.janetcode/worktree.json` with the model always asks for
+permission, whatever the mode, as with the rest of `.janetcode/`.
 
 ### Sending a job to another model
 

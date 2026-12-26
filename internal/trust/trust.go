@@ -25,6 +25,9 @@ func VerifyKey(cwd string) string { return cwd + "#verify" }
 // PermissionsKey is the store key for a project's permission rules.
 func PermissionsKey(cwd string) string { return cwd + "#permissions" }
 
+// WorktreeKey is the store key for a project's .janetcode/worktree.json.
+func WorktreeKey(cwd string) string { return cwd + "#worktree" }
+
 // maxStoreBytes bounds the file we are willing to parse: a trust store is
 // a few hundred bytes per project, and a truncated or hostile file should
 // cost a re-approval, not the heap.
@@ -106,7 +109,7 @@ func (t Store) Adopt(from, dir string) error {
 		return err
 	}
 	changed := false
-	for _, key := range []func(string) string{func(d string) string { return d }, HooksKey, VerifyKey, PermissionsKey, ProjectKey} {
+	for _, key := range []func(string) string{func(d string) string { return d }, HooksKey, VerifyKey, PermissionsKey, ProjectKey, WorktreeKey} {
 		if v, ok := m[key(from)]; ok && m[key(dir)] == "" {
 			m[key(dir)], changed = v, true
 		}

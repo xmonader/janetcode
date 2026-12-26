@@ -20,6 +20,7 @@ import (
 	"github.com/xmonader/janetcode/internal/slash"
 	"github.com/xmonader/janetcode/internal/textfmt"
 	"github.com/xmonader/janetcode/internal/tool"
+	"github.com/xmonader/janetcode/internal/trust"
 )
 
 // webCommands are the shared slash commands this front-end implements. The
@@ -328,17 +329,37 @@ var webDispatch = map[string]webHandler{
 		return false, nil
 	},
 	"/worktree": func(s *server, arg string) (bool, error) {
-		r := worktree.Command(context.Background(), s.cwd(), arg)
-		switch {
-		case r.Err != nil:
-			s.errf("%v", r.Err)
-		case r.Enter != "":
-			s.notice(r.Text)
-			s.cd(r.Enter)
-		default:
-			s.sheet("worktree", r.Text)
+		// Off the HTTP goroutine through runBusy: setup and teardown run
+		// project commands that can take minutes, prompts typed meanwhile
+		// queue, and esc cancels ctx. Progress updates the status phase.
+		var store trust.Store
+		if s.opts.MCP != nil {
+			store = s.opts.MCP.Trust
+		} else if s.opts.TrustGate != nil {
+			store = s.opts.TrustGate.Store
 		}
-		return false, nil
+		s.runBusy("worktree: "+arg, func(ctx context.Context) {
+			r := worktree.CommandWith(ctx, s.cwd(), arg, worktree.CommandOpts{
+				Store: store,
+				Gate:  s.opts.TrustGate,
+				Progress: func(line string) {
+					s.mu.Lock()
+					s.setPhaseLocked(textfmt.TruncateTo(line, 80))
+					s.mu.Unlock()
+					s.emitStatus()
+				},
+			})
+			switch {
+			case r.Err != nil:
+				s.errf("%v", r.Err)
+			case r.Enter != "":
+				s.notice(r.Text)
+				s.cd(r.Enter)
+			default:
+				s.sheet("worktree", r.Text)
+			}
+		})
+		return true, nil
 	},
 	"/cd": func(s *server, arg string) (bool, error) {
 		s.cd(arg)

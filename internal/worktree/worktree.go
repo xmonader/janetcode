@@ -47,15 +47,9 @@ func Open(ctx context.Context, repo, branch string) (*Tree, error) {
 	if _, err := gitx.Run(ctx, repo, nil, "rev-parse", "--git-dir"); err != nil {
 		return nil, fmt.Errorf("worktree: %s is not a git repository", repo)
 	}
-	common, err := gitx.Run(ctx, repo, nil, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := commonDir(ctx, repo)
 	if err != nil {
-		// Older git without --path-format: fall back to the plain form.
-		if common, err = gitx.Run(ctx, repo, nil, "rev-parse", "--git-common-dir"); err != nil {
-			return nil, err
-		}
-		if !filepath.IsAbs(common) {
-			common = filepath.Join(repo, common)
-		}
+		return nil, err
 	}
 	path := filepath.Join(common, "janetcode-worktrees", sanitize(branch))
 
@@ -202,6 +196,22 @@ func resolve(p string) string {
 		return filepath.Clean(r)
 	}
 	return filepath.Clean(p)
+}
+
+// commonDir is the repository's shared .git directory, also for a
+// checkout that is itself a linked worktree.
+func commonDir(ctx context.Context, repo string) (string, error) {
+	common, err := gitx.Run(ctx, repo, nil, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		// Older git without --path-format: fall back to the plain form.
+		if common, err = gitx.Run(ctx, repo, nil, "rev-parse", "--git-common-dir"); err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(common) {
+			common = filepath.Join(repo, common)
+		}
+	}
+	return common, nil
 }
 
 func branchExists(ctx context.Context, repo, branch string) bool {

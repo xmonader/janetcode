@@ -39,8 +39,8 @@ const (
 	// runs.
 	Instructions
 	// Full: everything, including hooks, MCP servers, verify commands,
-	// allow rules and recipes. It never approves a tool call by itself:
-	// the permission prompts are untouched.
+	// allow rules, recipes and worktree setup. It never approves a tool
+	// call by itself: the permission prompts are untouched.
 	Full
 )
 
@@ -104,6 +104,7 @@ var capabilitySpec = []struct {
 	{"verify commands", ".janetcode/verify.json", true, false},
 	{"allow rules", ".janetcode/permissions.json", true, false},
 	{"recipes", ".janetcode/recipes", true, true},
+	{"worktree setup", ".janetcode/worktree.json", true, false},
 }
 
 // Capabilities lists the capability files present in the project at dir.
@@ -498,7 +499,7 @@ func (g *Gate) Set(dir string, lvl Level, persistent bool) error {
 	if lvl == Untrusted {
 		// Revoking also revokes the per-file approvals, so going back
 		// to undecided later does not quietly bring them back.
-		for _, k := range []string{dir, HooksKey(dir), VerifyKey(dir), PermissionsKey(dir)} {
+		for _, k := range []string{dir, HooksKey(dir), VerifyKey(dir), PermissionsKey(dir), WorktreeKey(dir)} {
 			if err := g.Store.Forget(k); err != nil {
 				return err
 			}
@@ -572,7 +573,7 @@ func (st State) Report() string {
 	}
 	sb.WriteString("\n")
 	if len(st.Caps) == 0 {
-		sb.WriteString("this project ships no skills, agents, commands, rules, hooks, MCP servers, verify commands, allow rules or recipes\n")
+		sb.WriteString("this project ships no skills, agents, commands, rules, hooks, MCP servers, verify commands, allow rules, recipes or worktree setup\n")
 		return sb.String()
 	}
 	for _, c := range st.Caps {
@@ -587,7 +588,7 @@ func (st State) Report() string {
 		}
 		fmt.Fprintf(&sb, "  %-16s %-30s %s\n", c.Kind, c.Path, on)
 	}
-	sb.WriteString("levels: untrusted (nothing) · instructions (skills, agents, commands, rules) · full (also hooks, MCP, verify, allow rules, recipes)\n")
+	sb.WriteString("levels: untrusted (nothing) · instructions (skills, agents, commands, rules) · full (also hooks, MCP, verify, allow rules, recipes, worktree setup)\n")
 	sb.WriteString("trust never approves a tool call: the permission prompts are unchanged\n")
 	return sb.String()
 }

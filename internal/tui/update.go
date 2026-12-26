@@ -462,6 +462,12 @@ func (m *model) updateBackground(msg tea.Msg) (tea.Cmd, bool) {
 		m.refresh(false)
 		return nil, true
 
+	case worktreeProgressMsg:
+		return m.worktreeProgress(msg), true
+
+	case worktreeMsg:
+		return m.finishWorktree(msg), true
+
 	case undoAboutMsg:
 		cmd := m.finishUndoAbout(msg)
 		m.refresh(false)
