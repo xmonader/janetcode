@@ -82,14 +82,15 @@ func (j *Jobs) adoptTimedOut(command string, cmd *exec.Cmd, out *swapBuffer, wai
 	j.mu.Lock()
 	job.TimedOut = true
 	j.mu.Unlock()
-	go j.bound(job, out)
+	go j.bound(job, out, timedOutLifetime, timedOutMaxOutput)
 	return job, nil
 }
 
-// bound kills a moved job that outlives timedOutLifetime or prints more
-// than timedOutMaxOutput.
-func (j *Jobs) bound(job *Job, out *swapBuffer) {
-	end := time.NewTimer(timedOutLifetime)
+// bound kills a moved job that outlives lifetime or prints more than
+// maxOutput. The limits are handed over, not read here: a test sets them
+// while an earlier test's job may still be starting.
+func (j *Jobs) bound(job *Job, out *swapBuffer, lifetime time.Duration, maxOutput int64) {
+	end := time.NewTimer(lifetime)
 	defer end.Stop()
 	tick := time.NewTicker(timedOutPoll)
 	defer tick.Stop()
@@ -99,7 +100,7 @@ func (j *Jobs) bound(job *Job, out *swapBuffer) {
 			return
 		case <-end.C:
 		case <-tick.C:
-			if n, _ := out.progress(); n <= timedOutMaxOutput {
+			if n, _ := out.progress(); n <= maxOutput {
 				continue
 			}
 		}
