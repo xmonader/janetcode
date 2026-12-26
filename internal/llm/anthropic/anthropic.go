@@ -68,10 +68,12 @@ type Provider struct {
 	// was used instead (clamped). It is kept for the provider's lifetime
 	// so the refusal is paid for once — but only for the tier it was
 	// learned about, so asking for another tier tries it honestly.
-	mu       sync.Mutex
-	asked    string
-	clamped  string
-	hasClamp bool
+	mu sync.Mutex
+	// noAdaptive names the models that refused adaptive thinking.
+	noAdaptive map[string]bool
+	asked      string
+	clamped    string
+	hasClamp   bool
 
 	cfg     Config
 	client  sdk.Client // first key's client; kept for tests
@@ -417,7 +419,7 @@ func (p *Provider) Stream(ctx context.Context, req llm.Request, emit func(llm.Ev
 	for {
 		ctx, wd = llm.WatchSince(parent, p.cfg.Limits, callStart)
 		rt.ResetWatchdog(wd)
-		cfg := p.config()
+		cfg := p.configFor(req.Model)
 		// The tier is read per request, not per provider: /effort changes
 		// the agent's live setting and the very next call carries it.
 		cfg.Effort = p.effortFor(req.Effort)
@@ -464,6 +466,11 @@ func (p *Provider) Stream(ctx context.Context, req llm.Request, emit func(llm.Ev
 			// answer it left behind before the retry's deltas arrive.
 			emit(llm.Event{Type: llm.EventStreamDiscard})
 		}
+		if cfg.Thinking && p.refusedAdaptive(req.Model, err) {
+			// Claude models before 4.6 have no adaptive thinking: the
+			// same request without it, remembered for this model.
+			continue
+		}
 		if p.clampEffort(err) {
 			// The model does not go that high; the next tier down is
 			// what the user asked for as nearly as this model can, and
@@ -488,6 +495,31 @@ func (p *Provider) config() Config {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.cfg
+}
+
+// configFor is config for a call on model, without adaptive thinking when
+// the model has refused it.
+func (p *Provider) configFor(model string) Config {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cfg := p.cfg
+	cfg.Thinking = cfg.Thinking && !p.noAdaptive[model]
+	return cfg
+}
+
+// refusedAdaptive reports whether err is model refusing adaptive thinking,
+// and records that it did.
+func (p *Provider) refusedAdaptive(model string, err error) bool {
+	if !strings.Contains(err.Error(), "adaptive thinking is not supported") {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.noAdaptive == nil {
+		p.noAdaptive = map[string]bool{}
+	}
+	p.noAdaptive[model] = true
+	return true
 }
 
 // effortFor resolves the tier one request will actually ask for: the

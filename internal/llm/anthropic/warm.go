@@ -24,7 +24,7 @@ const warmMaxTokens = 1
 // max_tokens past it and make a warm worth sending only when the cached
 // prefix is several times larger; this provider never sends one.)
 func (p *Provider) WarmCache(ctx context.Context, req llm.Request) (llm.Usage, error) {
-	cfg := p.config()
+	cfg := p.configFor(req.Model)
 	cfg.Effort = p.effortFor(req.Effort)
 	params, err := buildParams(req, cfg)
 	if err != nil {

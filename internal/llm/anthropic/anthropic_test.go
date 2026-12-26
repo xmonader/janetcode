@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -504,5 +505,42 @@ func TestCacheTTLOnEveryBreakpoint(t *testing.T) {
 	}
 	if body("") != body("5m") {
 		t.Fatal("default and 5m differ")
+	}
+}
+
+// A model that refuses adaptive thinking is asked again without it, and
+// not asked with it a second time.
+func TestModelWithoutAdaptiveThinkingIsRetriedWithoutIt(t *testing.T) {
+	var thought []bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var b map[string]any
+		json.Unmarshal(raw, &b)
+		_, has := b["thinking"]
+		thought = append(thought, has)
+		if has {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"adaptive thinking is not supported on this model"}}`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, event("message_start", `{"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"x","content":[],"stop_reason":null,"usage":{"input_tokens":1,"output_tokens":1}}}`))
+		io.WriteString(w, event("message_delta", `{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`))
+		io.WriteString(w, event("message_stop", `{"type":"message_stop"}`))
+	}))
+	t.Cleanup(srv.Close)
+	p, err := New(Config{APIKey: "k", BaseURL: srv.URL, Thinking: true, MaxRetries: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := llm.Request{Model: "claude-sonnet-4-5", Messages: []llm.Message{llm.TextMessage(llm.RoleUser, "hi")}}
+	for range 2 {
+		if _, err := p.Stream(context.Background(), req, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []bool{true, false, false}; !slices.Equal(thought, want) {
+		t.Fatalf("thinking sent per request = %v, want %v", thought, want)
 	}
 }
