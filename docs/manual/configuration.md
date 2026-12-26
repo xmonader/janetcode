@@ -1122,6 +1122,24 @@ strong`, `/model advisor` and `/model vision` open the same searchable
 provider list for the slot named, and `/model <slot> off` empties one.
 An unset slot reads `cheap: unset (main: anthropic/claude-opus-5)`.
 
+### Naming models: `model_aliases`
+
+Your own names for models, for subagents: "scout on the fast one" means the
+same model every time.
+
+```json
+{ "model_aliases": { "fast": "z-ai/glm-5.3-flash", "strong": "anthropic/claude-opus-5" } }
+```
+
+`/config model_aliases.fast=z-ai/glm-5.3-flash` sets one from a session and
+`/config model_aliases.fast=` removes it. A name is up to 40 letters, digits,
+spaces, `-` or `_`; case and punctuation do not matter when it is used. An
+alias wins over matching by words, never over an exact id, and its value is
+matched the same way a spoken name is. The `task` tool names as many aliases
+to the model as fit in its `model` description. Only your config file and a
+[managed policy](#managed-policy) set them: nothing in a project does. See
+[Sending a job to another model](interface.md#sending-a-job-to-another-model).
+
 ### Images for a model that cannot see: `vision_model`
 
 Many coding models read no images: DeepSeek, Qwen Coder, most GLM

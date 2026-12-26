@@ -58,22 +58,8 @@ func (c *Config) RouteFor(model string) (string, bool) {
 	if model == "" || strings.EqualFold(model, c.Model) {
 		return c.Provider, c.Provider != ""
 	}
-	if name, ok := c.Routes[model]; ok {
-		if _, configured := c.Providers[name]; configured {
-			return name, true
-		}
-	}
-	// A route may name a prefix, the way prices and model metadata do.
-	best, bestLen := "", 0
-	for prefix, name := range c.Routes {
-		if strings.HasPrefix(model, prefix) && len(prefix) > bestLen {
-			if _, configured := c.Providers[name]; configured {
-				best, bestLen = name, len(prefix)
-			}
-		}
-	}
-	if best != "" {
-		return best, true
+	if name, ok := c.routeEntry(model); ok {
+		return name, true
 	}
 	if provider, _, ref := OpenCodeModelRef(model); ref {
 		_, exists := c.Providers[provider]
@@ -115,6 +101,25 @@ func (c *Config) RouteFor(model string) (string, bool) {
 		return c.Provider, true
 	}
 	return "", false
+}
+
+// routeEntry is the config's own "routes" answer for a model: the exact
+// name, else the longest prefix, the way prices and model metadata do.
+func (c *Config) routeEntry(model string) (string, bool) {
+	if name, ok := c.Routes[model]; ok {
+		if _, configured := c.Providers[name]; configured {
+			return name, true
+		}
+	}
+	best, bestLen := "", 0
+	for prefix, name := range c.Routes {
+		if strings.HasPrefix(model, prefix) && len(prefix) > bestLen {
+			if _, configured := c.Providers[name]; configured {
+				best, bestLen = name, len(prefix)
+			}
+		}
+	}
+	return best, best != ""
 }
 
 // RoutableModels lists the models the configuration can reach by name,

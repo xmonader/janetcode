@@ -68,6 +68,10 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		if strings.HasPrefix(key, "spend.") {
 			fileKey, value = "spend", cfg.Spend
 		}
+		// An alias lives in the one "model_aliases" object.
+		if strings.HasPrefix(key, config.AliasPrefix) {
+			fileKey, value = "model_aliases", cfg.ModelAliases
+		}
 		if err := config.UpdateKey(path, fileKey, value); err != nil {
 			return nil, fmt.Errorf("save config: %w", err)
 		}

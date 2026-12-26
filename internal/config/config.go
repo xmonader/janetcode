@@ -174,6 +174,13 @@ type Config struct {
 	// entry the name's family decides (glm-* is Zhipu), and failing that
 	// the active provider is used.
 	Routes map[string]string `json:"routes,omitempty"`
+	// ModelAliases are the user's own names for models ("fast"), used
+	// wherever a subagent's model is named. Only this file and the
+	// managed policy set them: a project's files do not.
+	ModelAliases map[string]string `json:"model_aliases,omitempty"`
+	// Listed is what the providers last said they serve. Copies of a
+	// Config share it.
+	Listed *ModelLists `json:"-"`
 	// MCPServers are started for every project. Project-specific ones go
 	// in <project>/.mcp.json and need a one-time approval.
 	MCPServers map[string]mcp.ServerConfig `json:"mcp_servers,omitempty"`
@@ -1051,6 +1058,7 @@ func load(path string, getenv func(string) string, ov Overrides) (*Config, error
 		Model:         "",
 		MaxTokens:     DefaultMaxTokens,
 		MaxIterations: DefaultMaxIter,
+		Listed:        &ModelLists{},
 	}
 	data, err := os.ReadFile(path)
 	switch {

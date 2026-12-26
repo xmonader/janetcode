@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"sort"
@@ -397,6 +398,34 @@ func voiceKey(check func(string) error, field func(*VoiceConfig) *string) setter
 	}
 }
 
+// AliasPrefix starts the /config key of one model alias
+// (model_aliases.fast). The names are the user's, so they are not in the
+// setters table.
+const AliasPrefix = "model_aliases."
+
+var aliasName = regexp.MustCompile(`^[\p{L}\p{N}_ -]{1,40}$`)
+
+// aliasKey sets one alias; an empty value removes it. The map is
+// replaced, not written into: copies of the Config still hold it.
+func aliasKey(alias string) setter {
+	return func(c *Config, val string) (any, error) {
+		if !aliasName.MatchString(alias) {
+			return nil, fmt.Errorf("a model alias is up to 40 letters, digits, spaces, - or _")
+		}
+		next := maps.Clone(c.ModelAliases)
+		if next == nil {
+			next = map[string]string{}
+		}
+		if val == "" {
+			delete(next, alias)
+		} else {
+			next[alias] = val
+		}
+		c.ModelAliases = next
+		return val, nil
+	}
+}
+
 // ApplyKV sets a catalogued config key on cfg and returns the stored value.
 func ApplyKV(cfg *Config, key, val string) (any, error) {
 	if cfg == nil {
@@ -404,10 +433,14 @@ func ApplyKV(cfg *Config, key, val string) (any, error) {
 	}
 	key = strings.TrimSpace(key)
 	set, ok := setters[key]
+	locked := key
+	if alias, is := strings.CutPrefix(key, AliasPrefix); is {
+		set, ok, locked = aliasKey(strings.TrimSpace(alias)), true, "model_aliases"
+	}
 	if !ok {
 		return nil, fmt.Errorf("unknown key %q", key)
 	}
-	if cfg.Managed.Locked(key) {
+	if cfg.Managed.Locked(locked) {
 		return nil, cfg.Managed.Refusal("changing " + key)
 	}
 	val = strings.TrimSpace(val)

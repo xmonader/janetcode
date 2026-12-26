@@ -186,6 +186,7 @@ var configWhen = map[string][2]string{
 	"openai":                       {"legacy single-provider section, folded into providers", "an old config file that still has one"},
 	"prices":                       {"prices per million tokens by model name or prefix", "the provider does not report cost and janetcode does not know the model"},
 	"models":                       {"context window, output limit and price learned by /connect", "you want the gauge and the cost to be right for a model nobody lists"},
+	"model_aliases":                {"your own names for models, used when a subagent's model is named; /config model_aliases.fast=ID, empty removes", "you say \"the fast one\" and want it to mean one model"},
 	"routes":                       {"send a model name, or a prefix, to the provider that serves it", "you want to ask for a model by name alone"},
 	"mcp_servers":                  {"MCP servers started for every project", "a tool server you use everywhere"},
 	"hooks":                        {"commands run around tool calls and turns", "you want a formatter, a guard or a notifier in the loop"},

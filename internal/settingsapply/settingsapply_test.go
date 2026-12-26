@@ -436,3 +436,22 @@ func TestApplySpendSavesTheBlock(t *testing.T) {
 		t.Fatalf("spend block = %s (err %v), want daily_usd 5", raw["spend"], err)
 	}
 }
+
+// One alias is saved into the "model_aliases" object, not as a key of its own.
+func TestApplyModelAliasSavesTheObject(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	cfg := &config.Config{}
+	for _, kv := range [][2]string{{"model_aliases.fast", "a/b"}, {"model_aliases.big", "c/d"}, {"model_aliases.fast", ""}} {
+		if _, err := Apply(cfg, nil, path, kv[0], kv[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved map[string]map[string]string
+	if err := json.Unmarshal(data, &saved); err != nil || len(saved) != 1 || len(saved["model_aliases"]) != 1 || saved["model_aliases"]["big"] != "c/d" {
+		t.Fatalf("%s %v", data, err)
+	}
+}
