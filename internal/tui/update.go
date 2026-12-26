@@ -137,6 +137,7 @@ func (m *model) resize(msg tea.WindowSizeMsg) tea.Cmd {
 		m.opts.InitialPrompt = ""
 		send := func(line string) tea.Cmd {
 			m.hist.remember(m.promptSafe(line))
+			m.typedByHand(line)
 			return m.submit(line)
 		}
 		if m.holdIfSecret(text, true, send) {

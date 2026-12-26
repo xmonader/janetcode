@@ -53,12 +53,16 @@ type model struct {
 	lastTyped time.Time
 	// pendingClosedAt is when the last permission prompt closed.
 	pendingClosedAt time.Time
-	approver        *tuiApprover
-	asker           *tuiAsker
-	asking          *askState
-	secreting       *secretState // the private prompt for a secret the model asked for
-	holding         *holdState   // a message held until the user says how to send its credential
-	waitingAsks     []askMsg     // questions that arrived while others were up, in order
+	// byHand are the prompts typed at the composer and not yet sent: a
+	// turn made of one may use the approver model (agent.PersonTyped),
+	// one the harness or a command wrote may not.
+	byHand      map[string]bool
+	approver    *tuiApprover
+	asker       *tuiAsker
+	asking      *askState
+	secreting   *secretState // the private prompt for a secret the model asked for
+	holding     *holdState   // a message held until the user says how to send its credential
+	waitingAsks []askMsg     // questions that arrived while others were up, in order
 	// send delivers messages from background goroutines into the loop.
 	send func(tea.Msg)
 	// titleGen invalidates generated titles once the user set one.

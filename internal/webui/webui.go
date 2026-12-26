@@ -289,7 +289,10 @@ type server struct {
 	pausedBefore time.Duration
 	cancel       context.CancelFunc
 	queued       []queuedItem
-	queueSeq     int
+	// byHand are the owner's typed prompts not yet sent (guarded by mu):
+	// only a turn made of one may use the approver model.
+	byHand   map[string]bool
+	queueSeq int
 	// drafts are the unsent diff comments as the status shows them; diffMu
 	// serializes the web's changes to the agent's own list.
 	drafts  []draftView
@@ -1037,6 +1040,12 @@ func (s *server) submit(text string) error {
 		s.runShell(strings.TrimSpace(text[1:]))
 		return nil
 	}
+	s.mu.Lock()
+	if s.byHand == nil {
+		s.byHand = map[string]bool{}
+	}
+	s.byHand[text] = true
+	s.mu.Unlock()
 	return s.submitPlain(text)
 }
 
@@ -1194,6 +1203,13 @@ func (s *server) sendTurn(ctx context.Context, text string, typed bool) {
 		blocks = append([]llm.Block{{Type: llm.BlockText, Text: expanded}}, prompt.ImageBlocks(atts)...)
 	}
 	ag := s.opts.Agent
+	s.mu.Lock()
+	byHand := typed && s.byHand[text]
+	delete(s.byHand, text)
+	s.mu.Unlock()
+	if byHand && ag != nil {
+		ag.PersonTyped(text)
+	}
 	go func() {
 		err := ag.RunBlocks(ctx, blocks, s.apply)
 		s.finish(err)

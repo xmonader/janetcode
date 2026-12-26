@@ -562,6 +562,7 @@ func (m *model) sendSteer(text string) tea.Cmd {
 	m.hist.remember(m.promptSafe(text))
 	m.edits.reset() // undo must not bring a sent message, or its key, back
 	if !m.turn.running {
+		m.typedByHand(text)
 		return m.submit(text)
 	}
 	m.noteUse("ctrl+s")
@@ -749,6 +750,9 @@ func (m *model) sendLine(text string) tea.Cmd {
 	m.edits.reset() // undo must not bring a sent message, or its key, back
 	if m.side != nil && !strings.HasPrefix(text, "/") {
 		return m.askSide(text)
+	}
+	if !strings.HasPrefix(text, "/") && !strings.HasPrefix(text, "!") {
+		m.typedByHand(text)
 	}
 	if m.turn.running && !strings.HasPrefix(text, "/") {
 		// Queue it; finishTurn sends it once the model is done.

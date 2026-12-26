@@ -148,6 +148,7 @@ func (m *model) submitAs(text, note string) tea.Cmd {
 	// A new prompt, typed or the harness's own, ends a wait for a limit.
 	m.cancelLimit()
 	disk := m.ai.disk[text]
+	raw := text
 	if !disk {
 		text = m.inflatePastes(text)
 	}
@@ -214,6 +215,9 @@ func (m *model) submitAs(text, note string) tea.Cmd {
 		m.transcript.info(noteAttached + "attached " + strings.Join(names, " · "))
 	}
 	blocks := append([]llm.Block{{Type: llm.BlockText, Text: text}}, prompt.ImageBlocks(atts)...)
+	if note == "" {
+		m.tellTyped(raw)
+	}
 	m.startTurn("thinking")
 	ctx, cancel := context.WithCancel(m.life)
 	m.turn.cancel = cancel
