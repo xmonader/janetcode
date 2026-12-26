@@ -361,6 +361,8 @@ check('esc goes back to editing', await until(`!(${cardShown}) && document.getEl
 await js(`document.getElementById('send').click()`);
 await until(cardShown, 5000);
 await js(`document.querySelector('#hold-card [data-choice="redact"]').click()`);
+// The page shows the message a moment before the model is asked.
+for (let i = 0; i < 80 && !heard.slice(before).some((h) => h.includes('use [redacted]')); i++) await sleep(100);
 check('redacted, it is sent without the value', await until(`document.getElementById('log').innerText.includes('use [redacted] for it')`, 8000) && heard.length > before && heard.slice(before).every(h => !h.includes(KEY)) && heard.at(-1).includes('use [redacted]'), heard.at(-1));
 await idle();
 check('…and the history holds what was sent', await js(`(() => { const h = localStorage.getItem('janetcode-hist') || ''; return h.includes('use [redacted] for it') && !h.includes(${JSON.stringify(KEY)}); })()`));
