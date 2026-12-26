@@ -2928,3 +2928,24 @@ pre.sheetbody.dc.split { white-space: pre-wrap; overflow-wrap: anywhere; }
 .turn-tip { position: fixed; z-index: 45; max-width: min(28rem, 60vw); padding: 0.3rem 0.6rem; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 #chat-view[hidden] ~ .turn-rail { display: none !important; }
 @media (max-width: 960px) { .turn-rail, .turn-tip { display: none !important; } }
+
+/* Live sessions (live.js): what runs beside this conversation. */
+.live-box { margin: 0 0 6px; min-width: 0; }
+.live-list { list-style: none; margin: 0 0 4px; padding: 0; }
+.live-row { display: flex; flex-wrap: wrap; align-items: center; border-radius: 6px; }
+.live-row.on { background: var(--accent-soft); }
+.live-go { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; padding: 5px 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; border-radius: 6px; }
+.live-go:hover { background: var(--surface-2); }
+.live-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-state { font-size: 11px; color: var(--mute); }
+.live-state.st-needs { color: var(--warn); font-weight: 600; }
+.live-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+.live-dot.st-idle { background: var(--ok); }
+.live-dot.st-working, .live-dot.st-starting { background: var(--accent); }
+.live-dot.st-needs { background: var(--warn); }
+.live-stop { border: 0; background: none; color: var(--mute); padding: 4px 8px; cursor: pointer; border-radius: 6px; }
+.live-stop:hover { color: var(--ink); background: var(--surface-2); }
+.live-error { flex-basis: 100%; padding: 0 8px 4px 21px; font-size: 11px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-new { width: 100%; padding: 4px 8px; border: 1px dashed var(--line-strong); border-radius: 6px; background: none; color: var(--mute); font: inherit; font-size: 12px; cursor: pointer; }
+.live-new:hover { color: var(--ink); background: var(--surface-2); }
+.live-note { margin: 4px 0 0; font-size: 11px; color: var(--mute); }

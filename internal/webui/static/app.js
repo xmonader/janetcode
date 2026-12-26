@@ -855,6 +855,7 @@
     const tab = (pane, label) => act("Workbench", label, "open the " + label.toLowerCase() + " tab", () => openWorkTab(pane));
     return [
         act("Actions", "New session", "start a fresh conversation", () => document.getElementById("new-chat").click(), "Ctrl Shift O"),
+        act("Actions", "New live session", "a second conversation that runs beside this one", () => window.JanetLive.start()),
         act("Actions", "Find in conversation", "search the thread", () => openFind(), "Ctrl F"),
         act("Actions", "Export conversation", "save the chat as Markdown", exportChat),
         act("Actions", "Copy conversation", "copy the chat as Markdown", async () => { try { await navigator.clipboard.writeText(chatMarkdown()); statusEl.textContent = "Conversation copied as Markdown"; } catch (_) {} }),

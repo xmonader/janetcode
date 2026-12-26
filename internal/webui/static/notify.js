@@ -44,8 +44,18 @@
       if (!document.hidden) return;
       if (settings.soundOn()) ding();
       if (!notifyOn || quiet()) return;
-      try { new Notification("janetcode · approval needed", { body: line, tag: "janetcode-ask" }); } catch (_) {}
+      // Which session, for someone with several.
+      const title = document.getElementById("title").textContent || "";
+      const head = "janetcode · approval needed" + (title ? " · " + title : "");
+      try { new Notification(head, { body: line, tag: "janetcode-ask" + (window.JanetBase || "") }); } catch (_) {}
     }
+    // Another live session is waiting (live.js); it says which in line.
+    window.JanetLiveNotify = (line) => {
+      if (!document.hidden) return;
+      if (settings.soundOn()) ding();
+      if (!notifyOn || quiet()) return;
+      try { new Notification("janetcode · needs you", { body: line, tag: "janetcode-live" }); } catch (_) {}
+    };
     return { maybeNotify, notifyAsk };
   };
 })(window);

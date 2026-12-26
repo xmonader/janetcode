@@ -165,6 +165,8 @@
       }
       case "open": {
         const r = await post("/api/load", { id });
+        // Held by a live session beside this one: go to it.
+        if (!r.ok && window.JanetLive && await window.JanetLive.openHolder(id)) break;
         if (!r.ok) { note.textContent = r.error; break; }
         close();
         location.reload();

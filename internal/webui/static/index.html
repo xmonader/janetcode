@@ -96,6 +96,11 @@
     <button type="button" id="dash-btn" class="dash-btn" aria-expanded="false" aria-controls="dashboard" title="Agent dashboard: sessions by what needs you">
       <svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span>Dashboard</span>
     </button>
+    <section id="live-box" class="live-box" data-testid="live-box" aria-label="Live sessions" hidden>
+      <ul id="live-list" class="live-list" hidden></ul>
+      <button type="button" id="live-new" class="live-new" title="A second conversation that runs beside this one" hidden>New live session</button>
+      <p id="live-note" class="live-note" role="status" hidden></p>
+    </section>
     <div id="current-session" class="current-session" hidden></div>
     <input id="session-filter" class="session-filter" type="search" placeholder="Search conversations" aria-label="Filter past conversations">
     <ul id="sessions" data-testid="sessions-list"></ul>
@@ -562,5 +567,6 @@
 <script src="/static/voice.js"></script>
 <script src="/static/sessions_ui.js"></script>
 <script src="/static/dashboard.js"></script>
+<script src="/static/live.js"></script>
 </body>
 </html>

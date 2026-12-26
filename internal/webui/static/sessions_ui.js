@@ -137,6 +137,7 @@
     menu.className = "sess-menu";
     menu.setAttribute("role", "menu");
     menu.innerHTML =
+      (window.JanetLive && window.JanetLive.offered() ? `<button type="button" role="menuitem" data-act="live">Open live beside</button>` : "") +
       `<button type="button" role="menuitem" data-act="rename">Rename</button>` +
       `<button type="button" role="menuitem" data-act="archive">${archived ? "Unarchive" : "Archive"}</button>` +
       `<button type="button" role="menuitem" data-act="delete" class="danger">Delete</button>`;
@@ -169,6 +170,7 @@
     const act = item.dataset.act;
     const li = list.querySelector(`li[data-id="${CSS.escape(id)}"]`);
     closeMenu();
+    if (act === "live") return window.JanetLive.start(id);
     if (act === "rename") return startRename(id, li);
     if (act === "archive") return report(await api("/api/session/archive", { id, archived: tab !== "archived" }));
     if (act === "delete") {

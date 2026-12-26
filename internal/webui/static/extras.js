@@ -399,6 +399,7 @@
     }
   });
   addEventListener("beforeunload", (ev) => {
+    if (window.JanetLeaving) return; // to another live session (live.js)
     const stop = $("stop");
     const running = stop && !stop.hidden;
     if (running || input.value.trim()) {

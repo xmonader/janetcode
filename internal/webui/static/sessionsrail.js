@@ -127,6 +127,7 @@
         const r = await fetch("/api/load", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: li.dataset.id }) });
         const why = r.ok ? "" : await r.text();
         if (r.ok) opened = true;
+        else if (r.status === 409 && window.JanetLive && await window.JanetLive.openHolder(li.dataset.id)) return;
         else if (r.status === 409 && why.includes("fork") && window.confirm(why.trim() + "\n\nContinue in a copy of it?")) {
           opened = await post("/api/load", { id: li.dataset.id, fork: true });
         } else statusEl.textContent = why || r.statusText;
