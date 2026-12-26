@@ -5421,6 +5421,11 @@ session starts waiting for you. Picking a conversation that a live session
 holds goes to that session. The ✕ stops one. There are at most four beside
 the first.
 
+While another session is waiting, the header shows how many (**1 needs
+you**), on narrow screens too, and the tab title carries the count.
+Clicking it, or `Alt+N`, goes to the next session down the list that needs
+you.
+
 **They work in the same files.** Two sessions can overwrite each other's
 changes, and the page says so before it starts one. Start a second
 `janetcode --web --worktree <branch>` when they need to be apart.

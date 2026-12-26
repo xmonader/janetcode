@@ -2936,6 +2936,7 @@ pre.sheetbody.dc.split { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 960px) { .turn-rail, .turn-tip { display: none !important; } }
 
 /* Live sessions (live.js): what runs beside this conversation. */
+.needs-chip { flex: none; padding: 2px 9px; border: 0; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .live-box { margin: 0 0 6px; min-width: 0; }
 .live-list { list-style: none; margin: 0 0 4px; padding: 0; }
 .live-row { display: flex; flex-wrap: wrap; align-items: center; border-radius: 6px; }

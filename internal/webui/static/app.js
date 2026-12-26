@@ -448,7 +448,9 @@
   function paintTitle() {
     const shown = cleanTitle(curTitle) || clipLine(S.firstUserText);
     document.getElementById("title").textContent = shown || "New conversation";
-    document.title = (unseen ? "● " : "") + (shown ? shown + " — " : "") + "janetcode";
+    // Other live sessions waiting for an answer are counted (live.js).
+    const needs = window.JanetNeeds || 0;
+    document.title = (needs ? "● " + needs + " " : unseen ? "● " : "") + (shown ? shown + " — " : "") + "janetcode";
   }
   function markUnseen() {
     if (!document.hidden || unseen) return;
@@ -1251,6 +1253,7 @@
     rerenderTools: () => { openTools.clear(); S.latest.forEach((e) => { if (e.kind === "tool") render(e); }); },
     session: () => S.pageSession,
     title: () => cleanTitle(curTitle),
+    repaintTitle: paintTitle,
   };
   if (window.JanetExtras && window.JanetExtras.ready) window.JanetExtras.ready();
 

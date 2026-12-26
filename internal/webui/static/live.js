@@ -110,6 +110,33 @@
     refused = data.reason;
   }
 
+  // The header counts the other sessions waiting for an answer, on screens
+  // too narrow to show the list as well, and so does the tab's title.
+  const chip = document.getElementById("needs-chip");
+  const needing = () => (data && !observing ? data.sessions.filter((s) => s.state === "needs you" && s.path !== here) : []);
+  function paintNeeds() {
+    const n = needing().length;
+    chip.hidden = !n;
+    chip.textContent = n + (n === 1 ? " needs you" : " need you");
+    global.JanetNeeds = n;
+    if (global.JanetApp) global.JanetApp.repaintTitle();
+  }
+  // The next one down the list from this session, going round.
+  function goNeeding() {
+    const at = data ? data.sessions.findIndex((s) => s.path === here) : -1;
+    const want = needing();
+    const next = want.find((s) => data.sessions.indexOf(s) > at) || want[0];
+    if (next) go(next.path);
+  }
+  chip.addEventListener("click", goNeeding);
+  // Alt+N, left alone while there is nowhere to go: some layouts type
+  // with it.
+  document.addEventListener("keydown", (ev) => {
+    if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.code !== "KeyN" || !needing().length) return;
+    ev.preventDefault();
+    goNeeding();
+  });
+
   // A session other than the one on screen that starts waiting for an
   // answer is said, since its own page is not there to say it.
   function announce() {
@@ -129,6 +156,7 @@
     if (next) {
       data = next;
       announce();
+      paintNeeds();
       draw();
     }
     timer = setTimeout(refresh, document.hidden ? 5000 : 2500);
