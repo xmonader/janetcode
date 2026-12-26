@@ -5,6 +5,39 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Terminal and web interface (2026-12-26)
+
+- `/diff view` opens a full-screen diff viewer in the terminal: file list,
+  hunk navigation, split view, reviewed marks, a comment on any line, and
+  revert of one hunk after a confirmation. `/diff view <base>` shows,
+  read-only, the work tree against the merge base with a branch.
+- In the web UI, click `+` beside a line of the `/diff` sheet to comment on
+  it; a tray sends or discards the drafts. The sheet now compares with HEAD,
+  so staged changes show too.
+- Messages waiting behind a turn can be edited, removed, reordered or sent
+  now: a list in the web UI, `/queue` in the terminal.
+- Select part of a reply in the web UI and press Quote to put it in the
+  composer.
+- A running command shows its last lines while it works, in both front-ends.
+  Display only: the model is sent nothing more.
+- When a plan's usage limit stops a turn and the provider says when it
+  resets, janetcode waits (24 hours at most) and continues it. Esc or a new
+  prompt cancels; `limit_resume: false` turns it off. A used-up plan window
+  is no longer reported as an account that needs topping up.
+- The machine is kept from idle sleep during a turn (`systemd-inhibit` on
+  Linux, `caffeinate` on macOS); `keep_awake: false` turns it off.
+- `.janetcode/worktree.json` names files to copy into a new worktree and
+  commands to run when one is made or removed. It does nothing until the
+  project is trusted (`/trust full` or `/worktree trust`), and is asked about
+  again when it changes.
+- Esc Esc lists earlier prompts to edit and resend, rewinding the
+  conversation alone or the files with it. `/checkpoints` is its last row.
+- Up on an empty prompt brings back text ctrl+c cleared; alt+z stashes the
+  draft and takes it back, `/stash` lists the stashed ones.
+- `@` finds files anywhere under the working directory by fuzzy match.
+- Shift+Enter inserts a newline in terminals set up to send it as its own
+  key sequence; the manual says how.
+
 ### Ideas from Maki (2026-12-24)
 
 - Cancelling a running command or script no longer throws away what it had
