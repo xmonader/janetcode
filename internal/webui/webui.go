@@ -1396,7 +1396,11 @@ func (s *server) runShell(cmdline string) {
 		if out == "" {
 			out = "(no output)"
 		}
+		out, hidden := present.ShellOutput(call.ID, out)
 		s.apply(agent.Event{Kind: agent.EvToolResult, Call: &call, Output: out, IsError: isErr, Duration: time.Since(start)})
+		if hidden != "" {
+			s.notice(hidden)
+		}
 		if !private {
 			s.opts.Agent.AddContext("I ran `" + cmdline + "`:\n" + out)
 		}

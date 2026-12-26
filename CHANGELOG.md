@@ -18,6 +18,8 @@ Safety:
   `permission_request` and `user_prompt` refuses the action if the hook
   crashes, times out or answers nonsense. Without it a broken hook is still
   ignored.
+- What a `!command` prints has its credentials hidden, on screen and in what
+  the model gets. `!!command` still shows them, to you only.
 - A subagent's tool calls go through your `pre_tool` and
   `permission_request` hooks. Before, a command a hook refused ran if the
   model delegated the job, to a fork working in your own files included.

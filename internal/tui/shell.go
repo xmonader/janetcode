@@ -108,6 +108,7 @@ func (m *model) finishShell(msg shellDoneMsg) {
 			isErr, failed = true, fmt.Sprintf("exit code %d", code)
 		}
 	}
+	out, hidden := present.ShellOutput(msg.call.ID, out)
 	m.transcript.apply(agent.Event{Kind: agent.EvToolResult, Call: &msg.call, Output: out, IsError: isErr, Duration: msg.dur})
 	private := present.PrivateShell(msg.call.ID)
 	if !private {
@@ -123,6 +124,9 @@ func (m *model) finishShell(msg shellDoneMsg) {
 		m.status += " · " + present.NotShared
 	} else {
 		m.status += " · output shared with the model"
+	}
+	if hidden != "" {
+		m.status += " · " + hidden
 	}
 	if len(m.turn.queued) > 0 {
 		m.status += " · sending queued prompt"

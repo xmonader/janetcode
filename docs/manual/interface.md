@@ -905,8 +905,8 @@ ctrl+g           move the command running in the foreground to the background, a
 alt+i            type a line into the running command (a y/n, a password), or the newest job taking input; tab hides it, and the line is never saved or shown
 ctrl+x           write the prompt in $VISUAL or $EDITOR (vi if neither is set); what you save becomes the prompt, a non-zero exit (vim's :cq) keeps it as it was
 ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, pngpaste on macOS)
-!command         run a shell command here; its output is shown and shared with the model
-!!command        the same, shown to you only: nothing is added to the conversation (also in the web)
+!command         run a shell command here; its output is shown and shared with the model, credentials in it hidden from both
+!!command        the same, shown to you only: nothing is added to the conversation, and no credential is hidden (also in the web)
 !vim x, !htop    a full-screen program gets the whole terminal (terminal only, see below)
 !-i command      give the whole terminal to any other command
 /help      /quit      /clear (new session)     /yolo (toggle auto-approve)   /auto (edits and known-safe reads)   /edits (edits go through, commands ask)
