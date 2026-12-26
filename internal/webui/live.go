@@ -287,9 +287,9 @@ func (s *server) spawn(c *liveChild, spec LiveLaunch) (<-chan string, error) {
 	go func() {
 		lines := bufio.NewReader(stdout)
 		told := false
-		for {
+		for !told {
 			line, err := lines.ReadString('\n')
-			if at, ok := strings.CutPrefix(strings.TrimSpace(line), readyPrefix); ok && !told {
+			if at, ok := strings.CutPrefix(strings.TrimSpace(line), readyPrefix); ok {
 				if host, err := childHost(at); err == nil {
 					s.liveUp(c, host)
 					addr <- host
@@ -300,6 +300,8 @@ func (s *server) spawn(c *liveChild, spec LiveLaunch) (<-chan string, error) {
 				break
 			}
 		}
+		// Nothing else it prints is read, but the pipe must not fill.
+		_, _ = io.Copy(io.Discard, lines)
 		err := cmd.Wait()
 		why := c.log.last()
 		if why == "" && err != nil {

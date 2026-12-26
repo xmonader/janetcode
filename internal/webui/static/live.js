@@ -94,6 +94,7 @@
   // draw rebuilds the list only when it changed, so a poll never takes the
   // focus or a click away.
   let drawn = "";
+  let refused = "";
   function draw() {
     const rows = data.sessions.length > 1 ? data.sessions : [];
     const sig = JSON.stringify([rows, data.offered, data.reason]);
@@ -103,7 +104,10 @@
     list.replaceChildren(...rows.map(row));
     list.hidden = !rows.length;
     newBtn.hidden = !data.offered || observing;
+    // The reason goes away once the feature is back.
     if (!data.offered) say(data.reason);
+    else if (note.textContent === refused) say("");
+    refused = data.reason;
   }
 
   // A session other than the one on screen that starts waiting for an
