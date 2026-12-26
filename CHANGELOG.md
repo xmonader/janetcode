@@ -32,6 +32,9 @@ Long and interrupted work:
   sent again with less, where the history used to be compacted.
 - Compaction works when the history no longer fits the summary request: the
   summary is made from a shortened transcript.
+- The model can search and read this project's earlier sessions ("how did we
+  fix the flaky test?"). The `sessions` tool is loaded only when asked for;
+  `JANETCODE_OFF=sessionrecall` removes it.
 - `/loop --isolated` runs each firing in a fresh read-only subagent, so it
   does not send the conversation again.
 
