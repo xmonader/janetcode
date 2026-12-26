@@ -86,6 +86,9 @@ type Report struct {
 	// Why is the reason for the final status in one line.
 	Why    string  `json:"why"`
 	Checks []Check `json:"checks,omitempty"`
+	// Notes are further findings about the checks, one line each. They
+	// change no status.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // assess fills the verdict fields of r from its Checks, Required and
@@ -208,6 +211,9 @@ func (r Report) Text() string {
 				fmt.Fprintf(&b, "      advisory (%s): looks %s, confidence %.2f; status unchanged\n", a.Source, a.Class, a.Confidence)
 			}
 		}
+	}
+	for _, n := range r.Notes {
+		fmt.Fprintf(&b, "  note: %s\n", n)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

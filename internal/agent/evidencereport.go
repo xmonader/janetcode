@@ -30,5 +30,9 @@ func (a *Agent) EvidenceReport() evidence.Report {
 	retired := retiredChecks(order, func(c string) bool { return status[c] == evidence.Failed },
 		func(c string) bool { ran, _ := evidence.Exercised(summary[c]); return ran },
 		func(c string) bool { return broke[c] }, scratchScript)
-	return rep.Without(retired)
+	rep = rep.Without(retired)
+	if note := foldContrast(a.logEvents(), a.turnN); note != "" {
+		rep.Notes = append(rep.Notes, note)
+	}
+	return rep
 }

@@ -293,6 +293,9 @@ type Agent struct {
 	// apart from the old code at every later gate. See probes.go.
 	ProbeLedger bool
 	probes      probeLedger
+	// TestContrast runs a turn's new and changed tests against the code
+	// as it was before the turn. See testcontrast.go.
+	TestContrast bool
 	// FingerprintDir, when set, runs the behavioural model fingerprint at
 	// the start of the session's first turn, keeping references there
 	// (fingerprint.go). Empty is off: it is six extra model calls.
@@ -991,6 +994,7 @@ type turnGates struct {
 	edgeNoted                 bool
 	ledger                    ledgerState
 	difffuzz                  difffuzzGateState
+	contrast                  contrastState
 	// conflicted: the turn ended on a confirmed CONFLICT, past the gates
 	// that would send it back to make the cited test pass.
 	conflicted, conflictNudged bool
@@ -1400,6 +1404,12 @@ func (a *Agent) finishTurn(ctx context.Context, resp *llm.Response, g *turnGates
 		return false
 	}
 	if !g.conflicted && a.diffFuzzGate(ctx, &g.difffuzz, emit) {
+		return false
+	}
+	if ctx.Err() != nil {
+		return false
+	}
+	if !g.conflicted && a.testContrastGate(ctx, &g.contrast, emit) {
 		return false
 	}
 	if ctx.Err() != nil {

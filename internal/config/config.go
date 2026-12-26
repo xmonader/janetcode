@@ -298,6 +298,11 @@ type Config struct {
 	// ones that fail there and pass now are replayed at every later gate.
 	// Off by default: it reruns commands and can send a turn back.
 	ProbeLedger bool `json:"probe_ledger,omitempty"`
+	// TestContrast runs the tests a turn added or changed against the
+	// code as it was before the turn, and says when they pass there too.
+	// Off by default until measured: it runs tests twice more and can
+	// send a turn back.
+	TestContrast bool `json:"test_contrast,omitempty"`
 	// PlanFile sends the user's edits to .janetcode/plan.md to the model
 	// between steps, only the change. Off by default: it adds text to the
 	// conversation, from a file a cloned repository may have brought.

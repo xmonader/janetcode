@@ -80,6 +80,8 @@ type Turn struct {
 	// Mutation is the mutation-testing score for this turn, when one was
 	// logged (see internal/mutate.Report.Event and TurnOutcomeInput.Mutation).
 	Mutation *Mutation `json:"mutation,omitempty"`
+	// Contrast says the turn's new tests passed without its change.
+	Contrast string `json:"contrast,omitempty"`
 	// Integrity is the turn's test-integrity ledger, when one was kept.
 	Integrity *Integrity `json:"integrity,omitempty"`
 	// Conflict is the spec/test contradiction the turn ended on, when it
@@ -192,6 +194,8 @@ type TurnOutcomeInput struct {
 	// latest session.TypeMutation event logged for that turn, or nil when
 	// none was.
 	Mutation *Mutation
+	// Contrast is TurnOutcome.Contrast.
+	Contrast string
 	// Integrity and Conflict are folded from the turn's latest
 	// session.TypeTestLedger and session.TypeConflict events.
 	Integrity *Integrity
@@ -255,7 +259,7 @@ func Build(sessionID, model, repoRoot string, changes []ChangeInput, outcomes ma
 		turns = append(turns, Turn{
 			Turn: tn, Verdict: o.Verdict, Why: o.Why, Checks: o.Checks,
 			Passed: o.Passed, Failed: o.Failed, Tested: o.Tested, TestsEdited: o.TestsEdited,
-			Evidence: o.Evidence, Mutation: o.Mutation, Integrity: o.Integrity, Conflict: o.Conflict,
+			Evidence: o.Evidence, Contrast: o.Contrast, Mutation: o.Mutation, Integrity: o.Integrity, Conflict: o.Conflict,
 		})
 	}
 	return Record{
@@ -560,6 +564,9 @@ func Summary(r Record) string {
 			if line := t.Evidence.Line(); line != "" {
 				b.WriteString(" · " + line)
 			}
+		}
+		if t.Contrast != "" {
+			b.WriteString(" · " + t.Contrast)
 		}
 		if t.Mutation != nil {
 			fmt.Fprintf(&b, " · mutations %d/%d caught", t.Mutation.Killed, t.Mutation.Total)

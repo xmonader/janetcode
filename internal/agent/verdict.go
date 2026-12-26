@@ -100,6 +100,9 @@ type TurnOutcome struct {
 	// Gaming is report-only: signs the edits may have faked a green.
 	// It never changes the verdict.
 	Gaming []string `json:"gaming,omitempty"`
+	// Contrast is report-only: the turn's new or changed tests passed on
+	// the code before the turn too (testcontrast.go).
+	Contrast string `json:"contrast,omitempty"`
 	// Claimed is what the model asserted about verification, when it
 	// asserted anything a check could have shown.
 	Claimed string `json:"claimed,omitempty"`
@@ -138,6 +141,9 @@ func (o TurnOutcome) Line() string {
 	line := fmt.Sprintf("%s %s: %s", mark, o.Verdict, o.Why)
 	if len(o.Gaming) > 0 {
 		line += " · " + strings.Join(o.Gaming, "; ")
+	}
+	if o.Contrast != "" {
+		line += " · " + o.Contrast
 	}
 	return line
 }
@@ -929,6 +935,7 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 	// The one thing Ran and Passed cannot say: whether anything was run
 	// after the last edit. A turn that edits, tests, edits again and stops
 	// has a green check and a stale one.
+	o.Contrast = foldContrast(events, turn)
 	o.EditedAfterCheck = lastEditSeq > 0 && lastEditSeq > lastCheckSeq
 	// Scratch: a script written inline, one this turn created, or one
 	// outside the project — the model's own check, not the project's.

@@ -875,6 +875,32 @@ probe is rerun through the bash tool, under the session's sandbox, and
 only when the permission rules would let that call run without asking.
 `JANETCODE_OFF=probes` turns it off.
 
+`test_contrast` (default off until it has been measured) asks whether the
+tests a turn wrote show anything. When a turn changed both source and
+tests, and the new or changed tests pass, they are run in a throwaway copy
+of the tree, and then again in that copy with the turn's source changes
+put back and the new test files kept. If they pass both times, the verdict,
+`/status` and the commit's proof note say so, and the model is told once
+and may finish if the change was meant to keep behaviour the same. A test
+that does not compile or import on the old code counts as failing there.
+
+It handles Go (`go test`, narrowed to the changed `Test` and `Fuzz`
+functions; the whole package when a helper or `testdata` changed too),
+pytest (narrowed to the changed test functions, or their files) and jest,
+vitest and `node --test` (narrowed to the changed test files). The command
+is taken from the trusted verify file, or from a test run the turn saw
+pass. The runs go like verify commands: the same scrubbed environment and
+timeout, 90 seconds in all.
+
+It says nothing when it cannot be sure: the task asks for a refactor, a
+rename or move, an optimisation or only for tests; only comments or layout
+changed in the source; tests of another language changed; the command
+cannot be narrowed (`make test`); a test is skipped; the tree is over
+64 MB; the project is installed into the Python environment, a
+`node_modules` package or `go.mod` points back into the tree, or a JS test
+imports built output; an untrusted verify file; under `/sandbox` with no
+verify command; and on Windows. `JANETCODE_OFF=testcontrast` turns it off.
+
 `probe_memory` (default off, and it turns `probe_ledger` on with it)
 keeps the ledger's discriminating probes beyond the session, in the
 repository under `refs/janetcode/probes` — a ref that is never checked

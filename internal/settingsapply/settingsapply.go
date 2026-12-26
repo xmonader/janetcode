@@ -137,6 +137,8 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetContextMeter(cfg.ContextMeter)
 	case "context_edit":
 		a.SetContextEdit(cfg.ContextEdit)
+	case "test_contrast":
+		a.SetTestContrast(cfg.TestContrast)
 	case "probe_ledger":
 		a.SetProbeLedger(cfg.ProbeLedger)
 	case "plan_file":
