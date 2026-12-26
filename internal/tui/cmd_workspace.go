@@ -118,10 +118,6 @@ func (m *model) configCommand(arg string) {
 		m.transcript.errorf("config: %v", err)
 		return
 	}
-	if gone, ok := applied.(config.Gone); ok {
-		m.note(string(gone))
-		return
-	}
 	m.note("config " + key + "=" + fmt.Sprint(applied))
 }
 

@@ -412,15 +412,3 @@ func TestApplyModelAliasSavesTheObject(t *testing.T) {
 		t.Fatalf("%s %v", data, err)
 	}
 }
-
-// A retired key is answered and nothing is written to the config file.
-func TestRetiredKeyIsNotSaved(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.json")
-	got, err := Apply(&config.Config{}, nil, path, "keep_awake", "false")
-	if _, ok := got.(config.Gone); err != nil || !ok {
-		t.Fatalf("Apply = %v, %v", got, err)
-	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("the config file was written: %v", err)
-	}
-}

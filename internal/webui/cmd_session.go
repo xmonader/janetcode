@@ -130,10 +130,6 @@ func (s *server) configKV(arg string) {
 		s.errf("config: %v", err)
 		return
 	}
-	if gone, ok := applied.(config.Gone); ok {
-		s.notice(string(gone))
-		return
-	}
 	s.notice("config " + strings.TrimSpace(key) + "=" + fmt.Sprint(applied))
 }
 

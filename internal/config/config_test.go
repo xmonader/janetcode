@@ -141,10 +141,6 @@ func TestFileEnvOverridePrecedence(t *testing.T) {
 	if !cfg.AutoApprove || cfg.MaxTokens != 123 || cfg.MaxIterations != 7 || !cfg.ThinkingEnabled() {
 		t.Fatalf("cfg = %+v", cfg)
 	}
-	os.WriteFile(p, []byte(`{"bogus":1}`), 0o600)
-	if _, err := load(p, env(nil), Overrides{}); err == nil || !strings.Contains(err.Error(), "bogus") {
-		t.Fatalf("expected unknown-field error, got %v", err)
-	}
 }
 
 func TestThinkingHeuristic(t *testing.T) {
@@ -451,7 +447,6 @@ func TestBadConfigIsTyped(t *testing.T) {
 		ov   Overrides
 	}{
 		{"malformed json", `{"model": `, Overrides{}},
-		{"unknown field", `{"nosuchkey": 1}`, Overrides{}},
 		{"unknown provider", `{"provider": "nosuch"}`, Overrides{}},
 		{"bad provider type", `{"providers": {"weird": {"type": "grpc"}}}`, Overrides{Provider: "weird"}},
 		{"openai without a model", `{"providers": {"o": {"type": "openai", "api_key": "k"}}}`, Overrides{Provider: "o"}},

@@ -17,6 +17,13 @@ unsaved.
 janetcode --init     # writes ~/.config/janetcode/config.json
 ```
 
+A key janetcode does not know, a typo or one from another release, is
+skipped with one startup notice naming it, and `janetcode --doctor` shows
+it too (`--fix` corrects an obvious misspelling). The blocks that say what
+a session may do or spend, `permissions`, `egress` and `spend`, and the
+[managed policy](#managed-policy) refuse an unknown key and stop the
+start.
+
 ```json
 {
   "provider": "anthropic",

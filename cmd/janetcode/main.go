@@ -410,7 +410,8 @@ func (s *startup) stageConfig() (bool, error) {
 	}
 	if s.cfgErr == nil {
 		s.onClose(startRates(s.cfg))
-		if s.opts.headless() {
+		// The terminal session shows these itself.
+		if s.opts.headless() || s.opts.web || s.opts.acpMode || s.opts.screenReader {
 			for _, n := range s.cfg.Notes {
 				fmt.Fprintln(os.Stderr, "janetcode:", n)
 			}

@@ -47,9 +47,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	if gone, ok := applied.(config.Gone); ok {
-		return gone, nil
-	}
 	// Web requests retain shallow config copies after releasing cfgMu.
 	// Commit nested blocks by replacement so those snapshots stay immutable.
 	if target != cfg {

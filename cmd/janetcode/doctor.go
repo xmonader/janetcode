@@ -85,6 +85,9 @@ func doctor(ctx context.Context, w io.Writer, ov config.Overrides, fix bool) err
 		row(false, "config", err.Error())
 	}
 	if cfg != nil {
+		for _, n := range cfg.Notes {
+			warn("config", n)
+		}
 		names := cfg.ProviderNames()
 		if len(names) == 0 {
 			warn("providers", "none configured; set ANTHROPIC_API_KEY or OPENAI_API_KEY, or run /connect in the TUI")

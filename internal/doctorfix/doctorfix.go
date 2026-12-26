@@ -188,10 +188,9 @@ func configDirFix(env Env) []Fix {
 		apply: func() error { return os.MkdirAll(dir, 0o700) }}}
 }
 
-// configKeyFixes: the config file is decoded with unknown fields
-// refused, so one typo makes janetcode start with no configuration at
-// all and a message about a field. When the typo is one or two letters
-// from a real key, the repair is to spell it properly.
+// configKeyFixes: a key the config file has and janetcode does not is
+// skipped, so a typo leaves its setting without effect. When the typo is
+// one or two letters from a real key, the repair is to spell it properly.
 func configKeyFixes(env Env) []Fix {
 	if env.ConfigPath == "" {
 		return nil
