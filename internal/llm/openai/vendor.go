@@ -149,13 +149,13 @@ func (p *Provider) EffortSupport(model string) (bool, string) {
 	case p.fieldsRefused(model):
 		return false, "the server refused the reasoning fields for " + model
 	case p.cfg.DisableThinking && r.canDisable:
-		return false, `thinking is off ("thinking": false), so no tier is sent`
+		return false, `thinking is off for this model, so no tier is sent`
 	case p.cfg.DisableThinking && r.offEffort != "":
-		return false, model + ` cannot turn thinking off; with "thinking": false every call asks for ` + r.offEffort
+		return false, model + ` cannot turn thinking off; every call asks for ` + r.offEffort
 	case r.tiers != nil:
 		return true, tierNote(model, r.tiers)
 	case r.canDisable:
-		return false, model + ` has thinking on or off only, no tiers ("thinking": false turns it off)`
+		return false, model + ` has thinking on or off only, no tiers`
 	}
 	return false, ""
 }

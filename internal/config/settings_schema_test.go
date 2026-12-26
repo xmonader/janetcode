@@ -31,7 +31,7 @@ func TestSettingsCoverEverySettableKey(t *testing.T) {
 func TestSettingKinds(t *testing.T) {
 	by := settingByKey(t, nil)
 	for key, want := range map[string]SettingKind{
-		"auto_approve": SettingBool, "thinking": SettingBool, "decisions.enabled": SettingBool,
+		"auto_approve": SettingBool, "show_thinking": SettingBool, "decisions.enabled": SettingBool,
 		"effort": SettingEnum, "sandbox": SettingEnum, "advisor_mode": SettingEnum, "theme": SettingEnum,
 		"decisions.endpoint": SettingEnum,
 		"max_tokens":         SettingNumber, "compact_at": SettingNumber, "spend.daily_usd": SettingNumber,

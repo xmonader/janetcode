@@ -308,7 +308,7 @@ host, and `from` / `until` bound the dates.
 | 55 | the run reached `--max-cost`, or a persistent `spend.daily_usd` / `spend.monthly_usd` cap (see Spend caps in the configuration chapter) |
 | 56 | the run reached `--max-wall-time` |
 | 57 | the run reached `--max-tool-calls` |
-| 58 | the run ended on a confirmed `CONFLICT:` (`conflict_exit`): the task and a test contradict each other. Not an error: `is_error` is false and the result object's `conflict` holds the cited test, the task's words, the reason and what the harness checked |
+| 58 | the run ended on a confirmed `CONFLICT:`: the task and a test contradict each other. Not an error: `is_error` is false and the result object's `conflict` holds the cited test, the task's words, the reason and what the harness checked |
 | 59 | the model could not be reached: connection refused, DNS failure, a timeout before any reply, a dead stream, or 5xx/429 that outlasted the retries. The same test `eval` uses to count a run as INFRA. A rejected key is still 41, an interrupt 130, a wall-time stop 56 |
 | 130 | interrupted, as a shell reports a SIGINT |
 
@@ -330,7 +330,7 @@ changed, whether the originals pass, the flagged lines) go on the session
 log and into the commit's proof note. `JANETCODE_OFF=testledger` turns it
 off.
 
-With `--set conflict_exit=true` the model may end a turn with
+The model may end a turn with
 `CONFLICT: <test id> | <the task's words> | <why>` when a test
 contradicts the task. The harness runs the tests once more: a claim
 naming a test that exists and fails ends the run with exit 58; any other

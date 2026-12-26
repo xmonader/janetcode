@@ -18,7 +18,7 @@ import (
 // values.
 func (r *root) loadEnvrc(dir string) string {
 	shell.SetProjectEnv(nil)
-	if !r.cfg.EnvrcEnabled() || shell.EnvrcTimeout() <= 0 {
+	if shell.EnvrcTimeout() <= 0 {
 		return ""
 	}
 	if _, err := os.Stat(dir + "/.envrc"); err != nil {

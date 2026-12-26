@@ -61,10 +61,6 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 			func(a *agent.Agent) { a.Model = "starting-model" },
 			func(a *agent.Agent) any { return a.Model },
 			func(cfg *config.Config) any { return cfg.Model }},
-		{"proof_notes", "false",
-			func(a *agent.Agent) { a.ProofNotes = true },
-			func(a *agent.Agent) any { return a.ProofNotes },
-			func(cfg *config.Config) any { return cfg.ProofNotesEnabled() }},
 		{"sandbox", "strict",
 			func(a *agent.Agent) { a.Sandbox = &shell.Sandbox{}; _ = a.Sandbox.SetProfile("read-only") },
 			func(a *agent.Agent) any { return a.Sandbox.ProfileName() },
@@ -169,14 +165,6 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 			func(a *agent.Agent) { a.TurnStartStyle = "plan" },
 			func(a *agent.Agent) any { return a.TurnStartStyle },
 			func(cfg *config.Config) any { return cfg.AdvisorTurnStartStyle }},
-		{"verify_baseline", "true",
-			func(a *agent.Agent) { a.VerifyBaseline = false },
-			func(a *agent.Agent) any { return a.VerifyBaseline },
-			func(cfg *config.Config) any { return cfg.VerifyBaselineEnabled() }},
-		{"keep_awake", "false",
-			func(a *agent.Agent) { a.KeepAwake = true },
-			func(a *agent.Agent) any { return a.KeepAwake },
-			func(cfg *config.Config) any { return cfg.KeepAwakeEnabled() }},
 		{"language", "Spanish",
 			func(a *agent.Agent) { a.SetLanguage("") },
 			func(a *agent.Agent) any { return a.Language() },
@@ -194,23 +182,16 @@ func TestApplyUpdatesLiveAgent(t *testing.T) {
 	// move it into cases above instead of removing it from here.
 	noAgentField := map[string]string{
 		"watch_ai":           "the terminal starts or stops its own watch (tui applyConfigKV)",
-		"thinking":           "read via cfg.ThinkingEnabled() when building each provider request",
 		"show_thinking":      "read via cfg.ThinkingShown() when building each provider request",
-		"lean_tools":         "read via cfg.LeanTools() when tools are built for a request",
 		"theme":              "read from cfg.Theme by the front-end's theme picker",
 		"preresolve":         "read from cfg.Preresolve when the session's turn preparation is wired: it acts on a first message only",
-		"hints":              "read via cfg.ShowHints() by the hint engine",
 		"memory":             "read via cfg.AutoMemory() where memory extraction is scheduled",
-		"envrc":              "read via cfg.EnvrcEnabled() when the project environment is loaded, at start and after /cd",
 		"recap_idle_minutes": "read from cfg.RecapIdleMinutes by the terminal on the first key after a break",
 		"followup":           "read via cfg.FollowupEnabled() by the terminal after a turn",
-		"limit_resume":       "read via cfg.LimitResumeEnabled() by the terminal and web page at the failure and each tick",
-		"show_plan":          "read via cfg.PlanShown() by the terminal each time it lays out the plan strip",
 		"vim_mode":           "a terminal-only composer setting: the TUI reads cfg.VimMode at start and its /config applies it to the window",
 		"computer_use":       "read via cfg.ComputerUseEnabled() when MCP servers start",
 		"vision_model":       "no consumer yet: resolved through cfg.Slot wherever it is eventually read",
 		"screen_reader":      "read via cfg.ScreenReaderOn() when the session picks its interface",
-		"conflict_exit":      "read from cfg.ConflictExit when the agent is built: it adds a system prompt line, so it takes effect at the next session and never rewrites a cached prefix mid-session",
 	}
 	noAgentField["spend.daily_usd"] = "read when the agent (Spend) is built: takes effect at the next session"
 	noAgentField["spend.monthly_usd"] = "read when the agent (Spend) is built: takes effect at the next session"
@@ -453,5 +434,17 @@ func TestApplyModelAliasSavesTheObject(t *testing.T) {
 	var saved map[string]map[string]string
 	if err := json.Unmarshal(data, &saved); err != nil || len(saved) != 1 || len(saved["model_aliases"]) != 1 || saved["model_aliases"]["big"] != "c/d" {
 		t.Fatalf("%s %v", data, err)
+	}
+}
+
+// A retired key is answered and nothing is written to the config file.
+func TestRetiredKeyIsNotSaved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	got, err := Apply(&config.Config{}, nil, path, "keep_awake", "false")
+	if _, ok := got.(config.Gone); err != nil || !ok {
+		t.Fatalf("Apply = %v, %v", got, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("the config file was written: %v", err)
 	}
 }

@@ -197,10 +197,6 @@ func TestLimitWaitIsCalledOff(t *testing.T) {
 		"model":    func(r *limitRig) { r.m.opts.Agent.UpdateSettings(func(s *agent.Settings) { s.Model = "other" }) },
 		"provider": func(r *limitRig) { r.m.opts.Provider = "another" },
 		"quit":     func(r *limitRig) { r.m.quit() },
-		"off": func(r *limitRig) {
-			off := false
-			r.m.opts.Config = &config.Config{LimitResume: &off}
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newLimitRig(t, "openai", nil, "limit", "done")
@@ -230,15 +226,6 @@ func TestLimitHitAgainWithoutALaterResetStops(t *testing.T) {
 	r.pump(func() bool { return r.m.status == "error" })
 	if r.m.limit.wait.Pending() {
 		t.Fatalf("waits again:\n%s", r.view())
-	}
-}
-
-func TestLimitResumeOffIsSilent(t *testing.T) {
-	off := false
-	r := newLimitRig(t, "openai", &config.Config{LimitResume: &off}, "limit")
-	r.ask("hello")
-	if r.m.limit.wait.Pending() || strings.Contains(r.view(), "cancels") {
-		t.Fatalf("waiting with limit_resume off:\n%s", r.view())
 	}
 }
 

@@ -109,8 +109,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		// session compacted against the old model's window and priced
 		// its calls at the old model's rates.
 		SwitchModel(cfg, a, cfg.Model, nil)
-	case "proof_notes":
-		a.UpdateSettings(func(s *agent.Settings) { s.ProofNotes = cfg.ProofNotesEnabled() })
 	case "route_cheap":
 		a.SetRouteCheap(cfg.RouteCheap)
 	case "advisor_model":
@@ -166,10 +164,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetAdvisorMode(cfg.AdvisorMode, cfg.AdvisorMaxConsults)
 	case "advisor_turn_start_style":
 		a.SetTurnStartStyle(cfg.AdvisorTurnStartStyle)
-	case "verify_baseline":
-		a.SetVerifyBaseline(cfg.VerifyBaselineEnabled())
-	case "keep_awake":
-		a.KeepAwake = cfg.KeepAwakeEnabled()
 	case "sandbox":
 		// The key is the project's default profile, so setting it
 		// changes what a running sandbox enforces but does not turn one

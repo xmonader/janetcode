@@ -25,12 +25,6 @@ const limitEvery = 500 * time.Millisecond
 
 const limitCancelKey = "Esc in the message box or a new message"
 
-func (s *server) limitResumeOn() bool {
-	s.cfgMu.RLock()
-	defer s.cfgMu.RUnlock()
-	return s.opts.Config.LimitResumeEnabled()
-}
-
 func (s *server) limitMark() limitresume.Mark {
 	mark := limitresume.Mark{
 		Provider: s.provider(),
@@ -69,7 +63,7 @@ func (s *server) cancelLimit() bool {
 func (s *server) offerLimitResume(err error) {
 	ag := s.opts.Agent
 	lim, ok := llm.UsageLimitOf(err)
-	if !ok || ag == nil || !s.limitResumeOn() || !ag.CanContinueFailed() {
+	if !ok || ag == nil || !ag.CanContinueFailed() {
 		s.cancelLimit()
 		return
 	}
@@ -164,18 +158,11 @@ func (s *server) watchLimit() {
 // limitTick redraws the countdown, or carries the turn on when its time
 // has come. It reports whether the wait goes on.
 func (s *server) limitTick() bool {
-	on := s.limitResumeOn()
-	if !on {
-		s.cancelLimit()
-	}
 	l := &s.limit
 	l.mu.Lock()
 	if !l.wait.Pending() {
 		l.ticking = false
 		l.mu.Unlock()
-		if !on {
-			s.emitStatus()
-		}
 		return false
 	}
 	// A prompt on screen or other work holds it back; it does not lose it.

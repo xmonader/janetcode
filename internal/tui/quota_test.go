@@ -109,13 +109,3 @@ func TestUsageShowsThePlanOfEveryProviderItCanAsk(t *testing.T) {
 		t.Fatalf("%d requests", asked.Load())
 	}
 }
-
-func TestQuotaStatusOffLeavesItToUsage(t *testing.T) {
-	used, asked := "0.4", &atomic.Int32{}
-	h := quotaHarness(t, "kimi", &used, asked)
-	off := false
-	h.m.opts.Config.QuotaStatus = &off
-	if h.pollQuotaNow() || asked.Load() != 0 {
-		t.Fatal("polled with quota_status off")
-	}
-}

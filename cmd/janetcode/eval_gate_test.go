@@ -75,11 +75,7 @@ func TestEvalVerifyRunnerPrefersTheTaskFile(t *testing.T) {
 func evalGateTestConfig(t *testing.T, key string) *config.Config {
 	t.Helper()
 	t.Setenv("JEV_EVAL_TEST_KEY", key)
-	// Triage is what these tests measure: with the pre-edit baseline on
-	// (the default) a failure that was already there is reported rather
-	// than sent back, and never reaches triage.
-	off := false
-	return &config.Config{Model: "m", VerifyBaseline: &off, Decisions: &config.DecisionsConfig{
+	return &config.Config{Model: "m", Decisions: &config.DecisionsConfig{
 		Model: "jev-1.13.0", Triage: true, Intake: true, APIKeyEnv: "JEV_EVAL_TEST_KEY",
 	}}
 }
@@ -189,6 +185,10 @@ func TestEvalGateFailureReachesTriage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Triage is what these tests measure: with the pre-edit baseline a
+	// failure that was already there is reported, not sent back, and never
+	// reaches triage.
+	ag.VerifyBaseline = false
 	ag.AutoApprove = true
 	ag.Log = &session.Memory{}
 	wireEvalGate(ag, dir, cfg, nil, "")
@@ -228,5 +228,9 @@ func evalTestAgent(t *testing.T, dir string, cfg *config.Config) *agent.Agent {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Triage is what these tests measure: with the pre-edit baseline a
+	// failure that was already there is reported, not sent back, and never
+	// reaches triage.
+	ag.VerifyBaseline = false
 	return ag
 }

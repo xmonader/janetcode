@@ -876,13 +876,13 @@ func TestConfigKeyValue(t *testing.T) {
 	}
 	cfg := &config.Config{}
 	h.m.opts.Config, h.m.opts.ConfigPath = cfg, path
-	h.keys("/config thinking=false")
+	h.keys("/config show_thinking=false")
 	h.enter()
-	if cfg.Thinking == nil || *cfg.Thinking {
-		t.Fatalf("live thinking = %v", cfg.Thinking)
+	if cfg.ShowThinking == nil || *cfg.ShowThinking {
+		t.Fatalf("live show_thinking = %v", cfg.ShowThinking)
 	}
 	raw, _ := os.ReadFile(path)
-	if !strings.Contains(string(raw), `"thinking"`) {
+	if !strings.Contains(string(raw), `"show_thinking"`) {
 		t.Fatalf("config file = %s", raw)
 	}
 }

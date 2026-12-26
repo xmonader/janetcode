@@ -28,7 +28,6 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>max_tokens</code></td><td>cap on one reply's output tokens</td></tr>
 <tr><td><code>effort</code></td><td>Anthropic thinking effort: low to max</td></tr>
 <tr><td><code>effort_control</code></td><td>experimental: set each call's reasoning tier from the turn itself — low to start, a rung up after a failed edit, a red check or a loop, halved after progress, never above effort</td></tr>
-<tr><td><code>thinking</code></td><td>whether to ask for reasoning at all</td></tr>
 <tr><td><code>show_thinking</code></td><td>render the model's reasoning in the terminal</td></tr>
 <tr><td><code>embedding_model</code></td><td>model asked of /embeddings so memory recall ranks by meaning</td></tr>
 <tr><td><code>fingerprint</code></td><td>experimental: send six canary prompts with known answers at the start of a session and compare the replies with the fingerprint stored for the route, to catch another model or a quantised build served under the requested name</td></tr>
@@ -67,9 +66,7 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>protected_paths</code></td><td>extra paths a write always asks about, appended to the built-in set</td></tr>
 <tr><td><code>sandbox</code></td><td>the sandbox profile a session in this project starts under: off, workspace, read-only or strict</td></tr>
 <tr><td><code>egress</code></td><td>which hosts a turn may send data to (default allow|ask|block, and an allow list); model requests are always allowed</td></tr>
-<tr><td><code>envrc</code></td><td>load the project's .envrc (direnv export json</td></tr>
 <tr><td><code>ca_file</code></td><td>PEM file of extra certificate authorities every HTTPS connection trusts (JANETCODE_CA_FILE adds one from the environment)</td></tr>
-<tr><td><code>conflict_exit</code></td><td>let the model end a turn with CONFLICT: &lt;test&gt; | &lt;task quote&gt; | &lt;why&gt; when a test contradicts the task; a confirmed one (the test exists and fails) ends the turn, and a -p run with exit 58</td></tr>
 <tr><td><code>ask_timeout</code></td><td>how long a question from the model waits for your answer in an interactive turn before the turn goes on with the model's recommended choice: 90s, 5m, 0, or forever (the default); a late answer still reaches the model</td></tr>
 <tr><td><code>ask_timeout_unattended</code></td><td>the same wait for a turn nobody is necessarily watching (a <code>--bg</code> run, a goal round, a /loop firing); default 2m, 0 goes on at once</td></tr>
 <tr><td><code>scope_justify</code></td><td>after an edit outside the scope the task names (its files, their package, importers and tests) that stated no reason, ask the model for one line why; the answer is recorded as the edit's justification</td></tr>
@@ -90,9 +87,6 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>context_meter</code></td><td>after every tool step, append one line to its results with the context size against the window, the session's cost so far and the turn's elapsed time, so the model can pace itself and trim what it no longer needs</td></tr>
 <tr><td><code>context_edit</code></td><td>offer the model a context_edit tool: it names earlier tool calls and says what to keep of each result, and the rest leaves its context from the next request</td></tr>
 <tr><td><code>preresolve</code></td><td>with a fresh session's first message in a repository too big to send whole, include the definitions of the files and identifiers the request names, and the tests that exercise them, within 12 KB</td></tr>
-<tr><td><code>lean_tools</code></td><td>defer the search tools behind tool_search</td></tr>
-<tr><td><code>quota_status</code></td><td>show what is left of the current provider's plan or balance on the status line, warning at 80% and 95%</td></tr>
-<tr><td><code>limit_resume</code></td><td>continue a turn that a used-up plan window stopped, once the provider's stated reset passes (24 hours at most, three times in a row); esc or a new prompt cancels, and false turns it off</td></tr>
 <tr><td><code>max_iterations</code></td><td>cap on model calls in one turn</td></tr>
 </tbody>
 </table></div>
@@ -109,11 +103,9 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>test_contrast</code></td><td>when a turn changed both source and tests and the new or changed tests pass, run just those tests in a throwaway copy with the source changes put back</td></tr>
 <tr><td><code>numeric_claims_nudge</code></td><td>send a turn back once when its answer states a number ("40% faster", "allocations halved", "coverage 85%") that no benchmark, profile or coverage run in the session backs, or a speed change with no run before the edits</td></tr>
 <tr><td><code>diff_fuzz</code></td><td>seconds to fuzz a refactor's changed exported Go functions against the code before the turn, when the task says behaviour must not change; the first input they disagree on sends the turn back once; 0 is off</td></tr>
-<tr><td><code>verify_baseline</code></td><td>run the verify commands at turn start, before the first change, so the gate sends a turn back only for failures the turn caused; pre-existing ones are reported, not repaired in a loop</td></tr>
 <tr><td><code>spec_review</code></td><td>send a headless turn that changed files back once to re-read the task</td></tr>
 <tr><td><code>plan_check</code></td><td>note names in a plan that the repo neither defines nor uses</td></tr>
 <tr><td><code>plan_file</code></td><td>send the user's edits to .janetcode/plan.md to the model before its next call, only the change</td></tr>
-<tr><td><code>proof_notes</code></td><td>attach evidence of this session's changes to a commit it makes, as a git note</td></tr>
 <tr><td><code>lsp</code></td><td>language servers consulted for diagnostics after edits</td></tr>
 <tr><td><code>intent</code></td><td>ask the model for a one-line reason on every tool call</td></tr>
 </tbody>
@@ -141,12 +133,9 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>screen_reader</code></td><td>start every session in the screen-reader line interface (<code>--screen-reader</code>)</td></tr>
 <tr><td><code>status_line</code></td><td>a command whose output is shown under the input</td></tr>
 <tr><td><code>statusLine</code></td><td>status_line, under the name Claude Code and Qwen Code give it</td></tr>
-<tr><td><code>show_plan</code></td><td>draw the model's todo plan as a strip under the header (/todos shows it either way)</td></tr>
-<tr><td><code>hints</code></td><td>one-time hints about features you have not used</td></tr>
 <tr><td><code>voice</code></td><td>where /voice records with and sends recordings to: model, endpoint, api_key_env, recorder</td></tr>
 <tr><td><code>watch_ai</code></td><td>act on AI! and AI? comments saved in the project's files: AI! asks for the change, AI? for an answer (<code>--watch-ai</code> for one run)</td></tr>
 <tr><td><code>update_check</code></td><td>say in the TUI when a newer release is out, asking GitHub at most once a day</td></tr>
-<tr><td><code>keep_awake</code></td><td>stop idle sleep while a turn, goal round or loop round runs (systemd-inhibit <code>--what</code>=idle on Linux, caffeinate -i -w on macOS), releasing as soon as nothing runs; manual suspend and lid close still work, and false turns it off</td></tr>
 </tbody>
 </table></div>
 <h2 id="extend">Extending</h2>
@@ -170,7 +159,6 @@ desc: Every key of janetcode's config file, what it does, and where the file liv
 <tr><td><code>turn_note_models</code></td><td>model-id globs that get a note on each user message that a reply without a tool call ends the turn</td></tr>
 <tr><td><code>batch_note_models</code></td><td>model-id globs that get a system-prompt line to send every known tool call in one response</td></tr>
 <tr><td><code>replay_models</code></td><td>model-id globs that replay reasoning by default, besides Inkling</td></tr>
-<tr><td><code>reasoning_replay</code></td><td>send the model's earlier reasoning back on OpenAI-compatible providers</td></tr>
 <tr><td><code>reasoning_replay_chars</code></td><td>cap each replayed reasoning block at this many characters, keeping the tail (0 = unlimited)</td></tr>
 <tr><td><code>reasoning_replay_last</code></td><td>replay reasoning only on the last N assistant messages (0 = all)</td></tr>
 <tr><td><code>reasoning_ceiling_chars</code></td><td>cut a reply whose reasoning streams past this many characters and retry it once (0 = 250000, negative = off)</td></tr>

@@ -125,13 +125,12 @@ func (r *root) syncSession() {
 // headless session keeps: what the hint engine has already said, and
 // which features have been reached for.
 func (r *root) openHintsAndUsage() {
-	cfg, cfgDir, cwd := r.cfg, r.cfgDir, r.cwd
+	cfgDir, cwd := r.cfgDir, r.cwd
 	// The hint engine remembers what it has already said, per project,
 	// in the config directory — never in the project itself. The record
 	// is read once, here; it is written only when a hint fires.
 	hintStore := hints.Open(cfgDir, memory.Key(cwd))
 	hintEngine := hints.New(hintStore.Load())
-	hintEngine.Off = !cfg.ShowHints()
 	hintEngine.Record = func(string) { _ = hintStore.Save(hintEngine.Shown(), hintEngine.Skipped()) }
 
 	// Which features this user has reached for, counted in memory and

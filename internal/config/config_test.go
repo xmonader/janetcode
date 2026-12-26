@@ -138,7 +138,7 @@ func TestFileEnvOverridePrecedence(t *testing.T) {
 	if cfg.Provider != "openai" || cfg.Model != "flag-model" || cfg.Providers["openai"].BaseURL != "http://env" || cfg.Providers["openai"].APIKey != "filekey" {
 		t.Fatalf("cfg = %+v", cfg)
 	}
-	if !cfg.AutoApprove || cfg.MaxTokens != 123 || cfg.MaxIterations != 7 || cfg.ThinkingEnabled() {
+	if !cfg.AutoApprove || cfg.MaxTokens != 123 || cfg.MaxIterations != 7 || !cfg.ThinkingEnabled() {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 	os.WriteFile(p, []byte(`{"bogus":1}`), 0o600)
@@ -152,10 +152,9 @@ func TestThinkingHeuristic(t *testing.T) {
 	if c.ThinkingEnabled() {
 		t.Fatal("haiku should default thinking off")
 	}
-	on := true
-	c.Thinking = &on
+	c.Model = "claude-opus-5"
 	if !c.ThinkingEnabled() {
-		t.Fatal("explicit true must win")
+		t.Fatal("thinking should be on for a model that takes it")
 	}
 }
 

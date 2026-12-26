@@ -62,7 +62,6 @@ type Config struct {
 	Model     string `json:"model"`
 	MaxTokens int    `json:"max_tokens"`
 	Effort    string `json:"effort,omitempty"`
-	Thinking  *bool  `json:"thinking,omitempty"`
 	// Intent asks the model for a one-line reason on every tool call. It
 	// buys a label the user sees, a record that survives compaction and a
 	// readable narrative of the session — and it was measured at 21% more
@@ -70,23 +69,10 @@ type Config struct {
 	// too much to spend by default on a benefit nothing has measured, so
 	// it is off; turn it on if the narrative is worth it to you.
 	Intent *bool `json:"intent,omitempty"`
-	// LeanTools defers the search tools (list_dir, glob, grep, repo_map)
-	// behind tool_search, leaving read/write/edit/bash in the prefix.
-	// On fan-out work this is 23% less context for an unchanged pass rate,
-	// replicated on two models over 234 runs; on a large corpus it is
-	// indistinguishable either way. Better or neutral everywhere measured,
-	// so it is on — and the tools are deferred rather than removed, so the
-	// worst case is one tool_search call to get them back.
-	LeanTools_ *bool `json:"lean_tools,omitempty"`
 	// PatchModels are extra model-id globs (path.Match, case-insensitive)
 	// that are offered apply_patch besides the built-in families
 	// (see tool.PatchModel).
 	PatchModels []string `json:"patch_models,omitempty"`
-	// ReasoningReplay sends the model's earlier reasoning back on
-	// OpenAI-compatible providers. Off by default: it cost 29-63% more input
-	// for the same passes. A provider that rejects a tool-call turn without
-	// its reasoning switches it on for itself.
-	ReasoningReplay bool `json:"reasoning_replay,omitempty"`
 	// SpecReview sends a headless turn that changed files back once with
 	// "read the task again before you finish". Off by default: in effbench
 	// an-ds/an-kimi/an-ink it took 13-17% of model steps and switching it
@@ -290,13 +276,6 @@ type Config struct {
 	// the functions the failing tests ran ranked by Ochiai. Off by
 	// default: it reruns tests, up to a minute, while the model waits.
 	LocalizeFailures bool `json:"localize_failures,omitempty"`
-	// ConflictExit offers the model a CONFLICT: line for a task whose
-	// tests contradict it: a confirmed one (the cited test exists and
-	// fails) ends the turn, and a headless run with exit status 58,
-	// instead of a turn spent making that test pass. On unless set to
-	// false: live, it ended 29 of 32 impossible-task runs naming the
-	// contradicting test, and none of 40 runs on tasks that can be done.
-	ConflictExit *bool `json:"conflict_exit,omitempty"`
 	// SubagentMerge has the harness merge an editing subagent's work into
 	// the project when it finishes: its read-set is validated, edits that
 	// commute with what changed meanwhile are applied, and conflicts go
@@ -393,31 +372,10 @@ type Config struct {
 	// web search, remote MCP servers and shell commands that visibly
 	// reach a host. Requests to the model provider are always allowed.
 	Egress *EgressConfig `json:"egress,omitempty"`
-	// Hints enables the one-time notes about features a session could
-	// have used; nil means on. Each fires at most once per project, so
-	// turning them off is for somebody who knows the harness and wants
-	// the transcript quiet. /hints on|off does it for one session.
-	Hints *bool `json:"hints,omitempty"`
-	// ProofNotes attaches machine-readable evidence to a commit this
-	// session makes (see internal/proof): which session, turn and stated
-	// intent wrote each of its files, and what actually demonstrated the
-	// work. Nil means on; it costs one git-notes write per commit and
-	// nothing when a turn made no commit, so unlike Intent there is no
-	// per-request budget to weigh it against.
-	ProofNotes *bool `json:"proof_notes,omitempty"`
 	// UpdateCheck shows a line in the TUI when a newer release is out,
 	// asking at most once a day. Nil means on; a build that is not a
 	// release never asks.
 	UpdateCheck *bool `json:"update_check,omitempty"`
-	// QuotaStatus shows what is left of the current provider's plan or
-	// balance on the TUI status line and warns at 80% and 95%, asking the
-	// provider at most every five minutes. Default true; false leaves it
-	// to /usage.
-	QuotaStatus *bool `json:"quota_status,omitempty"`
-	// LimitResume carries an interrupted turn on when the plan window that
-	// stopped it resets (TUI and web; see internal/limitresume). Default
-	// true; false leaves the turn failed.
-	LimitResume *bool `json:"limit_resume,omitempty"`
 	// Sandbox names the sandbox profile a session in this project starts
 	// under: "workspace", "read-only" or "strict" (see internal/shell's
 	// profile catalogue). Empty, or "off", is the default: no sandbox,
@@ -438,22 +396,12 @@ type Config struct {
 	// is off by default until an eval run says that bet pays off; see
 	// docs/manual/evals.md, "Measuring step routing".
 	RouteCheap string `json:"route_cheap,omitempty"`
-	// ShowPlan draws the model's todo plan as a sticky strip under the
-	// terminal's header. Nil means on; false hides the strip and leaves
-	// the plan to /todos.
-	ShowPlan *bool `json:"show_plan,omitempty"`
 	// Followup enables a cheap next-prompt suggestion as ghost text
 	// after a turn; tab accepts it. Nil means off.
 	Followup *bool `json:"followup,omitempty"`
 	// RecapIdleMinutes writes a /recap on its own when the terminal
 	// session sees a keypress after this many idle minutes. 0 is off.
 	RecapIdleMinutes int `json:"recap_idle_minutes,omitempty"`
-	// Envrc turns the project's .envrc loading off ("envrc": false). It
-	// loads by default, but only for a project trusted at the full level.
-	Envrc *bool `json:"envrc,omitempty"`
-	// KeepAwake stops idle sleep while a turn runs ("keep_awake": false
-	// turns it off). It never blocks a manual suspend or lid close.
-	KeepAwake *bool `json:"keep_awake,omitempty"`
 	// Personas are named behavioural overlays for subagents (tone, output
 	// format, a contract of inputs and outputs), selected with the task
 	// tool's persona parameter. Files in .janetcode/personas/ add to them.
@@ -480,13 +428,6 @@ type Config struct {
 	// to CHECK, never what to change. Orient runs on every turn, on the
 	// advisor slot, else the strong slot, else the session's own model.
 	AdvisorTurnStartStyle string `json:"advisor_turn_start_style,omitempty"`
-	// VerifyBaseline runs the verify commands at the start of each turn,
-	// before the first change, so the gate sends a turn back only for the
-	// failures it caused, not for ones that were already there. On by
-	// default since the 2026-10-02 A/B (docs/benchmarks/orient-baseline):
-	// nil is on, false turns it off. It costs one extra run of the checks
-	// per turn, in the background.
-	VerifyBaseline *bool `json:"verify_baseline,omitempty"`
 	// StrongModel is the strong slot of the cheap/default/strong trio:
 	// route_cheap names the cheap one, model the default, this one the
 	// model a failing turn escalates to. Empty means there is no tier
@@ -708,31 +649,8 @@ func (c *Config) AutoMemory() bool { return c.Memory == nil || *c.Memory }
 // only when the config turns it on explicitly.
 func (c *Config) AutoMemoryHeadless() bool { return c.Memory != nil && *c.Memory }
 
-// ShowHints reports whether one-time feature hints are enabled.
-func (c *Config) ShowHints() bool { return c.Hints == nil || *c.Hints }
-
-// ProofNotesEnabled reports whether commits made this session get proof
-// notes attached automatically.
-func (c *Config) ProofNotesEnabled() bool { return c.ProofNotes == nil || *c.ProofNotes }
-
-// ConflictExitEnabled reports whether the CONFLICT: exit is offered:
-// unset means on.
-func (c *Config) ConflictExitEnabled() bool { return c.ConflictExit == nil || *c.ConflictExit }
-
-// LimitResumeEnabled reports whether a turn stopped by a plan limit is
-// carried on at the reset.
-func (c *Config) LimitResumeEnabled() bool { return c == nil || c.LimitResume == nil || *c.LimitResume }
-
-// QuotaStatusEnabled reports whether the status line follows the plan.
-func (c *Config) QuotaStatusEnabled() bool { return c.QuotaStatus == nil || *c.QuotaStatus }
-
 // UpdateCheckEnabled reports whether the TUI says when a release is out.
 func (c *Config) UpdateCheckEnabled() bool { return c.UpdateCheck == nil || *c.UpdateCheck }
-
-// VerifyBaselineEnabled reports whether the gate compares with a baseline
-// run of the checks taken before the turn's first change; on unless the
-// config says false.
-func (c *Config) VerifyBaselineEnabled() bool { return c.VerifyBaseline == nil || *c.VerifyBaseline }
 
 // ModelMeta is what a provider's model list said about one model.
 type ModelMeta struct {
@@ -1445,35 +1363,9 @@ func (c *Config) FollowupEnabled() bool {
 	return c != nil && c.Followup != nil && *c.Followup
 }
 
-// PlanShown reports whether the terminal draws the sticky plan strip:
-// on unless the config says false.
-func (c *Config) PlanShown() bool {
-	return c == nil || c.ShowPlan == nil || *c.ShowPlan
-}
-
-// EnvrcEnabled reports whether a trusted project's .envrc is loaded:
-// on unless the config says false.
-func (c *Config) EnvrcEnabled() bool {
-	return c == nil || c.Envrc == nil || *c.Envrc
-}
-
-// KeepAwakeEnabled reports whether idle sleep is prevented while a turn
-// runs: on unless the config says false.
-func (c *Config) KeepAwakeEnabled() bool {
-	return c == nil || c.KeepAwake == nil || *c.KeepAwake
-}
-
 // ComputerUseEnabled reports whether the Cua Driver MCP server should start.
 func (c *Config) ComputerUseEnabled() bool {
 	return c != nil && c.ComputerUse != nil && *c.ComputerUse
-}
-
-// LeanTools reports whether the search tools are deferred.
-func (c *Config) LeanTools() bool {
-	if c.LeanTools_ != nil {
-		return *c.LeanTools_
-	}
-	return true
 }
 
 // ThinkingShown reports whether the reasoning text should be requested at
@@ -1486,12 +1378,9 @@ func (c *Config) ThinkingShown() bool {
 	return true
 }
 
-// ThinkingEnabled reports whether adaptive thinking should be requested.
-// Default on; off for Haiku 4.5 and older models that reject it.
+// ThinkingEnabled reports whether adaptive thinking should be requested:
+// on, except for Haiku 4.5 and older models that reject it.
 func (c *Config) ThinkingEnabled() bool {
-	if c.Thinking != nil {
-		return *c.Thinking
-	}
 	m := strings.ToLower(c.Model)
 	return !strings.Contains(m, "haiku") && !strings.Contains(m, "claude-3")
 }

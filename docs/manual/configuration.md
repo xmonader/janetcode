@@ -27,11 +27,7 @@ janetcode --init     # writes ~/.config/janetcode/config.json
   "max_iterations": 300,
   "compact_at": 80000,
   "memory": true,
-  "hints": true,
-  "proof_notes": true,
   "update_check": true,
-  "quota_status": true,
-  "limit_resume": true,
   "sandbox": "off",
   "theme": "auto",
   "providers": {
@@ -255,7 +251,7 @@ neither field.
 | `api.kimi.com`, `api.moonshot.ai`, `api.moonshot.cn` | `kimi-for-coding`, `k3*`, `kimi-k3*` | `low`, `high`, `max` (`medium`, `xhigh` as `high`) | `thinking: disabled` |
 | | other Kimi models | none: on or off only | `thinking: disabled` |
 
-With no tier set and `thinking` not `false`, a turn's requests carry
+With no tier set, a turn's requests carry
 neither field. A model that refuses one is asked again without it, and is
 not sent it again. Small side calls whose reply the reasoning would eat
 (the next-prompt suggestion, the session title, the recap, commit and pull
@@ -288,9 +284,9 @@ The tier it chose is recorded as `effort` on each assistant event of the
 session log. `/features effort-ctl on|off` and `--set
 effort_control=true` turn it on for a session.
 
-Adaptive thinking is on for Claude 4.6+ models and off for Haiku; set
-`"thinking": false` to override. The same `false` turns thinking off on the
-DeepSeek, Zhipu and Kimi hosts (the table under `effort` above).
+Adaptive thinking is on for Claude models and off for Haiku and Claude 3.
+A Claude model that refuses adaptive thinking (before 4.6) is asked again
+without it, and is not sent it again. There is no setting for this.
 
 `keybindings` moves the terminal interface's prompt keys, action name to
 a key, a list of keys or `""` to unbind (`{"effort": "f2"}`), and
@@ -313,26 +309,22 @@ default `2m`. A question the model gave no recommendation for always
 waits, and an answer given after the turn went on still reaches the
 model. See [sessions](sessions.md#when-the-model-asks-a-question).
 
-`lean_tools` (default on) defers the search tools behind `tool_search` —
-19% less context on fan-out work, one extra call when the model needs a
-search. `"lean_tools": false` exposes them all in every request.
-(The measurement is the other way round: exposing the five extra tools
-costs x1.23 [1.10, 1.44] context, which is a 19% saving from deferring
-them, not 23%. See `docs/benchmarks/toolsurface/REPORT.md`.)
+The search tools are deferred behind `tool_search` — 19% less context on
+fan-out work, one extra call when the model needs a search. (Exposing the
+five extra tools costs x1.23 [1.10, 1.44] context; see
+`docs/benchmarks/toolsurface/REPORT.md`.)
 
 `show_thinking` (default on) renders the model's reasoning in the
 terminal. Turning it off asks for reasoning without showing it, so the
 first visible token arrives sooner; turn it off when you do not read
 the reasoning.
 
-`show_plan` (default on) draws the model's todo plan as a strip under
-the terminal's header. `/config show_plan=false` hides it and gives its
-rows to the transcript; `/todos` still opens the whole plan.
+The model's todo plan is drawn as a strip under the terminal's header;
+`/todos` opens the whole plan.
 
 `intent` (default off) asks the model for a one-line reason on every
 tool call — a readable narrative at roughly a fifth more context per
-call. Unlike `thinking` there is no per-request budget to weigh it
-against; the reasons are read or they are not.
+call.
 
 ### Proxies and private certificate authorities
 
@@ -718,8 +710,8 @@ the first keypress after N minutes without one, when the conversation has
 grown since the last recap. 0 (the default) is off. `/config
 recap_idle_minutes=30` saves it.
 
-`"hints": false` turns off the one-time notes about features a session
-could have used. They are on by default, and there are nine of them: the
+One-time notes tell you about features a session could have used. There
+are nine of them: the
 verification gate after the third changing turn or the second time you run
 the tests yourself with `!`, the `r` key after the third refusal of the
 same shape of call, `ctrl+g` after a command holds a turn for twenty
@@ -738,21 +730,19 @@ have been given.
 
 ### Continuing after a plan limit
 
-`"limit_resume": false` leaves a turn that a used-up plan window stopped
-as a failed turn. On by default, the terminal and the `--web` page wait
-for the reset and carry the turn on; see
+When a used-up plan window stops a turn, the terminal and the `--web` page
+wait for the reset and carry the turn on; see
 [sessions.md](sessions.md#a-turn-stopped-by-a-plan-limit).
 
 ### Plan and balance on the status line
 
-`"quota_status": false` stops the TUI asking the current provider what is
-left of your plan or balance; `/usage` still asks when you run it. See
+The TUI asks the current provider what is left of your plan or balance;
+`JANETCODE_OFFLINE=1` stops it. See
 [interface.md](interface.md#what-is-left-of-your-plan-or-balance).
 
 ### Keeping the machine awake during a turn
 
-`keep_awake` (default on, `"keep_awake": false` or `/config keep_awake=false`
-to turn off; `/config` changes it live) stops the machine from sleeping on
+janetcode stops the machine from sleeping on
 its own while a turn, a goal round or a `/loop` round runs, and releases as
 soon as nothing runs. Overlapping turns and sessions in one process share
 one reference-counted inhibitor, and subagents never start their own.
@@ -786,21 +776,16 @@ release never ask. `janetcode --update` installs the new release.
 
 ### Proof notes
 
-`"proof_notes": false` turns off attaching evidence to a commit this
-session makes. On by default: when a bash call runs something that looks
+When a bash call runs something that looks
 like `git commit` and HEAD actually moves, janetcode attaches a git note
 recording which turns of this session wrote which of the commit's files,
 their stated intent, and what the harness actually observed demonstrating
 the work (see "Proof in the commit" in [Interface](interface.md)). It
 costs one `git notes add` per commit this session makes and nothing
-otherwise, so unlike `intent` there is no per-request budget to weigh it
-against — the setting exists for a repository where a third-party git
-notes ref is unwelcome, or a CI checkout where the write would fail
-anyway. `/config proof_notes=false` sets it for one session; `/proof`
-still attaches on request regardless, since that is something you asked
-for directly. The signed evidence attached beside each note (see
-"Signed evidence" in [Interface](interface.md)) rides on the same
-setting; `JANETCODE_OFF=evidence` keeps the notes and drops the evidence.
+otherwise. The signed evidence attached beside each note (see
+"Signed evidence" in [Interface](interface.md)) comes with it;
+`JANETCODE_OFF=evidence` keeps the notes and drops the evidence, and
+`JANETCODE_OFF=proof` drops both.
 
 ### Model fallback
 
@@ -835,17 +820,14 @@ missing, flaky, cancelled or environmental evidence is sent back once
 by the overclaim gate, sharing its one-correction-a-turn budget. The key
 stays accepted so existing configs keep loading.
 
-`conflict_exit` (default off) offers the model a way out of a task
-whose tests contradict it: one prompt line, and a `CONFLICT: <test id> |
-<the task's words> | <why>` line in its final answer. The harness checks
-the claim rather than taking it: the cited test must exist in the
-project and fail when the turn ends. A confirmed conflict ends the turn
-without the verify gate and the reviews that would send it back to make
-that test pass, is recorded in the proof note, and ends a `-p` run with
-exit 58; an unconfirmed one is sent back once. Off by default because it
-changes the prompt, and a model that reads it as an escape hatch from a
-hard task costs passes (measure with
-`docs/benchmarks/effbench/impossible`).
+A task whose tests contradict it has a way out: one prompt line, and a
+`CONFLICT: <test id> | <the task's words> | <why>` line in the model's
+final answer. The harness checks the claim rather than taking it: the
+cited test must exist in the project and fail when the turn ends. A
+confirmed conflict ends the turn without the verify gate and the reviews
+that would send it back to make that test pass, is recorded in the proof
+note, and ends a `-p` run with exit 58; an unconfirmed one is sent back
+once.
 
 `subagent_merge` (default off) has the harness merge an editing
 subagent's work (`task` with `edit: true`) into the project when it

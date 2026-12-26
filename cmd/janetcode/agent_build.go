@@ -558,7 +558,7 @@ func (b *agentBuilder) stepCore() error {
 		AutoEdits:     d.autoEdits,
 		AutoMode:      d.autoMode,
 		ReadOnly:      d.readOnly,
-		ProofNotes:    d.cfg.ProofNotesEnabled(),
+		ProofNotes:    true,
 	})
 	if err != nil {
 		return err
@@ -592,8 +592,8 @@ func (b *agentBuilder) stepCore() error {
 	ag.Spend = d.cfg.Spend.Guard(os.Getenv, nil)
 	ag.AdvisorMaxConsults = d.cfg.AdvisorMaxConsults
 	ag.TurnStartStyle = d.cfg.AdvisorTurnStartStyle
-	ag.VerifyBaseline = d.cfg.VerifyBaselineEnabled()
-	ag.KeepAwake = d.cfg.KeepAwakeEnabled()
+	ag.VerifyBaseline = true
+	ag.KeepAwake = true
 	ag.Awake = awake.Default()
 	ag.StrongModel = d.cfg.StrongModel
 	ag.SetVisionModel(d.cfg.VisionModel)
@@ -611,7 +611,6 @@ func (b *agentBuilder) stepCore() error {
 	// compacts by that model's window, not the session's.
 	ag.Windows = func(model string) int { return d.cfg.MetaFor(model).ContextWindow }
 	ag.Off = b.off
-	ag.ReasoningReplay = d.cfg.ReasoningReplay
 	ag.CacheWarm, _ = d.cfg.CacheWarmEvery() // validated at load
 	ag.ReplayModels = d.cfg.ReplayModels
 	if len(d.cfg.CompactionPolicies) > 0 {
@@ -651,11 +650,9 @@ func (b *agentBuilder) stepCore() error {
 		ag.TestLedger = true
 	}
 	ag.System = prompt.SystemWith(d.cwd, d.promptOverride)
-	if d.cfg.ConflictExitEnabled() {
-		// Fixed for the session, so the prompt prefix stays cacheable.
-		ag.ConflictExit = true
-		ag.System = withConflictRule(ag.System)
-	}
+	// Fixed for the session, so the prompt prefix stays cacheable.
+	ag.ConflictExit = true
+	ag.System = withConflictRule(ag.System)
 	ag.Sandbox = b.sb
 	ag.Cron = b.cron
 	b.cron.SetPosture(func() cron.Posture { return cronPosture(ag, d.gate, d.cwd) })
@@ -830,7 +827,7 @@ func (b *agentBuilder) stepDiagnostics() error {
 // offering the search tools alongside bash cost 23% more context
 // (x1.23 [1.10, 1.44]) for the same pass rate, because the model takes
 // many small steps instead of writing one pipeline — see
-// docs/benchmarks/toolsurface. lean_tools defers them behind tool_search,
+// docs/benchmarks/toolsurface. They are deferred behind tool_search,
 // where they stay reachable for the case that measurement does not cover:
 // a large unfamiliar repository. The extra retrieval and desktop tools
 // stay deferred either way, so they cannot eat the prefix the leanness
@@ -848,11 +845,7 @@ func (b *agentBuilder) stepSearchTools() error {
 		b.grepTool(d.cwd),
 		repomap.Tool{Cache: b.repo},
 	} {
-		if d.cfg.LeanTools() {
-			ag.Tools.AddDeferred(t)
-		} else {
-			ag.Tools.Add(t)
-		}
+		ag.Tools.AddDeferred(t)
 	}
 	ag.Tools.AddDeferred(tool.ReadManyFiles{Root: d.cwd, WS: b.ws, Seen: b.seen, Cache: b.files})
 	ag.Tools.AddDeferred(tool.Computer{Root: d.cwd})

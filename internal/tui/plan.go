@@ -53,7 +53,7 @@ func (m *model) planHeight() int {
 
 func (m *model) planLines() []string {
 	todos := m.planTodos()
-	if len(todos) == 0 || m.tight() || !m.opts.Config.PlanShown() {
+	if len(todos) == 0 || m.tight() {
 		return nil
 	}
 	w := m.width - m.gutter()

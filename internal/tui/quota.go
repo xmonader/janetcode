@@ -33,7 +33,7 @@ type quotaTextMsg struct{ reports []quota.Report }
 // status line is due a new figure; otherwise it returns nil.
 func (m *model) pollQuota() tea.Cmd {
 	c, cfg, q := m.opts.Quota, m.opts.Config, &m.quota
-	if c == nil || cfg == nil || m.opts.Agent == nil || q.running || !cfg.QuotaStatusEnabled() || quota.Offline() {
+	if c == nil || cfg == nil || m.opts.Agent == nil || q.running || quota.Offline() {
 		return nil
 	}
 	name := m.opts.Provider

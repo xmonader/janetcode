@@ -104,7 +104,7 @@ func (m *model) addDirCommand(arg string) {
 
 func (m *model) configCommand(arg string) {
 	if arg == "" {
-		m.transcript.info("settable keys: " + strings.Join(config.SettableKeys, ", ") + ", model_aliases.<name>\nexample: /config thinking=false")
+		m.transcript.info("settable keys: " + strings.Join(config.SettableKeys, ", ") + ", model_aliases.<name>\nexample: /config show_thinking=false")
 		return
 	}
 	key, val, ok := strings.Cut(arg, "=")

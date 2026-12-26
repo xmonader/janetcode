@@ -9,7 +9,20 @@ import (
 // now in its place. A key listed here is ignored wherever it is still met
 // (the config file, a managed policy, /config, --set), so a configuration
 // written for an earlier release keeps working.
-var retiredKeys = map[string]string{}
+var retiredKeys = map[string]string{
+	"lean_tools":       nowAlwaysOn,
+	"conflict_exit":    nowAlwaysOn,
+	"verify_baseline":  nowAlwaysOn,
+	"hints":            "it is always on, and /hints off silences one session",
+	"proof_notes":      nowAlwaysOn,
+	"quota_status":     "it is always on, and JANETCODE_OFFLINE stops it",
+	"limit_resume":     nowAlwaysOn,
+	"show_plan":        nowAlwaysOn,
+	"envrc":            "a fully trusted project's .envrc is always loaded",
+	"keep_awake":       nowAlwaysOn,
+	"thinking":         "janetcode chooses it by the model",
+	"reasoning_replay": "janetcode replays reasoning for the models and providers that need it",
+}
 
 // What a retired setting's sentence ends with.
 const (

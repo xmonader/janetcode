@@ -190,8 +190,7 @@ With several keys, rotation is tried first.
 Esc (in the page: in the message box), a new prompt, `/recover`, changing model or provider, `/clear`,
 switching session and quitting all call the wait off. If the limit is hit
 again after continuing, it waits again only for a later reset, and at
-most 3 times. `"limit_resume": false` (`/config limit_resume false`)
-turns this off. Headless `-p`, ACP and the SDK fail as before.
+most 3 times. Headless `-p`, ACP and the SDK fail as before.
 
 ## A turn that failed or was cancelled: /retry
 

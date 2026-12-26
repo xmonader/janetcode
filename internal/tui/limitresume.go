@@ -64,7 +64,7 @@ func (m *model) armLimit(l llm.UsageLimit) {
 // command, when there is one, asks the provider's quota for the time.
 func (m *model) offerLimitResume(err error) tea.Cmd {
 	l, ok := llm.UsageLimitOf(err)
-	if !ok || !m.opts.Config.LimitResumeEnabled() || !m.opts.Agent.CanContinueFailed() {
+	if !ok || !m.opts.Agent.CanContinueFailed() {
 		m.cancelLimit()
 		return nil
 	}
@@ -107,10 +107,6 @@ func (m *model) limitFromQuota(msg limitQuotaMsg) {
 // limitTick carries the turn on when its time has come.
 func (m *model) limitTick() tea.Cmd {
 	if !m.limit.wait.Pending() {
-		return nil
-	}
-	if !m.opts.Config.LimitResumeEnabled() {
-		m.cancelLimit()
 		return nil
 	}
 	// A dialog or a side job holds it back; it does not lose it.

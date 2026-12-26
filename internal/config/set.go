@@ -31,19 +31,11 @@ type setter func(*Config, string) (any, error)
 var setters = map[string]setter{
 	// Tri-state booleans: unset in the file means "whatever the default
 	// is", so these are *bool and the setter takes the address of one.
-	"thinking":      boolPtr(func(c *Config) **bool { return &c.Thinking }),
 	"show_thinking": boolPtr(func(c *Config) **bool { return &c.ShowThinking }),
-	"lean_tools":    boolPtr(func(c *Config) **bool { return &c.LeanTools_ }),
 	"intent":        boolPtr(func(c *Config) **bool { return &c.Intent }),
-	"hints":         boolPtr(func(c *Config) **bool { return &c.Hints }),
-	"envrc":         boolPtr(func(c *Config) **bool { return &c.Envrc }),
-	"keep_awake":    boolPtr(func(c *Config) **bool { return &c.KeepAwake }),
 	"followup":      boolPtr(func(c *Config) **bool { return &c.Followup }),
-	"limit_resume":  boolPtr(func(c *Config) **bool { return &c.LimitResume }),
-	"show_plan":     boolPtr(func(c *Config) **bool { return &c.ShowPlan }),
 	"computer_use":  boolPtr(func(c *Config) **bool { return &c.ComputerUse }),
 	"memory":        boolPtr(func(c *Config) **bool { return &c.Memory }),
-	"proof_notes":   boolPtr(func(c *Config) **bool { return &c.ProofNotes }),
 
 	// auto_approve has no "unset": off is a decision, not an absence.
 	"auto_approve": func(c *Config, val string) (any, error) {
@@ -99,7 +91,6 @@ var setters = map[string]setter{
 	"stale_check_nudge":      boolKey(func(c *Config) *bool { return &c.StaleCheckNudge }),
 	"effort_control":         boolKey(func(c *Config) *bool { return &c.EffortControl }),
 	"localize_failures":      boolKey(func(c *Config) *bool { return &c.LocalizeFailures }),
-	"conflict_exit":          boolPtr(func(c *Config) **bool { return &c.ConflictExit }),
 	"subagent_merge":         boolKey(func(c *Config) *bool { return &c.SubagentMerge }),
 	"test_contrast":          boolKey(func(c *Config) *bool { return &c.TestContrast }),
 	"probe_ledger":           boolKey(func(c *Config) *bool { return &c.ProbeLedger }),
@@ -135,7 +126,6 @@ var setters = map[string]setter{
 		}
 		return nil, fmt.Errorf("advisor_turn_start_style wants plan or orient")
 	},
-	"verify_baseline": boolPtr(func(c *Config) **bool { return &c.VerifyBaseline }),
 
 	// The decisions block. Setting any of these on a config that has no
 	// block writes one, pinned to the default slug, because a block

@@ -170,32 +170,24 @@ func TestOffIsReadOncePerBuild(t *testing.T) {
 	}
 }
 
-// lean_tools moves the search surface behind tool_search rather than
-// removing it: the tools stay reachable, they just stop costing prefix.
-func TestStepSearchToolsLeanDefersRatherThanDrops(t *testing.T) {
-	build := func(lean bool) map[string]bool {
-		t.Helper()
-		d, sess := buildTestDeps(t)
-		d.cfg.LeanTools_ = &lean
-		b := newAgentBuilder(d, sess, nil)
-		for _, step := range []func() error{b.stepSandbox, b.stepWorkspace, b.stepLoops, b.stepCore, b.stepSearchTools} {
-			if err := step(); err != nil {
-				t.Fatal(err)
-			}
+// The search surface sits behind tool_search rather than being removed:
+// the tools stay reachable, they just stop costing prefix.
+func TestStepSearchToolsDefersRatherThanDrops(t *testing.T) {
+	d, sess := buildTestDeps(t)
+	b := newAgentBuilder(d, sess, nil)
+	for _, step := range []func() error{b.stepSandbox, b.stepWorkspace, b.stepLoops, b.stepCore, b.stepSearchTools} {
+		if err := step(); err != nil {
+			t.Fatal(err)
 		}
-		return toolNames(b.ag)
 	}
-	full, lean := build(false), build(true)
+	names := toolNames(b.ag)
 	for _, name := range []string{"list_dir", "glob", "grep", "repo_map"} {
-		if !full[name] {
-			t.Errorf("%s is not offered without lean_tools", name)
-		}
-		if lean[name] {
-			t.Errorf("%s is still in the prefix with lean_tools on", name)
+		if names[name] {
+			t.Errorf("%s is in the prefix", name)
 		}
 	}
-	if !lean["tool_search"] {
-		t.Error("lean_tools removed the search tools without leaving tool_search to find them")
+	if !names["tool_search"] {
+		t.Error("the search tools are deferred without tool_search to find them")
 	}
 }
 

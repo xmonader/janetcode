@@ -55,7 +55,7 @@ type Config struct {
 	// session id on every call (see llm.WithSessionAffinity). Empty sends
 	// none.
 	SessionAffinityHeader string
-	// DisableThinking is the config's "thinking": false, honoured on the
+	// DisableThinking is set for a model that takes no thinking, honoured on the
 	// hosts that have a field for it (see vendor.go).
 	DisableThinking bool
 }

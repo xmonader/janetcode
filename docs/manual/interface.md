@@ -486,7 +486,7 @@ The terminal status line shows the current provider's fullest window
 when 80% and then 95% of it is used. It asks when the session starts and
 then at most every five minutes, only after the session has spent tokens
 or a window has reset. A lookup that fails shows nothing there; `/usage`
-says why. `"quota_status": false` leaves all of this to `/usage`.
+says why.
 
 ### Mermaid diagrams are drawn, not printed
 
@@ -2086,7 +2086,7 @@ Every wait is bounded: 10 s for the evaluation (`JANETCODE_ENVRC_TIMEOUT_SECS`,
 Loader and interpreter hooks (`LD_PRELOAD`, `LD_*`, `DYLD_*`, `BASH_ENV`,
 `PROMPT_COMMAND`, `GIT_EXTERNAL_DIFF`, `NODE_OPTIONS`, ...) and janetcode's
 own credentials are refused, named on stderr and never set;
-`"envrc": false` turns the loader off. Editing `.envrc` from the model asks
+Editing `.envrc` from the model asks
 for permission whatever the mode.
 
 Trust never approves a tool call: a trusted project's hook or MCP tool
@@ -2330,8 +2330,7 @@ back by default: in A/B runs replaying it cost 29-63% more input for the
 same passes. The exception is models that re-derive their plan without it:
 Inkling models replay by default (with replay, 13 calls and 24k output per
 run against 20 and 42k without), and `replay_models` adds more model-id
-globs, such as `["glm-*"]`. Set `reasoning_replay` to true to send it for
-every model. A provider that
+globs, such as `["glm-*"]`. A provider that
 rejects an assistant turn without its reasoning_content (a 400 naming
 "reasoning" with "missing", "required" or "must") switches replay on for
 itself and the request is resent once. When replay is on, two settings
@@ -3458,10 +3457,8 @@ refs/notes/janetcode:refs/notes/janetcode` and adds
 `+refs/notes/janetcode:refs/notes/janetcode` to `remote.<remote>.fetch`.
 `git log --notes=janetcode` reads them inline once fetched.</sub>
 
-`"proof_notes": false` (or `/config proof_notes=false`) turns off the
-automatic attach; see [Configuration](configuration.md#proof-notes). The
-setting takes effect immediately in a running session, the same as any
-other live `/config` key.
+The note is attached automatically; see
+[Configuration](configuration.md#proof-notes).
 
 #### Amend and rebase keep their notes
 
@@ -3540,7 +3537,7 @@ without changing the format. `/proof push` and `/proof fetch` move the
 evidence with the notes.
 
 The evidence is for a reviewer: nothing in it reaches the model, and it
-costs a few git calls per commit. It rides on `proof_notes`;
+costs a few git calls per commit.
 `JANETCODE_OFF=evidence` turns off just the evidence.
 
 ### Sessions as git refs
@@ -4090,8 +4087,8 @@ command: having typed `/undo` does not silence the `/undo about` hint.
 
 Each fires at most once per project, ever. One at most per moment. Never
 while a permission prompt or a picker is open. Never for a feature you
-already use. `/hints off`, or `"hints": false` in the config file, silences
-the lot. The rules are evaluated on events — a turn ending, a tool result, a
+already use. `/hints off` silences
+the lot for one session. The rules are evaluated on events — a turn ending, a tool result, a
 denial, a paste — never on a render and never on a keystroke, which is
 tested.
 
@@ -4763,7 +4760,7 @@ A long task the model is working through keeps a plan of its own, in the
 the header as a sticky strip: a tally, the step in progress, and what
 is next, rewritten on the frame that marks a step off. A short window
 collapses it to one line; a very short one hides it so the transcript
-keeps the rows, and `show_plan: false` hides it at any size. `/todos` opens a live overlay of every step and its
+keeps the rows. `/todos` opens a live overlay of every step and its
 status (pending, in_progress, completed); it re-reads when the model
 rewrites the plan, and esc closes it. With none yet the overlay says
 so rather than a one-line dump.
@@ -4890,14 +4887,13 @@ it executes commands on your machine; files you write through `/verify
 set` or `/verify add` are trusted as you write them. In headless mode `--until` remains the
 one-off equivalent.
 
-#### Failures that were there before the turn: `verify_baseline`
+#### Failures that were there before the turn
 
 On by default since the 2026-10-02 A/B
 ([orient-baseline](../benchmarks/orient-baseline/REPORT.md)): on the
 held-out controls whose checks fail for a reason outside the repository
 the gate alone passed 0 of 4 runs and the gate with a baseline 5 of 5,
-with no task lost elsewhere. `"verify_baseline": false` (or `/config
-verify_baseline=false`) turns it off.
+with no task lost elsewhere.
 
 In a repository whose tests were already red, the gate sends every turn
 back to "fix" failures it did not cause, at a model call per round. So
