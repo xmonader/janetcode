@@ -41,6 +41,9 @@ Long and interrupted work:
 - `/side` in the terminal holds a side conversation: it starts from this one,
   can only read, and leaves no trace. `/side keep` brings its last answer
   back.
+- `--web` runs up to four more live sessions beside the current one, each in
+  its own process, and the sidebar shows which is working or needs you.
+  `--max-cost` applies to each session on its own.
 - `/pause` holds a running turn before its next model call, and again lets it
   go on with the conversation unchanged. The web page has a Pause button.
 - The web page offers the files a turn made for download, with previews of
