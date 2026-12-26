@@ -881,7 +881,10 @@ way. Over `/ssh` or `/docker`, `@` still completes and attaches files of the
 local working directory.
 
 `ctrl+c` cancels a running turn, or clears typed text; when idle it asks
-for a second press before quitting, so a stray one never closes a session.
+for a second press before quitting, so a stray one never closes a session. `↑` on the empty
+prompt brings back what it cleared, paste chips and `@` attachments
+included, and further `↑` walk the history as usual. The next prompt you
+send drops it; it is not written to disk.
 
 A command cancelled part way (`esc` or `ctrl+c`) keeps what it had
 printed: the model is told the call was cancelled and given that output,

@@ -374,11 +374,17 @@ func (m *model) keyInterrupt(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	if !m.turn.running && m.input.Value() != "" {
+		// A line recalled as it was is already in the history.
+		back := ""
+		if !m.recalling() {
+			m.hist.cleared = m.input.Value()
+			back = keyed(m.keys.First(keymap.HistoryPrev), "%s brings it back")
+		}
 		m.input.Reset()
-		// Cleared, not put back: a later ↑ starts again from the newest
-		// prompt and esc has no draft to restore.
+		// The browse ends: a later ↑ does not resume it, and esc has no
+		// draft of it to restore.
 		m.hist.leave()
-		m.status = "input cleared · " + keyName(msg) + " again to quit"
+		m.status = joinKept(" · ", "input cleared", back, keyName(msg)+" again to quit")
 		m.quitArmedAt = time.Now()
 		m.layout()
 		m.refresh(false)
@@ -567,6 +573,14 @@ func (m *model) keyUp(tea.KeyMsg) (tea.Cmd, bool) {
 		m.input.CursorEnd()
 		m.layout()
 		m.status = joinKept(" · ", "took the queued message back", joinKept(", ", keyed(m.keys.First(keymap.Submit), "%s queues it again"), keyed(m.keys.First(keymap.Steer), "%s steers this turn")))
+		m.refresh(false)
+		return nil, true
+	}
+	if m.input.Value() == "" && m.hist.cleared != "" {
+		text := m.hist.cleared
+		m.hist.cleared = ""
+		m.hist.leave()
+		m.setInput(text)
 		m.refresh(false)
 		return nil, true
 	}

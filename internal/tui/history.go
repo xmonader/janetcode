@@ -55,6 +55,10 @@ type historyState struct {
 	// edited recall comes back edited on the way back to it, until the
 	// browse ends. The entries themselves never change.
 	edits map[int]string
+	// cleared is a draft ctrl+c emptied out of the composer, which the next
+	// ↑ on an empty one puts back; the next prompt sent drops it. It is
+	// never written to the file.
+	cleared string
 	// lastUser is the prompt of the running or last turn.
 	lastUser string
 	// expand puts paste chips back into a prompt (model.inflatePastes).
@@ -96,6 +100,7 @@ func (h *historyState) remember(text string) {
 	h.idx = len(h.entries)
 	h.draft = ""
 	h.edits = nil
+	h.cleared = ""
 }
 
 // recall renders one history entry back into the input's own language.
