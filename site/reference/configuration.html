@@ -112,8 +112,6 @@
 <tr><td><code>spend</code></td><td>persistent daily and monthly USD caps across every run (spend.daily_usd, spend.monthly_usd; 0 is off); a model call is refused, and -p exits 55, once a cap is reached</td></tr>
 <tr><td><code>compact_at</code></td><td>estimated token count that triggers compaction</td></tr>
 <tr><td><code>compaction_policies</code></td><td>per-model compaction threshold, floor and a lean-context prompt line, keyed by model-id glob</td></tr>
-<tr><td><code>cache_warming</code></td><td>while a tool call runs longer than cache_warming_interval, send a minimal request with the same prefix so the Anthropic prompt cache (5 minutes) does not lapse; at most 3 per turn, billed to the session</td></tr>
-<tr><td><code>cache_warming_interval</code></td><td>how long a tool runs before the cache is warmed, and the gap between warms (default 4m)</td></tr>
 <tr><td><code>cache_ttl</code></td><td>Anthropic prompt-cache lifetime: 5m (default) or 1h; 1h writes cost 2x base input instead of 1.25x, reads are unchanged; also settable per provider; cache_warming does not run with 1h</td></tr>
 <tr><td><code>outline_reads</code></td><td>experimental: answer the model's whole-file read of a source file of 400 lines or more with an outline of its definitions; it then reads the lines it needs, and a second whole-file read returns the text</td></tr>
 <tr><td><code>context_meter</code></td><td>after every tool step, append one line to its results with the context size against the window, the session's cost so far and the turn's elapsed time, so the model can pace itself and trim what it no longer needs</td></tr>

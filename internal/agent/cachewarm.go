@@ -13,15 +13,14 @@ import (
 // subagent) lets the whole prefix lapse, and the next model call pays to
 // write it again. While such a tool runs, a minimal request with the same
 // prefix is sent every CacheWarm interval so the entry is read, and its
-// clock restarted, before it expires. It is opt-in (cache_warming) because
-// each warm is a billed call.
+// clock restarted, before it expires. Each warm is a billed call, so a turn
+// buys at most a few and none past a spending cap.
 
 // cacheWarmMaxPerTurn bounds the warms of one turn, so a hung tool cannot
 // keep paying for warms for ever.
 const cacheWarmMaxPerTurn = 3
 
-// DefaultCacheWarmInterval is the warm interval when the config sets none:
-// a minute inside the provider's five-minute lifetime.
+// DefaultCacheWarmInterval is the warm interval: a minute inside the provider's five-minute lifetime.
 const DefaultCacheWarmInterval = 4 * time.Minute
 
 // anthropicCacheLifetime is the lifetime a warm is meant for.

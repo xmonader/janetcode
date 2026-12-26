@@ -21,6 +21,7 @@ func TestSessionHasTheDecidedBehaviourOn(t *testing.T) {
 		"cold_prune":      b.ag.ColdPrune,
 		"test_contrast":   b.ag.TestContrast,
 		"probe_ledger":    b.ag.ProbeLedger,
+		"cache_warming":   b.ag.CacheWarm > 0,
 	} {
 		if !on {
 			t.Errorf("%s is off", name)

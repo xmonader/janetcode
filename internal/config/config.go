@@ -195,18 +195,11 @@ type Config struct {
 	// the same for a turn nobody is necessarily watching — a --bg run, a
 	// goal round, a /loop firing — default 2m. A question with no
 	// recommendation always waits; see ParseAskWait.
-	AskTimeout string `json:"ask_timeout,omitempty"`
-	// CacheWarming keeps the Anthropic prompt cache alive while a tool
-	// call runs longer than CacheWarmingInterval (default 4m; the cache
-	// lives 5m from its last use): a minimal request with the same
-	// prefix is sent, at most three per turn. Off by default because each
-	// warm is a billed call. Anthropic-type providers only.
-	CacheWarming         bool   `json:"cache_warming,omitempty"`
-	CacheWarmingInterval string `json:"cache_warming_interval,omitempty"`
+	AskTimeout           string `json:"ask_timeout,omitempty"`
 	AskTimeoutUnattended string `json:"ask_timeout_unattended,omitempty"`
 	// CacheTTL is the Anthropic prompt-cache lifetime: "5m" (default) or
 	// "1h" (writes cost 2x base input, reads the same). A provider entry's
-	// own cache_ttl wins. With 1h, cache_warming does not run.
+	// own cache_ttl wins. With 1h the cache is not warmed.
 	CacheTTL string `json:"cache_ttl,omitempty"`
 	// StatusLine is a command whose output the terminal interface shows
 	// under the input; it gets the session as JSON on stdin.
@@ -1226,9 +1219,6 @@ func load(path string, getenv func(string) string, ov Overrides) (*Config, error
 	}
 	if err := cfg.ValidateCacheTTL(); err != nil {
 		return nil, badf("config %s: %v", path, err)
-	}
-	if _, err := cfg.CacheWarmEvery(); err != nil {
-		return nil, badf("%s: %v", path, err)
 	}
 	if err := ValidateLanguage(cfg.Language); err != nil {
 		return nil, badf("%s: %v", path, err)

@@ -108,18 +108,17 @@ export ANTHROPIC_BASE_URL=https://api.ai02.ourhero.ai   # no /v1: the SDK adds i
 janetcode --provider anthropic --model deepseek/deepseek-v4.1-flash
 ```
 
-`cache_warming` (default off) keeps the Anthropic prompt cache alive while a
-tool call runs long. The cache lives five minutes from its last use, so a
-build or test run longer than that makes the next model call rewrite the
-whole prefix. With the switch on, a tool call still running
-`cache_warming_interval` (default `4m`) after the last model call triggers a
-minimal request with the same system prompt, tools, messages and thinking
-settings and a one-token output cap, then another every interval, at most
-three per turn. The warms stop the moment the tool finishes or the turn is
-cancelled, and their tokens are billed into the session's usage and cost
-(and `--max-cost`). Only `anthropic`-type providers warm; thinking is
-adaptive, with no token budget, so a warm never needs a larger output cap.
-Each warm is a billed cache read, which is why it is opt-in.
+On Anthropic's own API the prompt cache is kept alive while a tool call
+runs long. The cache lives five minutes from its last use, so a build or
+test run longer than that makes the next model call rewrite the whole
+prefix. A tool call still running four minutes after the last model call
+triggers a minimal request with the same system prompt, tools, messages and
+thinking settings and a one-token output cap, then another every four
+minutes, at most three per turn. The warms stop the moment the tool
+finishes or the turn is cancelled. Each is a billed cache read: it is
+counted in the session's usage and cost, and none is sent once `--max-cost`
+or a spend cap is reached. Nothing is sent with a one-hour `cache_ttl`, nor
+to a server other than `api.anthropic.com`, which has a cache of its own.
 
 `cache_ttl` (`"5m"` default, or `"1h"`; global, or on a provider entry where
 it wins) sets the Anthropic prompt-cache lifetime. `"1h"` puts `ttl: "1h"` on
@@ -127,13 +126,13 @@ every cache breakpoint; the default sends no `ttl` field. A one-hour write
 costs 2x base input (5m: 1.25x), a read is the same 0.1x, and janetcode prices
 the `ephemeral_1h_input_tokens` the API reports at the 2x rate. It is useful
 for interactive sessions with pauses over five minutes; headless runs should
-keep `5m`. With `1h`, `cache_warming` does not run (no warm interval under an
+keep `5m`. With `1h` the cache is not warmed (no warm interval under an
 hour is needed). Any other value fails config load. Not live-verified.
 
 Old tool results are trimmed at the start of a turn whose prompt cache has certainly expired:
 the session sat idle past the cache lifetime, or was resumed that long
 after. The lifetime is `cache_ttl` on an `anthropic` provider (5m or 1h;
-a `cache_warming` request restarts it) and an hour on any other, which
+a warm restarts it) and an hour on any other, which
 does not state one. Rewriting old messages then costs nothing, since
 nothing cached is left. It is the same trim compaction starts with, leaves
 the recent messages alone, runs only when it reclaims about 16k tokens or
