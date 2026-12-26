@@ -39,7 +39,11 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
 - Second round from the same survey (2026-12-26, CHANGELOG Unreleased). Owed:
   an A/B of `test_contrast` (`--eval-gate`), `max_tokens` refusals from live
   vLLM/TGI servers (fixtures are from memory), a real editor opening a web
-  link. Next: several live chats in one page, searching earlier sessions.
+  link.
+- Third round (2026-12-26, CHANGELOG Unreleased): `sessions` tool, `/side`,
+  `/pause`, web downloads, live web sessions, hooks on subagents. Owed: live
+  sessions on macOS and Windows (compiled only) and behind a real
+  `JANETCODE_WEB_URL` proxy; whether models use `sessions` when they should.
 - Off-by-default features run on real cases (2026-12-23), with the numbers:
   docs/notes/feature-evaluation.md. `diff_fuzz` needs a working `bwrap`.
 - Features from other coding agents (2026-12-24, CHANGELOG Unreleased): checked
