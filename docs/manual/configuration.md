@@ -840,15 +840,15 @@ because the repair round is a model call; it never writes where a write
 would need your approval. See "Editing subagents in a worktree" in
 [the interface manual](interface.md).
 
-`plan_file` (default off) makes `.janetcode/plan.md` a live plan. Edit
+`.janetcode/plan.md` is a live plan. Edit
 it in your own editor while the agent works: before each model call the
 harness compares it with what it last saw and sends the model only the
 change, as a diff with a line of context, marked as the harness's. The
-first look in a session sends the plan whole; deleting the file is said;
-blank-line and trailing-space edits are not changes; the agent's own
-edits to the file are not sent back to it as yours. It is off by default
-because it adds text to the conversation, and a plan file that came
-with a cloned repository is not one you wrote.
+first look in a session only remembers the file and sends nothing, so a
+plan that came with a cloned repository is not passed on as your words;
+only changes made while the session runs are sent. Deleting the file is
+said; blank-line and trailing-space edits are not changes; what the agent's
+tools and `/plan` write is not sent back to it as yours.
 
 The probe ledger keeps the inline checks the model runs
 after it edits — a `python3 - <<'EOF'` script with asserts, a `node -e`
@@ -1161,7 +1161,7 @@ key=value` or through the two commands that group them:
   `escalate` (`escalate_after`), `advisor` (`advisor_mode`),
   `stale-nudge` (`stale_check_nudge`), `effort-ctl` (`effort_control`),
   `subagent-merge` (`subagent_merge`),
-  `plan-file` (`plan_file`) and the four decision consumers --
+  and the four decision consumers --
   with what each is set to and what still stands in its way.
   `/features <name> on|off` changes one.
 - `/jev` is the decisions block: see below.

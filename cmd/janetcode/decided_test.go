@@ -21,6 +21,7 @@ func TestSessionHasTheDecidedBehaviourOn(t *testing.T) {
 		"cold_prune":      b.ag.ColdPrune,
 		"test_contrast":   b.ag.TestContrast,
 		"probe_ledger":    b.ag.ProbeLedger,
+		"plan_file":       b.ag.PlanFile,
 		"localize":        b.ag.LocalizeFailures && b.ag.Localize != nil,
 		"cache_warming":   b.ag.CacheWarm > 0,
 	} {

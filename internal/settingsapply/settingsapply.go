@@ -140,8 +140,6 @@ func Apply(cfg *config.Config, a *agent.Agent, path, key, val string) (any, erro
 		a.SetContextMeter(cfg.ContextMeter)
 	case "context_edit":
 		a.SetContextEdit(cfg.ContextEdit)
-	case "plan_file":
-		a.SetPlanFile(cfg.PlanFile)
 	case "probe_memory":
 		a.SetProbeMemory(cfg.ProbeMemory)
 	case "numeric_claims_nudge":

@@ -4207,7 +4207,7 @@ not the session system prompt, not the tool schemas — and puts 2–12 words
 in the input box as ghost text. Tab accepts it. `/followup off` silences
 it for the session.
 
-With `plan_file` on, `.janetcode/plan.md` is a plan you can edit while a
+`.janetcode/plan.md` is a plan you can edit while a
 turn runs: the change reaches the model before its next call, with a
 "plan file: ... changed" notice in the transcript, and the turn keeps
 going.

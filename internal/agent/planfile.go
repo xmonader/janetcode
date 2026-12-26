@@ -39,13 +39,6 @@ type planfileState struct {
 	exists bool
 }
 
-// SetPlanFile turns the live plan file on or off.
-func (a *Agent) SetPlanFile(on bool) {
-	a.featMu.Lock()
-	a.PlanFile = on
-	a.featMu.Unlock()
-}
-
 // PlanFileOn is PlanFile, safe to read while a turn runs.
 func (a *Agent) PlanFileOn() bool {
 	a.featMu.RLock()

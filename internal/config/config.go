@@ -270,10 +270,6 @@ type Config struct {
 	// to the project without the model applying a patch, and the repair
 	// round is a model call.
 	SubagentMerge bool `json:"subagent_merge,omitempty"`
-	// PlanFile sends the user's edits to .janetcode/plan.md to the model
-	// between steps, only the change. Off by default: it adds text to the
-	// conversation, from a file a cloned repository may have brought.
-	PlanFile bool `json:"plan_file,omitempty"`
 	// ProbeMemory keeps the probe ledger's discriminating probes in the
 	// repository (refs/janetcode/probes) and replays them at the gate of
 	// later sessions; it turns the probe ledger on with it. Off by

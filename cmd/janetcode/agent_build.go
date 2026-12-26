@@ -667,7 +667,7 @@ func (b *agentBuilder) stepCore() error {
 	ag.SubagentMerge = d.cfg.SubagentMerge
 	ag.ProbeLedger = true
 	ag.TestContrast = true
-	ag.PlanFile = d.cfg.PlanFile
+	ag.PlanFile = true
 	ag.FingerprintDir = fingerprintDir(d.cfg)
 	ag.ProbeMemory, ag.ReadBlame = d.cfg.ProbeMemory, true
 	ag.NumericClaimsNudge = d.cfg.NumericClaimsNudge

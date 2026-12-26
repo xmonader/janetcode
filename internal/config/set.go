@@ -91,7 +91,6 @@ var setters = map[string]setter{
 	"stale_check_nudge":      boolKey(func(c *Config) *bool { return &c.StaleCheckNudge }),
 	"effort_control":         boolKey(func(c *Config) *bool { return &c.EffortControl }),
 	"subagent_merge":         boolKey(func(c *Config) *bool { return &c.SubagentMerge }),
-	"plan_file":              boolKey(func(c *Config) *bool { return &c.PlanFile }),
 	"fingerprint":            boolKey(func(c *Config) *bool { return &c.Fingerprint }),
 	"probe_memory":           boolKey(func(c *Config) *bool { return &c.ProbeMemory }),
 	"numeric_claims_nudge":   boolKey(func(c *Config) *bool { return &c.NumericClaimsNudge }),
