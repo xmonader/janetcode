@@ -64,6 +64,12 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 			message = t.name + " usage limit reached for " + model + "; switch model or wait for the plan window to reset"
 			if reset > 0 {
 				message += " (resets in " + reset.Round(time.Second).String() + ")"
+				// The body is replaced below, and the reset may have been
+				// only in it.
+				resp.Header.Set("Retry-After", strconv.FormatInt(int64(reset.Round(time.Second)/time.Second), 10))
+			}
+			if w := llm.LimitWindowName(text); w != "" {
+				resp.Header.Set(llm.LimitWindowHeader, w)
 			}
 		}
 	}

@@ -195,6 +195,11 @@ func TestQuotaErrorsFailWithoutRetrying(t *testing.T) {
 			if status == 429 && !strings.Contains(err.Error(), "2h0m0s") {
 				t.Fatalf("missing reset: %v", err)
 			}
+			// The rewritten refusal still says which window and when.
+			l, ok := llm.UsageLimitOf(err)
+			if ok != (status == 429) || ok && (l.Window != "weekly" || time.Until(l.Resets) < 2*time.Hour-time.Minute || time.Until(l.Resets) > 2*time.Hour) {
+				t.Fatalf("limit = %+v, %v", l, ok)
+			}
 		})
 	}
 }

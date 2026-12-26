@@ -706,6 +706,7 @@ func (p *Provider) do(ctx context.Context, body []byte, key string) (*http.Respo
 			Message:    msg,
 			Detail:     detail,
 			RetryAfter: llm.RetryAfterFrom(resp.Header, resp.StatusCode),
+			Limit:      llm.ReadUsageLimit(resp.StatusCode, resp.Header, string(raw), time.Now()),
 		}
 	}
 	return resp, nil

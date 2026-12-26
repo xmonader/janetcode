@@ -212,7 +212,12 @@ type APIError struct {
 	// Detail is the same text uncapped, for classification only.
 	Detail     string
 	RetryAfter time.Duration
+	// Limit is set when the refusal was a used-up plan window.
+	Limit *llm.UsageLimit
 }
+
+// UsageLimit implements llm.UsageLimitError.
+func (e *APIError) UsageLimit() *llm.UsageLimit { return e.Limit }
 
 func (e *APIError) Error() string            { return fmt.Sprintf("%s (HTTP %d)", e.Message, e.Status) }
 func (e *APIError) HTTPStatus() int          { return e.Status }
@@ -276,7 +281,8 @@ func Post(ctx context.Context, hc *http.Client, url string, body []byte, headers
 	if msg == "" {
 		msg = http.StatusText(resp.StatusCode)
 	}
-	return nil, &APIError{Status: resp.StatusCode, Message: msg, Detail: detail, RetryAfter: llm.RetryAfterFrom(resp.Header, resp.StatusCode)}
+	return nil, &APIError{Status: resp.StatusCode, Message: msg, Detail: detail, RetryAfter: llm.RetryAfterFrom(resp.Header, resp.StatusCode),
+		Limit: llm.ReadUsageLimit(resp.StatusCode, resp.Header, string(raw), time.Now())}
 }
 
 // ErrorMessage pulls the message out of an error body, or returns the

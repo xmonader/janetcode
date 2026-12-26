@@ -212,7 +212,12 @@ type APIError struct {
 	// else the header is advice about a failure that is not going to
 	// clear (see llm.RetryAfterFrom).
 	RetryAfter time.Duration
+	// Limit is set when the refusal was a used-up plan window.
+	Limit *llm.UsageLimit
 }
+
+// UsageLimit implements llm.UsageLimitError.
+func (e *APIError) UsageLimit() *llm.UsageLimit { return e.Limit }
 
 func (e *APIError) Error() string { return fmt.Sprintf("%s (HTTP %d)", e.Message, e.Status) }
 
@@ -663,9 +668,16 @@ func mapError(ctx context.Context, err error) error {
 			msg += " (request " + ae.RequestID + ")"
 		}
 		out := &APIError{Status: status, Message: msg, Detail: detail}
+		var header http.Header
+		// An error frame inside a stream carries the headers of the 200
+		// that opened it, which say nothing about this refusal.
 		if ae.Response != nil {
 			out.RetryAfter = llm.RetryAfterFrom(ae.Response.Header, status)
+			if ae.StatusCode/100 != 2 {
+				header = ae.Response.Header
+			}
 		}
+		out.Limit = llm.ReadUsageLimit(status, header, ae.RawJSON(), time.Now())
 		return out
 	}
 	return err

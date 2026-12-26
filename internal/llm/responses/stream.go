@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/llm/httpstream"
@@ -343,5 +344,6 @@ func streamError(e *apiError) error {
 	case strings.Contains(code, "server_error") || strings.Contains(code, "overloaded"):
 		status = 503
 	}
-	return &httpstream.APIError{Status: status, Message: msg, Detail: llm.Redact(e.Message)}
+	return &httpstream.APIError{Status: status, Message: msg, Detail: llm.Redact(e.Message),
+		Limit: llm.ReadUsageLimit(status, nil, e.Message, time.Now())}
 }

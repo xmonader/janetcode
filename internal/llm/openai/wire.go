@@ -318,7 +318,8 @@ func streamError(e *wireError) *APIError {
 			detail = k + ": " + detail
 		}
 	}
-	return &APIError{Status: status, Message: llm.BoundErrorMessage(e.Message), Detail: llm.SafeErrorDetail(status, detail)}
+	return &APIError{Status: status, Message: llm.BoundErrorMessage(e.Message), Detail: llm.SafeErrorDetail(status, detail),
+		Limit: llm.ReadUsageLimit(status, nil, detail, time.Now())}
 }
 
 // streamErrorStatus maps the error types and codes OpenAI-compatible
@@ -361,7 +362,12 @@ type APIError struct {
 	// else the header is advice about a failure that is not going to
 	// clear, and honouring it only adds the wait to the error.
 	RetryAfter time.Duration
+	// Limit is set when the refusal was a used-up plan window.
+	Limit *llm.UsageLimit
 }
+
+// UsageLimit implements llm.UsageLimitError.
+func (e *APIError) UsageLimit() *llm.UsageLimit { return e.Limit }
 
 func (e *APIError) Error() string {
 	return fmt.Sprintf("%s (HTTP %d)", e.Message, e.Status)
