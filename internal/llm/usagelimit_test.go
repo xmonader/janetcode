@@ -54,3 +54,21 @@ func TestReadUsageLimit(t *testing.T) {
 		}
 	}
 }
+
+type limitErr struct{ l *UsageLimit }
+
+func (e limitErr) Error() string           { return "weekly quota exceeded (HTTP 403)" }
+func (e limitErr) UsageLimit() *UsageLimit { return e.l }
+
+// A window that resets by itself is not an empty account or a bad key.
+func TestExplainUsageLimitSaysToWait(t *testing.T) {
+	how := Remedies{Model: "with /model"}
+	f := Explain(limitErr{&UsageLimit{Window: "weekly", Resets: time.Now().Add(time.Hour)}}, "zai", how)
+	if f.Headline != "Weekly usage limit reached" || f.Next != "Wait for it to reset, or switch model with /model." || f.Retry {
+		t.Fatalf("got %+v", f)
+	}
+	// With no reset known the old advice stands.
+	if f := Explain(limitErr{&UsageLimit{Window: "weekly"}}, "zai", how); f.Headline != "Authentication failed" {
+		t.Fatalf("got %+v", f)
+	}
+}

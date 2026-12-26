@@ -55,6 +55,13 @@ func Explain(err error, provider string, how Remedies) Explanation {
 	raw := strings.TrimSpace(err.Error())
 	l := strings.ToLower(raw)
 	f := Explanation{Code: errorCode(l), Reason: reasonOf(raw), Retry: true}
+	// A plan window that says when it resets needs waiting for, not a
+	// payment or another key, whichever status it came with.
+	if limit, ok := UsageLimitOf(err); ok && !limit.Resets.IsZero() {
+		name := limit.Name()
+		f.Headline, f.Next, f.Retry = strings.ToUpper(name[:1])+name[1:]+" reached", "Wait for it to reset, or switch model "+how.Model+".", false
+		return f
+	}
 	switch {
 	case strings.Contains(l, "connection refused") || strings.Contains(l, "no such host") || strings.Contains(l, "dial tcp"):
 		f.Headline, f.Next = "Cannot reach the API", fmt.Sprintf("Check the base URL for %s %s, and your network.", provider, how.Key)
