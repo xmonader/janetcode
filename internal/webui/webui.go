@@ -279,6 +279,9 @@ type server struct {
 	entries []*entry
 	nextID  int
 	running bool
+	// turns and ended are what unread.go says of this session.
+	turns   int
+	ended   string
 	phase   string
 	phaseAt time.Time // when a streaming phase was last sent, for throttling
 	// phaseSince is when phase last changed, so a wait it names ("in 3s")
@@ -400,6 +403,7 @@ func (s *server) setSession(v *session.Session) {
 	s.ctl.Reset()
 	// A guest link follows one session: leaving it ends the link.
 	s.guestSessionChanged(v)
+	s.forgetEnded()
 }
 
 // provider is the name of the provider the session talks to.
@@ -512,6 +516,9 @@ type statusPayload struct {
 	Verbose bool   `json:"verbose"`
 	Status  string `json:"status,omitempty"`
 	Cost    string `json:"cost,omitempty"`
+	// Turns counts the turns that ended here: the page showing them says
+	// how far it got (unread.go).
+	Turns int `json:"turns,omitempty"`
 	// FileMode is the file admission mode ("workspace" or "explicit"), and
 	// Admitted and Attached the paths on its two lists: the files chip.
 	FileMode string   `json:"file_mode,omitempty"`
@@ -691,6 +698,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/guest", s.guestAPI)
 	mux.HandleFunc("/api/live", s.liveAPI)
 	mux.HandleFunc("/api/live/self", s.liveSelfAPI)
+	mux.HandleFunc("/api/live/seen", s.liveSeenAPI)
 	mux.HandleFunc("/s/", s.liveProxy)
 	return mux
 }
@@ -1270,8 +1278,10 @@ func (s *server) finish(err error) {
 		if cont := s.opts.Agent.GoalContinuation(s.life); cont != "" {
 			s.notice("◉ goal round: " + cont)
 			s.startHarnessTurn(cont)
+			return
 		}
 	}
+	s.turnEnded(err)
 }
 
 // setPhaseLocked sets what the turn is doing, noting when it changed.
@@ -1443,6 +1453,7 @@ func (s *server) runShell(cmdline string) {
 // computed without holding the lock the turn needs. Every open page asks
 // for this twice a second.
 type sessionState struct {
+	turns      int
 	running    bool
 	phase      string
 	phaseSince time.Time
@@ -1462,6 +1473,7 @@ func (s *server) stateLocked() sessionState {
 		queue:  slices.Clone(s.queued),
 		drafts: s.drafts,
 		status: s.status, verbose: s.verbose, started: s.started, pausedBefore: s.pausedBefore,
+		turns: s.turns,
 	}
 }
 
@@ -1485,6 +1497,7 @@ func (s *server) statusOf(f sessionState) statusPayload {
 		Drafts:  f.drafts,
 		Status:  f.status,
 		Verbose: f.verbose,
+		Turns:   f.turns,
 	}
 	if s.opts.Agent != nil {
 		modes := s.opts.Agent.Settings()

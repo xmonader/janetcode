@@ -44,6 +44,8 @@ const (
 var readOnlyPOST = map[string]bool{
 	"/api/mermaid": true, // renders a diagram
 	"/api/control": true, // asks about control; checks for itself
+	// Which live sessions were read; it refuses watchers itself.
+	"/api/live/seen": true,
 }
 
 // clientID is who sent r.

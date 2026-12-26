@@ -78,6 +78,11 @@ type liveStatus struct {
 	Session string `json:"session"`
 	State   string `json:"state"`
 	Error   string `json:"error,omitempty"`
+	// Turns counts the turns that ended and Ended says how the last did;
+	// Unread is Ended while no visible page has shown it (unread.go).
+	Turns  int    `json:"turns,omitempty"`
+	Ended  string `json:"ended,omitempty"`
+	Unread string `json:"unread,omitempty"`
 }
 
 type liveChild struct {
@@ -94,6 +99,7 @@ type liveChild struct {
 	proxy    *httputil.ReverseProxy
 	status   liveStatus
 	stopping bool
+	seen     int
 }
 
 type liveSet struct {
@@ -103,6 +109,8 @@ type liveSet struct {
 	closed   bool
 	polled   time.Time
 	pollMu   sync.Mutex
+	// selfSeen is liveChild.seen for the session at /.
+	selfSeen int
 }
 
 // tail keeps the last few kilobytes a child wrote to stderr, which is
@@ -407,6 +415,7 @@ func (s *server) closeLive() {
 func (s *server) liveSelf() liveStatus {
 	st := liveStatus{Path: "/", State: liveIdle}
 	s.mu.Lock()
+	st.Turns, st.Ended = s.turns, s.ended
 	switch {
 	case s.pending != nil || s.asking != nil || s.secreting != nil:
 		st.State = liveNeeds
@@ -456,15 +465,21 @@ func (s *server) pollLive(ctx context.Context) {
 			if err != nil {
 				return // busy or going: what it said last still stands
 			}
-			s.live.mu.Lock()
-			defer s.live.mu.Unlock()
-			if a.c.addr != "" && slices.Contains([]string{liveWorking, liveIdle, liveNeeds}, st.State) {
-				a.c.status.State, a.c.status.Title, a.c.status.Session = st.State, st.Title, st.Session
-			}
+			s.heard(a.c, st)
 		})
 	}
 	wg.Wait()
 	s.live.polled = time.Now()
+}
+
+// heard keeps what a child said about itself.
+func (s *server) heard(c *liveChild, st liveStatus) {
+	s.live.mu.Lock()
+	defer s.live.mu.Unlock()
+	if c.addr != "" && slices.Contains([]string{liveWorking, liveIdle, liveNeeds}, st.State) {
+		c.status.State, c.status.Title, c.status.Session = st.State, st.Title, st.Session
+		c.status.Turns, c.status.Ended = st.Turns, st.Ended
+	}
 }
 
 func askChild(ctx context.Context, addr, token string) (liveStatus, error) {
@@ -493,8 +508,11 @@ func (s *server) liveList(ctx context.Context) []liveStatus {
 	s.pollLive(ctx)
 	list := []liveStatus{s.liveSelf()}
 	s.live.mu.Lock()
+	list[0].Unread = unread(list[0], s.live.selfSeen)
 	for _, c := range s.live.children {
-		list = append(list, c.status)
+		st := c.status
+		st.Unread = unread(st, c.seen)
+		list = append(list, st)
 	}
 	s.live.mu.Unlock()
 	slices.SortFunc(list, func(a, b liveStatus) int { return a.N - b.N })
@@ -507,9 +525,16 @@ func (s *server) liveList(ctx context.Context) []liveStatus {
 func (s *server) liveAPI(w http.ResponseWriter, r *http.Request) {
 	reason := s.liveOff()
 	if r.Method == http.MethodGet {
+		list := s.liveList(r.Context())
+		// A watcher is not told what the owner has yet to read.
+		if s.controlView(clientID(r)).You == "observer" {
+			for i := range list {
+				list[i].Turns, list[i].Ended, list[i].Unread = 0, "", ""
+			}
+		}
 		writeJSON(w, map[string]any{
 			"offered": reason == "", "reason": reason, "max": maxLive,
-			"dir": s.cwd(), "sessions": s.liveList(r.Context()),
+			"dir": s.cwd(), "sessions": list,
 		})
 		return
 	}
