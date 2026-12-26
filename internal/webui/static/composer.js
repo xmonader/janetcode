@@ -263,25 +263,30 @@
       const on = slashEl.querySelector(".on");
       if (on) on.scrollIntoView({ block: "nearest" });
     }
-    // Best first: the name typed in full, names that start with it, names
-    // holding its letters in order, then descriptions that mention it.
+    // Best first: the name typed in full, names that start with it, commands
+    // the word is about ("/errors" is /lsp), names holding its letters in
+    // order, then descriptions that mention it.
     function rankSlash(commands, q) {
       const bare = q.slice(1);
       const tier = (c) => {
         const n = (c.name || "").toLowerCase();
         if (n === q) return 0;
         if (n.startsWith(q)) return 1;
+        if ((c.words || []).includes(bare)) return 2;
         let i = 0;
-        for (const ch of n.slice(1)) if (ch === bare[i] && ++i === bare.length) return 2;
-        return (c.help || "").toLowerCase().includes(bare) ? 3 : -1;
+        for (const ch of n.slice(1)) if (ch === bare[i] && ++i === bare.length) return 3;
+        return (c.help || "").toLowerCase().includes(bare) ? 4 : -1;
       };
       return commands.map((c) => [tier(c), c]).filter((t) => t[0] >= 0).sort((a, b) => a[0] - b[0]).map((t) => t[1]);
     }
     async function acceptSlash() {
       const c = slashItems[slashIdx];
+      const typed = input.value.trim().toLowerCase();
       hideSlash();
       if (!c) return;
-      if (c.args) {
+      // One found by its meaning is shown before it runs.
+      const guess = typed !== "/" && !c.name.startsWith(typed) && (c.words || []).includes(typed.slice(1));
+      if (c.args || guess) {
         input.value = c.name + " ";
         input.focus();
         resize();

@@ -708,10 +708,10 @@ func (m *model) pageKeyPages(msg tea.KeyMsg) bool {
 // is in the box: a command, a shell line, a queued prompt, or a turn.
 func (m *model) keyEnter(tea.KeyMsg) (tea.Cmd, bool) {
 	if c, idx := m.menu(); len(c) > 0 && !m.comp.args && !completed(m.input.Value(), c[idx].name) {
-		m.complete()
+		m.completeAt(c[idx].guess)
 		m.layout()
 		m.refresh(false)
-		if c[idx].args != "" || !strings.HasPrefix(c[idx].name, "/") {
+		if c[idx].args != "" || c[idx].guess || !strings.HasPrefix(c[idx].name, "/") {
 			return nil, true // needs arguments or a path: let the user continue
 		}
 		m.input.SetValue(c[idx].name)

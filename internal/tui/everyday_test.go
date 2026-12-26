@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -65,8 +66,8 @@ func TestBareSlashListsEveryday(t *testing.T) {
 	for range len(want) - 1 {
 		h.update(tea.KeyMsg{Type: tea.KeyDown})
 	}
-	if v := plain(h.m.View()); !strings.Contains(v, "▸ /quit") {
-		t.Fatalf("/quit not reached:\n%s", v)
+	if v := plain(h.m.View()); !strings.Contains(v, "▸ /help") {
+		t.Fatalf("/help not reached:\n%s", v)
 	}
 	h.keys("c")
 	if v := plain(h.m.View()); strings.Contains(v, "more: type to search") {
@@ -79,9 +80,9 @@ func TestBareSlashListsEveryday(t *testing.T) {
 func TestSlashSearchRanksEveryday(t *testing.T) {
 	h := newHarness(t)
 	for typed, want := range map[string][]string{
-		"/co":  {"/commit", "/compact", "/context", "/copy", "/connect", "/compact-fast"},
+		"/co":  {"/commit", "/compact", "/compact-fast", "/copy", "/config", "/context", "/connect"},
 		"/pr":  {"/pr", "/pr-comments"},
-		"/con": {"/context", "/connect", "/config", "/context-window"},
+		"/con": {"/config", "/context", "/connect", "/context-window"},
 	} {
 		h.m.input.SetValue(typed)
 		got := names(h.m.completions())
@@ -196,5 +197,23 @@ func TestEverydayIsTranslated(t *testing.T) {
 		if n := strings.Count(string(src), `"`+e.Short+`"`); n < len(i18n.Locales()) {
 			t.Errorf("%q appears %d times for %d locales", e.Short, n, len(i18n.Locales()))
 		}
+	}
+}
+
+// A word that is no command's name offers the commands it is about, and
+// enter shows the choice before anything runs.
+func TestSlashFindsByMeaning(t *testing.T) {
+	h := newHarness(t)
+	for typed, want := range map[string]string{"/errors": "/lsp", "/steps": "/trajectory", "/revert": "/undo"} {
+		h.m.input.SetValue(typed)
+		if got := names(h.m.completions()); len(got) == 0 || !slices.Contains(got[:min(3, len(got))], want) {
+			t.Errorf("%s = %v, want %s near the top", typed, got, want)
+		}
+	}
+	h.m.input.SetValue("/errors")
+	want := h.m.completions()[0].name
+	h.update(tea.KeyMsg{Type: tea.KeyEnter})
+	if got := strings.TrimSpace(h.m.input.Value()); got != want {
+		t.Fatalf("enter left %q in the box, want %s waiting there", got, want)
 	}
 }

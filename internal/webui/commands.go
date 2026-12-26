@@ -14,6 +14,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/claudeimport"
+	"github.com/xmonader/janetcode/internal/feature"
 	"github.com/xmonader/janetcode/internal/managed"
 	"github.com/xmonader/janetcode/internal/projectinit"
 	"github.com/xmonader/janetcode/internal/session"
@@ -66,6 +67,7 @@ var commandSpecs = func() []slash.Command {
 		if args, ok := webArgs[name]; ok {
 			c.Args = args
 		}
+		c.Words = feature.Words(name)
 		out = append(out, c)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return slash.Order(out[i].Rank) < slash.Order(out[j].Rank) })

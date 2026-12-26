@@ -48,7 +48,7 @@ func TestSharedHelpNamesNoTerminalKey(t *testing.T) {
 // real commands, not aliases, each once, and its descriptions fit a menu
 // row on 80 columns.
 func TestEverydayCommands(t *testing.T) {
-	want := strings.Fields("/model /plan /undo /diff /review /commit /jobs /clear /resume /compact /context /usage /fork /copy /auto /yolo /permissions /connect /effort /settings /mcp /theme /init /help /quit")
+	want := strings.Fields("/model /plan /undo /diff /commit /resume /clear /usage /settings /help")
 	if len(Everyday) != len(want) {
 		t.Fatalf("%d everyday commands, want %d", len(Everyday), len(want))
 	}

@@ -36,6 +36,9 @@ type command struct {
 	// rank and short are slash.Command's, for the everyday commands.
 	rank  int
 	short string
+	// guess marks a menu row found by what the command is for, not by its
+	// name: enter puts it in the box, and only a second enter runs it.
+	guess bool
 	// argsFor lists the completions for this command's argument, when
 	// they can be enumerated.
 	argsFor func(m *model, partial string) []command

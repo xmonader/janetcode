@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/xmonader/janetcode/internal/feature"
 	"github.com/xmonader/janetcode/internal/mcp"
 	"github.com/xmonader/janetcode/internal/prompt"
 	"github.com/xmonader/janetcode/internal/skill"
@@ -53,7 +55,7 @@ func (m *model) completions() []command {
 				fuzzy = append(fuzzy, c)
 			}
 		}
-		return append(exact, fuzzy...)
+		return append(append(exact, meant(all, exact, v)...), without(fuzzy, v)...)
 	}
 	if name, arg, ok := strings.Cut(v, " "); ok && strings.HasPrefix(name, "/") && !strings.Contains(arg, "\n") {
 		if c, found := lookup(name); found && c.argsFor != nil {
@@ -67,6 +69,27 @@ func (m *model) completions() []command {
 		return mentionRows(prompt.CompletePath(m.opts.Cwd, word), word, quoted)
 	}
 	return nil
+}
+
+// meant is the commands the typed word is about rather than the name of:
+// "/errors" offers /lsp, "/steps" /trajectory. Rows already listed by name
+// are left out.
+func meant(all, listed []command, typed string) []command {
+	names := feature.ByWord(strings.TrimPrefix(typed, "/"))
+	var out []command
+	for _, c := range all {
+		if slices.Contains(names, c.name) && !slices.ContainsFunc(listed, func(l command) bool { return l.name == c.name }) {
+			c.guess = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// without drops from the loose name matches those meant already offers.
+func without(fuzzy []command, typed string) []command {
+	names := feature.ByWord(strings.TrimPrefix(typed, "/"))
+	return slices.DeleteFunc(fuzzy, func(c command) bool { return slices.Contains(names, c.name) })
 }
 
 // sortEveryday puts the everyday commands first, in their order.

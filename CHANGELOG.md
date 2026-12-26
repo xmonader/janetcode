@@ -5,15 +5,24 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Finding things without knowing their names
+
+- Typing `/` shows ten commands instead of twenty-five. The others are all
+  still there.
+- The menu finds a command by what it is for: `/errors` offers `/lsp`,
+  `/steps` offers `/trajectory`. `/help <your own words>` finds more too.
+- After a long turn janetcode mentions, once per project, that `/trajectory`
+  shows every step it took.
+
 ### Fewer settings
 
 You no longer have to choose. What helps is on for everyone, and what did
 not is gone.
 
-- A config file may still name a setting that no longer exists, or one that
-  is mistyped. janetcode starts anyway and names the skipped keys once.
-  Permission, network and spending rules, and managed policy files, are
-  checked as strictly as before.
+- A config file may still name a setting that no longer exists. janetcode
+  starts anyway and names the skipped keys once. Permission, network and
+  spending rules, a mistyped name for one of them, and managed policy files
+  are refused as strictly as before.
 - These were already on and can no longer be turned off: short tool list,
   CONFLICT reporting, running checks before the first edit, hints, proof
   notes, quota status, resuming after a usage limit, showing the plan,

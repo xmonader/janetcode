@@ -19,6 +19,8 @@ type Command struct {
 	Rank int `json:"rank,omitempty"`
 	// Short is an everyday command's one-line description from Everyday.
 	Short string `json:"short,omitempty"`
+	// Words are what else people call it; the browser's menu searches them.
+	Words []string `json:"words,omitempty"`
 }
 
 // Everyday is the commands shown before anything is typed, in the order
@@ -31,27 +33,12 @@ var Everyday = []struct{ Name, Short string }{
 	{"/plan", "write a plan before changing anything"},
 	{"/undo", "revert what the last turn changed"},
 	{"/diff", "what changed against HEAD"},
-	{"/review", "have subagents review the current diff"},
 	{"/commit", "commit the files this session changed"},
-	{"/jobs", "background jobs: watch, stop or type into them"},
-	{"/clear", "start a new session"},
 	{"/resume", "reopen an earlier session"},
-	{"/compact", "summarise the conversation to free context"},
-	{"/context", "what is filling the context window"},
+	{"/clear", "start a new session"},
 	{"/usage", "tokens and cost for this session"},
-	{"/fork", "copy this conversation into a new session"},
-	{"/copy", "copy the last reply to the clipboard"},
-	{"/auto", "edits and safe reads run without asking"},
-	{"/yolo", "every tool runs without asking"},
-	{"/permissions", "what runs without asking, and your rules"},
-	{"/connect", "pick a provider and paste a key"},
-	{"/effort", "how hard the model thinks"},
 	{"/settings", "change settings in a form"},
-	{"/mcp", "MCP servers and their tools"},
-	{"/theme", "change the colour theme"},
-	{"/init", "write the project's instruction file"},
 	{"/help", "these commands; /help all lists every one"},
-	{"/quit", "exit"},
 }
 
 // Commands is every built-in command, in the order /help lists them.

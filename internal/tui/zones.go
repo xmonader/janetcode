@@ -133,7 +133,7 @@ func (m *model) clickMenuRow(i int) tea.Cmd {
 		m.refresh(false)
 		return nil
 	}
-	if cmd := c[i]; !m.comp.args && cmd.args == "" && strings.HasPrefix(cmd.name, "/") {
+	if cmd := c[i]; !m.comp.args && !cmd.guess && cmd.args == "" && strings.HasPrefix(cmd.name, "/") {
 		m.input.Reset()
 		m.layout()
 		m.hist.remember(cmd.name)

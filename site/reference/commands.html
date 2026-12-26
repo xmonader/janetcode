@@ -45,43 +45,31 @@
 <tr><td><code>/plan</code> <code>[request | review | comment &lt;line&gt; &lt;text&gt; | changes | approve [fresh] | off]</code></td><td>write a plan before changing anything</td></tr>
 <tr><td><code>/undo</code> <code>[preview | n | turn &lt;n&gt; [--files-only] | about &lt;description&gt; | apply [--force]]</code></td><td>revert what the last turn changed</td></tr>
 <tr><td><code>/diff</code> <code>[view|path|comment|send|…]</code></td><td>what changed against HEAD</td></tr>
-<tr><td><code>/review</code> <code>[focus]</code></td><td>have subagents review the current diff</td></tr>
 <tr><td><code>/commit</code> <code>[message]</code></td><td>commit the files this session changed</td></tr>
-<tr><td><code>/jobs</code> <code>[id|kill &lt;n&gt;|stdin &lt;n&gt; &lt;text&gt;]</code></td><td>background jobs: watch, stop or type into them</td></tr>
-<tr><td><code>/clear</code><br>also <code>/new</code></td><td>start a new session</td></tr>
 <tr><td><code>/resume</code> <code>[n|id] [fork]</code><br>also <code>/sessions</code></td><td>reopen an earlier session</td></tr>
-<tr><td><code>/compact</code></td><td>summarise the conversation to free context</td></tr>
-<tr><td><code>/context</code><br>also <code>/ctx</code></td><td>what is filling the context window</td></tr>
+<tr><td><code>/clear</code><br>also <code>/new</code></td><td>start a new session</td></tr>
 <tr><td><code>/usage</code><br>also <code>/cost</code></td><td>tokens and cost for this session</td></tr>
-<tr><td><code>/fork</code> <code>[stay] [title]</code></td><td>copy this conversation into a new session</td></tr>
-<tr><td><code>/copy</code> <code>[n | &lt;file&gt; | code [n] | all]</code></td><td>copy the last reply to the clipboard</td></tr>
-<tr><td><code>/auto</code></td><td>edits and safe reads run without asking</td></tr>
-<tr><td><code>/yolo</code></td><td>every tool runs without asking</td></tr>
-<tr><td><code>/permissions</code> <code>[allow|deny|ask &lt;rule&gt;|check &lt;command&gt;|why|trust]</code><br>also <code>/perms</code></td><td>what runs without asking, and your rules</td></tr>
-<tr><td><code>/connect</code></td><td>pick a provider and paste a key</td></tr>
-<tr><td><code>/effort</code> <code>[tier|up|down]</code></td><td>how hard the model thinks</td></tr>
 <tr><td><code>/settings</code></td><td>change settings in a form</td></tr>
-<tr><td><code>/mcp</code> <code>[search &lt;words&gt;|add [&lt;name&gt; &lt;command|url&gt;]|remove &lt;server&gt;|reconnect [server]|trust|auth &lt;server&gt;|logout &lt;server&gt;]</code></td><td>MCP servers and their tools</td></tr>
-<tr><td><code>/theme</code> <code>[name]</code></td><td>change the colour theme</td></tr>
-<tr><td><code>/init</code> <code>[force]</code></td><td>write the project&#39;s instruction file</td></tr>
 <tr><td><code>/help</code><br>also <code>/?</code></td><td>these commands; /help all lists every one</td></tr>
-<tr><td><code>/quit</code><br>also <code>/exit /q</code></td><td>exit</td></tr>
 </tbody>
 </table></div>
 <h2 id="others">All the others</h2>
 <div class="scroll"><table>
 <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
 <tbody>
+<tr><td><code>/compact</code></td><td>summarise the conversation to free context; /compact &lt;what to keep&gt; says what the summary must keep in detail</td></tr>
 <tr><td><code class="nw">/compact-fast</code><br>also <code class="nw">/compress-fast</code></td><td>prune old tool results and thinking without a summary call</td></tr>
 <tr><td><code>/recover</code></td><td>carry on the turn this session died in: finished tool results kept, running reads rerun, running changes described, not repeated</td></tr>
 <tr><td><code>/retry</code></td><td>run the last turn again after a provider error or a cancel: the prompt is not sent twice and finished tool calls are not run again</td></tr>
 <tr><td><code>/open</code> <code>&lt;path[:line]&gt;</code></td><td>show a file inline, centred on a line</td></tr>
+<tr><td><code>/fork</code> <code>[stay] [title]</code></td><td>copy this conversation into a new session; stay keeps this one live</td></tr>
 <tr><td><code class="nw">/add-dir</code> <code>&lt;path&gt;</code></td><td>grant file tools another local directory for this session</td></tr>
 <tr><td><code>/admit</code> <code>[path...|mode explicit|workspace|remove path|clear]</code></td><td>file admission: which files the model may edit; alone shows the mode and what is admitted, a path admits it, mode explicit refuses edits to anything else</td></tr>
 <tr><td><code>/attach</code> <code>&lt;path...&gt;</code></td><td>attach files or directories as read-only context; they cannot be edited until admitted</td></tr>
 <tr><td><code>/btw</code> <code>&lt;question&gt;</code></td><td>ask a side question that is not stored as a user turn; /side is for a conversation of several turns</td></tr>
 <tr><td><code>/side</code> <code>[question | done | keep]</code></td><td>a side conversation that starts from this one, can only read, and leaves no trace: done discards it, keep brings its last answer back</td></tr>
 <tr><td><code>/recap</code></td><td>a short &#34;where was I&#34; summary of the session so far; shown to you only, never added to the conversation (recap_idle_minutes writes one on its own when you return from a break)</td></tr>
+<tr><td><code>/copy</code> <code>[n | &lt;file&gt; | code [n] | all]</code></td><td>copy the last assistant reply to the clipboard; n an earlier one (2 is the one before last); a file name such as out.md writes the last reply there instead, never over an existing file; code copies its last code block, code n its nth, without fences or styling; all copies the conversation as markdown (your prompts, the replies, a line per tool call; secrets redacted)</td></tr>
 <tr><td><code>/config</code> <code>[key=value]</code></td><td>set a catalogued config key, or list settable keys</td></tr>
 <tr><td><code>/doctor</code></td><td>run a setup checkup; reports facts, changes nothing</td></tr>
 <tr><td><code>/title</code> <code>&lt;text&gt;</code></td><td>name this session (titles are generated after the first turn)</td></tr>
@@ -95,13 +83,17 @@
 <tr><td><code>/tour</code> <code>[turn] [all]</code></td><td>review a turn&#39;s changes riskiest hunk first, each with its stated intent; reformatting and renames collapsed behind a count (all shows them); ends with the comprehension debt</td></tr>
 <tr><td><code>/blame</code> <code>&lt;path&gt;</code></td><td>which change wrote each line of a file changed this session</td></tr>
 <tr><td><code>/redo</code></td><td>reapply what the last /undo reverted (until the next change)</td></tr>
+<tr><td><code>/mcp</code> <code>[search &lt;words&gt;|add [&lt;name&gt; &lt;command|url&gt;]|remove &lt;server&gt;|reconnect [server]|trust|auth &lt;server&gt;|logout &lt;server&gt;]</code></td><td>MCP servers and their tools; search looks one up in the MCP registry and prints the add line; add writes one into .mcp.json and starts it (no arguments walks through it); reconnect restarts a server now (all that are down, with no name); trust starts the project&#39;s .mcp.json servers; auth logs in to a remote server with OAuth</td></tr>
 <tr><td><code class="nw">/import-claude</code> <code>[mcp|permissions|skills|agents ...] | apply &lt;id&gt;</code></td><td>bring over what Claude Code has set up (~/.claude.json MCP servers, permission rules from settings.json, ~/.claude skills and agents): alone it previews and prints a plan id; apply &lt;id&gt; writes exactly that; nothing existing is replaced and secrets are never printed</td></tr>
 <tr><td><code>/cua</code> <code>[on|off|doctor]</code></td><td>start Cua Driver as an MCP desktop server when cua-driver is installed; doctor checks the binary</td></tr>
 <tr><td><code>/egress</code></td><td>what the last turn sent off this machine: hosts, bytes, files and tool output in the model requests, memory and skills attached, values redacted; and the egress policy</td></tr>
 <tr><td><code>/trust</code> <code>[full | instructions | untrusted] [session]</code></td><td>how far this project&#39;s own skills, agents, commands, rules, hooks, MCP servers, verify commands, allow rules, recipes and worktree setup are let in; session holds the level only until exit</td></tr>
 <tr><td><code>/hooks</code> <code>[trust]</code></td><td>hooks in effect; trust enables the project&#39;s .janetcode/hooks.json</td></tr>
+<tr><td><code>/permissions</code> <code>[allow|deny|ask &lt;rule&gt;|check &lt;command&gt;|why|trust]</code><br>also <code>/perms</code></td><td>permission rules; add one (ask: always asks, in every mode), check which rule decides a call, or trust the project&#39;s .janetcode/permissions.json</td></tr>
 <tr><td><code>/verify</code> <code>[set &lt;cmd&gt;|add &lt;cmd&gt;|mutate &lt;test cmd&gt;|clear|trust]</code></td><td>run the project&#39;s checks now; set replaces .janetcode/verify.json&#39;s commands with one, add appends one; mutate requires tests to catch mutations of changed lines</td></tr>
 <tr><td><code>/lsp</code></td><td>language servers and the diagnostics they reported</td></tr>
+<tr><td><code>/jobs</code> <code>[id|kill &lt;n&gt;|stdin &lt;n&gt; &lt;text&gt;]</code></td><td>live overlay of background jobs; enter tails the log, k kills, stdin writes a line to a running job</td></tr>
+<tr><td><code>/context</code><br>also <code>/ctx</code></td><td>what fills the context window: prompt, tools, messages, largest tool results</td></tr>
 <tr><td><code>/queue</code></td><td>live list of what waits behind the running turn: edit, delete, reorder or send now; esc closes</td></tr>
 <tr><td><code>/pause</code></td><td>hold the running turn before its next model call, or let it go on; the model call and tools running now finish, nothing is added to the conversation, esc still cancels</td></tr>
 <tr><td><code>/todos</code><br>also <code>/todo</code></td><td>live overlay of the plan: every step and its status; esc closes</td></tr>
@@ -128,24 +120,31 @@
 <tr><td><code>/dream</code></td><td>consolidate overlapping auto-memory entries; does not touch what you /remembered</td></tr>
 <tr><td><code>/flush</code></td><td>capture everything useful from this session (decisions, context, debugging routes, fixes) into the memory inbox; /dream folds the inbox into entries. Never touches what you /remembered</td></tr>
 <tr><td><code>/sleep</code></td><td>read this session&#39;s record and store what it established, with evidence; runs on its own when a goal finishes</td></tr>
+<tr><td><code>/init</code> <code>[force]</code></td><td>write the project&#39;s starter instruction file from what this repository shows: languages, declared commands, layout; force overwrites an existing one</td></tr>
 <tr><td><code>/skills</code> <code>[off &lt;name&gt; | on &lt;name&gt;]</code></td><td>skill files available to the model, what each costs in tokens and which have fired this session; off turns one off without touching its file (saved as disabled_skills), on turns it back</td></tr>
 <tr><td><code>/curator</code> <code>[list | pin &lt;name&gt; | archive &lt;name&gt; | restore &lt;name&gt;]</code></td><td>pin, archive or restore auto-generated skills</td></tr>
 <tr><td><code>/rules</code></td><td>path-scoped project rules: what brings each in, and which have been sent this session</td></tr>
 <tr><td><code>/remember</code> <code>&lt;fact&gt;</code></td><td>add a fact to the project memory</td></tr>
 <tr><td><code>/forget</code> <code>&lt;n&gt;</code></td><td>remove memory entry n</td></tr>
+<tr><td><code>/yolo</code></td><td>toggle Allow all tools (yolo): every tool runs without asking</td></tr>
 <tr><td><code>/afk</code> <code>[on|off]</code></td><td>away mode: tools run as under Allow all and the model&#39;s questions get &#34;the user is away&#34; back; they are listed when you return, and off restores the previous mode</td></tr>
+<tr><td><code>/auto</code></td><td>toggle auto mode: in-workspace edits and known-safe reads run, other commands ask</td></tr>
 <tr><td><code>/edits</code></td><td>toggle auto-accept edits: file changes go through, commands still ask</td></tr>
 <tr><td><code>/sandbox</code> <code>[on|off|workspace|read-only|strict|backend|image]</code></td><td>run local bash under a sandbox profile (docker, seatbelt or Landlock); off by default</td></tr>
 <tr><td><code>/plugin</code> <code>[list|show &lt;name&gt;|install &lt;git url|dir|name@market&gt;|trust &lt;name&gt;|enable &lt;name&gt;|disable &lt;name&gt;|update [name]|remove &lt;name&gt;|marketplace add|list|update|remove|browse]</code></td><td>plugins: bundles of commands, skills, agent profiles, hooks and MCP servers (Claude Code&#39;s layout); install fetches one, its hooks and servers stay off until trust; marketplace add registers an index to browse and install name@market from</td></tr>
+<tr><td><code>/review</code> <code>[focus]</code></td><td>fan out two subagents over the current diff (bugs and tests)</td></tr>
 <tr><td><code class="nw">/security-review</code> <code>[focus]</code></td><td>fan out two read-only subagents over the current diff with a security brief (injection, path traversal, request forgery, access checks, secrets, crypto) and rank what they find by severity</td></tr>
 <tr><td><code class="nw">/pr-comments</code> <code>[n]</code></td><td>fetch a pull request&#39;s description, reviews and comments with gh (the current branch&#39;s by default) and share them with the model</td></tr>
 <tr><td><code>/issue</code> <code>&lt;n&gt;</code></td><td>fetch a GitHub issue with gh and share it with the model</td></tr>
 <tr><td><code>/loop</code> <code>[--isolated] [duration] [prompt|off|cancel id]</code></td><td>session-scoped repeating prompt; restored on resume of this session; --isolated runs each firing in a fresh read-only subagent, so it does not re-send the conversation</td></tr>
 <tr><td><code>/settle</code></td><td>mark this session done with (or active again); settled sessions list last in /resume</td></tr>
+<tr><td><code>/connect</code></td><td>connect to a provider (preset or custom API) and pick a model</td></tr>
 <tr><td><code>/routing</code></td><td>toggle step routing for this session: while off, every model call goes to the session&#39;s own model</td></tr>
 <tr><td><code class="nw">/context-window</code> <code>[size|default]</code></td><td>choose the context window for this session (200k, 1m): compaction runs at three quarters of it and the context meter counts against it; alone it reports the window; default goes back to the model&#39;s own</td></tr>
+<tr><td><code>/effort</code> <code>[tier|up|down]</code></td><td>how hard the model thinks: low, medium, high, xhigh, max (Anthropic models); alone reports the tier and whether the provider takes one; up and down step it</td></tr>
 <tr><td><code>/budget</code> <code>[usd|off]</code></td><td>stop the session once it has spent this much; alone says what the ceiling is and what is left</td></tr>
 <tr><td><code>/export</code> <code>[file.md]</code></td><td>write this session as a Markdown transcript</td></tr>
+<tr><td><code>/theme</code> <code>[name]</code></td><td>switch the colour theme: alone opens a searchable list, or name a builtin or user theme; the choice is saved</td></tr>
 <tr><td><code>/verbose</code></td><td>toggle expanded tool output for the whole transcript</td></tr>
 <tr><td><code>/vim</code> <code>[on|off]</code></td><td>toggle vim mode for the prompt: esc for normal mode (hjkl, w/b/e, 0/^/$, x, dd, dw, cw, ciw, D, C, p, u), i/a/I/A/o/O to insert; vim_mode in the config starts every session in it</td></tr>
 <tr><td><code>/hints</code> <code>[on|off]</code></td><td>one-time hints about features this session could have used; alone says how many have been given</td></tr>
@@ -157,6 +156,7 @@
 <tr><td><code>/jev</code> <code>[on|off|model|provider|triage|intake|route|outcome [on|off]]</code></td><td>the optional Jev decision service, which judges failed checks and routes simple requests: its settings, what it has cost, and which of its uses are on; on|off switches it, model and provider open a list</td></tr>
 <tr><td><code>/voice</code> <code>[stop]</code></td><td>record a prompt from the microphone and put its transcript in the input; /voice again stops and transcribes. Needs arecord, sox or ffmpeg, and an OpenAI-compatible /audio/transcriptions endpoint (the voice.* config keys)</td></tr>
 <tr><td><code>/share</code> <code>[stop]</code></td><td>in the browser page: make a read-only guest link for this session that expires in 24 hours (a new one replaces the last); their messages wait for you to send or dismiss them; stop ends it now</td></tr>
+<tr><td><code>/quit</code><br>also <code>/exit /q</code></td><td>exit</td></tr>
 </tbody>
 </table></div>
 

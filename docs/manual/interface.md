@@ -3893,14 +3893,15 @@ Typing `/` alone lists the everyday commands, and your own commands and
 skills after them:
 
 ```
-/model /plan /undo /diff /review /commit /jobs /clear /resume /compact
-/context /usage /fork /copy /auto /yolo /permissions /connect /effort
-/settings /mcp /theme /init /help /quit
+/model /plan /undo /diff /commit /resume /clear /usage /settings /help
 ```
 
 A line under the menu counts the rest. Type a letter and every command is
 searched, an everyday one ahead of a rare one that matches as well, and a
-name typed in full first. Every command runs when typed, listed or not.
+name typed in full first. You need not know the name: a word for what you
+want finds it too, so `/errors` offers `/lsp` and `/steps` offers
+`/trajectory`. Enter puts such a find in the box, and enter again runs it.
+Every command runs when typed, listed or not.
 The browser's menu does the same with the commands it has.
 
 `/help` alone is a short sheet of the everyday keys and those commands,
