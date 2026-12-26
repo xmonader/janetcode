@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -11,8 +12,9 @@ import (
 	"github.com/xmonader/janetcode/internal/config"
 )
 
-// /settings is /config as a form: every key /config can set, with its
-// current value, edited in place and saved together. The list of keys,
+// /settings is /config as a form: the few settings most people want, then
+// with "a" every key /config can set, each with its current value, edited
+// in place and saved together. The list of keys,
 // what kind each is and what values it takes all come from config
 // (config.Settings), and saving calls applyConfigKV, the function /config
 // calls, so the form cannot accept a value /config would refuse or save
@@ -26,9 +28,43 @@ const overlaySettings = "settings"
 // form opened or was last saved, and the value in the form now.
 type settingField struct {
 	config.Setting
+	plain     plainSetting // zero for a key only the full list shows
 	orig, val string
 	err       string // why val would be refused; empty when it would be taken
 }
+
+// plainSetting is how a setting reads to someone who has never seen its
+// key: what it is called, what it does, and for a switch what unset means.
+type plainSetting struct {
+	key, name, what string
+	on              bool
+}
+
+// plainSettings are the ones about the person, not the program. /settings
+// opens on these; "a" adds the rest under the names the config file uses.
+var plainSettings = []plainSetting{
+	{key: "model", name: "Model", what: "the AI that does the work; /model lists them"},
+	{key: "effort", name: "Thinking effort", what: "how hard it thinks: higher is slower and costs more"},
+	{key: "theme", name: "Colours", what: "auto follows your terminal"},
+	{key: "language", name: "Language", what: "for the answers and this screen, such as Spanish"},
+	{key: "auto_approve", name: "Never ask me", what: "every change and command runs without asking"},
+	{key: "sandbox", name: "Sandbox", what: "limits what the commands it runs can change"},
+	{key: "memory", name: "Remember things", what: "keeps useful facts about this project", on: true},
+	{key: "show_thinking", name: "Show its thinking", what: "prints the model's reasoning as it works", on: true},
+	{key: "vim_mode", name: "Vim keys", what: "edit your message the way vim does"},
+	{key: "screen_reader", name: "Screen reader", what: "plain lines, nothing redrawn; from the next start"},
+}
+
+// label is the field's name in the form.
+func (f settingField) label(all bool) string {
+	if all || f.plain.name == "" {
+		return f.Key
+	}
+	return f.plain.name
+}
+
+// isOn is a switch's value, an unset one's default included.
+func (f settingField) isOn() bool { return f.val == "true" || f.val == "" && f.plain.on }
 
 func (f settingField) dirty() bool { return f.val != f.orig }
 
@@ -37,10 +73,19 @@ func (f settingField) dirty() bool { return f.val != f.orig }
 type settingsForm struct {
 	fields  []settingField
 	idx     int
+	all     bool // every key is listed, not only plainSettings
 	editing bool
 	edit    textinput.Model
 	confirm bool   // "discard unsaved changes?" is up
 	note    string // outcome of the last save, shown until the next key
+}
+
+// rows is how many of the fields are listed; the plain ones come first.
+func (f *settingsForm) rows() int {
+	if f.all {
+		return len(f.fields)
+	}
+	return len(plainSettings)
 }
 
 func (f *settingsForm) dirtyCount() int {
@@ -62,10 +107,19 @@ func (m *model) settingsCommand() tea.Cmd {
 		return nil
 	}
 	f := &settingsForm{}
+	var rest []settingField
+	first := make([]settingField, len(plainSettings))
 	for _, s := range config.Settings(cfg) {
 		v := config.SettingValue(cfg, s.Key)
-		f.fields = append(f.fields, settingField{Setting: s, orig: v, val: v})
+		fl := settingField{Setting: s, orig: v, val: v}
+		if i := slices.IndexFunc(plainSettings, func(p plainSetting) bool { return p.key == s.Key }); i >= 0 {
+			fl.plain = plainSettings[i]
+			first[i] = fl
+			continue
+		}
+		rest = append(rest, fl)
 	}
+	f.fields = append(first, rest...)
 	f.edit = textinput.New()
 	f.edit.Prompt = ""
 	m.settings = f
@@ -85,7 +139,7 @@ func (m *model) closeSettings() {
 func (f *settingField) cycle(delta int) {
 	switch f.Kind {
 	case config.SettingBool:
-		if f.val == "true" {
+		if f.isOn() {
 			f.val = "false"
 		} else {
 			f.val = "true"
@@ -186,12 +240,15 @@ func (m *model) settingsListKey(msg tea.KeyMsg, k string) {
 	case "left", "h":
 		fl.cycle(-1)
 		m.recheckSetting(fl)
+	case "a":
+		f.all = !f.all
+		f.idx = min(f.idx, f.rows()-1)
 	case "home":
 		f.idx = 0
 	case "end":
-		f.idx = len(f.fields) - 1
+		f.idx = f.rows() - 1
 	default:
-		if next, ok := listMove(k, f.idx, len(f.fields), m.dialogStep(m.paneHeight()-4)); ok {
+		if next, ok := listMove(k, f.idx, f.rows(), m.dialogStep(m.paneHeight()-4)); ok {
 			f.idx = next
 		}
 	}
@@ -242,7 +299,8 @@ func (m *model) saveSettings() {
 		m.recheckSetting(fl)
 		if fl.err != "" {
 			f.idx = i
-			f.note = "fix " + fl.Key + " first: nothing was saved"
+			f.all = f.all || i >= f.rows()
+			f.note = "fix " + fl.label(f.all) + " first: nothing was saved"
 			return
 		}
 	}
@@ -256,6 +314,7 @@ func (m *model) saveSettings() {
 			fl.err = err.Error()
 			if failed == 0 {
 				f.idx = i
+				f.all = f.all || i >= f.rows()
 			}
 			failed++
 			continue
@@ -278,6 +337,15 @@ func (m *model) saveSettings() {
 
 // settingShown is how a value reads in a row.
 func settingShown(f settingField) string {
+	if f.plain.name != "" && f.Kind == config.SettingBool {
+		if f.isOn() {
+			return "on"
+		}
+		return "off"
+	}
+	if f.plain.name != "" && f.val == "" {
+		return "automatic"
+	}
 	if f.val == "" {
 		return "(default)"
 	}
@@ -300,16 +368,21 @@ func (m *model) settingsView(height int) string {
 	if n := f.dirtyCount(); n > 0 {
 		title += fmt.Sprintf(" · %d unsaved", n)
 	}
-	head := []string{fit(m.styles.key.Render(title)), fit(m.styles.dim.Render("the same keys /config sets"))}
+	sub := f.fields[f.idx].plain.what
+	if f.all {
+		sub = "the same keys /config sets"
+	}
+	head := []string{fit(m.styles.key.Render(title)), fit(m.styles.dim.Render(sub))}
 	head = append(head, "")
 
 	keyW := 0
-	for _, fl := range f.fields {
-		keyW = max(keyW, lipgloss.Width(fl.Key))
+	listed := f.fields[:f.rows()]
+	for _, fl := range listed {
+		keyW = max(keyW, lipgloss.Width(fl.label(f.all)))
 	}
 	keyW = min(keyW, max(inner/2-2, 8))
-	items := make([][]string, len(f.fields))
-	for i, fl := range f.fields {
+	items := make([][]string, len(listed))
+	for i, fl := range listed {
 		mark := "  "
 		if i == f.idx {
 			mark = m.styles.accent.Render("▸ ")
@@ -319,7 +392,7 @@ func (m *model) settingsView(height int) string {
 		if fl.val != "" {
 			valStyle = m.styles.key
 		}
-		if fl.Kind == config.SettingBool && fl.val != "" {
+		if fl.Kind == config.SettingBool && fl.val != "" && fl.plain.name == "" {
 			val = "[" + map[bool]string{true: "x", false: " "}[fl.val == "true"] + "] " + fl.val
 		}
 		tag := ""
@@ -329,7 +402,7 @@ func (m *model) settingsView(height int) string {
 		case fl.dirty():
 			tag = m.styles.warn.Render(" *")
 		}
-		name := pad(fl.Key, keyW)
+		name := pad(fl.label(f.all), keyW)
 		if i == f.idx {
 			name = m.styles.selected.Render(name)
 		}
@@ -345,7 +418,7 @@ func (m *model) settingsView(height int) string {
 		foot = append(foot, fit(m.styles.faint.Render("y discard · n keep editing · s save")))
 	default:
 		if f.editing {
-			foot = append(foot, fit(m.styles.accent.Render("› ")+cur.Key+" = "+f.edit.Value()+m.styles.accent.Render("▏")))
+			foot = append(foot, fit(m.styles.accent.Render("› ")+cur.label(f.all)+" = "+f.edit.Value()+m.styles.accent.Render("▏")))
 		}
 		if f.note != "" {
 			foot = append(foot, fit(m.styles.warn.Render(f.note)))
@@ -356,7 +429,11 @@ func (m *model) settingsView(height int) string {
 		case f.note == "" && cur.Kind == config.SettingEnum && len(cur.Choices) > 0:
 			foot = append(foot, fit(m.styles.faint.Render("one of: "+settingChoices(cur))))
 		}
-		help := "↑↓ move · space/enter change · s save · esc close"
+		more := fmt.Sprintf("a %d more", len(f.fields)-f.rows())
+		if f.all {
+			more = "a fewer"
+		}
+		help := "↑↓ move · space/enter change · s save · " + more + " · esc close"
 		if f.editing {
 			help = "enter keep · esc cancel the edit"
 		}

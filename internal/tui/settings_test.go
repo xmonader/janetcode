@@ -37,6 +37,7 @@ func onSetting(t *testing.T, h *harness, key string) {
 	t.Helper()
 	for i, f := range h.m.settings.fields {
 		if f.Key == key {
+			h.m.settings.all = h.m.settings.all || i >= h.m.settings.rows()
 			h.m.settings.idx = i
 			h.m.ov.idx = i
 			return
@@ -327,6 +328,7 @@ func TestSettingsListScrollsToTheHighlight(t *testing.T) {
 	h, _ := settingsHarness(t, baseConfig())
 	h.update(tea.WindowSizeMsg{Width: 60, Height: 14})
 	last := h.m.settings.fields[len(h.m.settings.fields)-1].Key
+	h.keys("a")
 	h.update(tea.KeyMsg{Type: tea.KeyEnd})
 	if view := plain(h.m.View()); !strings.Contains(view, last) {
 		t.Fatalf("last key %q not on screen after end:\n%s", last, view)
@@ -335,5 +337,39 @@ func TestSettingsListScrollsToTheHighlight(t *testing.T) {
 	first := h.m.settings.fields[0].Key
 	if view := plain(h.m.View()); !strings.Contains(view, first) {
 		t.Fatalf("first key %q not on screen after home:\n%s", first, view)
+	}
+}
+
+// /settings opens on a few settings in plain words; "a" lists every key.
+func TestSettingsOpensOnTheFewThatMatter(t *testing.T) {
+	h, path := settingsHarness(t, baseConfig())
+	view := plain(h.m.View())
+	for _, p := range plainSettings {
+		if f := settingNamed(h, p.key); f.plain.name == "" {
+			t.Errorf("%s is not a setting", p.key)
+		}
+		if !strings.Contains(view, p.name) {
+			t.Errorf("no %q in:\n%s", p.name, view)
+		}
+	}
+	for _, jargon := range []string{"advisor_mode", "auto_approve", "(default)"} {
+		if strings.Contains(view, jargon) {
+			t.Errorf("%q in:\n%s", jargon, view)
+		}
+	}
+	h.keys("a")
+	if v := plain(h.m.View()); !strings.Contains(v, "auto_approve") || h.m.settings.rows() != len(config.SettableKeys) {
+		t.Fatalf("a did not list every key:\n%s", v)
+	}
+	h.keys("a")
+	// Memory is on while unset, so the first press turns it off.
+	onSetting(t, h, "memory")
+	if v := settingShown(settingNamed(h, "memory")); v != "on" {
+		t.Fatalf("unset memory shows %q", v)
+	}
+	h.update(spaceKey)
+	h.update(ctrlS)
+	if data, _ := os.ReadFile(path); !strings.Contains(strings.ReplaceAll(string(data), " ", ""), `"memory":false`) {
+		t.Fatalf("saved %s", data)
 	}
 }

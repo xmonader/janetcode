@@ -5,10 +5,11 @@ Part of the [janetcode manual](README.md); the [README](../../README.md) has the
 Precedence: command-line flags > environment > config file.
 
 Inside a session, `/config key=value` changes one setting and `/settings`
-opens a form of all of them: the current values, switches flipped with
-space or enter, named choices cycled with space or the arrows, text and
-numbers typed in place with the error shown as you type. `s` (or
-`ctrl+s`) saves every changed row through the same code `/config` runs,
+opens a form. It starts with ten in plain words (model, thinking effort,
+colours, language and so on), and `a` lists every key under the name used
+here. Switches are flipped with space or enter, named choices cycled with
+space or the arrows, text and numbers typed in place with the error shown
+as you type. `s` (or `ctrl+s`) saves every changed row through the same code `/config` runs,
 so validation, the config file and the live session end up exactly as
 they would have. `esc` closes the form, asking first if anything is
 unsaved.

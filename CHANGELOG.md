@@ -16,6 +16,8 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ### Fewer settings
 
+- `/settings` opens on ten settings in plain words. Press `a` for all of them.
+
 You no longer have to choose. What helps is on for everyone, and what did
 not is gone.
 
