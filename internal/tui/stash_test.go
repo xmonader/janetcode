@@ -24,10 +24,19 @@ func TestStashStacksAndPops(t *testing.T) {
 	if v := h.m.input.Value(); v != "second draft" {
 		t.Fatalf("pop = %q", v)
 	}
+	if h.m.status != "1 still stashed" {
+		t.Fatalf("status after a pop: %q", h.m.status)
+	}
 	// A box with text stashes it rather than popping over it.
 	altZ(h)
 	if v := h.m.input.Value(); v != "" || len(h.m.stash) != 2 {
 		t.Fatalf("value %q, stash %v", v, h.m.stash)
+	}
+	altZ(h)
+	h.m.input.Reset()
+	altZ(h)
+	if len(h.m.stash) != 0 || h.m.status != "" {
+		t.Fatalf("the last pop left %v and says %q", h.m.stash, h.m.status)
 	}
 	// Nothing reaches the prompt history, in memory or on disk.
 	for _, e := range h.m.hist.entries {

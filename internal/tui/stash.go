@@ -42,6 +42,7 @@ func (m *model) unstash(i int) {
 	m.stash = slices.Delete(m.stash, i, i+1)
 	m.hist.leave()
 	m.setInput(text)
+	m.status = ""
 	if len(m.stash) > 0 {
 		m.status = fmt.Sprintf("%d still stashed", len(m.stash))
 	}

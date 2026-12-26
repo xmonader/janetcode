@@ -74,6 +74,7 @@ func (m *model) escRewind() tea.Cmd {
 	now := time.Now()
 	if !m.lastEsc.IsZero() && now.Sub(m.lastEsc) < escRewindWindow {
 		m.lastEsc = time.Time{}
+		m.status = "" // the first esc's hint
 		return m.openPromptRewind()
 	}
 	m.lastEsc = now

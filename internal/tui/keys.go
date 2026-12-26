@@ -596,6 +596,7 @@ func (m *model) keyUp(tea.KeyMsg) (tea.Cmd, bool) {
 	if m.input.Value() == "" && m.hist.cleared != "" {
 		text := m.hist.cleared
 		m.hist.cleared = ""
+		m.status = "" // it said up would do this
 		m.hist.leave()
 		m.setInput(text)
 		m.refresh(false)
