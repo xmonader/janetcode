@@ -180,7 +180,7 @@ func (t *Task) StartTeam(ctx context.Context, spec team.Spec, prompt string, for
 		return run.run(ctx), nil
 	}
 	go run.run(t.sessionCtx())
-	return roster + "\nIt runs in the background; its report arrives when it ends. Control it with the team tool's action (status, pause, resume, stop, message, dismiss, retry).", nil
+	return roster + "\nIt runs in the background; its report arrives by itself when it ends, so do not wait, sleep or poll for it. Control it with the team tool's action (status, pause, resume, stop, message, dismiss, retry).", nil
 }
 
 // retireTeam removes the previous team's members and worktree, to make way
@@ -502,7 +502,7 @@ func teamSystem(spec team.Spec, me team.Member, roleWords string) string {
 	}
 	switch {
 	case me.Name == spec.Coordinator:
-		b.WriteString("You coordinate: hand out work with assign, read what comes back, and end with finish. Calls in one turn that assign several members run them at the same time; only one editor works at a time, never beside readers. You cannot add members or change their models or limits.")
+		b.WriteString("You coordinate: hand out work with assign, read what comes back, and end with finish. The assigned start only when your turn ends, and their reports then begin your next one: do not wait or check for them. Calls in one turn that assign several members run them at the same time; only one editor works at a time, never beside readers. You cannot add members or change their models or limits.")
 	case spec.Coordinator != "":
 		fmt.Fprintf(&b, "%s coordinates. Do what you are assigned, then report with hand_off (status done, or blocked), or by ending with your report.", spec.Coordinator)
 	default:

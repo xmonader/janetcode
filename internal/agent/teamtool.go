@@ -37,7 +37,7 @@ func (*TeamTool) Schema() json.RawMessage {
 "model":{"type":"string","description":"Optional: only when the user names one, in their words; never guess an id"},
 "agent":{"type":"string","description":"Optional: an agent profile"},
 "persona":{"type":"string"},
-"edit":{"type":"boolean","description":"May change files and run commands"},
+"edit":{"type":"boolean","description":"Needed to change files or run any command, tests included"},
 "sends_back_to":{"type":"array","items":{"type":"string"},"description":"Earlier members it may return work to"},
 "can_ask":{"type":"array","items":{"type":"string"},"description":"Members it may ask a question"}},
 "required":["name","does"],"additionalProperties":false}},

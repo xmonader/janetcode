@@ -213,7 +213,7 @@ func (t *turn) Assign(to, message string) (string, error) {
 	name := m.spec.Name
 	if i := slices.IndexFunc(t.assigned, func(b back) bool { return b.to == name }); i >= 0 {
 		t.assigned[i].message += "\n\n" + message
-		return "added to " + name + "'s assignment", nil
+		return "added to " + name + "'s assignment; " + notStarted, nil
 	}
 	for _, b := range t.assigned {
 		other := e.member(b.to)
@@ -225,8 +225,12 @@ func (t *turn) Assign(to, message string) (string, error) {
 		}
 	}
 	t.assigned = append(t.assigned, back{from: t.m.spec.Name, to: name, message: message})
-	return name + " starts when your turn ends; end it once you have assigned everything for now", nil
+	return "assigned to " + name + "; " + notStarted, nil
 }
+
+// notStarted tells a coordinator why waiting for the work gets it nothing:
+// a model that reads the files to see it done would go on for ever.
+const notStarted = "nobody starts until your turn ends, so assign the rest and then answer in a line without calling tools"
 
 // Finish implements Calls.
 func (t *turn) Finish(report string) (string, error) {
