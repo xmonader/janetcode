@@ -59,8 +59,13 @@ func TestWorktreeUntrustedCopiesAndRunsNothingThenTrusts(t *testing.T) {
 		t.Fatalf("untrusted text does not say how to trust: %q", r.Text)
 	}
 
+	does := "copy `.env`; run at setup `echo setup-ran > setup.marker`"
+	if !strings.Contains(r.Text, does) {
+		t.Fatalf("untrusted text does not say what would run: %q", r.Text)
+	}
+
 	// Per-file trust command enables it for a new worktree.
-	if rt := CommandWith(ctx, repo, "trust", opts); rt.Err != nil {
+	if rt := CommandWith(ctx, repo, "trust", opts); rt.Err != nil || !strings.Contains(rt.Text, does) {
 		t.Fatalf("trust: %+v", rt)
 	}
 	r2 := CommandWith(ctx, repo, "new feat/trusted", opts)

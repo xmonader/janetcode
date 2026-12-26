@@ -224,7 +224,7 @@ func CommandWith(ctx context.Context, cwd, arg string, opts CommandOpts) Result 
 		if err != nil {
 			return Result{Err: err}
 		}
-		_, hash, err := LoadProject(mainRoot)
+		cfg, hash, err := LoadProject(mainRoot)
 		if err != nil {
 			return Result{Err: err}
 		}
@@ -244,7 +244,7 @@ func CommandWith(ctx context.Context, cwd, arg string, opts CommandOpts) Result 
 			return Result{Err: fmt.Errorf("record trust: %w", err)}
 		}
 		opts.Gate.Invalidate()
-		return Result{Text: "worktree: trusted " + ProjectFile + " · new worktrees now copy its files and run its setup"}
+		return Result{Text: "worktree: trusted " + ProjectFile + " · from now on it will " + cfg.describe()}
 	case "remove", "rm", "delete":
 		force := false
 		var name string

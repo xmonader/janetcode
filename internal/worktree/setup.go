@@ -49,6 +49,30 @@ func (c SetupConfig) timeout() time.Duration {
 	return DefaultTimeoutSeconds * time.Second
 }
 
+// describe says on one line what the file does, for whoever is about to
+// trust it. Its text is the repository's, so it is shown without escapes.
+func (c SetupConfig) describe() string {
+	var parts []string
+	for _, l := range []struct {
+		verb  string
+		items []string
+	}{{"copy", c.Copy}, {"run at setup", c.Setup}, {"run at teardown", c.Teardown}} {
+		if len(l.items) == 0 {
+			continue
+		}
+		quoted := make([]string, len(l.items))
+		for i, it := range l.items {
+			shown, _ := secret.Redact(it)
+			quoted[i] = "`" + textfmt.OneLine(textfmt.StripUnsafeANSI(shown)) + "`"
+		}
+		parts = append(parts, l.verb+" "+strings.Join(quoted, ", "))
+	}
+	if len(parts) == 0 {
+		return "do nothing"
+	}
+	return strings.Join(parts, "; ")
+}
+
 // LoadProject reads and validates mainRoot's ProjectFile. A missing file
 // gives an empty config and "" hash. The hash identifies the exact
 // content the user approved, as in internal/verify.
@@ -189,7 +213,7 @@ func NewManaged(ctx context.Context, repo, branch string, opts CommandOpts) (wt 
 		return wt, "", nil
 	}
 	if !opts.trusted(mainRoot, hash) {
-		return wt, " · skipped " + ProjectFile + " (not trusted, so nothing was copied or run; trust with /trust full or /worktree trust)", nil
+		return wt, " · skipped " + ProjectFile + " (not trusted, so nothing was copied or run; it would " + cfg.describe() + "; trust with /trust full or /worktree trust)", nil
 	}
 	var copied []string
 	if len(cfg.Copy) > 0 {
