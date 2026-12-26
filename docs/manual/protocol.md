@@ -44,8 +44,9 @@ first-in first-out order as the others.
   heard of leases works until a second client appears.
 
 A *change* is every `POST`, `PUT`, `PATCH` or `DELETE` under `/api/` except
-`/api/mermaid` (it only renders a diagram) and `/api/control` (it checks for
-itself): a prompt, steering, cancel, a permission or question or secret
+`/api/mermaid` (it only renders a diagram), `/api/control` (it checks for
+itself) and `/api/live/seen` (which live sessions were read: it changes
+nothing in a session, and refuses observers): a prompt, steering, cancel, a permission or question or secret
 answer, a slash command, connecting a provider, a new, loaded or forked
 session, file upload, rewind, workspace changes. The terminal
 (`/api/term`) is one too, although a websocket opens with a `GET`: it is a

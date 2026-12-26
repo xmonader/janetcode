@@ -5447,8 +5447,23 @@ the first.
 
 While another session is waiting, the header shows how many (**1 needs
 you**), on narrow screens too, and the tab title carries the count.
-Clicking it, or `Alt+N`, goes to the next session down the list that needs
-you.
+
+A session whose turn ended while no visible page was showing it says
+**finished, not read** (or **failed, not read**, which includes a turn a
+limit stopped), and the header adds them: **1 needs you · 2 finished**.
+It is read once a page showing that session is visible; a page in a hidden
+tab has read nothing. A turn that ends on the page you are looking at is
+never marked. A turn you stopped is not marked either, and a queued
+message or a goal marks only where the work stops, not at each turn.
+**Mark all read** appears in the sidebar while something is unread. The
+mark is kept by the first `janetcode`, so every tab agrees and a reload
+keeps it; restarting `janetcode` forgets it, and nothing is unread then.
+A page opened with `?observe` shows no unread marks and marks nothing.
+The tab title counts only the sessions that need you, which cannot go on
+without you.
+
+Clicking the header's count, or `Alt+N`, goes to the next session down the
+list that needs you, and when none does, to the next unread one.
 
 **They work in the same files.** Two sessions can overwrite each other's
 changes, and the page says so before it starts one. Start a second
