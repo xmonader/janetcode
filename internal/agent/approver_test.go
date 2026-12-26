@@ -159,6 +159,7 @@ func TestApproverExclusionsNeverAskTheModel(t *testing.T) {
 		"pip3.11 install x", "cargo install x", "cargo publish", "go install ./...", "go get x/y", "go run x@latest", "go env -w GOFLAGS=x", "apt install x", "brew install x", "gem push x",
 		"go test -exec sudo ./...", "go build -toolexec=./x ./...", "make SHELL=./x", "make -C ../other", "make -f other.mk",
 		"mvn deploy", "./gradlew publish", "dotnet nuget push x", "twine upload dist/x", "git-push", "git show HEAD:.env", "mytool @.env",
+		"git commit --amen -m x", "git add --forc x", "git diff --outpu=main.go", "npm --glob install", "sort --compress-program=id x", "tar -Iid -xf a.tar",
 		// shells, eval, fetched text, decoding
 		"eval make", "source setup.sh", ". setup.sh", "cat x | sh", "cat x | bash", "cat x | python", "echo x | node", "sh build.sh", "bash -c 'make'", "base64 -d x.b64", "base64 --decode x",
 		// inline code

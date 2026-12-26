@@ -18,7 +18,8 @@ func programRule(name string, args []string, piped bool) string {
 	for _, a := range args {
 		if a == "-exec" || strings.HasPrefix(a, "-exec=") || strings.HasPrefix(a, "--exec") || strings.Contains(a, "toolexec") ||
 			strings.HasPrefix(a, "-vettool") || strings.HasPrefix(a, "--checkpoint-action") || strings.HasPrefix(a, "--to-command") ||
-			strings.HasPrefix(a, "--use-compress-program") || strings.Contains(a, "extld") || strings.HasPrefix(a, "--pre=") || a == "--pre" {
+			strings.HasPrefix(a, "--use-compress-program") || strings.HasPrefix(a, "--compress-prog") || strings.HasPrefix(a, "--filter=sh") || strings.HasPrefix(a, "--unzip-command") || a == "-TT" || name == "tar" && strings.HasPrefix(a, "-I") ||
+			strings.Contains(a, "extld") || strings.HasPrefix(a, "--pre=") || a == "--pre" {
 			return no
 		}
 	}
@@ -41,7 +42,7 @@ func programRule(name string, args []string, piped bool) string {
 			return no
 		}
 	case name == "npm" || name == "pnpm" || name == "yarn" || name == "bun":
-		if has("-g", "--global", "--location", "--prefix", "--registry", "-e", "--eval", "-p", "--print") {
+		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--glo") }) || has("-g", "--location", "--prefix", "--registry", "-e", "--eval", "-p", "--print") {
 			return no
 		}
 		switch sub {
@@ -227,7 +228,10 @@ func gitRule(args []string) string {
 		if a == "--" {
 			break
 		}
-		if strings.HasPrefix(a, "--output") || a == "--ext-diff" || a == "--textconv" || strings.HasPrefix(a, "--open-files-in-pager") || strings.HasPrefix(a, "--force") {
+		// git takes a long option cut short, so these are matched by
+		// their beginnings.
+		if strings.HasPrefix(a, "--ou") || strings.HasPrefix(a, "--ext") || strings.HasPrefix(a, "--textc") || strings.HasPrefix(a, "--open") || strings.HasPrefix(a, "--for") ||
+			sub == "add" && strings.HasPrefix(a, "--f") {
 			return no
 		}
 	}
@@ -257,7 +261,7 @@ func gitRule(args []string) string {
 		}
 	case "commit":
 		if short("n") || slices.ContainsFunc(rest, func(a string) bool {
-			return strings.HasPrefix(a, "--amend") || strings.HasPrefix(a, "--no-v") || strings.HasPrefix(a, "--fixup") || strings.HasPrefix(a, "--squash") || strings.HasPrefix(a, "--am")
+			return strings.HasPrefix(a, "--am") || strings.HasPrefix(a, "--no-v") || strings.HasPrefix(a, "--fix") || strings.HasPrefix(a, "--sq")
 		}) {
 			return no
 		}
