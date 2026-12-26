@@ -367,7 +367,8 @@ func TestObserverDisconnectIsForgotten(t *testing.T) {
 }
 
 func TestControllerThatVanishesLosesTheSession(t *testing.T) {
-	e := newCtlEnv(t, 300*time.Millisecond)
+	// Long enough that a loaded machine still asks "too soon" within it.
+	e := newCtlEnv(t, 2*time.Second)
 	if code, body := e.prompt("alice", "hi"); code != 200 {
 		t.Fatal(code, body)
 	}
@@ -376,7 +377,7 @@ func TestControllerThatVanishesLosesTheSession(t *testing.T) {
 	if c := conflictOf(t, code, body); c.Code != sessionproto.CodeLeaseHeld {
 		t.Fatalf("within the lease: %+v", c)
 	}
-	time.Sleep(400 * time.Millisecond) // alice is never heard from again
+	time.Sleep(2100 * time.Millisecond) // alice is never heard from again
 	if code, body := e.prompt("bob", "now"); code != 200 {
 		t.Fatalf("after the lease lapsed: %d %s", code, body)
 	}
