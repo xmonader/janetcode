@@ -381,6 +381,7 @@ await js(`${toolRow}.querySelector('.fa-copy').click()`);
 check('Copy path copies the absolute path', await until(`window.__copied[0] === ${JSON.stringify(wanted)}`, 3000), await js(`JSON.stringify(window.__copied)`));
 check('…without opening or closing the row', (await js(`${toolRow}.classList.contains('open')`)) === wasOpen);
 await js(`${toolRow}.querySelector('.fa-open').click()`);
+await sleep(200); // a dialog takes the focus a frame after it opens
 check('Open with no editor picked asks for one', await js(`!document.getElementById('settings').hidden && !document.getElementById('editor-set').hidden && document.activeElement.matches('#editor-seg button') && document.getElementById('status').textContent.includes('Pick your editor')`), await js(`[document.getElementById('settings').hidden, document.getElementById('editor-set').hidden, document.activeElement.outerHTML.slice(0, 80), document.getElementById('status').textContent].join(' / ')`));
 await js(`document.querySelector('[data-editor-id="vscode"]').click()`);
 check('…and picking it opens the file at its line', await until(`window.__links[0] === 'vscode://file' + ${JSON.stringify(wanted)} + ':1'`, 3000), await js(`JSON.stringify(window.__links)`));

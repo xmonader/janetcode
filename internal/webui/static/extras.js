@@ -629,7 +629,12 @@
         back = modalStack.length ? document.activeElement : (shell && shell.contains(document.activeElement) ? document.activeElement : lastPageFocus);
         modalStack.push(el);
         syncModals();
-        requestAnimationFrame(() => { const f = modalFocusables(el); if (f.length) f[0].focus(); });
+        // What opened it may have put the focus on the control it is about.
+        requestAnimationFrame(() => {
+          if (el.contains(document.activeElement)) return;
+          const f = modalFocusables(el);
+          if (f.length) f[0].focus();
+        });
         return;
       }
       if (at < 0) return;
