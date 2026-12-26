@@ -186,7 +186,7 @@ func (t *ToolSearch) revealRest(defs []llm.ToolDef, already map[string]bool) []s
 	budget := t.ContextWindow / revealShare * bytesPerToken
 	var names []string
 	for _, d := range defs {
-		if already[d.Name] {
+		if already[d.Name] || t.byNameOnly(d.Name) {
 			continue
 		}
 		size := len(d.Name) + len(d.Description) + len(d.InputSchema)
@@ -200,6 +200,14 @@ func (t *ToolSearch) revealRest(defs []llm.ToolDef, already map[string]bool) []s
 		names = append(names, d.Name)
 	}
 	return names
+}
+
+// byNameOnly is a deferred tool that loads only when a search finds it,
+// for one that should cost nothing in a session that has not asked.
+func (t *ToolSearch) byNameOnly(name string) bool {
+	tl, _ := t.Registry.Get(name)
+	_, ok := tl.(interface{ ByNameOnly() })
+	return ok
 }
 
 func firstSentence(s string) string {

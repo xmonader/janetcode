@@ -157,3 +157,27 @@ func TestExactNameLoadsOnlyThatTool(t *testing.T) {
 		t.Fatalf("out = %q", out)
 	}
 }
+
+type byName struct{ namedTool }
+
+func (byName) ByNameOnly() {}
+
+func TestBatchRevealLeavesByNameToolsOut(t *testing.T) {
+	r := NewRegistry()
+	r.AddDeferred(namedTool{"glob", "Find files"})
+	r.AddDeferred(namedTool{"grep", "Search files"})
+	r.AddDeferred(byName{namedTool{"sessions", "Past conversations"}})
+	ts := &ToolSearch{Registry: r, ContextWindow: 200_000}
+	if _, err := ts.Run(context.Background(), []byte(`{"query":"glob"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if !r.Loaded("grep") || r.Loaded("sessions") {
+		t.Errorf("after glob: grep %v, sessions %v", r.Loaded("grep"), r.Loaded("sessions"))
+	}
+	if _, err := ts.Run(context.Background(), []byte(`{"query":"sessions"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if !r.Loaded("sessions") {
+		t.Error("asked for by name, not loaded")
+	}
+}
