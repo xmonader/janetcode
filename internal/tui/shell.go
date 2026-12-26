@@ -32,7 +32,11 @@ type shellDoneMsg struct {
 func (m *model) shell(cmdline string) tea.Cmd {
 	cmdline, private := strings.CutPrefix(cmdline, "!")
 	cmdline = strings.TrimSpace(m.inflatePastes(cmdline))
-	if cmdline == "" {
+	rest, tty := strings.CutPrefix(cmdline, ttyPrefix)
+	if tty {
+		cmdline = strings.TrimSpace(rest)
+	}
+	if cmdline == "" || cmdline == strings.TrimSpace(ttyPrefix) {
 		m.transcript.errorf("usage: !<command> · runs in %s and shares the output with the model; !!<command> shows it only to you", shortPath(m.opts.Cwd))
 		m.refresh(false)
 		return nil
@@ -49,12 +53,11 @@ func (m *model) shell(cmdline string) tea.Cmd {
 	// the tests by hand twice is somebody who has not met /verify.
 	m.observeBang(m.promptSafe(cmdline))
 	m.noteUse("!command")
-	input, _ := json.Marshal(map[string]string{"command": cmdline})
-	id := "shell-"
-	if private {
-		id = present.PrivateShellPrefix
+	if tty || fullScreen(cmdline) {
+		return m.interactive(cmdline, private)
 	}
-	call := agent.ToolCall{ID: fmt.Sprintf("%s%d", id, time.Now().UnixNano()), Name: "shell", Input: input}
+	call := shellCall(cmdline, private)
+	input := call.Input
 	m.transcript.apply(agent.Event{Kind: agent.EvToolRun, Call: &call})
 	m.startTurn("running your command")
 	ctx, cancel := context.WithCancel(m.life)
@@ -72,6 +75,16 @@ func (m *model) shell(cmdline string) tea.Cmd {
 		send(shellDoneMsg{call: call, output: out, err: err, dur: time.Since(start)})
 	}()
 	return m.spinner.Tick
+}
+
+// shellCall is the card of a command the user ran themselves.
+func shellCall(cmdline string, private bool) agent.ToolCall {
+	input, _ := json.Marshal(map[string]string{"command": cmdline})
+	id := "shell-"
+	if private {
+		id = present.PrivateShellPrefix
+	}
+	return agent.ToolCall{ID: fmt.Sprintf("%s%d", id, time.Now().UnixNano()), Name: "shell", Input: input}
 }
 
 func (m *model) finishShell(msg shellDoneMsg) {

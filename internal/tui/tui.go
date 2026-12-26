@@ -128,8 +128,9 @@ type model struct {
 	chord string
 	// vim is the composer's vim mode, when it is on.
 	vim vimState
-	// runEditor runs the external editor with the terminal handed over;
-	// nil is tea.ExecProcess. Tests run the command directly.
+	// runEditor runs the external editor, or a full-screen "!" command,
+	// with the terminal handed over; nil is tea.ExecProcess. Tests run the
+	// command directly.
 	runEditor func(*exec.Cmd, tea.ExecCallback) tea.Cmd
 
 	// turn is the running turn: whether there is one, how to stop it,

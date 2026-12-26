@@ -1328,6 +1328,10 @@ func (s *server) runShell(cmdline string) {
 	// "!!command" as in the terminal: shown here, never sent.
 	cmdline, private := strings.CutPrefix(cmdline, "!")
 	cmdline = strings.TrimSpace(cmdline)
+	if strings.HasPrefix(cmdline, "-i ") {
+		s.add(entry{Kind: "error", Text: "!-i hands a command the terminal, which only the terminal interface can do", Error: true})
+		return
+	}
 	if cmdline == "" {
 		s.add(entry{Kind: "error", Text: "usage: !<command>", Error: true})
 		return

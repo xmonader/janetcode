@@ -171,6 +171,9 @@ func (m *model) updateTerminal(msg tea.Msg) (tea.Cmd, bool) {
 		m.editorDone(msg)
 		return nil, true
 
+	case interactiveDoneMsg:
+		return m.finishInteractive(msg), true
+
 	case openedMsg:
 		m.opened(msg)
 	case proposalEditedMsg:

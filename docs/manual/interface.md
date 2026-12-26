@@ -749,6 +749,22 @@ and `voice.api_key_env` point it elsewhere, and `voice.model` names the
 model (`whisper-1` by default; many gateways call it `whisper`). When
 `language` is set it is passed along as a hint.
 
+## Full-screen programs from `!`
+
+A program that needs the whole terminal gets it: janetcode steps aside,
+you work in the program, and the session comes back when it exits. The
+known ones are vim, vi, nvim, nano, emacs, micro, helix, kak, less, more,
+man, top, htop, btop, tig, lazygit, lazydocker, mc, ranger, nnn, ncdu, k9s,
+and git when it would open an editor or ask hunk by hunk (`git rebase -i`,
+`git add -p`, `git commit` without `-m`). A command that is piped,
+redirected or chained is run captured as usual; `!-i <command>` hands the
+terminal to anything else.
+
+Nothing the program prints is captured. The model is told that the command
+ran and its exit code, and with `!!` it is told nothing. This works only in
+the terminal interface and in a plain local session: under `/ssh`,
+`/docker` or `/sandbox` it is refused.
+
 ## The terminal takes part
 
 janetcode tells the terminal what is happening, so the terminal can help:
@@ -868,6 +884,8 @@ ctrl+x           write the prompt in $VISUAL or $EDITOR (vi if neither is set); 
 ctrl+v           attach the image in the clipboard (wl-paste or xclip on Linux, pngpaste on macOS)
 !command         run a shell command here; its output is shown and shared with the model
 !!command        the same, shown to you only: nothing is added to the conversation (also in the web)
+!vim x, !htop    a full-screen program gets the whole terminal (terminal only, see below)
+!-i command      give the whole terminal to any other command
 /help      /quit      /clear (new session)     /yolo (toggle auto-approve)   /auto (edits and known-safe reads)   /edits (edits go through, commands ask)
 /plan <request> (plan mode: explore, write a plan to .janetcode/plan.md)
 /plan review | comment <line> <text> | changes | approve  (read the plan, annotate a line, send the comments back, execute)
