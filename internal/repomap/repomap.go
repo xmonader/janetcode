@@ -19,7 +19,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1074,21 +1073,6 @@ func ChangedFiles(ctx context.Context, root string) []string {
 // the planned result of an edit.
 func Defs(path string, content []byte, sym Parser) []Symbol {
 	return parse(path, content, sym).Defs
-}
-
-// AllDefs is every definition of a source file in file order, one per
-// line, for an outline of it. Unlike Defs it keeps a name that repeats
-// (the same method on two classes), and it gives nothing for a file that
-// is not source, or a Go file that does not parse: the patterns that
-// would stand in do not see Go functions, so the list would mislead.
-func AllDefs(path string, content []byte, sym Parser) []Symbol {
-	ext := filepath.Ext(path)
-	if !sourceExt[ext] || ext == ".go" && !parseGo(&File{Path: path, refs: map[string]int{}}, content) {
-		return nil
-	}
-	defs := parseAll(path, content, sym).Defs
-	sort.SliceStable(defs, func(i, j int) bool { return defs[i].Line < defs[j].Line })
-	return slices.CompactFunc(defs, func(a, b Symbol) bool { return a.Line == b.Line })
 }
 
 // Parser is the grammar-backed parser this index was built with, so a
