@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/xmonader/janetcode/internal/evidence"
 	"github.com/xmonader/janetcode/internal/hook"
@@ -24,6 +25,10 @@ type gateState struct {
 	// preNoted is set once the turn has been reminded of failures that
 	// were there before it (see baselineGate).
 	preNoted bool
+	// waited is set once the turn has waited for its forks, and beside names
+	// those that were still writing when the wait ended.
+	waited bool
+	beside string
 }
 
 // verifyGate runs the project's verification commands when the model ends
@@ -41,6 +46,15 @@ func (a *Agent) verifyGate(ctx context.Context, g *gateState, emit func(Event)) 
 	// back to "fix" the one state the phase is supposed to end in.
 	if phase, on := a.acceptPhase(); on && (phase == session.AcceptWriting || phase == session.AcceptProposed) {
 		return false
+	}
+	if !g.waited {
+		g.waited = true
+		if g.beside = a.awaitForks(ctx, emit); g.beside != "" {
+			emit(Event{Kind: EvNotice, Text: g.beside + " still changing files after " + forkWait.String() + "; checking anyway, and again after the next change"})
+		}
+		if ctx.Err() != nil {
+			return false
+		}
 	}
 	g.seen = a.mutations
 	emit(Event{Kind: EvNotice, Text: "verifying: " + strings.Join(gate.CommandNames(), " · ")})
@@ -123,8 +137,63 @@ func (a *Agent) verifyGate(ctx context.Context, g *gateState, emit func(Event)) 
 	if res.Failed != "" {
 		feedback += a.localizeFailure(ctx, res.Output, emit)
 	}
+	if g.beside != "" {
+		feedback += "\n\nThe checks ran while " + g.beside + " was still changing files. If the failure is in its unfinished work, leave that work to it."
+	}
 	a.appendHarnessText(feedback)
 	return true
+}
+
+// forkWait bounds how long the checks wait for forks that are changing files.
+var forkWait = 2 * time.Minute
+
+// awaitForks waits until no background fork is part way through changing the
+// files the checks are about to read: a check of half finished work fails for
+// no reason the model could repair. It returns the forks that were still at it
+// when the time was up. The checks run beside those, since a run of one prompt
+// has no later turn to leave them to; what they write afterwards counts as a
+// change of the turn it falls in (see executeTool), and is checked then.
+func (a *Agent) awaitForks(ctx context.Context, emit func(Event)) string {
+	tt := a.TaskTool()
+	names := tt.writingForks()
+	if len(names) == 0 {
+		return ""
+	}
+	emit(Event{Kind: EvNotice, Text: "the checks wait for " + strings.Join(names, ", ") + ", still changing files"})
+	limit := time.NewTimer(forkWait)
+	defer limit.Stop()
+	poll := time.NewTicker(50 * time.Millisecond)
+	defer poll.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ""
+		case <-limit.C:
+			return strings.Join(names, ", ")
+		case <-poll.C:
+			if names = tt.writingForks(); len(names) == 0 {
+				a.noteSubagentMerges()
+				return ""
+			}
+		}
+	}
+}
+
+// writingForks names the running children that share the parent's tree and
+// have changed files in it during their current turn.
+func (t *Task) writingForks() []string {
+	if t == nil {
+		return nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for _, id := range t.order {
+		if k := t.children[id]; k != nil && !k.done && k.wt == nil && k.agent != nil && k.agent.wroteShared.Load() {
+			out = append(out, fmt.Sprintf("%q (%s)", k.desc, id))
+		}
+	}
+	return out
 }
 
 // logGate records each command a gate ran as a session.TypeGate event,

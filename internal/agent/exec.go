@@ -876,6 +876,9 @@ func (a *Agent) executeToolResult(ctx context.Context, u llm.Block, emit func(Ev
 	// they need no checkpoint and do not make the turn a mutating one.
 	var late *lateCall
 	if tool.MutatingCall(t, u.Input) && !a.DryRunOn() {
+		if a.UndoOwner != nil {
+			a.wroteShared.Store(true)
+		}
 		late = a.snapshotBefore(ctx, t, u.Input, emit)
 	}
 	start := time.Now()

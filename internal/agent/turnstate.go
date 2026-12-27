@@ -44,6 +44,10 @@ type turnState struct {
 	// mutations counts attempts, including failures with possible partial effects.
 	mutated   bool
 	mutations int
+	// wroteShared is set once a fork's turn has started a call that changes
+	// files in the tree it shares with its parent. The parent's gate reads
+	// it (see awaitForks).
+	wroteShared atomic.Bool
 	// proofCommits are the commits this turn attached a proof note to
 	// (see checkCommitAttach), refreshed once the turn's gates have run.
 	proofCommits []string
@@ -96,6 +100,7 @@ type turnState struct {
 func (s *turnState) begin() {
 	s.running.Store(true)
 	s.mutated, s.mutations = false, 0
+	s.wroteShared.Store(false)
 	s.proofCommits = nil
 	s.steeredThisTurn = false
 	s.bashMu.Lock()
