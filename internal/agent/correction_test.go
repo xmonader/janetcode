@@ -98,3 +98,17 @@ func TestCorrectionStaysGenericWithoutACheckToName(t *testing.T) {
 	c := TurnOutcome{Verdict: VerdictCheckFailed, Claimed: "verified", Why: "1 file edited and a check came back red"}.Correction()
 	wantAll(t, c, "A check came back red in this turn.", "say that it is still failing")
 }
+
+func TestCorrectionNamesARealFailureOverANewerTimeout(t *testing.T) {
+	real := result(1, "bash", `{"command":"go build ./..."}`, "a.go:2: undefined: y\n[exit code 1]", false)
+	older := result(1, "bash", `{"command":"timeout 5 make boot"}`, "booting\n[exit code 124]", false)
+	newer := result(1, "bash", `{"command":"timeout 5 make test"}`, "shell ready\n[exit code 124]", false)
+
+	c := correctionOf(t, older, real, newer)
+	wantAll(t, c, "The failing check: go build ./...\n", "exit 1: a.go:2: undefined: y\n",
+		"2 other checks are also still failing.")
+
+	all := correctionOf(t, older, newer)
+	wantAll(t, all, "The failing check: timeout 5 make test\n", "exit 124",
+		"1 other check is also still failing.")
+}

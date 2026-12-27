@@ -1017,13 +1017,23 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 	}
 	if o.Failed > 0 {
 		// order runs oldest to newest and holds each command's latest
-		// run, so the last red one is the newest still failing.
+		// run, so the walk back meets the newest red one first. A
+		// timeout is named only when every red check is one: it would
+		// hide a failure that says what is wrong.
+		named := ""
 		for _, cmd := range slices.Backward(order) {
-			if latest[cmd].isErr {
-				o.failed = newFailedCheck(cmd, latest[cmd], o.Failed-1)
+			if !latest[cmd].isErr {
+				continue
+			}
+			if latest[cmd].exit != evidence.ExitTimeout {
+				named = cmd
 				break
 			}
+			if named == "" {
+				named = cmd
+			}
 		}
+		o.failed = newFailedCheck(named, latest[named], o.Failed-1)
 	}
 	// A command that runs a file edited in this turn shows the code at
 	// least executes. It is weaker than a test and stronger than nothing.
