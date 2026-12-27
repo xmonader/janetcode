@@ -46,6 +46,7 @@ type ProviderConfig struct {
 type Config struct {
 	// RatesTable prices models the file does not list, from LiteLLM's
 	// public table (internal/rates); set by main, never read from the file.
+	// One that also has WindowFor sizes their context windows.
 	RatesTable interface{ PriceFor(string) *llm.Price } `json:"-"`
 
 	// Notes are things load decided on the user's behalf and should say
@@ -546,7 +547,8 @@ type ModelMeta struct {
 }
 
 // MetaFor returns the stored metadata for a model, by exact name or the
-// longest prefix, with the context window guessed for known families.
+// longest prefix. A window the config does not give is guessed for known
+// families, else read from the rate table.
 func (c *Config) MetaFor(model string) ModelMeta {
 	var meta ModelMeta
 	if m, ok := c.Models[model]; ok {
@@ -565,7 +567,27 @@ func (c *Config) MetaFor(model string) ModelMeta {
 	if meta.ContextWindow == 0 {
 		meta.ContextWindow = llm.KnownWindow(model)
 	}
+	if meta.ContextWindow == 0 {
+		meta.ContextWindow = c.tableWindow(model)
+	}
 	return meta
+}
+
+// tableWindow is the rate table's window for model, or 0. As for prices,
+// the serving provider's own LiteLLM name is tried before the bare one.
+func (c *Config) tableWindow(model string) int {
+	t, ok := c.RatesTable.(interface{ WindowFor(string) int })
+	if !ok {
+		return 0
+	}
+	if provider, routed := c.RouteFor(model); routed {
+		if prefix := litellmPrefixFor(provider); prefix != "" {
+			if n := t.WindowFor(prefix + "/" + model); n > 0 {
+				return n
+			}
+		}
+	}
+	return t.WindowFor(model)
 }
 
 // PriceFor returns the configured price for model: an exact key first, then

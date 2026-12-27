@@ -1047,7 +1047,9 @@ context length and prices (OpenRouter does), the list shows them
 in the config, so cost estimates work without a `"prices"` entry and
 compaction runs at three quarters of the model's window (capped at 200k
 tokens) instead of the 80k default. Explicit `"prices"` and `compact_at`
-still win; Claude and GPT windows are known without a listing.
+still win; Claude and GPT windows are known without a listing. Other
+models with no window in the config or the listing take it from the
+downloaded rate table.
 
 The browser model picker shows the provider on every model row and
 searches both names. Models offered through several providers remain

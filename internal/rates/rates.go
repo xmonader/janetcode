@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,6 +45,10 @@ type Entry struct {
 	CacheReadRaw *float64 `json:"cache_read_input_token_cost"`
 	CacheRead    float64  `json:"-"`
 
+	// MaxInput is the model's context window, zero when the entry names
+	// none that can be read.
+	MaxInput tokenCount `json:"max_input_tokens"`
+
 	// TieredRaw is the "tiered_pricing" list as written. It is kept raw
 	// and decoded apart from the flat rates so that one malformed tier
 	// costs only the tiers, never the entry or the whole table.
@@ -56,6 +61,18 @@ type Entry struct {
 	// LongPrompt is allocated by the decoder only for an entry that has
 	// such rates; settle turns it into Tiers and drops it.
 	*LongPrompt
+}
+
+// tokenCount is a token limit. Anything but a sane positive number reads
+// as zero (unknown) instead of failing, so a bad limit never costs the
+// entry its price.
+type tokenCount int
+
+func (n *tokenCount) UnmarshalJSON(b []byte) error {
+	if f, err := strconv.ParseFloat(string(b), 64); err == nil && f >= 1 && f <= math.MaxInt32 {
+		*n = tokenCount(f)
+	}
+	return nil
 }
 
 // cacheRead is the rate for cached input. An entry that names none says
@@ -135,7 +152,9 @@ func parseTiers(raw json.RawMessage) []llm.PriceTier {
 
 // Table is the parsed rate table.
 type Table struct {
-	Models    map[string]Entry
+	Models map[string]Entry
+	// Windows are the context windows, for unpriced models too.
+	Windows   map[string]int
 	FetchedAt time.Time
 }
 
@@ -154,9 +173,13 @@ func Parse(data []byte) (*Table, error) {
 	// drops only the entry it cannot read.
 	var direct map[string]Entry
 	if err := json.Unmarshal(data, &direct); err == nil {
-		t := &Table{Models: make(map[string]Entry, len(direct))}
+		t := &Table{Models: make(map[string]Entry, len(direct)), Windows: make(map[string]int, len(direct))}
 		for name, e := range direct {
-			if name == "sample_spec" || !e.settle() {
+			if name == "sample_spec" {
+				continue
+			}
+			t.addWindow(name, e.MaxInput)
+			if !e.settle() {
 				continue
 			}
 			t.Models[strings.ToLower(name)] = e
@@ -170,13 +193,17 @@ func Parse(data []byte) (*Table, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	t := &Table{Models: make(map[string]Entry, len(raw))}
+	t := &Table{Models: make(map[string]Entry, len(raw)), Windows: make(map[string]int, len(raw))}
 	for name, v := range raw {
 		if name == "sample_spec" {
 			continue
 		}
 		var e Entry
-		if json.Unmarshal(v, &e) != nil || !e.settle() {
+		if json.Unmarshal(v, &e) != nil {
+			continue
+		}
+		t.addWindow(name, e.MaxInput)
+		if !e.settle() {
 			continue
 		}
 		t.Models[strings.ToLower(name)] = e
@@ -185,6 +212,15 @@ func Parse(data []byte) (*Table, error) {
 		return nil, errors.New("no models in the rate table")
 	}
 	return t, nil
+}
+
+// addWindow records name's window. Keys that differ only in case keep
+// the smaller one.
+func (t *Table) addWindow(name string, n tokenCount) {
+	key := strings.ToLower(name)
+	if old, ok := t.Windows[key]; n > 0 && (!ok || int(n) < old) {
+		t.Windows[key] = int(n)
+	}
 }
 
 // Load reads the cached table, whatever its age. It returns nil when there
@@ -241,6 +277,9 @@ func (l *Lazy) Table() *Table {
 // PriceFor satisfies the interface config.Config holds the table behind.
 func (l *Lazy) PriceFor(model string) *llm.Price { return l.Table().PriceFor(model) }
 
+// WindowFor is the context window the table records for model, or 0.
+func (l *Lazy) WindowFor(model string) int { return l.Table().WindowFor(model) }
+
 // Fresh reports whether the cached table is younger than TTL.
 func Fresh(cfgDir string) bool {
 	st, err := os.Stat(CachePath(cfgDir))
@@ -280,24 +319,54 @@ func Refresh(ctx context.Context, cfgDir string) (*Table, error) {
 	return t, nil
 }
 
-// PriceFor finds a model's rates, per million tokens. Providers name the
+// tableNames are the keys model may be listed under. Providers name the
 // same model differently — "qwen/qwen3.7-plus" through OpenRouter,
-// "qwen3.7-plus" at the vendor — so the lookup tries the name as given,
-// under LiteLLM's provider prefixes, and stripped of its own prefix.
+// "qwen3.7-plus" at the vendor — so a lookup tries the name as given
+// (exact), then stripped of its own prefix and under LiteLLM's provider
+// prefixes (loose), which may land on another vendor's deployment.
+func tableNames(model string) (exact, loose []string) {
+	m := strings.ToLower(strings.TrimSpace(model))
+	exact = []string{m, "openrouter/" + m}
+	if i := strings.LastIndex(m, "/"); i >= 0 {
+		base := m[i+1:]
+		loose = []string{base, "openrouter/" + base}
+		for _, pre := range []string{"anthropic/", "openai/", "gemini/", "deepseek/", "mistral/", "xai/", "groq/", "dashscope/", "moonshot/", "zhipu/"} {
+			loose = append(loose, pre+base)
+		}
+	}
+	return exact, loose
+}
+
+// WindowFor finds a model's context window, or 0. An exact name is
+// believed; among loose matches the smallest wins, since a window larger
+// than the served model's overflows it.
+func (t *Table) WindowFor(model string) int {
+	if t == nil || model == "" {
+		return 0
+	}
+	exact, loose := tableNames(model)
+	for _, c := range exact {
+		if n := t.Windows[c]; n > 0 {
+			return n
+		}
+	}
+	least := 0
+	for _, c := range loose {
+		if n := t.Windows[c]; n > 0 && (least == 0 || n < least) {
+			least = n
+		}
+	}
+	return least
+}
+
+// PriceFor finds a model's rates, per million tokens, under the names
+// tableNames gives, the first priced one winning.
 func (t *Table) PriceFor(model string) *llm.Price {
 	if t == nil || model == "" {
 		return nil
 	}
-	m := strings.ToLower(strings.TrimSpace(model))
-	candidates := []string{m, "openrouter/" + m}
-	if i := strings.LastIndex(m, "/"); i >= 0 {
-		base := m[i+1:]
-		candidates = append(candidates, base, "openrouter/"+base)
-		for _, pre := range []string{"anthropic/", "openai/", "gemini/", "deepseek/", "mistral/", "xai/", "groq/", "dashscope/", "moonshot/", "zhipu/"} {
-			candidates = append(candidates, pre+base)
-		}
-	}
-	for _, c := range candidates {
+	exact, loose := tableNames(model)
+	for _, c := range append(exact, loose...) {
 		if e, ok := t.Models[c]; ok {
 			return &llm.Price{
 				Input:      e.Input * 1e6,
