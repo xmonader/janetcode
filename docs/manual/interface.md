@@ -1534,6 +1534,16 @@ have — as written, relative to the workspace or absolute in it, and with
 symlinks resolved. A leading `**/` also matches at the top, so
 `**/.env` matches `.env`, and `dir/**` names `dir` itself too.
 
+A `bash` line is matched by the files its words mean, too: patterns and
+braces are expanded against the disk and `cd`, `git -C` and
+`git show REV:path` are followed, so a deny rule for `**/.env` also refuses
+`cat .en*` and `cd sub && cat .env`. When a command prints or copies a file
+whose name only the shell will know (`cat "$f"`, `ls | xargs cat`), a deny or
+ask rule about paths asks, in every mode, and an allow rule with `read:` does
+not cover it. A program that opens files by itself is not seen: `python x.py`,
+`make`, or `grep -r KEY .` in the directory above. Use the sandbox where that
+matters.
+
 A scope with several values reads differently depending on the rule, and
 it is on purpose: they fail in opposite directions. An **allow** rule
 covers a call only when *every* value is in scope and there is at least
@@ -4203,8 +4213,9 @@ what a future session needs, each entry citing the record lines it stands
 on. It runs on its own, in the background, when a `/goal` finishes;
 `/sleep` asks for it now. `EVAL_OFF=sleep` turns the automatic run off.
 
-`read_file` extracts text from PDF (pdftotext, else a crude stream) and
-PPTX, and describes images instead of refusing them as binary.
+`read_file` extracts text from PDF (with `pdftotext`; without it, from the
+page streams itself, which loses columns and cannot read scans or fonts with
+their own numbering) and PPTX, and describes images instead of refusing them as binary.
 
 `/recap` writes two to four sentences on where the session stands: what you
 were doing, what is done, the next step. It is a side call on the cheap

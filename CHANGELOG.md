@@ -5,6 +5,27 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Found by comparing with izmil (2026-12-27)
+
+- A deny or ask rule about paths holds for what the shell makes of a name:
+  `cat .en*`, `cat .{env,x}` and `cd secrets && cat key` got past
+  `*(touches:**/.env)` and `*(read:secrets/**)`. A command that reads a file
+  whose name cannot be told beforehand (`cat "$f"`) asks when there is such a
+  rule, also under `/yolo`. An allow rule with `read:` no longer covers one.
+- Commands in the sandbox cannot read keys and logins (`~/.ssh`, `~/.aws`,
+  janetcode's own config and others; the list is in the security chapter).
+  `gh` and `npm publish` need to run outside it now. Landlock cannot hide
+  files, and `/sandbox` says so there.
+- `/add-dir` and `--add-dir` refuse the whole disk, your home directory or one
+  above it, and janetcode's own directories. A session that had added one of
+  these resumes without it.
+- The fetch tool sees the IPv4 address inside a NAT64 or 6to4 one, so
+  `[64:ff9b::7f00:1]` counts as this machine.
+- The checks at the end of a turn wait, up to two minutes, for a fork that is
+  changing files. They ran over half written files and sent the model back.
+- `read_file` reads compressed PDFs without `pdftotext`.
+- The last prompt and its reply stay on the terminal when the interface ends.
+
 ### Problems found in one long session (2026-12-27)
 
 - Tool results are kept whole until the model has been sent them. A batch of
