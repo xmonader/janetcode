@@ -14,6 +14,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/fsutil"
 	"github.com/xmonader/janetcode/internal/shell"
+	"github.com/xmonader/janetcode/internal/xdg"
 )
 
 // FS is the file half of a host: what the file tools read and write
@@ -187,6 +188,9 @@ func (w *Workspace) AddDir(dir string) error {
 	if !st.IsDir() {
 		return fmt.Errorf("%s is not a directory", dir)
 	}
+	if why := tooBroad(abs); why != "" {
+		return fmt.Errorf("%s was not added: %s", dir, why)
+	}
 	shell.GrantRoot(abs)
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -197,6 +201,55 @@ func (w *Workspace) AddDir(dir string) error {
 	}
 	w.extra = append(w.extra, abs)
 	return nil
+}
+
+// tooBroad says why dir may not be granted, or "". Files under a granted
+// directory are open to the file tools and writable to sandboxed commands,
+// so the whole disk, the home directory and janetcode's own files are not
+// something to open by naming one directory.
+func tooBroad(dir string) string {
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	if filepath.Dir(dir) == dir {
+		return "it is the whole disk"
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" && holds(dir, home) {
+		return "it is your home directory or one above it; name the directory inside it that you need"
+	}
+	state, _ := xdg.StateDir(os.Getenv)
+	for _, own := range []string{janetConfigDir(), janetDataDir(), state} {
+		if own == "" {
+			continue
+		}
+		if real := realPath(own); real != "" {
+			own = real
+		}
+		if holds(dir, own) || holds(own, dir) {
+			return "it would open janetcode's own files in " + own
+		}
+	}
+	return ""
+}
+
+// holds reports whether path is dir or lies in it. It compares the files,
+// so that another spelling of a name (a link, or other letter case where
+// that means the same) is no way around.
+func holds(dir, path string) bool {
+	want, err := os.Stat(dir)
+	if err != nil {
+		return false
+	}
+	for {
+		if st, err := os.Stat(path); err == nil && os.SameFile(st, want) {
+			return true
+		}
+		up := filepath.Dir(path)
+		if up == path {
+			return false
+		}
+		path = up
+	}
 }
 
 // ExtraDirs is a copy of the additional file-tool roots.
