@@ -24,25 +24,38 @@ import "strings"
 // and an unquoted delimiter whose body holds a substitution, which the
 // shell would run.
 func StripHeredocs(s string) string {
-	if !strings.Contains(s, "<<") {
+	out, _, ok := cutHeredocs(s, " ")
+	if !ok {
 		return s
+	}
+	return out
+}
+
+// cutHeredocs is StripHeredocs with each operator replaced by mark, and the
+// documents themselves returned. ok is false when s holds no
+// here-document or cannot be read with certainty.
+func cutHeredocs(s, mark string) (out string, docs []heredocText, ok bool) {
+	if !strings.Contains(s, "<<") {
+		return s, nil, false
 	}
 	l := lexer{s: s, end: len(s), comments: true, docs: &heredocs{}}
 	l.kind = make([]lexKind, len(s))
 	l.ok = true
 	l.command(0, 0)
-	if l.docs.unsure || !l.ok {
-		return s
+	if l.docs.unsure || !l.ok || len(l.docs.cuts) == 0 {
+		return s, nil, false
 	}
 	var b strings.Builder
 	last := 0
 	for _, c := range l.docs.cuts {
 		b.WriteString(s[last:c.from])
-		b.WriteString(c.with)
+		if c.with != "" {
+			b.WriteString(mark)
+		}
 		last = c.to
 	}
 	b.WriteString(s[last:])
-	return b.String()
+	return b.String(), l.docs.docs, true
 }
 
 // heredocs is what the lexer notes about here-documents while it reads.
@@ -50,6 +63,13 @@ type heredocs struct {
 	open   []heredoc // operators whose body is still to come
 	cuts   []cut
 	unsure bool
+	docs   []heredocText
+}
+
+// heredocText is one here-document as the command reading it receives it.
+type heredocText struct {
+	body   string
+	quoted bool // nothing in it is expanded by the shell
 }
 
 type heredoc struct {
@@ -136,6 +156,7 @@ func (d *heredocs) bodies(l *lexer, i int) int {
 			d.unsure = true
 			break
 		}
+		d.docs = append(d.docs, heredocText{h.text(l.s[i : i+end]), h.quoted})
 		i += end
 	}
 	d.open = nil
@@ -178,6 +199,18 @@ func (h heredoc) body(text string) (n int, ok bool) {
 		all.WriteByte('\n')
 	}
 	return 0, false
+}
+
+// text is a document without its terminator line, given the document with it.
+func (h heredoc) text(doc string) string {
+	lines := strings.Split(strings.TrimSuffix(doc, "\n"), "\n")
+	lines = lines[:len(lines)-1]
+	if h.tabs {
+		for i := range lines {
+			lines[i] = strings.TrimLeft(lines[i], "\t")
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // substitutes reports text of an unquoted here-document that runs a command.

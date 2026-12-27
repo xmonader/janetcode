@@ -19,6 +19,9 @@ import (
 // another program) are too many to list; anything unrecognized keeps the
 // line whole, and every line of the text is judged.
 //
+// Python that cannot start anything is the one exception to "every
+// command": see pythonData.
+//
 // It is applied once, to the whole line. A substitution's body is never
 // asked about alone: `bash -c "$(cat <<'EOF' …)"` holds a harmless cat.
 func commandText(command string) string {
@@ -34,6 +37,9 @@ func commandText(command string) string {
 		lines = append(lines, substitutions(lines[i])...)
 		for _, seg := range Segments(lines[i]) {
 			if !leavesTextAlone(Words(seg), stripped, command) {
+				if _, ok := pythonData(command); ok {
+					return stripped
+				}
 				return command
 			}
 		}

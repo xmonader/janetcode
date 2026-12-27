@@ -2240,7 +2240,11 @@ machine (`rm -rf /`, `mkfs`, `dd of=/dev/…`, a download piped into a
 shell, a fork bomb) is refused before the rules are consulted at all. An
 allow rule, `--yolo` and a `pre_tool` hook all pass it by without being
 asked, and the model is told it was refused and not to retry it in
-another form.
+another form. A here-document fed to `python3 -` is read as data when the
+program can start no process (it imports only a few standard modules and
+names nothing that runs or evaluates text) and nothing else on the line
+could run what it wrote. A plain `make` may follow, and then the lines of
+the program's strings that a Makefile would run are judged as commands.
 
 ### Jupyter notebooks
 

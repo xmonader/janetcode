@@ -229,6 +229,14 @@ func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
 			}
 		}
 	}
+	// A make after Python that edited files may run what it wrote.
+	if recipes, ok := pythonData(command); ok {
+		for _, line := range recipes {
+			if r, why := classifyAt(line, root, cwd, known, 0); r == RiskCatastrophic {
+				return r, why
+			}
+		}
+	}
 	return worst, reason
 }
 
