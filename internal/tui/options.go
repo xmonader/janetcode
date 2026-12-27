@@ -156,7 +156,7 @@ func Run(opts Options) error {
 	opts.Agent.Asker = m.asker
 	_, err := p.Run()
 	if err == nil {
-		sum := m.exitSummary()
+		sum := m.lastExchange() + m.exitSummary()
 		if opts.Plain {
 			sum = toPlain(sum)
 		}

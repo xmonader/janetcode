@@ -56,6 +56,35 @@ func (m *model) exitSummary() string {
 	return strings.Join(parts, " · ") + "\n" + tail + resume
 }
 
+// lastExchange is the last prompt and the reply to it, drawn as they were on
+// the screen that is gone, so that the answer someone quit to act on is still
+// in front of them. The tool calls between the two are left out. A turn that
+// has no reply prints nothing.
+func (m *model) lastExchange() string {
+	t := m.transcript
+	if t == nil {
+		return ""
+	}
+	var prompt, reply *entry
+	for _, e := range t.entries {
+		switch {
+		case e.kind == entryUser && !strings.HasPrefix(strings.TrimSpace(e.text), "/"):
+			prompt, reply = e, nil
+		case e.kind == entryAssistant && strings.TrimSpace(e.text) != "":
+			reply = e
+		}
+	}
+	if prompt == nil || reply == nil {
+		return ""
+	}
+	width := m.width
+	if width <= 0 {
+		width = 80
+	}
+	o := renderOpts{width: width, noMermaid: m.opts.Agent == nil || m.opts.Agent.Off["mermaid"]}
+	return t.renderEntry(prompt, width, o) + "\n\n" + strings.TrimRight(t.renderEntry(reply, width, o), "\n") + "\n\n"
+}
+
 // switchSession makes sess the current session, remembering the one it
 // replaces when that one holds anything, for the exit summary.
 func (m *model) switchSession(sess *session.Session) {
