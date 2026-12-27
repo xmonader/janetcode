@@ -137,10 +137,48 @@ func PrivateTarget(u *url.URL) string {
 	return ""
 }
 
+// IPv6 ranges whose addresses carry an IPv4 one.
+var (
+	nat64      = cidr("64:ff9b::/96")
+	nat64Local = cidr("64:ff9b:1::/48")
+	sixToFour  = cidr("2002::/16")
+	v4Compat   = cidr("::/96")
+)
+
+func cidr(s string) *net.IPNet {
+	_, n, err := net.ParseCIDR(s)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
+// embeddedIPv4 is the IPv4 address that a NAT64, 6to4 or IPv4-compatible
+// IPv6 address leads to, or nil. A gateway for one of these on the network
+// makes [64:ff9b::7f00:1] another way to write 127.0.0.1.
+func embeddedIPv4(ip net.IP) net.IP {
+	b := ip.To16()
+	if b == nil || ip.To4() != nil || ip.IsLoopback() || ip.IsUnspecified() {
+		return nil
+	}
+	switch {
+	case nat64.Contains(ip), v4Compat.Contains(ip):
+		return net.IPv4(b[12], b[13], b[14], b[15])
+	case sixToFour.Contains(ip):
+		return net.IPv4(b[2], b[3], b[4], b[5])
+	}
+	return nil
+}
+
 // PrivateIP reports what kind of non-public address ip is ("the loopback
 // address", ...), or "" for a public one.
 func PrivateIP(ip net.IP) string {
+	if v4 := embeddedIPv4(ip); v4 != nil {
+		ip = v4
+	}
 	switch {
+	case nat64Local.Contains(ip):
+		return "an address of this network's own NAT64 gateway"
 	case ip.IsLoopback():
 		return "the loopback address"
 	case ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast():
