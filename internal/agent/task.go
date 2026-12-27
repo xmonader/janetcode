@@ -747,6 +747,12 @@ func (t *Task) Run(ctx context.Context, input json.RawMessage) (out string, runE
 			s.Provider, s.Model, s.ContextWindow = routedProv, routedModel, window
 		})
 	}
+	// After the model is settled: its window sizes what one search loads.
+	// A fork and an editing child have their tools already, and a continued
+	// child keeps the ones it has.
+	if in.Continue == "" && !in.Fork && !in.Edit && len(in.Tools) == 0 {
+		t.offerSearch(kid.agent, profile)
+	}
 	t.inheritBudget(kid.agent)
 	if childID == "" {
 		used := t.usedIDs()

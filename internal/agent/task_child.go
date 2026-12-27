@@ -165,6 +165,50 @@ func (t *Task) finders(only []string, profile *agentprofile.Profile) []tool.Tool
 	return out
 }
 
+const searchTool = "tool_search"
+
+// offerSearch lets a read-only child load the deferred tools it may have.
+// The child gets a tool_search of its own over its own registry: the
+// parent's would load into the parent's registry, which the child cannot
+// call and which rewrites the parent's cached tool list. It is for a child
+// that was given no tool list; a list is all a child gets.
+func (t *Task) offerSearch(child *Agent, profile *agentprofile.Profile) {
+	var deferred []tool.Tool
+	for _, d := range t.Parent.Tools.Deferred() {
+		tl, ok := t.Parent.Tools.Get(d.Name)
+		if !ok || tl.Mutating() || d.Name == t.Name() || parentOnlyTool(tl) {
+			continue
+		}
+		// One it has already (loaded before a resume) stays loaded.
+		if _, has := child.Tools.Get(d.Name); has {
+			continue
+		}
+		deferred = append(deferred, tl)
+	}
+	t.addSearch(child, deferred, profile)
+}
+
+// addSearch registers deferred on child and, when the profile leaves any
+// and the session has tool_search, a tool_search that loads them. With
+// nothing to load the child gets no tool_search to claim otherwise.
+func (t *Task) addSearch(child *Agent, deferred []tool.Tool, profile *agentprofile.Profile) {
+	tl, ok := t.Parent.Tools.Get(searchTool)
+	if !ok {
+		return
+	}
+	parents, ok := tl.(*tool.ToolSearch)
+	if !ok || len(allowed([]tool.Tool{parents}, profile)) == 0 {
+		return
+	}
+	if deferred = allowed(deferred, profile); len(deferred) == 0 {
+		return
+	}
+	for _, d := range deferred {
+		child.Tools.AddDeferred(d)
+	}
+	child.Tools.Add(&tool.ToolSearch{Registry: child.Tools, ContextWindow: child.ContextWindow, Slim: parents.Slim})
+}
+
 // child builds the subagent: same provider and model, read-only tools only
 // (or the named subset of them), no approver (a mutating tool would be
 // denied outright).
@@ -176,6 +220,9 @@ func (t *Task) child(only []string, profile *agentprofile.Profile) (*Agent, erro
 	var ro []tool.Tool
 	if len(only) > 0 {
 		for _, name := range only {
+			if name == searchTool {
+				continue // see offerSearch
+			}
 			tl, ok := p.Tools.Get(name)
 			if !ok {
 				return nil, fmt.Errorf("unknown tool %q in tools", name)
@@ -192,7 +239,7 @@ func (t *Task) child(only []string, profile *agentprofile.Profile) (*Agent, erro
 	} else {
 		for _, d := range p.Tools.Defs() {
 			tl, ok := p.Tools.Get(d.Name)
-			if !ok || tl.Mutating() || d.Name == t.Name() || parentOnlyTool(tl) {
+			if !ok || tl.Mutating() || d.Name == t.Name() || d.Name == searchTool || parentOnlyTool(tl) {
 				continue
 			}
 			ro = append(ro, tl)
@@ -287,16 +334,16 @@ func (t *Task) forkChild() (*Agent, error) {
 	// One Seen for all the fork's tools, a copy of the parent's: what a
 	// command's diff shows the fork must not clear the parent's guard.
 	var forkSeen *tool.Seen
-	for _, d := range p.Tools.Defs() {
-		if d.Name == t.Name() {
-			continue
+	// forked is the parent's tool as the fork holds it, or nothing for one
+	// it may not have.
+	forked := func(name string) (tool.Tool, bool) {
+		// tool_search is rebuilt over the fork's registry, see addSearch.
+		if name == t.Name() || name == searchTool {
+			return nil, false
 		}
-		tl, ok := p.Tools.Get(d.Name)
-		if !ok {
-			continue
-		}
-		if parentOnlyTool(tl) {
-			continue
+		tl, ok := p.Tools.Get(name)
+		if !ok || parentOnlyTool(tl) {
+			return nil, false
 		}
 		if sb, ok := tl.(tool.SeenBinder); ok && sb.BoundSeen() != nil {
 			if forkSeen == nil {
@@ -310,7 +357,18 @@ func (t *Task) forkChild() (*Agent, error) {
 			b.KillOnTimeout = true
 			tl = b
 		}
-		ts = append(ts, tl)
+		return tl, true
+	}
+	for _, d := range p.Tools.Defs() {
+		if tl, ok := forked(d.Name); ok {
+			ts = append(ts, tl)
+		}
+	}
+	var deferred []tool.Tool
+	for _, d := range p.Tools.Deferred() {
+		if tl, ok := forked(d.Name); ok {
+			deferred = append(deferred, tl)
+		}
 	}
 	if len(ts) == 0 {
 		return nil, fmt.Errorf("a fork has no tools left")
@@ -367,6 +425,7 @@ func (t *Task) forkChild() (*Agent, error) {
 	child.Files = p.Files
 	child.Hooks = p.HookRunner().Guards(childHooks...)
 	inheritReasoningGuard(child, p)
+	t.addSearch(child, deferred, nil)
 	withholdFromChild(child.Tools, nil)
 	if !ps.AutoApprove && p.Approver != nil {
 		child.Approver = bubbled{to: p.Approver, name: "fork"}

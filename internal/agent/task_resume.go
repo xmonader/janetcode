@@ -293,6 +293,9 @@ func (t *Task) restore(id string) (kid *subagent, note string, err error) {
 	if err != nil {
 		return fail(err)
 	}
+	if slices.Contains(s.Tools, searchTool) {
+		t.offerSearch(child, profile)
+	}
 	if profile != nil {
 		child.System += "\n\n# Agent: " + profile.Name + "\n" + profile.Body
 	}

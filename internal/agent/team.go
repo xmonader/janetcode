@@ -377,7 +377,6 @@ func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member, par
 			}
 			withholdFromChild(child.Tools, profile)
 		}
-		child.Tools.Remove("tool_search")
 	}
 
 	m := &teamMember{run: run, name: sm.Name, spec: sm, kind: "team"}

@@ -66,6 +66,11 @@ func (a *Agent) OpenSide() (*Side, error) {
 		child.Tools.Remove(name)
 		child.Tools.Withhold(name, sideRefusal)
 	}
+	// A deferred tool runs when called by name, so none stays either.
+	for _, d := range child.Tools.Deferred() {
+		child.Tools.Remove(d.Name)
+		child.Tools.Withhold(d.Name, sideRefusal)
+	}
 	for _, d := range a.toolDefs() {
 		if _, ok := child.Tools.Get(d.Name); !ok {
 			child.Tools.Withhold(d.Name, sideRefusal)
