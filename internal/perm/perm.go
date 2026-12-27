@@ -204,8 +204,15 @@ func (rs Rules) DecideCall(c Call) (Verdict, Rule, string) {
 			return Denied, r, ""
 		}
 	}
+	// A command that reads a file whose name only the shell will know
+	// (cat "$f") may be reading one a deny rule keeps away: a person decides.
+	for _, r := range rs.Deny {
+		if r.mayMatch(dc) {
+			return Ask, r, ""
+		}
+	}
 	for _, r := range rs.Ask {
-		if r.matchesAny(dc) || r.matchesSegment(dc) {
+		if r.matchesAny(dc) || r.matchesSegment(dc) || r.mayMatch(dc) {
 			return Ask, r, ""
 		}
 	}
@@ -471,6 +478,16 @@ func (r Rule) matchesCall(c Call) bool { return r.match(c, modeAll) }
 // matchesAny is matchesCall as a deny or ask rule reads it: a typed
 // scope matches when any of its values does.
 func (r Rule) matchesAny(c Call) bool { return r.match(c, modeAny) }
+
+// mayMatch reports whether a rule about paths could match a bash call,
+// going by what cannot be told about it.
+func (r Rule) mayMatch(c Call) bool {
+	if c.Tool != "bash" {
+		return false
+	}
+	r = r.compile()
+	return r.paramRule && r.match(c, modeMaybe)
+}
 
 func (r Rule) match(c Call, mode matchMode) bool {
 	if r.Tool != c.Tool && r.Tool != "*" {

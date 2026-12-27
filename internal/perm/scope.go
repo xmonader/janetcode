@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -47,6 +48,9 @@ type matchMode int
 const (
 	modeAll matchMode = iota
 	modeAny
+	// modeMaybe is modeAny, and also true of a path scope when the call
+	// reads or writes a file whose name cannot be told beforehand.
+	modeMaybe
 )
 
 // HostsFunc returns the network hosts a call of one tool contacts.
@@ -106,18 +110,50 @@ var (
 
 // scopeMatch matches one typed clause against a call.
 func scopeMatch(p Param, c Call, f *fields, mode matchMode) bool {
+	if mode == modeMaybe {
+		n := f.names(c)
+		switch p.Name {
+		case "read":
+			if n.UnknownRead {
+				return true
+			}
+		case "write":
+			if n.UnknownWrite {
+				return true
+			}
+		case "touches":
+			if n.UnknownRead || n.UnknownWrite {
+				return true
+			}
+		}
+		mode = modeAny
+	}
 	switch p.Name {
 	case "cmd":
 		return cmdMatch(p.Pattern, commandOf(c), c.Root, mode)
 	case "host":
 		return eachMatch(hostsOf(c), mode, func(h string) bool { return hostMatch(p.Pattern, h) })
 	case "read":
-		return pathsMatch(p.Pattern, readPaths(c, f), c.Root, mode)
+		n, ps := f.names(c), readPaths(c, f)
+		// An allow rule goes by the paths that are spelled out, as before;
+		// the others are only more for it to cover.
+		if mode == modeAll && (n.UnknownRead || len(ps) == 0) {
+			return false
+		}
+		ps = append(ps, n.reads()...)
+		return pathsMatch(p.Pattern, ps, c.Root, mode)
 	case "write":
-		return pathsMatch(p.Pattern, writePaths(c, f), c.Root, mode)
+		ps := writePaths(c, f)
+		if mode == modeAny {
+			ps = append(ps, f.names(c).Writes...)
+		}
+		return pathsMatch(p.Pattern, ps, c.Root, mode)
 	case "touches":
 		ps := append(readPaths(c, f), writePaths(c, f)...)
 		ps = append(ps, loosePaths(c, f)...)
+		if mode == modeAny {
+			ps = append(ps, f.names(c).Paths...)
+		}
 		return pathsMatch(p.Pattern, ps, c.Root, modeAny)
 	case "arg":
 		for _, s := range allStrings(c, f) {
@@ -133,6 +169,26 @@ func scopeMatch(p Param, c Call, f *fields, mode matchMode) bool {
 		return secretIn(c, f) != ""
 	}
 	return false
+}
+
+// named is what a bash line's words mean as files (shell.NamedFiles). It
+// gives a deny or ask rule more to match, and an allow rule more to cover.
+type named struct{ shell.Named }
+
+// reads are the files named and not written, and those copied.
+func (n named) reads() []string {
+	return slices.DeleteFunc(slices.Clone(n.Paths), func(p string) bool { return slices.Contains(n.Writes, p) && !slices.Contains(n.Copied, p) })
+}
+
+// names is worked out when a rule first asks: it can read directories.
+func (f *fields) names(c Call) named {
+	if f.named == nil {
+		f.named = &named{}
+		if c.Tool == "bash" {
+			f.named.Named = shell.NamedFiles(commandOf(c), c.Root)
+		}
+	}
+	return *f.named
 }
 
 // eachMatch applies the mode: every value and at least one, or any.

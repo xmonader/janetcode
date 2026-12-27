@@ -132,6 +132,7 @@ type fields struct {
 	root    string // the workspace, for a path's other spelling
 	decoded any
 	done    bool
+	named   *named // see names
 }
 
 func (f *fields) values(name string) []string {
