@@ -57,6 +57,7 @@ func seatbeltPolicy(p Profile, root string, extra []string, proxyPort int) strin
 			b.WriteString(`(deny file-write* (regex #"` + re + `"))` + "\n")
 		}
 	}
+	b.WriteString(seatbeltHidden(hiddenPaths(append([]string{root}, roots...))))
 	b.WriteString(`(allow file-ioctl (regex #"^/dev/"))
 (allow file-write-data (regex #"^/dev/"))
 (allow process-exec*)

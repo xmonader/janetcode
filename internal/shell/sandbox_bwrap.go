@@ -125,6 +125,8 @@ func bwrapArgs(p Profile, root string, extra []string, tempDir, command string, 
 			return nil, err
 		}
 	}
+	// Last, so that no mount above brings one of them back.
+	args = append(args, bwrapHidden(hiddenPaths(append([]string{root}, roots...)))...)
 	args = append(args, "--chdir", root, "--")
 	return append(args, argv...), nil
 }

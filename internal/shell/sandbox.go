@@ -355,8 +355,9 @@ func (s *Sandbox) Notes() []string {
 			out = append(out, "unix sockets on the filesystem stay reachable without a network")
 		}
 	case BackendSeatbelt:
-		out = append(out, "seatbelt allows a command to read anything outside the write roots")
+		out = append(out, "a command can read anything but keys and logins")
 	case BackendLandlock:
+		out = append(out, "Landlock cannot hide a file, so a command can read your keys and logins (~/.ssh, ~/.aws, janetcode's own config); bubblewrap hides them")
 		if len(p.DenyGlobs) > 0 {
 			out = append(out, "Landlock has allow rules only, so deny globs are refused by command analysis, not by the kernel")
 		}
