@@ -44,47 +44,18 @@ func extractPDF(ctx context.Context, path string, data []byte) (string, bool) {
 	cmd.Stdin = bytes.NewReader(data)
 	out, err := cmd.Output()
 	if err != nil {
-		text := crudePDFText(data)
-		if strings.TrimSpace(text) == "" {
-			return fmt.Sprintf("(pdf %d bytes; install pdftotext to extract text from %s)", len(data), path), true
+		// Not installed, or it could not read the file.
+		text, perr := pdfText(data)
+		if perr != nil || !readsAsText(text) {
+			why := "its fonts need pdftotext"
+			if perr != nil {
+				why = perr.Error()
+			}
+			return fmt.Sprintf("(pdf %d bytes, no text extracted: %s; install pdftotext to extract text from %s)", len(data), why, path), true
 		}
-		return textfmt.TruncateTo(text, 32_000), true
+		return textfmt.TruncateTo("(extracted without pdftotext: columns and unusual fonts may come out wrong)\n"+text, 32_000), true
 	}
 	return textfmt.TruncateTo(string(out), 32_000), true
-}
-
-func crudePDFText(data []byte) string {
-	var b strings.Builder
-	for i := 0; i < len(data); i++ {
-		if data[i] == '(' {
-			j := i + 1
-			for j < len(data) && data[j] != ')' {
-				j++
-			}
-			if j < len(data) && j-i > 2 && j-i < 200 {
-				chunk := data[i+1 : j]
-				if isMostlyPrintable(chunk) {
-					b.Write(chunk)
-					b.WriteByte('\n')
-				}
-			}
-			i = j
-		}
-	}
-	return b.String()
-}
-
-func isMostlyPrintable(b []byte) bool {
-	if len(b) == 0 {
-		return false
-	}
-	ok := 0
-	for _, c := range b {
-		if (c >= 32 && c < 127) || c == '\n' || c == '\t' {
-			ok++
-		}
-	}
-	return ok*4 >= len(b)*3
 }
 
 // maxSlideXML is how much unpacked slide XML is read from one deck. The file
