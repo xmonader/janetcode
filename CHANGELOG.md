@@ -5,6 +5,24 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Problems found in one long session (2026-12-27)
+
+- Tool results are kept whole until the model has been sent them. A batch of
+  file reads over about 12,000 tokens could be cut to 2 KB each first, and the
+  model read the same files again until the turn was stopped as stuck.
+- A model whose context window is in neither the config nor the provider's
+  list takes it from the downloaded rate table. `mistralai/mistral-5-flash`
+  now compacts at 200k tokens; it used the 80k default.
+- A subagent can call the tools it loads with `tool_search`. They were loaded
+  into the main session, and the subagent got `Unknown tool "grep"`.
+- When the model says "verified" over a failed check, the correction names the
+  check, its exit code and the first line that says what failed.
+- A Python here-document that only edits files is no longer refused because
+  its text holds a word such as `poweroff`. One that could start a process is
+  judged as before.
+- `mkfs`, `mkfs.*` and `mkdosfs` may print help and format one plain image
+  file. `mke2fs` and `mkdosfs` on a device are now refused; they were not.
+
 ### Finding things without knowing their names
 
 - Typing `/` shows ten commands instead of twenty-five. The others are all
