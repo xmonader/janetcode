@@ -112,6 +112,8 @@ type TurnOutcome struct {
 	// says whether a success claim is backed. The verdict above is what
 	// the turn demonstrated; this is what the checks themselves say.
 	Evidence *evidence.Report `json:"evidence,omitempty"`
+	// failed is the latest check still red, for Correction.
+	failed failedCheck
 }
 
 // OK reports whether the turn checked its work. A self-checked turn
@@ -233,6 +235,16 @@ func neverRan(e session.Event) bool {
 	}
 	last := m[len(m)-1]
 	return e.Output[last[2]:last[3]] == "127" && notFoundRe.MatchString(e.Output)
+}
+
+// exitCode is the code in the bash tool's last "[exit code N]" line.
+func exitCode(output string) int {
+	if m := reExitCode.FindAllStringSubmatch(output, -1); len(m) > 0 {
+		if n, err := strconv.Atoi(m[len(m)-1][1]); err == nil {
+			return n
+		}
+	}
+	return evidence.ExitUnknown
 }
 
 // refused reports whether a tool result is a refusal rather than a run.
@@ -754,6 +766,7 @@ func checkLabel(cmd string) string {
 type checkRun struct {
 	isErr  bool
 	output string
+	exit   int    // evidence.ExitUnknown when none was recorded
 	gate   string // the gate that ran it (session.GateVerify/GateAccept), "" for a model's bash call
 }
 
@@ -875,7 +888,12 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 			if e.IsError && !editedYet {
 				redHere[cmd] = true
 			}
-			see(cmd, checkRun{isErr: e.IsError, output: e.Output, gate: e.Source})
+			exit := evidence.ExitUnknown
+			var ex evidence.GateExtra
+			if len(e.Extra) > 0 && json.Unmarshal(e.Extra, &ex) == nil {
+				exit = ex.Exit
+			}
+			see(cmd, checkRun{isErr: e.IsError, output: e.Output, exit: exit, gate: e.Source})
 			lastCheckSeq = e.Seq
 			continue
 		}
@@ -927,7 +945,7 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 				if runFailed(e) && !editedYet {
 					redHere[cmd] = true
 				}
-				see(cmd, checkRun{isErr: runFailed(e), output: e.Output})
+				see(cmd, checkRun{isErr: runFailed(e), output: e.Output, exit: exitCode(e.Output)})
 				lastCheckSeq = e.Seq
 			}
 		}
@@ -995,6 +1013,16 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 		}
 		if failedBefore[cmd] || redHere[cmd] {
 			o.Flipped = true
+		}
+	}
+	if o.Failed > 0 {
+		// order runs oldest to newest and holds each command's latest
+		// run, so the last red one is the newest still failing.
+		for _, cmd := range slices.Backward(order) {
+			if latest[cmd].isErr {
+				o.failed = newFailedCheck(cmd, latest[cmd], o.Failed-1)
+				break
+			}
 		}
 	}
 	// A command that runs a file edited in this turn shows the code at
@@ -1146,7 +1174,12 @@ func (o TurnOutcome) Correction() string {
 	case VerdictNotDemonstrated:
 		b.WriteString("Run something that asserts the result — the project's tests, or a command whose output shows the change behaves — and report what it said.")
 	case VerdictCheckFailed:
-		b.WriteString("A check came back red in this turn. Fix the cause and re-run it, or say that it is still failing.")
+		if d := o.failed.describe(); d != "" {
+			b.WriteString(d)
+		} else {
+			b.WriteString("A check came back red in this turn. ")
+		}
+		b.WriteString("Fix the cause and re-run it, or say that it is still failing.")
 	case VerdictVacuous:
 		b.WriteString("The command exited 0 but found no tests to run, so it demonstrates nothing. Run one that actually exercises the change.")
 	default:
