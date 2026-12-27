@@ -65,7 +65,6 @@ var catastrophic = []struct {
 }{
 	{regexp.MustCompile(`^rm\s+(?:-[a-zA-Z-]*\s+)*(?:/|/\*|~|~/|~/\*|\$HOME|\$\{HOME\}|/(?:home|etc|usr|var|boot|bin|sbin|lib|lib64|opt|root|dev|proc|sys)(?:/\*)?)(?:\s|$)`), "deletes the system or home directory"},
 	{regexp.MustCompile(`^rm\s+(?:-[a-zA-Z-]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(?:/|/\*|~|~/|\$HOME|\$\{HOME\})(?:\s|$)`), "deletes the system or home directory"},
-	{regexp.MustCompile(`^mkfs(?:\.\w+)?\b`), "formats a filesystem"},
 	{regexp.MustCompile(`^dd\b.*\bof=/dev/`), "overwrites a raw device"},
 	{regexp.MustCompile(`>\s*/dev/(?:sd|nvme|hd|vd|mmcblk|disk)`), "overwrites a raw device"},
 	{regexp.MustCompile(`^(?:chmod|chown)\s+(?:-[a-zA-Z]*R[a-zA-Z]*|--recursive)\b.*\s/(?:\s|$)`), "changes ownership or permissions of the whole filesystem"},
@@ -227,6 +226,12 @@ func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
 			if r, why := classifyAt(line, root, cwd, known, 0); r == RiskCatastrophic {
 				return r, why
 			}
+			if !formatterMention.MatchString(line) {
+				continue
+			}
+			if r, why := classifyAt(line, root, "", false, 0); r == RiskCatastrophic {
+				return r, why
+			}
 		}
 	}
 	// A make after Python that edited files may run what it wrote.
@@ -236,6 +241,9 @@ func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
 				return r, why
 			}
 		}
+	}
+	if worst < RiskCatastrophic && formatsRetargeted(command) {
+		return RiskCatastrophic, formatsFS
 	}
 	return worst, reason
 }
@@ -501,6 +509,10 @@ func classifyPaths(toks []string, seg, root string, cwd string, cwdKnown bool, d
 	switch toks[0] {
 	case "sudo", "doas", "nice", "nohup", "time", "command", "exec", "builtin", "stdbuf", "unbuffer", "timeout", "xargs",
 		"setsid", "ionice", "taskset", "chrt", "busybox":
+		// xargs adds targets from its input, and sudo can run elsewhere.
+		if toks[0] == "xargs" && formatterWords(toks) != nil || movesFormatter(toks) {
+			return RiskCatastrophic, formatsFS
+		}
 		return classifyWords(wrapped(toks), seg, root, cwd, cwdKnown, depth+1)
 	case "env":
 		inner, chdir, _ := envWrapped(toks)
@@ -535,6 +547,11 @@ func classifyPaths(toks []string, seg, root string, cwd string, cwdKnown bool, d
 		if c.re.MatchString(line) || c.re.MatchString(args) {
 			return RiskCatastrophic, c.reason
 		}
+	}
+	if formatter.MatchString(toks[0]) {
+		r, why := formatRisk(toks, seg, root, cwd, cwdKnown)
+		r2, why2 := redirectRisk(seg, root, cwd, cwdKnown)
+		return worse(r, why, r2, why2)
 	}
 	if toks[0] == "find" {
 		if r, why := findRisk(toks, seg, root, cwd, cwdKnown, depth); r != RiskOrdinary {
@@ -665,6 +682,12 @@ func findRisk(toks []string, seg, root, cwd string, cwdKnown bool, depth int) (R
 		worst, reason = worse(worst, reason, r, why)
 	}
 	for _, ex := range execs {
+		if line := strings.Join(ex, " "); formatterWords(ex) != nil ||
+			formatterMention.MatchString(line) && (strings.Contains(line, "{}") || strings.Contains(seg, "-execdir") || strings.Contains(seg, "-okdir")) {
+			if _, help, _ := formatTarget(ex); !help {
+				return RiskCatastrophic, formatsFS
+			}
+		}
 		sub := make([]string, len(ex))
 		for k, w := range ex {
 			sub[k] = strings.ReplaceAll(w, "{}", ".")
@@ -1388,6 +1411,13 @@ func collectWriteTargets(seg string, toks []string, root string, cwd string, cwd
 		}
 		for _, w := range writes {
 			if abs, ok := resolvePathArg(w, cwd); ok {
+				add(abs)
+			}
+		}
+	}
+	if formatter.MatchString(toks[0]) {
+		if target, _, ok := formatTarget(toks); ok && target != "" {
+			if abs, ok := resolvePathArg(target, cwd); ok {
 				add(abs)
 			}
 		}

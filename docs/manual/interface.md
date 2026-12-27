@@ -2236,7 +2236,8 @@ variable, an alias already in your config and a script that runs git are
 not seen.
 
 Below the rules entirely sits the hard deny: a command that destroys the
-machine (`rm -rf /`, `mkfs`, `dd of=/dev/…`, a download piped into a
+machine (`rm -rf /`, `mkfs` on anything but a plain image file,
+`dd of=/dev/…`, a download piped into a
 shell, a fork bomb) is refused before the rules are consulted at all. An
 allow rule, `--yolo` and a `pre_tool` hook all pass it by without being
 asked, and the model is told it was refused and not to retry it in
@@ -2245,6 +2246,14 @@ program can start no process (it imports only a few standard modules and
 names nothing that runs or evaluates text) and nothing else on the line
 could run what it wrote. A plain `make` may follow, and then the lines of
 the program's strings that a Makefile would run are judged as commands.
+
+`mkfs`, `mkfs.*`, `mke2fs` and `mkdosfs` are allowed for help and version
+output, and to format one plain file: a path with no variable, glob,
+substitution, `~` or `..`, outside `/dev`, `/proc` and `/sys`, that is a
+regular file or does not exist yet, on a line that does not also link,
+mount or move files. An image outside the workspace asks, like any write
+there. Options are read for the ext and FAT tools only; the others may be
+given a path and nothing else.
 
 ### Jupyter notebooks
 
