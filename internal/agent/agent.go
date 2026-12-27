@@ -1132,7 +1132,13 @@ func (a *Agent) callStep(ctx context.Context, compactAt *int, emit func(Event)) 
 	if cerr != nil && !errors.Is(cerr, ErrNothingToCompact) {
 		return nil, fmt.Errorf("%w (compaction also failed: %v)", err, cerr)
 	}
-	return a.call(ctx, emit)
+	resp, err = a.call(ctx, emit)
+	// Compaction keeps the unsent results whole. Refused again, they are
+	// what does not fit.
+	if err != nil && ctx.Err() == nil && isContextOverflow(err) && a.shrinkUnsent(emit) {
+		resp, err = a.call(ctx, emit)
+	}
+	return resp, err
 }
 
 // recordReply puts the model's reply into the conversation and asks the

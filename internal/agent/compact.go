@@ -152,6 +152,18 @@ func lastAssistantStart(msgs []llm.Message) int {
 	return -1
 }
 
+// pruneEnd is the index pruning stops before: the recent tail, and never
+// past the last assistant message. What follows that message has not been
+// sent to the model yet, so it stays whole however large it is, as do the
+// calls its results answer.
+func pruneEnd(msgs []llm.Message) int {
+	end := tailStart(msgs)
+	if k := lastAssistantStart(msgs); k >= 0 && k < end {
+		return k
+	}
+	return end
+}
+
 // toolTokens is the estimated size of the tool definitions, remembered
 // between calls. Building them means asking every tool to describe
 // itself and re-serialising its schema — 182µs and 434 allocations for

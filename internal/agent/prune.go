@@ -14,7 +14,8 @@ import (
 // Prune applies lossless-in-practice tiers to the history before a
 // summary is paid for: earlier results of read-only calls repeated with
 // identical input are stubbed out, and old tool outputs are trimmed to
-// their head and tail. The recent tail is untouched. It returns the
+// their head and tail. The recent tail and whatever the model has not been
+// sent yet are untouched (see pruneEnd). It returns the
 // number of bytes removed. Pruning is only done here, on the way to
 // compaction, because rewriting old messages invalidates the cached
 // request prefix.
@@ -23,8 +24,12 @@ func (a *Agent) Prune() int { return a.prune(false) }
 // prune is Prune; archiveStale also archives the results a later repeat of
 // their call makes redundant, which otherwise are only dropped.
 func (a *Agent) prune(archiveStale bool) int {
+	return a.pruneBefore(pruneEnd(a.Messages), archiveStale)
+}
+
+// pruneBefore is prune over the messages before index end.
+func (a *Agent) pruneBefore(end int, archiveStale bool) int {
 	n := len(a.Messages)
-	tail := tailStart(a.Messages)
 	// Latest occurrence of every read-only call, by tool and canonical input.
 	latest := map[string]string{} // key → tool_use id
 	readOnly := map[string]bool{}
@@ -63,7 +68,7 @@ func (a *Agent) prune(archiveStale bool) int {
 	}
 	calls := answeredCalls(a.Messages)
 	saved := 0
-	for i := 0; i < tail && i < n; i++ {
+	for i := 0; i < end && i < n; i++ {
 		for j, b := range a.Messages[i].Blocks {
 			if b.Type != llm.BlockToolResult {
 				continue
@@ -102,7 +107,7 @@ func (a *Agent) prune(archiveStale bool) int {
 	// is what counts now, so their long strings go; the keys and short
 	// values (the path) stay, and the input is still the JSON object
 	// every provider requires.
-	for i := 0; i < tail && i < n; i++ {
+	for i := 0; i < end && i < n; i++ {
 		for j, b := range a.Messages[i].Blocks {
 			if b.Type != llm.BlockToolUse || len(b.Input) <= pruneInputKeep {
 				continue
@@ -117,6 +122,33 @@ func (a *Agent) prune(archiveStale bool) int {
 		a.contextManager.rewritten()
 	}
 	return saved
+}
+
+// shrinkUnsent is the last resort after the provider refused the history
+// as too long even compacted: it prunes every message, the results not yet
+// sent among them, since a session that keeps them whole can never send
+// another request. With an archive, each full result is saved there first.
+// It reports whether anything got shorter.
+func (a *Agent) shrinkUnsent(emit func(Event)) bool {
+	if a.Off["prune"] {
+		return false
+	}
+	end := len(a.Messages)
+	saved := a.pruneBefore(end, true)
+	replaced := 0
+	if limit := a.CompactThreshold(); limit > 0 {
+		replaced = a.pruneToBefore(limit/2, end)
+	}
+	if saved == 0 && replaced == 0 {
+		return false
+	}
+	a.syncSurface()
+	note := "the newest tool results did not fit the model's window and were shortened"
+	if a.Archive != nil {
+		note += "; expand_output reads the originals"
+	}
+	emit(Event{Kind: EvNotice, Text: note})
+	return true
 }
 
 // pruneSlack is how far past pruneKeep a result may run and still count
@@ -210,13 +242,18 @@ func answeredCalls(msgs []llm.Message) map[[2]int]llm.Block {
 }
 
 // pruneTo replaces old tool results with one-line placeholders until the
-// estimate is at or under target tokens, or the recent tail is reached.
+// estimate is at or under target tokens, or pruneEnd is reached.
 // Results go in attention order, least attended first: a result the model
 // never referred to again (a grep it moved on from) goes before a file it
 // kept editing, and a command that was re-run later goes first of all
 // since its output is stale. Full outputs go to the archive first. It
 // returns how many results were replaced.
 func (a *Agent) pruneTo(target int) int {
+	return a.pruneToBefore(target, pruneEnd(a.Messages))
+}
+
+// pruneToBefore is pruneTo over the results before message index end.
+func (a *Agent) pruneToBefore(target, end int) int {
 	if target <= 0 {
 		return 0
 	}
@@ -230,12 +267,11 @@ func (a *Agent) pruneTo(target int) int {
 	if est <= target {
 		return 0
 	}
-	tail := tailStart(a.Messages)
 	calls := answeredCalls(a.Messages)
 	// A result that is not right after its call (a history an older build
 	// wrote) is still found by id.
 	uses := map[string]llm.Block{}
-	for _, m := range a.Messages[:min(tail, len(a.Messages))] {
+	for _, m := range a.Messages[:min(end, len(a.Messages))] {
 		for _, b := range m.Blocks {
 			if b.Type == llm.BlockToolUse {
 				uses[b.ID] = b
@@ -248,7 +284,7 @@ func (a *Agent) pruneTo(target int) int {
 		lastRef int
 	}
 	var cands []candidate
-	for i := 0; i < tail && i < len(a.Messages); i++ {
+	for i := 0; i < end && i < len(a.Messages); i++ {
 		for j, b := range a.Messages[i].Blocks {
 			if b.Type != llm.BlockToolResult || strings.HasPrefix(b.Text, prunedPrefix) || strings.HasPrefix(b.Text, supersededHead) {
 				continue
