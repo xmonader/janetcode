@@ -163,6 +163,9 @@ type transcript struct {
 	// cwd shortens the absolute paths the agent writes into notices and
 	// verdicts, the way tool lines already shorten theirs.
 	cwd string
+	// calm leaves out what a good ending would say twice (see calm.go);
+	// plain mode shows every line.
+	calm bool
 	// lastRender is the size of the frame just built, so the next one can
 	// size its builder in one allocation instead of growing into it.
 	lastRender int
@@ -334,7 +337,7 @@ func (t *transcript) apply(ev agent.Event) {
 		t.add(&entry{kind: entryVerdict, text: present.Verdict(t.cwd, ev.Text), isError: ev.IsError})
 		// What the checks themselves say, on the same evidence model as
 		// /status, the web UI and the headless result.
-		if line, ok := present.Evidence(t.cwd, ev.Evidence); ok {
+		if line, ok := present.Evidence(t.cwd, ev.Evidence); ok && !(t.calm && addsNothing(ev)) {
 			t.add(&entry{kind: entryVerdict, text: line, isError: ev.Evidence.Blocks})
 		}
 	case agent.EvRetry:
@@ -344,7 +347,7 @@ func (t *transcript) apply(ev agent.Event) {
 		t.closeOpen()
 		t.info(noteRetry + ev.Text)
 	case agent.EvNotice:
-		if present.Routine(ev.Text) {
+		if present.Routine(ev.Text) || t.calm && t.takesBack(ev.Text) {
 			return
 		}
 		t.closeOpen()

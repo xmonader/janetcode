@@ -241,6 +241,7 @@ func (m *model) refresh(resized bool) {
 		m.planH = h
 		m.layout()
 	}
+	m.transcript.calm = !m.opts.Plain
 	ro := renderOpts{
 		cwd:       m.opts.Cwd,
 		width:     m.width - m.viewport.barCols(),

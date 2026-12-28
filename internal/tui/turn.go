@@ -481,15 +481,15 @@ func (m *model) reportCacheWaste() {
 	if n == 0 {
 		return
 	}
-	head := "cache miss"
-	if idle > time.Minute {
-		head += " after " + textfmt.Duration(idle.Round(time.Minute)) + " idle"
-	}
-	line := fmt.Sprintf("%s: %s tokens re-billed", head, textfmt.Tokens(n))
+	line := fmt.Sprintf("paid for %s tokens a second time", textfmt.Tokens(n))
 	if usd, ok := (llm.Usage{InputTokens: n}).Cost(m.opts.Agent.Settings().Price); ok {
 		line += " (~" + llm.FormatUSD(usd) + ")"
 	}
+	if idle > time.Minute {
+		line += " after " + textfmt.Duration(idle.Round(time.Minute)) + " idle"
+	}
 	m.note(line + " · " + cause)
+	m.waste = m.status
 }
 
 // reportTour puts the review tour's one line under a turn that changed

@@ -1377,7 +1377,11 @@ preview.
 
 Every turn that changed something ends with a line naming its
 checkpoint (`checkpoint t4·1a2b3c4 · 2 paths changed`), also when the
-turn was cancelled; a turn that changed nothing leaves none. Changes a
+turn was cancelled; a turn that changed nothing leaves none. In the
+terminal a turn that ends verified says it on the verdict instead (`✓
+verified: … · /undo takes it back`) and leaves out the evidence line when
+that only says it passed; `/checkpoints`, `/proof` and the session log keep
+all of it, and `--plain` shows every line. Changes a
 background fork or other forked agent makes belong to the same checkpoint,
 while the turn runs and after it has ended: a fork's late write is added to
 that checkpoint's manifest, so `/undo turn n` and restore, diff and export

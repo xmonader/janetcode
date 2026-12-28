@@ -187,9 +187,12 @@ type model struct {
 	// welcomeModel is the model the banner names, so a switch before the
 	// first prompt is followed.
 	welcomeModel string
-	dirty        bool // uncommitted changes in the work tree (see checkDirty)
-	dirtyBusy    bool // a git status run is in flight
-	statsBusy    bool // a /stats history run is in flight
+	// waste is the status note about tokens paid for twice, drawn as a
+	// warning while it stands.
+	waste     string
+	dirty     bool // uncommitted changes in the work tree (see checkDirty)
+	dirtyBusy bool // a git status run is in flight
+	statsBusy bool // a /stats history run is in flight
 	// limit is the wait for a used-up plan window (see limitresume.go).
 	limit limitState
 	// sline is the user's status line command's output (see statusline.go).

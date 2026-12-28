@@ -376,7 +376,7 @@ func streamingSummary(name, partial, cwd string) string {
 // isAttachNote reports a notice about what the harness attached to the
 // request: skills, recalled memory, the repository map.
 func isAttachNote(text string) bool {
-	for _, p := range []string{"skills attached", "memory recalled", "repository map attached"} {
+	for _, p := range []string{"skills attached", "memory recalled", "repository map attached", "sent the model the whole project"} {
 		if strings.HasPrefix(text, p) {
 			return true
 		}

@@ -443,6 +443,9 @@ func (m *model) statusView() string {
 		left = m.styles.warn.Render(m.limit.wait.Status())
 	case m.side != nil && m.side.running:
 		left = m.spinner.View() + " " + m.styles.dim.Render("answering · "+textfmt.Duration(time.Since(m.side.started))+" · esc to cancel")
+	case m.status != "" && m.status == m.waste:
+		// Money going to waste is not one more quiet note.
+		left = m.styles.warn.Render(m.status)
 	case m.status != "":
 		left = m.styles.dim.Render(m.status)
 	case m.side != nil:
