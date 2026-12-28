@@ -118,6 +118,7 @@ type entry struct {
 	renderCost time.Duration // how long the last render took, for throttling
 	verbose    bool          // rendered with expanded tool output
 	foldAt     int           // the fold height (renderOpts.cap) it was rendered with
+	form       int           // the banner's form it was rendered in (bannerForm)
 	chunks     []mdChunk     // per-paragraph markdown cache
 	// toolBody is the tool entry without the leading icon and without the
 	// trailing elapsed on the first line. Spinner and elapsed are chrome:

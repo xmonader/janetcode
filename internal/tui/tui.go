@@ -17,6 +17,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/keymap"
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/project"
 	"github.com/xmonader/janetcode/internal/prompt"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -183,9 +184,12 @@ type model struct {
 	connectGen     int
 	quitting       bool
 	branch         string
-	dirty          bool // uncommitted changes in the work tree (see checkDirty)
-	dirtyBusy      bool // a git status run is in flight
-	statsBusy      bool // a /stats history run is in flight
+	// welcomeModel is the model the banner names, so a switch before the
+	// first prompt is followed.
+	welcomeModel string
+	dirty        bool // uncommitted changes in the work tree (see checkDirty)
+	dirtyBusy    bool // a git status run is in flight
+	statsBusy    bool // a /stats history run is in flight
 	// limit is the wait for a used-up plan window (see limitresume.go).
 	limit limitState
 	// sline is the user's status line command's output (see statusline.go).
@@ -359,12 +363,18 @@ func resumedAfterCompaction(sess *session.Session) bool {
 // first line instead of announcing the version: the two used to stack, a
 // banner saying hello with an information line under it explaining that
 // the conversation had in fact been going for a while.
+//
+// The paragraph before the first blank line is what stays once the
+// conversation starts (see bannerText); the rest helps with the first
+// prompt, and gives way.
 func (m *model) welcome(resumed string) string {
+	m.welcomeModel = ""
 	var sb strings.Builder
+	unconnected := resumed == "" && m.opts.Agent.Settings().Provider == nil
 	switch {
 	case resumed != "":
 		fmt.Fprintf(&sb, "%s · %s · ", m.opts.Version, resumed)
-	case m.opts.Agent.Settings().Provider == nil:
+	case unconnected && m.opts.Plain:
 		fmt.Fprintf(&sb, "%s · not connected yet · /connect picks a provider, or set ANTHROPIC_API_KEY or OPENAI_API_KEY and restart\n", m.opts.Version)
 	default:
 		fmt.Fprintf(&sb, "%s · ", m.opts.Version)
@@ -374,6 +384,15 @@ func (m *model) welcome(resumed string) string {
 		fmt.Fprintf(&sb, " on %s", m.branch)
 	}
 	sb.WriteString("\n")
+	if unconnected && !m.opts.Plain {
+		sb.WriteString(notConnected + ": /connect picks a provider · or set ANTHROPIC_API_KEY or OPENAI_API_KEY and restart\n")
+	}
+	// A new conversation says which model answers and what there is to
+	// type. A reopened one is under way already, and plain mode is as it was.
+	start := resumed == "" && !m.opts.Plain
+	if start {
+		sb.WriteString("\n" + m.firstSteps())
+	}
 	// One line of what to know first: what runs without asking, and the
 	// three things a new user would not guess. The keys at a permission
 	// prompt are on the prompt itself when it comes.
@@ -387,7 +406,57 @@ func (m *model) welcome(resumed string) string {
 	default:
 		sb.WriteString("edits and commands ask first")
 	}
-	sb.WriteString(" · @file attaches · !cmd runs · /undo reverts · /help")
+	undo := "/undo reverts"
+	if start {
+		undo = "/undo takes changes back"
+	}
+	sb.WriteString(" · " + undo + " · @file attaches · !cmd runs · /help")
+	if m.opts.Plain {
+		return strings.Replace(sb.String(), undo+" · @file attaches · !cmd runs", "@file attaches · !cmd runs · "+undo, 1)
+	}
+	return sb.String()
+}
+
+// notConnected starts the banner's line about connecting, which is drawn as
+// a warning: nothing works before it.
+const notConnected = "not connected yet"
+
+// exampleMark starts an example in the banner.
+const exampleMark = "› "
+
+// firstSteps is the model that will answer and three things to type, fitted
+// to whether the directory holds a project.
+func (m *model) firstSteps() string {
+	var sb strings.Builder
+	try := "Try typing:"
+	if m.opts.Agent.Settings().Provider == nil {
+		try = "Once connected, try typing:"
+	} else if name := m.opts.Agent.Settings().Model; name != "" {
+		m.welcomeModel = name
+		fmt.Fprintf(&sb, "model %s · /model changes it\n\n", name)
+	}
+	examples := []string{
+		"explain what is in this folder",
+		"write a short description of what is here",
+		"make a small script that renames my photos by date",
+	}
+	p, ok := project.Detect(m.opts.Cwd)
+	if ok || m.branch != "" {
+		tests := "the tests"
+		if p.Verify != "" {
+			tests = p.Verify
+		}
+		examples = []string{
+			"what does this project do, and where do I start?",
+			"run " + tests + " and fix whatever fails",
+			"add a test for something that has none",
+		}
+	}
+	sb.WriteString(try + "\n")
+	for _, e := range examples {
+		sb.WriteString(exampleMark + e + "\n")
+	}
+	sb.WriteString("\n")
 	return sb.String()
 }
 

@@ -48,6 +48,9 @@ type renderOpts struct {
 	// plain keeps the ASCII interface as it was: no edge, nothing aligned
 	// to the right.
 	plain bool
+	// short leaves the examples out of the banner, and started, which
+	// render works out, leaves only where you are.
+	short, started bool
 	// preview computes what a call would do, for a call whose arguments
 	// have finished streaming but which has not run yet.
 	preview func(name string, input []byte) string
@@ -148,6 +151,7 @@ func (t *transcript) render(o renderOpts) string {
 	// in the number of tool calls.
 	t.prevByTool = make(map[string]string)
 	defer func() { t.prevByTool = nil }()
+	o.started = t.started()
 	for _, e := range t.entries {
 		if e.kind == entryBanner && o.tight {
 			// Nothing optional survives in a window this short.
@@ -169,6 +173,7 @@ func (t *transcript) render(o renderOpts) string {
 			e.renderedN = len(e.text)
 			e.verbose = o.expand(e)
 			e.foldAt = o.cap
+			e.form = bannerForm(o)
 			if e.kind == entryTool {
 				e.toolStamp = toolStamp(e, o)
 			}
@@ -230,6 +235,9 @@ func (t *transcript) needsRender(e *entry, o renderOpts, now time.Time) bool {
 		// after the window has grown unless it is drawn again.
 		return true
 	}
+	if e.kind == entryBanner && e.form != bannerForm(o) {
+		return true
+	}
 	if fixedText(e.kind) {
 		return false
 	}
@@ -276,7 +284,7 @@ func (t *transcript) renderEntry(e *entry, width int, o renderOpts) string {
 	text := displayText(e.text)
 	switch e.kind {
 	case entryBanner:
-		return t.renderBanner(text, width)
+		return t.renderBanner(bannerText(text, bannerForm(o)), width)
 	case entryInfo:
 		return t.styles.dim.Render(wrap(text))
 	case entryHelp:
@@ -990,14 +998,61 @@ func helpSheet(sty *styles, text string, width int) string {
 	return strings.Join(out, "\n")
 }
 
-// renderBanner draws the opening banner dimmed. The header above already
-// carries the brand, so the banner does not repeat it. A line that wraps
-// at a separator loses the separator: a list that continues on the next
-// line does not need a dangling dot to say so.
+// How much of the banner is drawn: all of it, what fits a short window, or
+// what stays once there is a conversation under it.
+const (
+	bannerFull = iota
+	bannerShort
+	bannerStarted
+)
+
+func bannerForm(o renderOpts) int {
+	switch {
+	case o.started:
+		return bannerStarted
+	case o.short:
+		return bannerShort
+	}
+	return bannerFull
+}
+
+// bannerText cuts the banner to a form: the first paragraph says where you
+// are, and the last what a change asks and how to take it back.
+func bannerText(text string, form int) string {
+	parts := strings.Split(strings.TrimRight(text, "\n"), "\n\n")
+	switch {
+	case len(parts) == 1 || form == bannerFull:
+		return text
+	case form == bannerStarted:
+		return parts[0]
+	}
+	return parts[0] + "\n" + parts[len(parts)-1]
+}
+
+// started reports whether there is a conversation, or a command's output,
+// for the banner to make room for.
+func (t *transcript) started() bool {
+	for _, e := range t.entries {
+		switch e.kind {
+		case entryUser, entryAssistant, entryTool, entryCode, entryHelp:
+			return true
+		}
+	}
+	return false
+}
+
 func (t *transcript) renderBanner(text string, width int) string {
 	lines := strings.Split(wrapAtDots(text, width-2, "  "), "\n")
 	for i, l := range lines {
-		lines[i] = t.styles.dim.Render(strings.TrimSuffix(l, " ·"))
+		l = strings.TrimSuffix(l, " ·")
+		if example, ok := strings.CutPrefix(l, exampleMark); ok {
+			lines[i] = "  " + t.styles.accent.Render(exampleMark) + example
+			continue
+		}
+		lines[i] = t.styles.dim.Render(l)
+		if strings.HasPrefix(l, notConnected) {
+			lines[i] = t.styles.warn.Render(l)
+		}
 	}
 	return strings.Join(lines, "\n")
 }

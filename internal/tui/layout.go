@@ -254,7 +254,11 @@ func (m *model) refresh(resized bool) {
 		renderer:  m.toolRenderer,
 		tight:     m.tight(),
 		plain:     m.opts.Plain,
+		short:     m.compactMode(),
 		noMermaid: m.opts.Agent != nil && m.opts.Agent.Off["mermaid"],
+	}
+	if name := m.welcomeModel; name != "" && m.opts.Agent.Settings().Model != name {
+		m.refreshWelcome()
 	}
 	content := m.transcript.render(ro)
 	// The scrollbar takes a column only while the text overflows, so a

@@ -1,7 +1,5 @@
  ✦ janetcode fake/m                            /home/u/proj
 test · working in /home/u/proj
-edits and commands ask first · @file attaches
-  !cmd runs · /undo reverts · /help
 
 ❯ Some tests in this repo are failing. Find out why and
   fix the code, not the tests.
@@ -38,6 +36,8 @@ edits and commands ask first · @file attaches
 
 ✓ verified: 1 file edited; tests that had been failing now
 pass
+
+
 
 
 

@@ -40,6 +40,11 @@ it did not go well. Copying with the mouse leaves the edge out. `--plain`
 draws neither.
 A ```mermaid block is drawn rather than printed (see below).
 
+A new conversation opens on where you are, which model answers, three things
+to type (fitted to the project) and how to take a change back. A window under
+20 rows leaves the examples out, and once the conversation starts only the
+first line stays.
+
 While it has nothing else to say, the row above the input names a few keys
 for what is going on: sending, commands and files when the prompt is empty;
 stopping, queueing and steering while a turn runs. It names your own

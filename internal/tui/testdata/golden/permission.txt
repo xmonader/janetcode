@@ -1,8 +1,8 @@
    ✦ janetcode fake/m                                                                  /home/u/proj
   test · working in /home/u/proj
-  edits and commands ask first · @file attaches · !cmd runs · /undo reverts · /help
 
   ❯ clean the build and rebuild
+
 
 
 

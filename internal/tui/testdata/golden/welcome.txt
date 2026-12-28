@@ -1,14 +1,14 @@
    ✦ janetcode fake/m                                                                  /home/u/proj
   test · working in /home/u/proj
-  edits and commands ask first · @file attaches · !cmd runs · /undo reverts · /help
 
+  model m · /model changes it
 
+  Try typing:
+    › explain what is in this folder
+    › write a short description of what is here
+    › make a small script that renames my photos by date
 
-
-
-
-
-
+  edits and commands ask first · /undo takes changes back · @file attaches · !cmd runs · /help
 
 
 

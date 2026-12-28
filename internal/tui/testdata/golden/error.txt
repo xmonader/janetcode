@@ -1,10 +1,10 @@
    ✦ janetcode fake/m                                                                  /home/u/proj
   test · working in /home/u/proj
-  edits and commands ask first · @file attaches · !cmd runs · /undo reverts · /help
 
   ❯ say hi
 
   ✗ Authentication failed (HTTP 401): Unauthorized. Check the API key for dashscope with /connect.
+
 
 
 
