@@ -1037,6 +1037,12 @@ arrow-key lists that filter as you type; `/model` alone lists models from
 all configured providers that have credentials, plus local servers. Each
 row names its provider, and search matches both provider and model names.
 Saved models appear immediately while live lists load independently.
+When no provider or model has your words as written, the lists show the
+closest ones: letters in order (`cldsnt`) or one slip (`sonet`), with the
+matched letters underlined in the terminal. Among such guesses for a model,
+enter takes the best one for a plain word, and the text as typed when it
+looks like a model id (it has a digit or one of `- / : . _`); the other
+choice is a row in the same list.
 Press `ctrl+p` to browse providers or connect another one.
 
 To remove a saved provider and its keys, highlight it in the `/connect`

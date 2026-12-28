@@ -52,6 +52,11 @@ type row struct {
 	provider string
 	info     llm.ModelInfo
 	fav      bool // a favorite model (see favorites.go)
+	// words are what was searched for, to highlight where they matched.
+	words []string
+	// typed marks the row standing for the search text itself, offered
+	// beside guesses so a model nobody listed can still be named.
+	typed bool
 }
 
 // shownTag is the row's tag with the favorite star in front.
@@ -406,7 +411,7 @@ func (m *model) visible() ([]row, int) {
 	default:
 		return nil, 0
 	}
-	out := matchRows(src, c.field.Value())
+	out := m.searchRows(src, c.field.Value())
 	if v := c.field.Value(); v != c.idxFor {
 		c.idxFor, c.idx = v, 0
 	}
@@ -414,6 +419,30 @@ func (m *model) visible() ([]row, int) {
 		c.idx = max(len(out)-1, 0)
 	}
 	return out, c.idx
+}
+
+// searchRows is the provider or model list as searched: the word matches,
+// else the closest guesses. In the model step guesses come with a row for
+// the text as typed, and which of the two is on top is what enter takes:
+// text shaped like a model id (a digit or -/:._ in it) is used as typed,
+// a plain word means the best guess.
+func (m *model) searchRows(src []row, query string) []row {
+	c := m.connect
+	// "/..." in the provider list is a command, not a search.
+	if c.step == stepPick && strings.HasPrefix(strings.TrimSpace(query), "/") {
+		return matchRows(src, query)
+	}
+	out, guessed := looseRows(src, query)
+	id := strings.TrimSpace(query)
+	if !guessed || c.step != stepModel || strings.ContainsAny(id, " \t") {
+		return out
+	}
+	typed := row{section: "not listed", cells: make([]string, len(out[0].cells)), name: id, typed: true}
+	typed.cells[0], typed.cells[len(typed.cells)-1] = id, "use as the model id"
+	if strings.ContainsAny(id, "0123456789-/:._") {
+		return append([]row{typed}, out...)
+	}
+	return append(out, typed)
 }
 
 // handleConnectKey drives the dialog; every key is consumed.

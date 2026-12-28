@@ -4,7 +4,9 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -267,6 +269,84 @@ func matchRows(src []row, query string) []row {
 	return out
 }
 
+// looseRows is matchRows that forgives: when no row has the words as
+// written, the rows they loosely match (see textfmt.Loose), the closest
+// first and a section's rows kept together. guessed says so.
+func looseRows(src []row, query string) (out []row, guessed bool) {
+	words := strings.Fields(strings.ToLower(query))
+	out = matchRows(src, query)
+	if len(out) == 0 {
+		cost := []int{}
+		best := map[string]int{}
+		for _, r := range src {
+			key, total, ok := textfmt.Lower(r.key), 0, true
+			for _, w := range words {
+				c, _, found := textfmt.Loose(key, []rune(w))
+				total, ok = total+c, ok && found
+			}
+			if !ok {
+				continue
+			}
+			if b, seen := best[r.section]; !seen || total < b {
+				best[r.section] = total
+			}
+			out, cost = append(out, r), append(cost, total)
+		}
+		order := make([]int, len(out))
+		for i := range order {
+			order[i] = i
+		}
+		slices.SortStableFunc(order, func(a, b int) int {
+			x, y := out[a].section, out[b].section
+			return cmp.Or(cmp.Compare(best[x], best[y]), cmp.Compare(x, y), cmp.Compare(cost[a], cost[b]))
+		})
+		sorted := make([]row, len(out))
+		for i, at := range order {
+			sorted[i] = out[at]
+		}
+		out, guessed = sorted, len(sorted) > 0
+	}
+	for i := range out {
+		out[i].words = words
+	}
+	return out, guessed
+}
+
+// markHits draws cell in base with the letters the words matched
+// underlined, on top of whatever base does, so it reads on the selected
+// row too and adds nothing where colour and styles are off.
+func markHits(cell string, words []string, base lipgloss.Style) string {
+	text := textfmt.Lower(cell)
+	hit := make([]bool, len(text))
+	found := false
+	for _, w := range words {
+		_, at, _ := textfmt.Loose(text, []rune(w))
+		for _, i := range at {
+			// Not the padding, nor the mark of a cell cut short.
+			if text[i] != ' ' && text[i] != '…' {
+				hit[i], found = true, true
+			}
+		}
+	}
+	if !found {
+		return base.Render(cell)
+	}
+	var sb strings.Builder
+	runes := []rune(cell)
+	for from, i := 0, 1; i <= len(runes); i++ {
+		if i < len(runes) && hit[i] == hit[from] {
+			continue
+		}
+		style := base
+		if hit[from] {
+			style = base.Underline(true)
+		}
+		sb.WriteString(style.Render(string(runes[from:i])))
+		from = i
+	}
+	return sb.String()
+}
+
 // fits reports whether a window starting at start still draws row idx
 // within budget lines, counting the section headings it must emit.
 func fits(rows []row, start, idx, budget int) bool {
@@ -351,13 +431,17 @@ draw:
 			} else {
 				cell = pad(cell, max(last, 4))
 			}
+			// The last column is a description; letters lit up in a price
+			// would say nothing.
 			switch {
 			case i == idx && j == 0:
-				cell = sty.selected.Render(cell)
+				cell = markHits(cell, r.words, sty.selected)
 			case j == 0:
-				cell = sty.key.Render(cell)
+				cell = markHits(cell, r.words, sty.key)
 			case j == len(r.cells)-1:
 				cell = sty.faint.Render(cell)
+			default:
+				cell = markHits(cell, r.words, lipgloss.NewStyle())
 			}
 			cells = append(cells, cell)
 		}
@@ -436,6 +520,9 @@ func (m *model) dialogHelp() string {
 			return fmt.Sprintf("enter uses %q as the model id · %s", strings.TrimSpace(c.field.Value()), back)
 		}
 		if len(rows) > 0 {
+			if rows[idx].typed {
+				return fmt.Sprintf("enter uses %q as the model id · ↓ guesses · %s", rows[idx].name, back)
+			}
 			if c.slot == "" {
 				back = "* favorite · " + back
 			}

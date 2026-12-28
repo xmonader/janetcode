@@ -162,7 +162,7 @@ func (m *model) catalogRows(provider string, p config.Provider, infos []llm.Mode
 		return a.name < b.name
 	})
 	if selectedModel != "" {
-		for i, r := range matchRows(c.models, c.field.Value()) {
+		for i, r := range m.searchRows(c.models, c.field.Value()) {
 			if r.provider == selectedProvider && r.name == selectedModel {
 				c.idx, c.idxFor = i, c.field.Value()
 				break

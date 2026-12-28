@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/xmonader/janetcode/internal/keymap"
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // singleKeys drops the chords from a list of keys: the textarea's own
@@ -78,21 +79,7 @@ func (m *model) searchFrom(from int) {
 // characters appear in text in order (a subsequence), as grok's fuzzy
 // history search does. Both arguments are already lower-cased.
 func fuzzyMatch(text, q string) bool {
-	if strings.Contains(text, q) {
-		return true
-	}
-	t := []rune(text)
-	i := 0
-	for _, r := range q {
-		for i < len(t) && t[i] != r {
-			i++
-		}
-		if i == len(t) {
-			return false
-		}
-		i++
-	}
-	return true
+	return strings.Contains(text, q) || q == "" || textfmt.InOrder([]rune(text), []rune(q)) != nil
 }
 
 // handleSearchKey reads the keyboard while the search is open.

@@ -9,6 +9,8 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 - A saved provider and its keys can be removed from inside the app: `ctrl+d`
   on it in `/connect`, or **Remove provider** in the browser's dialog.
+- Model and provider search forgives: `cldsnt` or `sonet` finds sonnet when
+  nothing matches as written. A new model id typed in full is still used.
 
 ### Found by comparing with izmil (2026-12-27)
 

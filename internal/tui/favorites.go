@@ -134,7 +134,7 @@ func (m *model) cycleFavorite(dir int) {
 func (m *model) toggleFavoriteRow() {
 	c := m.connect
 	rows, idx := m.visible()
-	if len(rows) == 0 {
+	if len(rows) == 0 || rows[idx].typed {
 		return
 	}
 	r := rows[idx]

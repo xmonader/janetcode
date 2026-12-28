@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/ignore"
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // An @mention also finds files anywhere under the working directory, by a
@@ -204,12 +205,5 @@ func rankFiles(files []indexed, typed string) []string {
 
 // inOrder reports whether the letters of q appear in s in order.
 func inOrder(s, q string) bool {
-	for _, r := range q {
-		i := strings.IndexRune(s, r)
-		if i < 0 {
-			return false
-		}
-		s = s[i+len(string(r)):]
-	}
-	return true
+	return q == "" || textfmt.InOrder([]rune(s), []rune(q)) != nil
 }
