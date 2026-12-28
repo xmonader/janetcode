@@ -83,10 +83,18 @@ func (s *screen) text(cells [][]string) string {
 func (s *screen) feed(b []byte) {
 	b = append(s.pending, b...)
 	s.pending = nil
-	for len(b) > 0 {
-		if b[0] >= utf8.RuneSelf && !utf8.FullRune(b) {
+	// A character cut off by the end of the read waits for its rest: left
+	// in place it would be decoded as part of the one before it.
+	var cut []byte
+	for i := 1; i < utf8.UTFMax && i <= len(b); i++ {
+		if c := b[len(b)-i]; utf8.RuneStart(c) {
+			if !utf8.FullRune(b[len(b)-i:]) {
+				b, cut = b[:len(b)-i], slices.Clone(b[len(b)-i:])
+			}
 			break
 		}
+	}
+	for len(b) > 0 {
 		seq, width, n, state := ansi.DecodeSequence(b, ansi.NormalState, s.parser)
 		if state != ansi.NormalState || n == 0 {
 			break
@@ -110,7 +118,7 @@ func (s *screen) feed(b []byte) {
 		}
 		b = b[n:]
 	}
-	s.pending = append(s.pending, b...)
+	s.pending = append(slices.Clone(b), cut...)
 }
 
 func (s *screen) print(g string, width int) {
@@ -272,8 +280,6 @@ func newJourneyHome(t *testing.T, bin, proxy string) *journeyHome {
 			t.Fatal(err)
 		}
 	}
-	// A current price table, or startup downloads one.
-	writeJourneyFile(t, filepath.Join(filepath.Dir(h.config), "model-rates.json"), "{}")
 	h.env = []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + filepath.Join(root, "home"),
@@ -491,5 +497,21 @@ func (p *journeyTerm) mustNotHaveShown(secret string) {
 	raw := p.everything.String()
 	if strings.Contains(raw, secret) || strings.Contains(ansi.Strip(raw), secret) {
 		p.t.Errorf("%q was written to the terminal", secret)
+	}
+}
+
+// A read from the pty can end anywhere, inside a character too.
+func TestJourneyScreenTakesReadsCutAnywhere(t *testing.T) {
+	const drawn = "\x1b[H│▸ ─────é日本 ok\x1b[2;1H╰──╯"
+	whole := newScreen(io.Discard)
+	whole.feed([]byte(drawn))
+	want := whole.text(whole.cells())
+	for i := range len(drawn) {
+		s := newScreen(io.Discard)
+		s.feed([]byte(drawn[:i]))
+		s.feed([]byte(drawn[i:]))
+		if got := s.text(s.cells()); got != want {
+			t.Fatalf("cut at byte %d:\n%s\nwant:\n%s", i, got, want)
+		}
 	}
 }

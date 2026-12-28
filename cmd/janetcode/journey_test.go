@@ -42,7 +42,7 @@ const (
 	seeEnterUses     = "uses " // followed by the highlighted model
 	seeConnected     = "connected to"
 	seeSaved         = "saved to"
-	seePermission    = "deny" // only the permission question offers it
+	seePermission    = "No, and say why" // only the permission question offers it
 	seeDenyReason    = "Why?"
 	seeCancelled     = "cancelled"
 	seeResumed       = "resumed"
