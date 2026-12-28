@@ -36,6 +36,7 @@ func mergeZAI(cfg *Config, getenv func(string) string) {
 		if explicit != "" {
 			p.KeyEnv = explicit
 		}
+		p.envVar = keyEnv
 	}
 	if p.Model == "" {
 		p.Model = defaultZAIModel

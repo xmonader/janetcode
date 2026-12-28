@@ -54,6 +54,15 @@ func SlotKey(name string) string {
 	return ""
 }
 
+// slotKeys are the config.json keys of the slots.
+func slotKeys() []string {
+	out := make([]string, len(SlotNames))
+	for i, n := range SlotNames {
+		out[i] = SlotKey(n)
+	}
+	return out
+}
+
 // isSlotKey reports whether key is the config.json key of a slot.
 func isSlotKey(key string) bool {
 	for _, n := range SlotNames {

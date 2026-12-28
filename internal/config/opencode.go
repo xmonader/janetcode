@@ -46,9 +46,16 @@ func mergeOpenCode(cfg *Config, getenv func(string) string) {
 			if explicit != "" {
 				p.KeyEnv = explicit
 			}
+			p.envVar = keyEnv
 		}
 		if base != "" {
 			p.BaseURL = base
+			if p.envVar == "" && !exists {
+				p.envVar = "OPENCODE_BASE_URL"
+				if name == "opencode-go" {
+					p.envVar = "OPENCODE_GO_BASE_URL"
+				}
+			}
 		}
 		if p.Model == "" {
 			p.Model = defaultProviderModel(name)

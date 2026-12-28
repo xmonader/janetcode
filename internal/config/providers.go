@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -75,6 +77,9 @@ type Provider struct {
 	// envKeys is set when the keys came from the environment, so Update
 	// does not copy them into the config file.
 	envKeys bool
+	// envVar is the environment variable that brings this provider back
+	// at every start, so removing it from the file would achieve nothing.
+	envVar string
 }
 
 // Keys returns every configured key, first APIKey then APIKeys, without
@@ -319,6 +324,198 @@ func Update(path, name string, p Provider, model string) error {
 // session starts on.
 func UpdateProvider(path, name string, p Provider, model string) error {
 	return update(path, name, p, model, false)
+}
+
+// RemoveRefusal says why the provider cannot be removed, or nil. inUse is
+// the one the session is talking to, which may differ from c.Provider.
+func (c *Config) RemoveRefusal(name, inUse string) error {
+	p, ok := c.Providers[name]
+	switch {
+	case !ok:
+		return fmt.Errorf("%s is not a saved provider", name)
+	case name == c.Provider || name == inUse:
+		return fmt.Errorf("%s is in use; switch to another provider first", name)
+	case p.envVar != "":
+		return fmt.Errorf("%s is set up by the environment variable %s; unset it, then remove it", name, p.envVar)
+	case c.managedProvider(name):
+		return c.Managed.Refusal("removing " + name)
+	}
+	return nil
+}
+
+// managedProvider reports whether the managed policy's own settings define
+// the provider, which would put it back at the next start.
+func (c *Config) managedProvider(name string) bool {
+	if c.Managed == nil {
+		return false
+	}
+	var defined map[string]json.RawMessage
+	_ = json.Unmarshal(c.Managed.Settings["providers"], &defined)
+	for n := range defined {
+		if normalizeProviderName(n) == normalizeProviderName(name) {
+			return true
+		}
+	}
+	return (name == "anthropic" || name == "openai") && c.Managed.Settings[name] != nil
+}
+
+// RemoveProvider deletes the provider and its keys from the config file at
+// path and from c, along with what pointed at it: routes, favorites, and
+// the slots and fallbacks whose model only it served. A file that started
+// on it now starts on the provider and model in use. It returns what else
+// was cleared, in words, and changes nothing when it returns an error.
+func (c *Config) RemoveProvider(path, name, model string) ([]string, error) {
+	if err := c.RemoveRefusal(name, ""); err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return nil, errors.New("there is no config file to remove it from")
+	}
+	// Asked before anything changes: which model names lead here.
+	probe := &Config{Providers: c.Providers, Routes: c.Routes, Provider: c.Provider, Model: c.Model}
+	gone := func(m string) bool {
+		m = strings.TrimSpace(m)
+		if m == "" {
+			return false
+		}
+		if got, ok := probe.RouteFor(m); !ok || got != name {
+			return false
+		}
+		if _, routed := probe.routeEntry(m); routed {
+			return true
+		}
+		for other, p := range c.Providers {
+			if other != name && slices.ContainsFunc(p.Models, func(id string) bool { return strings.EqualFold(id, m) }) {
+				return false
+			}
+		}
+		return true
+	}
+	is := func(n string) bool { return normalizeProviderName(n) == normalizeProviderName(name) }
+	favorite := func(ref string) bool {
+		provider, _, ok := SplitFavorite(ref)
+		return ok && is(provider)
+	}
+	inferred := inferProvider(c)
+
+	raw := map[string]json.RawMessage{}
+	data, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return nil, fmt.Errorf("config %s: %w", path, err)
+		}
+	case errors.Is(err, os.ErrNotExist):
+	default:
+		return nil, err
+	}
+	var file struct {
+		Provider       string                     `json:"provider"`
+		Model          string                     `json:"model"`
+		Providers      map[string]json.RawMessage `json:"providers"`
+		Routes         map[string]string          `json:"routes"`
+		FavoriteModels []string                   `json:"favorite_models"`
+		FallbackModels []string                   `json:"fallback_models"`
+	}
+	if len(data) > 0 {
+		if err := json.Unmarshal(data, &file); err != nil {
+			return nil, fmt.Errorf("config %s: %w", path, err)
+		}
+	}
+	var marshalErr error
+	// put writes v under key, or drops the key when there is nothing left.
+	put := func(key string, v any, empty bool) {
+		if empty {
+			delete(raw, key)
+			return
+		}
+		b, err := json.Marshal(v)
+		if err != nil {
+			marshalErr = err
+			return
+		}
+		raw[key] = b
+	}
+	if file.Providers != nil {
+		maps.DeleteFunc(file.Providers, func(n string, _ json.RawMessage) bool { return is(n) })
+		put("providers", file.Providers, false)
+	}
+	// The old top-level section would fold back into a provider.
+	if name == "anthropic" || name == "openai" {
+		delete(raw, name)
+	}
+	if file.Routes != nil {
+		maps.DeleteFunc(file.Routes, func(_, n string) bool { return is(n) })
+		put("routes", file.Routes, len(file.Routes) == 0)
+	}
+	if file.FavoriteModels != nil {
+		kept := slices.DeleteFunc(file.FavoriteModels, favorite)
+		put("favorite_models", kept, len(kept) == 0)
+	}
+	if file.FallbackModels != nil {
+		kept := slices.DeleteFunc(file.FallbackModels, gone)
+		put("fallback_models", kept, len(kept) == 0)
+	}
+	for _, key := range append(slotKeys(), "approver_model") {
+		var v string
+		if json.Unmarshal(raw[key], &v) == nil && gone(v) {
+			delete(raw, key)
+		}
+	}
+	ref, _, isRef := OpenCodeModelRef(file.Model)
+	if is(file.Provider) || file.Provider == "" && inferred == name || isRef && is(ref) {
+		put("provider", c.Provider, c.Provider == "")
+		put("model", model, model == "")
+	}
+	if marshalErr != nil {
+		return nil, marshalErr
+	}
+	out, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := writePrivate(path, append(out, '\n')); err != nil {
+		return nil, err
+	}
+
+	// The live config, with new maps and slices: copies of it share the old.
+	var cleared []string
+	drop := func(key string, field *string) {
+		if gone(*field) && !c.Managed.Locked(key) {
+			cleared = append(cleared, key)
+			*field = ""
+		}
+	}
+	for _, slot := range SlotNames {
+		drop(SlotKey(slot), slotField(c, slot))
+	}
+	drop("approver_model", &c.ApproverModel)
+	if n := len(c.FallbackModels); n > 0 {
+		c.FallbackModels = slices.DeleteFunc(slices.Clone(c.FallbackModels), gone)
+		if len(c.FallbackModels) < n {
+			cleared = append(cleared, "fallback_models")
+		}
+	}
+	if n := len(c.FavoriteModels); n > 0 {
+		c.FavoriteModels = slices.DeleteFunc(slices.Clone(c.FavoriteModels), favorite)
+		if len(c.FavoriteModels) < n {
+			cleared = append(cleared, "favorite_models")
+		}
+	}
+	providers, routes := maps.Clone(c.Providers), maps.Clone(c.Routes)
+	delete(providers, name)
+	maps.DeleteFunc(routes, func(_, n string) bool { return is(n) })
+	if len(routes) < len(c.Routes) {
+		cleared = append(cleared, "routes")
+	}
+	c.Providers, c.Routes = providers, routes
+	switch name {
+	case "anthropic":
+		c.Anthropic = ProviderConfig{}
+	case "openai":
+		c.OpenAI = ProviderConfig{}
+	}
+	return cleared, nil
 }
 
 // UseEnvKey makes the provider read its keys from the environment

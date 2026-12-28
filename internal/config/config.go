@@ -829,7 +829,7 @@ func mergeProviders(cfg *Config, getenv func(string) string) {
 		}
 		if k := getenv(keyEnv); k != "" {
 			e.SetKeys(strings.Split(k, ","))
-			e.envKeys = true
+			e.envKeys, e.envVar = true, keyEnv
 			if typ == "anthropic" {
 				e.Auth = ""
 			}
@@ -839,11 +839,15 @@ func mergeProviders(cfg *Config, getenv func(string) string) {
 			// front of the Messages API ask for. An x-api-key variable
 			// set beside it wins, as it does in the SDK.
 			e.SetKeys(strings.Split(t, ","))
-			e.envKeys = true
+			e.envKeys, e.envVar = true, tokenEnv
 			e.Auth = "bearer"
 		}
 		if u := getenv(urlEnv); u != "" {
 			e.BaseURL = u
+			// A local server needs no key, so the URL alone brings it back.
+			if e.envVar == "" && !e.NeedsKey() {
+				e.envVar = urlEnv
+			}
 		}
 		cfg.Providers[name] = e
 	}
