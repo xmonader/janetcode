@@ -119,9 +119,23 @@ func (m *model) connectView(height int) string {
 	case stepPick, stepModel:
 		// Two border rows, the lines added above, the blank and the help
 		// line below, and the "n of m" counter.
-		budget := fitRows(height, len(lines)+5)
+		status := ""
+		switch {
+		case c.confirm != "":
+			status = m.styles.accent.Render(m.removeQuestion())
+		case c.note != "":
+			status = m.styles.key.Render(c.note)
+		}
+		chrome := len(lines) + 5
+		if status != "" {
+			chrome++
+		}
+		budget := fitRows(height, chrome)
 		m.connect.rows = budget
 		lines = append(lines, m.listLines(inner, budget)...)
+		if status != "" {
+			add("  " + status)
+		}
 	case stepName:
 		add(m.styles.dim.Render("Used as the provider's name in the config file and in --provider."))
 	case stepURL:
@@ -401,6 +415,12 @@ func (m *model) dialogHelp() string {
 	case stepPick:
 		if c.modelOnly {
 			return "↑↓ move · enter lists models · /connect adds providers · esc close"
+		}
+		if c.confirm != "" {
+			return "y removes it · any other key keeps it"
+		}
+		if r, ok := m.savedRow(); ok && m.opts.Config.RemoveRefusal(r.name, m.opts.Provider) == nil {
+			return "↑↓ move · enter select · ctrl+d remove · esc close"
 		}
 		return "↑↓ move · enter select · esc close"
 	case stepModel:

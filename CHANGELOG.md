@@ -5,6 +5,11 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Providers
+
+- A saved provider and its keys can be removed from inside the app: `ctrl+d`
+  on it in `/connect`, or **Remove provider** in the browser's dialog.
+
 ### Found by comparing with izmil (2026-12-27)
 
 - A deny or ask rule about paths holds for what the shell makes of a name:

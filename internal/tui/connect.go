@@ -84,6 +84,10 @@ type connect struct {
 	idx       int
 	idxFor    string // search text the highlight belongs to
 	problem   string
+	// confirm names the provider whose removal is being asked about, and
+	// note is what came of the last answer.
+	confirm string
+	note    string
 	// rows is the list budget the last frame fitted, so pgup and pgdown
 	// move by a screenful of the window actually drawn.
 	rows          int
@@ -416,7 +420,23 @@ func (m *model) visible() ([]row, int) {
 func (m *model) handleConnectKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	c := m.connect
 	c.problem = ""
+	if c.confirm != "" {
+		m.answerRemove(keyName(msg))
+		return nil, true
+	}
+	c.note = ""
 	switch keyName(msg) {
+	case "ctrl+d":
+		// Where it does not apply ctrl+d stays the field's delete-forward.
+		if r, ok := m.savedRow(); ok {
+			if err := m.opts.Config.RemoveRefusal(r.name, m.opts.Provider); err != nil {
+				c.problem = err.Error()
+			} else {
+				c.confirm = r.name
+			}
+			m.refresh(false)
+			return nil, true
+		}
 	case "ctrl+p":
 		if c.modelOnly && c.slot == "" && c.step == stepModel {
 			c.providers = m.providerRows()
@@ -460,6 +480,51 @@ func (m *model) handleConnectKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	c.field, cmd = c.field.Update(msg)
 	m.refresh(false)
 	return cmd, true
+}
+
+// savedRow is the highlighted row when it is a saved provider in the
+// /connect list.
+func (m *model) savedRow() (row, bool) {
+	c := m.connect
+	if c.step != stepPick || c.modelOnly || c.slot != "" || m.opts.ConfigPath == "" {
+		return row{}, false
+	}
+	rows, idx := m.visible()
+	if len(rows) == 0 || rows[idx].section != "configured" {
+		return row{}, false
+	}
+	return rows[idx], true
+}
+
+// removeQuestion is what ctrl+d asks before it removes a provider.
+func (m *model) removeQuestion() string {
+	name := m.connect.confirm
+	p := m.opts.Config.Providers[name]
+	switch {
+	case p.KeyEnv != "":
+		return "remove " + name + "? $" + p.KeyEnv + " itself is left alone · y/n"
+	case len(p.Keys()) > 1:
+		return "remove " + name + " and its saved keys? y/n"
+	case len(p.Keys()) == 1:
+		return "remove " + name + " and its saved key? y/n"
+	}
+	return "remove " + name + "? y/n"
+}
+
+// answerRemove takes the answer: y removes, any other key keeps.
+func (m *model) answerRemove(key string) {
+	c := m.connect
+	name := c.confirm
+	c.confirm = ""
+	if key != "y" && key != "Y" {
+		c.note = "kept " + name
+	} else if cleared, err := settingsapply.RemoveProvider(m.opts.Config, m.opts.Agent, m.opts.ConfigPath, name, m.opts.Provider); err != nil {
+		c.problem = err.Error()
+	} else {
+		c.note = settingsapply.RemovedNote(name, cleared)
+		c.providers = m.providerRows()
+	}
+	m.refresh(false)
 }
 
 func (m *model) fail(msg string) tea.Cmd {

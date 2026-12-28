@@ -1038,6 +1038,14 @@ all configured providers that have credentials, plus local servers. Each
 row names its provider, and search matches both provider and model names.
 Saved models appear immediately while live lists load independently.
 Press `ctrl+p` to browse providers or connect another one.
+
+To remove a saved provider and its keys, highlight it in the `/connect`
+list, press `ctrl+d` and answer `y`; the browser's dialog has a **Remove
+provider** button. Routes and favorites that named it go too, and so does a
+model slot or fallback whose model only it served. If the config file
+started new sessions on it, they start on the one in use now. The provider
+in use cannot be removed (switch first), nor can one that an environment
+variable such as `ANTHROPIC_API_KEY` sets up, or the managed policy.
 `/model name` sets one directly;
 `/model provider name` selects an exact provider when several serve the
 same model. Model completion shows the provider too. Both dialogs write
