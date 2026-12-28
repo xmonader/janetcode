@@ -814,15 +814,21 @@ func TestPromptDoesNotJump(t *testing.T) {
 	}
 	h.m.input.Reset()
 	h.m.pending = &permissionMsg{call: agent.ToolCall{ID: "p1", Name: "write_file", Input: json.RawMessage(`{"path":"n.txt","content":"x"}`)}, reply: make(chan verdict, 1)}
-	if got, hgt := promptRowAndView(); got != row || hgt != vh {
-		t.Fatalf("a permission prompt moved the prompt from %d/%d to %d/%d", row, vh, got, hgt)
+	// The choices take the input box, which grows upwards by their rows:
+	// the transcript gives up exactly that many.
+	_, asked := promptRowAndView()
+	if want := vh - (len(h.m.choiceLines()) - h.m.inputHeight()); asked != want {
+		t.Fatalf("a permission prompt left the transcript %d rows, want %d", asked, want)
+	}
+	if lines := strings.Count(plain(h.m.View()), "\n") + 1; lines != h.m.height {
+		t.Fatalf("frame is %d rows, window %d", lines, h.m.height)
 	}
 	if v := plain(h.m.View()); !strings.Contains(v, "allow write_file") {
 		t.Fatalf("permission notice missing:\n%s", v)
 	}
 	h.m.pending.call.Warning = "recursive force delete"
-	if got, hgt := promptRowAndView(); got != row || hgt != vh {
-		t.Fatalf("a permission warning moved the prompt from %d/%d to %d/%d", row, vh, got, hgt)
+	if _, hgt := promptRowAndView(); hgt != asked {
+		t.Fatalf("a permission warning moved the transcript from %d to %d rows", asked, hgt)
 	}
 	if v := plain(h.m.View()); !strings.Contains(v, "⚠ recursive force delete") {
 		t.Fatalf("warning not on the reserved row:\n%s", v)

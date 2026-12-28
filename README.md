@@ -250,7 +250,8 @@ that deletes as one unit and is expanded again when you send.
 
 At a permission prompt: `y` allow once, `a` allow that tool for the session,
 `n` deny and type why (the reason goes to the model, enter skips it), `esc`
-deny silently, `c` cancel the whole turn. Destructive shell commands (recursive deletes, force pushes,
+deny silently, `c` cancel the whole turn; the choices are listed, and `↑`/`↓`
+and `enter` pick one too. Destructive shell commands (recursive deletes, force pushes,
 sudo, piping downloads into a shell) are flagged in the prompt.
 
 Typing while the model is working queues the message; it is sent as soon as

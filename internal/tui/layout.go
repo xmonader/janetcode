@@ -123,6 +123,9 @@ func (m *model) footerHeight() int {
 	}
 	// The dim "Asked because …; to stop: …" rows, one or two (permissionWhyRows).
 	h += len(m.permissionWhyRows())
+	if c := m.choiceLines(); c != nil {
+		h += len(c) - m.inputHeight() // a permission prompt's choices fill the box
+	}
 	if m.mode() == modePrompt && len(m.completions()) > 0 {
 		// The menu always claims the same height, however many rows it has
 		// to show: narrowing it as you type used to resize the viewport on

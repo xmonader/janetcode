@@ -719,17 +719,16 @@ func (m *model) footerView() string {
 	if n := m.inputHeight(); n < len(lines) {
 		lines = lines[:n] // the rest is the textarea's blank padding
 	}
-	if m.pending != nil && m.mode() != modeDeny && m.input.Value() == "" {
-		// A permission prompt's keys are what to press, not a hint to
-		// type over: the keys stand out and what they do is dimmed.
-		lines = []string{keyLine(m.styles, m.input.Placeholder)}
-	}
 	for i := range lines {
 		if i == 0 {
 			lines[i] = prompt + lines[i]
 		} else {
 			lines[i] = "  " + lines[i]
 		}
+	}
+	// A permission prompt's choices take the box, marker and all.
+	if c := m.choiceLines(); c != nil {
+		lines = c
 	}
 	if m.mode() == modeShell {
 		lines = m.shellInputLines()

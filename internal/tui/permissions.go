@@ -111,6 +111,11 @@ type permissionMsg struct {
 	// typedAt is the last key of a message that was being typed as the
 	// prompt came up, zero once the typing has paused (see typedThrough).
 	typedAt time.Time
+	// row is the highlighted choice, and picked that the arrows moved it.
+	row    int
+	picked bool
+	// heldAt is the last enter that was not taken for an answer.
+	heldAt time.Time
 	// edited is the user's version of the proposed file (e at the
 	// prompt; see editproposal.go), nil until there is one, and
 	// modelPreview the model's diff it replaced on screen.
@@ -222,7 +227,7 @@ func (m *model) typedThrough(msg tea.KeyMsg) bool {
 		p.typeDraft(msg.Runes)
 	case msg.Type == tea.KeyBackspace:
 		p.eraseDraft()
-	case msg.Type == tea.KeyEnter:
+	case msg.Type == tea.KeyEnter, msg.Type == tea.KeyUp, msg.Type == tea.KeyDown:
 	default:
 		return false
 	}
@@ -328,7 +333,7 @@ func (a *tuiApprover) ApproveWithEdit(ctx context.Context, call agent.ToolCall) 
 // the status line said "denied <the previous call>", and the only way
 // out was to guess that enter would deny.
 func (m *model) closePending() {
-	hadImpact := m.pending != nil && m.pending.call.Impact != ""
+	wasOpen := m.pending != nil
 	draft, draftAt := "", 0
 	if m.pending != nil {
 		draft, draftAt = m.pending.draft, m.pending.draftAt
@@ -346,8 +351,8 @@ func (m *model) closePending() {
 		if m.secreting == nil && m.asking == nil {
 			m.vimMoveTo(draftAt)
 		}
-	case hadImpact || wasDenying:
-		m.layout() // give the impact row, and the reason's rows, back
+	case wasOpen:
+		m.layout() // give the choices' rows, and the reason's, back
 	}
 }
 
@@ -417,13 +422,16 @@ func learnedHeadline(s string) string {
 	return strings.TrimSuffix(s, " before")
 }
 
-// pendingKeys is the key line for the pending permission prompt, shown as
-// the input box's placeholder (see placeholder).
+// pendingKeys is the key line for the pending permission prompt: the
+// short window's stand-in for the list of choices (see choices.go).
 func (m *model) pendingKeys() string {
 	c := m.pending.call
 	rule, learned := c.Rule, c.Learned
 	if r := rungAt(c, m.rung); r.Rule != "" {
 		rule, learned = r.Rule, r.Learned
+	}
+	if c.OnceOnly || c.NoSave {
+		rule = "" // nothing would be saved
 	}
 	return m.permissionKeysAt(c.Name, m.suggestedRule(rule), learned, m.pendingClipped(c), m.rung, len(c.Rungs))
 }
@@ -482,6 +490,12 @@ func (m *model) permissionKeysAt(tool, rule, learned string, expandable bool, ru
 		for _, s := range segs {
 			if s.key == "r" && rule == "" {
 				continue // nothing for r to save: see perm.Suggest
+			}
+			if s.key == "a" && m.pending != nil && m.pending.call.OnceOnly {
+				continue // a yes covers this call only, however it is said
+			}
+			if s.key == "a" && m.pending != nil && m.pending.call.Subagent {
+				s.text = " " + i18n.T("this subagent")
 			}
 			if s.key == "e" && !editable {
 				continue // only an edit_file or write_file call: see editproposal.go
@@ -613,7 +627,11 @@ func (m *model) permissionWhyRows() []string {
 	if room < 10 {
 		return nil
 	}
-	rows := strings.Split(ansi.Wordwrap(sanitize(m.pending.call.Explain()), room-2, ""), "\n")
+	why := m.pending.call.Explain()
+	if b := m.pending.call.Brief; b != "" {
+		why = b
+	}
+	rows := strings.Split(ansi.Wordwrap(sanitize(why), room-2, ""), "\n")
 	if len(rows) > 2 {
 		rows = []string{rows[0], strings.Join(rows[1:], " ")}
 	}

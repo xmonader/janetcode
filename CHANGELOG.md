@@ -9,6 +9,9 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 - The command palette (`alt+p`) opens on what people come for, in plain words
   with the command beside it, and also finds things by what they are for.
+- A permission prompt lists its choices one per line, saying what each allows;
+  `↑`/`↓` and `enter` pick one. Enter no longer answers as the prompt appears
+  or over an unsent message.
 
 ### Providers
 

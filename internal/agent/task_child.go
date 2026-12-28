@@ -100,6 +100,9 @@ type bubbled struct {
 }
 
 func (b bubbled) Approve(ctx context.Context, call ToolCall) (Decision, error) {
+	// The chosen rung does not travel back through Approve, so only the
+	// default rule is offered: a narrower one picked would save the default.
+	call.Subagent, call.Rungs = true, nil
 	if call.Intent == "" {
 		call.Intent = "asked for by the " + b.name + " subagent"
 	} else {

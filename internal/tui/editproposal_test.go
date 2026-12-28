@@ -57,7 +57,7 @@ func proposalHarness(t *testing.T, editorBody string) (h *harness, reply chan ve
 // and y approves the user's version, which goes back to the agent.
 func TestEditTheProposalBeforeApproving(t *testing.T) {
 	h, reply, seen := proposalHarness(t, `printf 'alpha\nmine\n' > "$1"`)
-	if v := plain(h.m.View()); !strings.Contains(v, "e edit") {
+	if v := plain(h.m.View()); !strings.Contains(v, "Edit it first") {
 		t.Fatalf("the prompt does not offer e:\n%s", v)
 	}
 	h.updateCmd(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
@@ -161,7 +161,7 @@ func TestEditNotOfferedWithoutAProposal(t *testing.T) {
 	h.m.startTurn("thinking")
 	reply := make(chan verdict, 1)
 	h.update(permissionMsg{call: agent.ToolCall{ID: "b1", Name: "bash", Input: json.RawMessage(`{"command":"rm x"}`)}, reply: reply})
-	if v := plain(h.m.View()); strings.Contains(v, "e edit") {
+	if v := plain(h.m.View()); strings.Contains(v, "Edit it first") {
 		t.Fatalf("e offered for bash:\n%s", v)
 	}
 	h.keys("e")
@@ -235,13 +235,13 @@ func writeEditor(t *testing.T, body string) string {
 	return script
 }
 
-// A click on "e edit" edits the proposal. The key line gave e no zone of
+// A click on "Edit it first" edits the proposal. The key line gave e no zone of
 // its own, so its words fell inside the "r save" zone before it, and the
 // click saved a permanent allow rule instead of opening the editor.
 func TestClickOnEditOpensTheEditorNotARule(t *testing.T) {
 	h, reply, seen := proposalHarness(t, `printf 'alpha\nmine\n' > "$1"`)
 	h.m.pending.shownAt = time.Now().Add(-time.Second)
-	x, y := onScreen(t, h, "e edit")
+	x, y := onScreen(t, h, "Edit it first")
 	h.runCmd(click(h, x+2, y)) // on "edit"
 	if len(reply) != 0 {
 		t.Fatalf("the click answered the prompt: %+v", <-reply)

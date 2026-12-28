@@ -64,6 +64,16 @@ type ToolCall struct {
 	// are set on every call that is put to the user, whatever asked.
 	Why  string
 	Stop string
+	// Brief is Why and Stop as one short line, for a prompt with little
+	// room. Set only when the mode alone asked.
+	Brief string
+	// What an answer reaches, so a prompt promises no more and no less
+	// (all set only on a call that is put to the user). OnceOnly: a yes
+	// covers this call, whichever way it is said. NoSave: a managed policy
+	// saves no rule. KeepsHost: a yes also covers the host until the
+	// session ends. Subagent: what is allowed lasts only as long as the
+	// subagent that asked.
+	OnceOnly, NoSave, KeepsHost, Subagent bool
 	// Intent is the model's own one-line reason for making this call,
 	// when the registry asks for one. Shown to the user as it runs.
 	Intent string

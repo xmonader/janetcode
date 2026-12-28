@@ -50,16 +50,16 @@ func askPermission(h *harness) chan verdict {
 func TestClickAnswersApproval(t *testing.T) {
 	h := newHarness(t)
 	reply := askPermission(h)
-	x, y := onScreen(t, h, "always for bash")
+	x, y := onScreen(t, h, "Allow bash until I quit")
 	click(h, x+3, y)
 	if h.m.pending == nil || !strings.Contains(h.m.status, "just appeared") {
 		t.Fatalf("a click as the prompt appeared answered it (status %q)", h.m.status)
 	}
 	h.m.pending.shownAt = time.Now().Add(-time.Second)
-	gx, gy := onScreen(t, h, "allow once")
-	click(h, gx+len("allow once")+1, gy) // in the spaces before "a"
+	gx, gy := onScreen(t, h, "Allow this once")
+	click(h, gx+60, gy) // right of the row, past its key
 	if h.m.pending == nil {
-		t.Fatal("a click between two keys answered the prompt")
+		t.Fatal("a click beside a choice answered the prompt")
 	}
 	click(h, x+3, y)
 	select {
@@ -74,7 +74,7 @@ func TestClickAnswersApproval(t *testing.T) {
 	// n asks why, as the key does.
 	askPermission(h)
 	h.m.pending.shownAt = time.Now().Add(-time.Second)
-	x, y = onScreen(t, h, "deny (and say why)")
+	x, y = onScreen(t, h, "No, and say why")
 	click(h, x, y)
 	if h.m.mode() != modeDeny {
 		t.Fatalf("mode = %v after clicking n", h.m.mode())

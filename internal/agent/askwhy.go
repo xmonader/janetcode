@@ -48,15 +48,19 @@ func (a *Agent) modeAsk(call *ToolCall) {
 	case s.AutoMode:
 		call.Why = "permission mode Auto: auto-approve does not cover this call"
 		call.Stop = "choose Always allow to save the rule, or switch to Allow all (/yolo)"
+		call.Brief = "Auto mode does not cover this call · /yolo asks less"
 	case s.AutoEdits:
 		call.Why = "permission mode Edits: file edits are approved, commands and other tools ask"
 		call.Stop = "choose Always allow to save the rule, or switch to /auto or /yolo"
+		call.Brief = "Edits mode asks about all but file edits · /auto asks less"
 	default:
 		call.Why = "permission mode Ask: edits and commands ask"
 		call.Stop = "choose Always allow to save the rule, or switch mode (/edits, /auto, /yolo)"
+		call.Brief = "Ask mode checks edits and commands · /auto asks less"
 	}
 	if a.Policy != nil && a.Policy.ManagedRulesOnly {
 		call.Stop = "a managed policy allows only its own allow rules, so Always allow covers one call; ask whoever manages it"
+		call.Brief = "" // the policy is what the user needs to hear
 	}
 }
 

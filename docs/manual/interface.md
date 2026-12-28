@@ -833,13 +833,37 @@ janetcode tells the terminal what is happening, so the terminal can help:
   Under tmux the sequence is for tmux itself, which keeps it as the pane's
   path and does not have to forward it to the terminal outside.
 
-At a permission prompt: `y` allow once, `a` allow that tool for the session,
-`r` save the rule shown on the key line, `←`/`→` (or `shift+tab`/`tab`)
-widen and narrow that rule before saving it,
-`n` deny and type why (the reason goes to the model, enter skips it), `esc`
-deny silently, `c` cancel the whole turn. A credential in the typed reason is
-replaced with `[redacted]` before the model sees it. Destructive shell commands (recursive deletes, force pushes,
-sudo, piping downloads into a shell) are flagged in the prompt.
+A permission prompt lists its choices one per line, each with its key:
+
+```
+▸ Allow this once                       y
+  Allow bash until I quit               a
+  Always allow python3 *                r   ←→ wider or narrower (2/2)
+  No, and say why                       n
+  Stop here                             c
+```
+
+Press the letter, click the row, or move with `↑`/`↓` and press `enter`.
+`y` allows this call, `a` every later call of that tool until you quit, and
+`r` saves the rule shown, which lasts; `←`/`→` (or `shift+tab`/`tab`) widen
+and narrow it first. `e` (file edits) opens the change in your editor. `n`
+denies and asks why (the reason goes to the model, enter skips it), `esc`
+denies silently, `c` cancels the whole turn. A credential in the typed reason
+is replaced with `[redacted]` before the model sees it. Destructive shell
+commands (recursive deletes, force pushes, sudo, piping downloads into a
+shell) are flagged in the prompt.
+
+Only what a choice really grants is listed. A call that a guard, an ask rule,
+a protected path, a hook, the egress policy or taint asks about is allowed
+one call at a time, so it has no `a` or `r` row; where a yes is also
+remembered for a network host, the row says so. Under a managed policy that
+saves no rules there is no `r`. A subagent's prompt allows for that subagent
+only.
+
+`enter` is also what sends a message, so it does not answer just after the
+prompt appears or after typing, nor while an unsent message is waiting under
+the prompt unless you have moved with the arrows. In a short window the list
+folds to the highlighted choice and one line of keys.
 
 An `edit_file` or `write_file` call to a file that already exists shows a
 second line: the reach of the change, such as
@@ -1383,8 +1407,9 @@ leaves that file as it is and says why rather than writing an empty
 
 Every prompt carries one dim line, in the terminal, the web card, the ACP
 permission request and the headless stdin prompt: `Asked because …; to
-stop: …`. `/permissions why` repeats it in full for the last call that
-asked. The layers, and what each does:
+stop: …`. When only the permission mode asked, the terminal says it shorter
+("Ask mode checks edits and commands · /auto asks less"). `/permissions why`
+repeats it in full for the last call that asked. The layers, and what each does:
 
 | Layer | Asks when | How to stop it |
 |---|---|---|
@@ -1434,7 +1459,7 @@ config file:
 
 That rule is one rung of a short ladder, and `←` and `→` move along it
 before `r` saves anything — narrower to the left, wider to the right, with
-`2/3` on the key line saying where you stand. For `go test ./internal/...`
+`2/3` beside the choice saying where you stand. For `go test ./internal/...`
 the rungs are `bash(go test ./internal/...)`, `bash(go test *)` and
 `bash(go *)`; for `internal/agent/x.go` they are the file itself,
 `edit_file(internal/agent/*)`, `edit_file(write:internal/agent/*)` and

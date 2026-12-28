@@ -498,6 +498,7 @@ func (a *Agent) authorize(ctx context.Context, t tool.Tool, u *llm.Block, call *
 	}
 	a.notifyHook("permission_prompt", "janetcode needs your permission to use "+u.Name)
 	a.offerProposal(ctx, t, u, call)
+	call.KeepsHost = len(taintHosts) > 0
 	d, reason, suggested, edited, askErr := a.ask(ctx, u, call, subject, mustAsk)
 	if askErr != nil {
 		basis = "the user (no answer)"
@@ -639,6 +640,8 @@ func (a *Agent) ask(ctx context.Context, u *llm.Block, call *ToolCall, subject s
 	suggested := perm.Suggest(u.Name, subject)
 	shape := suggested.String()
 	call.Rule = shape
+	call.OnceOnly = mustAsk
+	call.NoSave = a.Policy != nil && a.Policy.ManagedRulesOnly
 	a.modeAsk(call)
 	c := *call
 	a.lastAsk.Store(&c)

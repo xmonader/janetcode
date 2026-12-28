@@ -36,7 +36,7 @@ func TestPromptKeepsTheDraftBeingTyped(t *testing.T) {
 			h.m.lastTyped = time.Time{}
 			reply := make(chan verdict, 1)
 			h.update(permissionMsg{call: agent.ToolCall{ID: "e1", Name: "edit_file", Input: json.RawMessage(`{"path":"a.go"}`)}, reply: reply})
-			if v := plain(h.m.View()); !strings.Contains(v, "allow once") && !strings.Contains(v, "y once") {
+			if v := plain(h.m.View()); !strings.Contains(v, "Allow this once") {
 				t.Fatalf("the prompt's keys are not on screen:\n%s", v)
 			}
 			answer(h)

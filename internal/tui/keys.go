@@ -258,7 +258,13 @@ func (m *model) handlePendingKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	switch keyName(msg) {
-	case "y", "Y", "enter":
+	case "enter":
+		return m.takeChoice()
+	case "up":
+		m.moveChoice(-1)
+	case "down":
+		m.moveChoice(1)
+	case "y", "Y":
 		m.answer(agent.Allow, "")
 	case "a", "A":
 		m.answer(agent.AllowSession, "")

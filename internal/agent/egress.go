@@ -172,6 +172,7 @@ func (a *Agent) askEgressHost(host string) bool {
 	in, _ := json.Marshal(map[string]string{"command": "network access to " + host + " (through the egress proxy)"})
 	d, err := a.Approver.Approve(context.Background(), ToolCall{
 		ID: "egress-" + host, Name: "bash", Input: in,
+		OnceOnly: true, KeepsHost: true, // the proxy remembers a yes
 		Warning: "a sandboxed command wants to connect to " + host + ", which the egress policy does not allow without asking",
 	})
 	return err == nil && d != Deny

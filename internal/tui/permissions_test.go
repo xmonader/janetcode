@@ -29,10 +29,10 @@ func TestPermissionPromptAllow(t *testing.T) {
 	h.enter()
 	h.pump(func() bool { return h.m.pending != nil })
 	v := plain(h.m.View())
-	if !strings.Contains(v, "e edit") {
+	if !strings.Contains(v, "Edit it first") {
 		t.Fatalf("a write_file prompt does not offer e:\n%s", v)
 	}
-	if !strings.Contains(v, "allow write_file") || !strings.Contains(v, "+x") || !strings.Contains(v, "approval needed") || !strings.Contains(v, "all write_file this session") {
+	if !strings.Contains(v, "allow write_file") || !strings.Contains(v, "+x") || !strings.Contains(v, "approval needed") || !strings.Contains(v, "Allow write_file until I quit") {
 		t.Fatalf("prompt not shown:\n%s", v)
 	}
 	// Typing while the prompt is up must not go into the textarea.
@@ -84,7 +84,7 @@ func TestPermissionBoxShowsWarning(t *testing.T) {
 	h.m.pending = &permissionMsg{call: agent.ToolCall{ID: "b1", Name: "bash", Input: json.RawMessage(`{"command":"rm -rf build"}`), Warning: "recursive force delete"}, reply: make(chan verdict, 1)}
 	h.m.layout()
 	v := plain(h.m.View())
-	for _, want := range []string{"allow bash rm -rf build", "⚠ recursive force delete", "always for bash", "approval needed"} {
+	for _, want := range []string{"allow bash rm -rf build", "⚠ recursive force delete", "Allow bash until I quit", "approval needed"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing %q in view:\n%s", want, v)
 		}
@@ -110,7 +110,7 @@ func TestPermissionPromptRuleKeySavesRule(t *testing.T) {
 	h.keys("write it")
 	h.enter()
 	h.pump(func() bool { return h.m.pending != nil })
-	if v := plain(h.m.View()); !strings.Contains(v, "save write_file(docs/*)") {
+	if v := plain(h.m.View()); !strings.Contains(v, "Always allow write_file(docs/*)") {
 		t.Fatalf("prompt view:\n%s", v)
 	}
 	h.keys("r")
@@ -266,8 +266,8 @@ func TestPermissionViewShowsImpact(t *testing.T) {
 	if !strings.Contains(v, "allow edit_file") {
 		t.Fatalf("permission view missing the notice row:\n%s", v)
 	}
-	if !strings.Contains(v, "deny") {
-		t.Fatalf("permission view missing the keys (the input placeholder):\n%s", v)
+	if !strings.Contains(v, "No, and say why") {
+		t.Fatalf("permission view missing the choices:\n%s", v)
 	}
 }
 
