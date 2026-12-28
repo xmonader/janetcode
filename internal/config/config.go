@@ -537,7 +537,9 @@ func (c *Config) AutoMemory() bool { return c.Memory == nil || *c.Memory }
 func (c *Config) AutoMemoryHeadless() bool { return c.Memory != nil && *c.Memory }
 
 // UpdateCheckEnabled reports whether the TUI says when a release is out.
-func (c *Config) UpdateCheckEnabled() bool { return c.UpdateCheck == nil || *c.UpdateCheck }
+func (c *Config) UpdateCheckEnabled() bool {
+	return (c.UpdateCheck == nil || *c.UpdateCheck) && os.Getenv("JANETCODE_OFFLINE") == ""
+}
 
 // ModelMeta is what a provider's model list said about one model.
 type ModelMeta struct {

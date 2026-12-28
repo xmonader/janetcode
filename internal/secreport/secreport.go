@@ -550,9 +550,9 @@ func (b *builder) privacy() {
 		return "off"
 	}
 	b.add("privacy", "model requests", Info, "your prompts, file contents the model reads and tool results go to the selected provider's endpoint above, and to any fallback or routed model's provider")
-	b.add("privacy", "update check", Info, on(cfg.UpdateCheckEnabled())+": asks github.com for the latest release tag at most once a day in the TUI (\"update_check\": false stops it)")
+	b.add("privacy", "update check", Info, on(cfg.UpdateCheckEnabled())+": asks github.com for the latest release tag at most once a day in the TUI (\"update_check\": false or JANETCODE_OFFLINE stops it)")
 	b.add("privacy", "plan and balance", Info, "on the TUI status line: asks a Z.ai, Kimi, DeepSeek or OpenRouter provider you configured what is left, with its own key (JANETCODE_OFFLINE stops it, and /usage too)")
-	b.add("privacy", "price table", Info, "on, not configurable: fetches LiteLLM's public price table from raw.githubusercontent.com at most daily (a plain GET; nothing about you is sent beyond the request itself)")
+	b.add("privacy", "price table", Info, on(os.Getenv("JANETCODE_OFFLINE") == "")+" (JANETCODE_OFFLINE stops it): fetches LiteLLM's public price table from raw.githubusercontent.com at most daily (a plain GET; nothing about you is sent beyond the request itself)")
 	b.add("privacy", "hints", Info, "on: local notes about unused features, kept in the config directory")
 	b.add("privacy", "memory extraction", Info, on(cfg.Memory != nil && *cfg.Memory)+": project notes written after turns are kept locally; extracting them costs a model call to your provider")
 	b.add("privacy", "proof notes", Info, "on: git notes in your own repository, never pushed by janetcode")

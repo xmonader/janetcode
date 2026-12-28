@@ -112,8 +112,8 @@ Retention is local and manual. Sessions, memory notes and usage records live und
 | `api.z.ai`, `open.bigmodel.cn`, `api.kimi.com`, `api.kimi.ai`, `api.deepseek.com`, `openrouter.ai` | what is left of your plan or balance: a GET with that provider's own key, only for a provider you configured on that host | on in `/usage`, the TUI status line and after a plan limit with no reset time | `JANETCODE_OFFLINE=1` |
 | `opencode.ai` | OpenCode Zen preset | when selected | select another provider |
 | `coding-intl.dashscope.aliyuncs.com` | DashScope coding preset | when selected | select another provider |
-| `github.com` | the daily update check (latest release tag), `--update`, and plugin and PR commands | update check on in the TUI | `"update_check": false` |
-| `raw.githubusercontent.com` | LiteLLM's public model price table, at most once a day, a plain GET | on, not configurable | block the host; costs then show as unknown |
+| `github.com` | the daily update check (latest release tag), `--update`, and plugin and PR commands | update check on in the TUI | `"update_check": false` or `JANETCODE_OFFLINE=1`, for the check |
+| `raw.githubusercontent.com` | LiteLLM's public model price table, at most once a day, a plain GET | on | `JANETCODE_OFFLINE=1`; costs then come from the last copy, or show as unknown |
 | `proxy.golang.org`, `registry.npmjs.org`, `pypi.org` | looks up a package the model is about to install | on, under the egress policy | `"egress"` policy, or deny the hosts |
 | `registry.modelcontextprotocol.io` | `/mcp search` | only when you run it | do not run it |
 | `html.duckduckgo.com`, `google.serper.dev`, `api.search.brave.com`, `api.exa.ai`, `api.tavily.com` | the `web_search` backends, each reached only when selected (and keyed, except duckduckgo) | duckduckgo when `web_search` is used | `"egress"` policy, or remove the tool |

@@ -103,7 +103,7 @@ func startRates(cfg *config.Config) func() {
 	}
 	dir := filepath.Dir(cfgPath)
 	cfg.RatesTable = rates.LoadLazy(dir)
-	if rates.Fresh(dir) {
+	if os.Getenv("JANETCODE_OFFLINE") != "" || rates.Fresh(dir) {
 		return func() {}
 	}
 	rctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

@@ -13,6 +13,11 @@ and measurements behind each round are in `docs/notes/history.md`.
   `↑`/`↓` and `enter` pick one. Enter no longer answers as the prompt appears
   or over an unsent message.
 
+### Offline
+
+- `JANETCODE_OFFLINE=1` now also stops the daily update check and the download
+  of the model price table.
+
 ### Providers
 
 - A saved provider and its keys can be removed from inside the app: `ctrl+d`
