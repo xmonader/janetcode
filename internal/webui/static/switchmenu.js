@@ -118,33 +118,51 @@
       } else switchQ.removeAttribute("aria-activedescendant");
     }
 
-    function renderSwitchMenu(q) {
-      q = q.trim().toLowerCase();
+    const modelText = (g, m) => [g.provider, g.label, m.model].filter(Boolean).join(" ");
+
+    // The models a search shows: those with every word as written, else
+    // the closest guesses, best first, a provider's rows kept together.
+    function searchModels(q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      const exact = modelGroups.map((g) => ({ g, rows: g.models.filter((m) => words.every((w) => modelText(g, m).toLowerCase().includes(w)))
+        // The model in use leads its group, so the menu opens on it
+        // rather than on whatever sorts first ("aion-labs/…").
+        .sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0)) })).filter((x) => x.rows.length);
+      if (exact.length || !q) return { groups: exact, guessed: false };
+      const groups = modelGroups.map((g) => {
+        const scored = g.models.map((m) => [global.JanetLoose(modelText(g, m), q), m]).filter((x) => x[0] >= 0).sort((a, b) => a[0] - b[0]);
+        return { g, rows: scored.map((x) => x[1]), best: scored.length ? scored[0][0] : 0 };
+      }).filter((x) => x.rows.length).sort((a, b) => a.best - b.best);
+      return { groups, guessed: groups.length > 0 };
+    }
+
+    function renderSwitchMenu(raw) {
+      raw = raw.trim();
+      const q = raw.toLowerCase();
       switchRows = [];
       let html = "";
       if (switchMode === "model") {
-        for (const g of modelGroups) {
-          // The model in use leads its group, so the menu opens on it
-          // rather than on whatever sorts first ("aion-labs/…").
-          const words = q.split(/\s+/).filter(Boolean);
-          const rows = g.models.filter((m) => words.every((word) =>
-            [g.provider, g.label, m.model].filter(Boolean).join(" ").toLowerCase().includes(word)))
-            .sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0));
-          if (!rows.length) continue;
+        const found = searchModels(q);
+        // A name nobody listed is still switchable: /model routes it by
+        // family or prefix, and remembers it. Beside guesses, text shaped
+        // like a model id comes first and a plain word last.
+        const typed = (note) => {
+          switchRows.push({ cmd: "/model " + raw });
+          html += rowHTML(switchRows.length - 1, `switch to “${raw}”`, note);
+        };
+        const offer = found.guessed && !/\s/.test(raw);
+        const idShaped = /[0-9\-/:._]/.test(raw);
+        if (offer && idShaped) typed("not listed; use it by name");
+        for (const { g, rows } of found.groups) {
           html += `<div class="menu-group" role="presentation">${esc(g.label || g.provider)} · ${rows.length}</div>`;
           for (const m of rows) {
-            switchRows.push({ cmd: "/model " + g.provider + " " + m.model, current: m.current });
+            switchRows.push({ cmd: "/model " + g.provider + " " + m.model, current: m.current && !found.guessed });
             const provider = g.label && g.label !== g.provider ? `${g.label} (${g.provider})` : g.provider;
             html += rowHTML(switchRows.length - 1, m.model + (m.current ? " ✓" : ""),
               [provider, contextSize(m.context)].filter(Boolean).join(" · "));
           }
         }
-        // A name nobody listed is still switchable: /model routes it by
-        // family or prefix, and remembers it.
-        if (q && !switchRows.length && !modelGroups.some((g) => g.models.some((m) => m.model.toLowerCase() === q))) {
-          switchRows.push({ cmd: "/model " + q });
-          html = rowHTML(0, `switch to “${q}”`, "not listed; use it by name") + html;
-        }
+        if ((offer && !idShaped) || (q && !switchRows.length)) typed("not listed; use it by name");
       } else {
         const cur = effortChip.dataset.effort || "";
         for (const t of EFFORT_TIERS) {

@@ -649,6 +649,22 @@ check('model rows keep both providers for the same model', providerChoice.all.le
 check('model search accepts a provider and a model', providerChoice.filtered.length === 1 && providerChoice.filtered[0].includes('opencode-zen'), JSON.stringify(providerChoice));
 check('model selection keeps the chosen provider', providerChoice.commands[0] === '/model opencode-zen kimi-k3', JSON.stringify(providerChoice.commands));
 
+const guesses = await evaljs(`(() => new Promise((done) => {
+  const original = window.fetch;
+  window.fetch = (u, o) => String(u).includes('/api/models') ? Promise.resolve(new Response(JSON.stringify({ groups: [
+    { provider: 'p', models: [{ model: 'claude-sonnet' }, { model: 'gpt-4-preview', current: true }] }] }))) : original(u, o);
+  document.getElementById('model').click();
+  setTimeout(() => {
+    window.fetch = original;
+    const q = document.getElementById('switch-q');
+    const top = (v) => { q.value = v; q.dispatchEvent(new Event('input', { bubbles: true })); return document.querySelector('#switch-menu .menu-row.on')?.textContent; };
+    const out = { word: top('cldsnt'), slip: top('sonet'), id: top('gpt-9-preview') };
+    q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    done(out);
+  }, 400);
+}))()`);
+check('model search forgives slips but keeps a full new id as typed', guesses.word.startsWith('claude-sonnet') && guesses.slip.startsWith('claude-sonnet') && guesses.id.includes('switch to “gpt-9-preview”'), JSON.stringify(guesses));
+
 // Muted and faint text stay readable (WCAG AA, 4.5:1) in both themes.
 const contrastOf = `(() => {
   const lum = (r, g, b) => [r, g, b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
