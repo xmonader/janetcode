@@ -649,6 +649,35 @@ check('model rows keep both providers for the same model', providerChoice.all.le
 check('model search accepts a provider and a model', providerChoice.filtered.length === 1 && providerChoice.filtered[0].includes('opencode-zen'), JSON.stringify(providerChoice));
 check('model selection keeps the chosen provider', providerChoice.commands[0] === '/model opencode-zen kimi-k3', JSON.stringify(providerChoice.commands));
 
+const removal = await evaljs(`(async () => {
+  const original = window.fetch, ask = window.confirm;
+  const sent = [], asked = [];
+  let saved = true;
+  window.fetch = (u, o) => {
+    if (!String(u).includes('/api/connect')) return original(u, o);
+    if (o) { sent.push(JSON.parse(o.body)); saved = false; return Promise.resolve(new Response(JSON.stringify({ ok: true, note: 'removed old' }))); }
+    return Promise.resolve(new Response(JSON.stringify({ providers: saved ? [{ name: 'old', label: 'old', type: 'openai', configured: true, has_key: true, keys: 1 }] : [] })));
+  };
+  const wait = () => new Promise(r => setTimeout(r, 200));
+  const card = { headline: 'Authentication failed', next: 'x', fix: 'connect' };
+  window.__es.onmessage({ data: JSON.stringify({ type: 'entry', entry: { id: 'e-remove', kind: 'error', error: true, text: 'x', data: card } }) });
+  await wait();
+  [...document.querySelectorAll('button')].filter(b => b.textContent === 'Fix connection').pop().click();
+  await wait();
+  const btn = document.getElementById('cx-remove');
+  const shown = !btn.hidden;
+  window.confirm = (q) => { asked.push(q); return false; };
+  btn.click(); await wait();
+  const kept = sent.length === 0;
+  window.confirm = () => true;
+  btn.click(); await wait(); await wait();
+  const out = { shown, asked, kept, sent, msg: document.getElementById('cx-msg').textContent, gone: btn.hidden };
+  document.getElementById('cx-cancel').click();
+  window.fetch = original; window.confirm = ask;
+  return out;
+})()`);
+check('removing a provider asks first, then offers it no longer', removal.shown && removal.kept && removal.asked[0] === 'Remove old and its saved key?' && removal.sent[0]?.action === 'remove' && removal.sent[0].name === 'old' && removal.msg === 'removed old' && removal.gone, JSON.stringify(removal));
+
 const guesses = await evaljs(`(() => new Promise((done) => {
   const original = window.fetch;
   window.fetch = (u, o) => String(u).includes('/api/models') ? Promise.resolve(new Response(JSON.stringify({ groups: [
