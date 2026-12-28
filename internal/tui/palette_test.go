@@ -12,14 +12,14 @@ import (
 
 var altP = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}, Alt: true}
 
-// choosePaletteRow filters the open palette to a row's name and moves
-// the highlight onto it, so a test presses enter on exactly that row.
+// choosePaletteRow filters the open palette to an action or command and
+// moves the highlight onto its row, so a test presses enter on exactly it.
 func choosePaletteRow(t *testing.T, h *harness, name string) {
 	t.Helper()
 	h.keys(strings.TrimPrefix(name, "/"))
 	rows, _ := h.m.pickerRows()
 	for i, r := range rows {
-		if r.cells[0] == name {
+		if _, id, _ := strings.Cut(r.name, ":"); id == name {
 			h.m.picker.idx = i
 			return
 		}
@@ -27,39 +27,123 @@ func choosePaletteRow(t *testing.T, h *harness, name string) {
 	t.Fatalf("no row %q after typing it; the palette shows:\n%s", name, plain(h.m.View()))
 }
 
-func TestPaletteOpensListsKeysAndCommandsWithBindings(t *testing.T) {
+// Nothing the palette listed before it was put in plain words is lost, and
+// every row it offers runs something that exists.
+func TestPaletteListsEveryKeyAndCommandOnce(t *testing.T) {
 	h := harnessWithKeys(t, `{"effort": "f2"}`, false)
 	h.update(altP)
 	if h.m.mode() != modePicker {
 		t.Fatalf("alt+p did not open the palette, mode %v", h.m.mode())
 	}
 	rows, _ := h.m.pickerRows()
-	byName := map[string]row{}
+	runs := map[string]bool{}
+	for _, c := range h.m.allCommands() {
+		runs[c.name] = true
+	}
+	offered := map[string]int{}
 	for _, r := range rows {
-		byName[r.cells[0]] = r
+		offered[r.name]++
+		kind, id, _ := strings.Cut(r.name, ":")
+		switch kind {
+		case paletteKeys:
+			if _, ok := actionKeys[keymap.Action(id)]; !ok {
+				t.Errorf("row %q runs no action", r.cells[0])
+			}
+		case paletteCommands:
+			if !runs[id] {
+				t.Errorf("row %q runs no command %q", r.cells[0], id)
+			}
+		default:
+			t.Errorf("row %q has no target: %q", r.cells[0], r.name)
+		}
 	}
-	// The binding shown is the one in force, not the default.
-	if r := byName["effort"]; r.cells[1] != "f2" {
-		t.Errorf("effort row shows %q, want the rebound f2", r.cells[1])
-	}
-	if r := byName["history_search"]; r.cells[1] != "ctrl+r" {
-		t.Errorf("history_search row shows %q", r.cells[1])
+	for name, n := range offered {
+		if n != 1 {
+			t.Errorf("%s offered %d times", name, n)
+		}
 	}
 	for _, d := range keymap.Defs {
+		if keymap.Title(d.Action) == "" {
+			t.Errorf("action %s has no plain label", d.Action)
+		}
 		if d.Action == keymap.Palette || paletteSkips[d.Action] {
 			continue
 		}
-		if _, ok := byName[string(d.Action)]; !ok {
-			t.Errorf("key action %s is not in the palette", d.Action)
+		if offered["keys:"+string(d.Action)]+offered["commands:"+paletteTwins[d.Action]] != 1 {
+			t.Errorf("key action %s is not in the palette exactly once", d.Action)
 		}
 	}
 	for _, c := range h.m.allCommands() {
-		if _, ok := byName[c.name]; !ok {
-			t.Errorf("slash command %s is not in the palette", c.name)
+		n := offered["commands:"+c.name]
+		for a, name := range paletteTwins {
+			if name == c.name {
+				n += offered["keys:"+string(a)]
+			}
+		}
+		if n != 1 {
+			t.Errorf("slash command %s is in the palette %d times", c.name, n)
 		}
 	}
 	if !strings.Contains(plain(h.m.View()), "Command palette") {
 		t.Errorf("palette not drawn:\n%s", plain(h.m.View()))
+	}
+}
+
+func TestPaletteOpensOnPlainWords(t *testing.T) {
+	h := harnessWithKeys(t, `{"effort": "f2"}`, false)
+	h.update(tea.WindowSizeMsg{Width: 110, Height: 38})
+	h.update(altP)
+	v := plain(h.m.View())
+	for _, want := range []string{"▸ Choose a model", "/model", "Resume a conversation", "Undo the last change", "EVERYTHING ELSE"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("missing %q in\n%s", want, v)
+		}
+	}
+	rows, _ := h.m.pickerRows()
+	for i, f := range paletteFirst {
+		if rows[i].cells[0] != f.label {
+			t.Errorf("row %d is %q, want %q", i, rows[i].cells[0], f.label)
+		}
+	}
+	// The binding shown is the one in force, not the default.
+	for _, r := range rows {
+		if r.name == "keys:effort" && r.cells[2] != "f2 · /effort" {
+			t.Errorf("effort row shows %q, want the rebound f2", r.cells[2])
+		}
+	}
+}
+
+// Typing finds by what a thing is for, with exact names still first.
+func TestPaletteFindsByMeaning(t *testing.T) {
+	h := newHarness(t)
+	h.update(altP)
+	for query, want := range map[string]string{
+		"errors":            "commands:/lsp",
+		"start over":        "commands:/clear",
+		"money":             "commands:/usage",
+		"mode_cycle":        "keys:mode_cycle",
+		"next_favorite":     "keys:next_favorite",
+		"choose a model":    "commands:/model",
+		"diff":              "commands:/diff",
+		"undo":              "commands:/undo",
+		"change what asks":  "keys:mode_cycle",
+		"search past messa": "keys:history_search",
+	} {
+		h.m.picker.field.SetValue(query)
+		rows, _ := h.m.pickerRows()
+		if len(rows) == 0 {
+			t.Errorf("%q matched nothing", query)
+			continue
+		}
+		found := rows[0].name == want
+		if query == "errors" || query == "money" {
+			for _, r := range rows {
+				found = found || r.name == want
+			}
+		}
+		if !found {
+			t.Errorf("%q: first row %q, want %q", query, rows[0].name, want)
+		}
 	}
 }
 
@@ -70,7 +154,7 @@ func TestPaletteFilterIsFuzzyAndNothingMatchesRunsNothing(t *testing.T) {
 	rows, _ := h.m.pickerRows()
 	found := false
 	for _, r := range rows {
-		found = found || r.cells[0] == "/resume"
+		found = found || r.name == "commands:/resume"
 	}
 	if !found {
 		t.Fatalf("\"rsm\" did not find /resume among %d rows", len(rows))
@@ -168,7 +252,7 @@ func TestPaletteActionThatHasNothingToDoSaysSo(t *testing.T) {
 	h.update(altP)
 	choosePaletteRow(t, h, "page_up")
 	h.enter()
-	if !strings.Contains(h.m.status, "page_up has nothing to do") {
+	if !strings.Contains(h.m.status, "Scroll up: nothing to do") {
 		t.Fatalf("status = %q", h.m.status)
 	}
 }
@@ -220,7 +304,7 @@ func TestPaletteLeavesOutTheDraftKeys(t *testing.T) {
 	h.update(altP)
 	rows, _ := h.m.pickerRows()
 	for _, r := range rows {
-		if a := keymap.Action(r.cells[0]); paletteSkips[a] {
+		if kind, a, _ := strings.Cut(r.name, ":"); kind == paletteKeys && paletteSkips[keymap.Action(a)] {
 			t.Fatalf("the palette offers %q", a)
 		}
 	}
@@ -236,14 +320,7 @@ func TestPaletteRanksTheNamedCommandFirst(t *testing.T) {
 	h.update(altP)
 	h.keys("copy")
 	rows, _ := h.m.pickerRows()
-	for _, r := range rows {
-		if r.section != "Commands" {
-			continue
-		}
-		if r.cells[0] != "/copy" {
-			t.Fatalf("first command for \"copy\" is %q", r.cells[0])
-		}
-		return
+	if len(rows) == 0 || rows[0].name != "commands:/copy" {
+		t.Fatalf("first row for \"copy\" is not /copy: %+v", rows)
 	}
-	t.Fatal("no command matched \"copy\"")
 }

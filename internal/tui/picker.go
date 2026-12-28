@@ -42,6 +42,9 @@ type picker struct {
 	// never shown adrift from what it branched off (see
 	// session.FilterLineage).
 	filter func(rows []row, query string) []row
+	// layout, when set, rewrites the matching rows' cells to fit the
+	// width they are about to be drawn at.
+	layout func(rows []row, inner int) []row
 	// freeText allows enter with no match, handing over the typed text.
 	freeText bool
 	// search is called once, the first time anything is typed, so a
@@ -316,7 +319,11 @@ func (m *model) pickerView(height int) string {
 		}
 		budget := fitRows(height, chrome)
 		p.winRows = budget
-		lines = append(lines, renderRows(m.styles, rows, idx, inner, budget)...)
+		shown := rows
+		if p.layout != nil {
+			shown = p.layout(rows, inner)
+		}
+		lines = append(lines, renderRows(m.styles, shown, idx, inner, budget)...)
 	}
 	// The detail line is always drawn when the picker has one, blank or
 	// not, so the box does not jump a line as the highlight moves. With

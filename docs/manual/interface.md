@@ -100,7 +100,7 @@ drag             select transcript text and copy it on release (the system
 ctrl+c           cancel the turn; when idle, press twice to quit
 shift+tab        cycle ask → plan → auto → yolo (approvals, plan-first, safe-auto, auto-approve)
 alt+e            cycle the reasoning tier up the ladder and round again (/effort)
-alt+p            command palette: every key action and slash command, filtered as you type
+alt+p            command palette: what people come for first, then every key action and command
 alt+j            switch to the next favorite model, this session only (/model fav marks one)
 ctrl+t           open the overlay of continuable subagents (/agents)
 alt+y            copy the last code block of the last reply (/copy code)
@@ -190,15 +190,23 @@ shell convention wins, and `/effort` is still there.
 
 ### Finding any key or command: alt+p
 
-`alt+p` opens the command palette: the key actions, each with the key it
-has now, and every slash command, in one list. Type to narrow it (the
-letters of a name in order, so `rsm` finds `/resume`; a word from a
-description also matches), move with the arrows, and `enter` runs the row
-exactly as pressing the key or sending the command would. A command that
-needs an argument is started in the composer instead, for you to finish.
-What you had typed in the composer is left alone, and `esc` closes the
-palette. The key is `alt+p` rather than `ctrl+k` because `ctrl+k` is the
-composer's kill-to-end-of-line; the `palette` action in `keybindings` moves it.
+`alt+p` opens the command palette. It starts with what people come for, in
+plain words, each with its command at the right: choose a model, resume a
+conversation, start a new one, undo the last change, see the changes, plan
+first, commit, settings, connect a provider (first when there is none) and
+help. Under "Everything else" is every other slash command and key action,
+the latter with the key it has now; a key and a command that do the same
+thing share a row.
+
+Type to narrow it: a name (its letters in order, so `rsm` finds `/resume`),
+an action's name as `keybindings` spells it (`mode_cycle`), words from a
+row, or what you are after (`errors` finds `/lsp`). Exact names come first.
+Move with the arrows, and `enter` runs the row exactly as pressing the key or
+sending the command would. A command that needs an argument is started in the
+composer instead, for you to finish. What you had typed in the composer is
+left alone, and `esc` closes the palette. The key is `alt+p` rather than
+`ctrl+k` because `ctrl+k` is the composer's kill-to-end-of-line; the `palette`
+action in `keybindings` moves it.
 
 ### Finding text in the transcript: ctrl+f
 

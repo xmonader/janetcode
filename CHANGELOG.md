@@ -5,6 +5,11 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Easier on screen
+
+- The command palette (`alt+p`) opens on what people come for, in plain words
+  with the command beside it, and also finds things by what they are for.
+
 ### Providers
 
 - A saved provider and its keys can be removed from inside the app: `ctrl+d`

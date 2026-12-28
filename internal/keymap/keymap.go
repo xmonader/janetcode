@@ -113,6 +113,45 @@ var Defs = []Def{
 	{Voice, nil, "record a voice prompt; again stops and puts the transcript in the input (/voice)"},
 }
 
+// titles are the actions in plain words, for lists a person picks from:
+// the Action names are file format and read as identifiers.
+var titles = map[Action]string{
+	Submit:         "Send the message",
+	Newline:        "New line in the message",
+	Cancel:         "Stop, or clear the input",
+	Interrupt:      "Stop, twice to quit",
+	Quit:           "Quit",
+	Expand:         "Show the full output",
+	Background:     "Send to the background",
+	ShellInput:     "Answer a running command",
+	Steer:          "Tell the running turn",
+	Redraw:         "Redraw the screen",
+	ModeCycle:      "Change what asks first",
+	Agents:         "Watch the subagents",
+	Effort:         "Think harder or less",
+	NextFavorite:   "Next favorite model",
+	Stash:          "Set the draft aside",
+	UndoInput:      "Undo typing",
+	RedoInput:      "Redo typing",
+	PasteImage:     "Paste an image",
+	CopyCode:       "Copy the last code",
+	Complete:       "Complete what you type",
+	HistoryPrev:    "Previous message",
+	HistoryNext:    "Next message",
+	HistorySearch:  "Search past messages",
+	ExternalEditor: "Write in your editor",
+	PageUp:         "Scroll up",
+	PageDown:       "Scroll down",
+	PromptPrev:     "Jump to earlier prompt",
+	PromptNext:     "Jump to later prompt",
+	Find:           "Find in the conversation",
+	Palette:        "All commands",
+	Voice:          "Speak your message",
+}
+
+// Title is an action in plain words.
+func Title(a Action) string { return titles[a] }
+
 // Keys is one action's keys as the config file writes them: a string for
 // one key, a list for several, "" or [] to unbind the action.
 type Keys []string
