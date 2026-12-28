@@ -12,6 +12,15 @@ and measurements behind each round are in `docs/notes/history.md`.
 - A permission prompt lists its choices one per line, saying what each allows;
   `↑`/`↓` and `enter` pick one. Enter no longer answers as the prompt appears
   or over an unsent message.
+- A new conversation starts with where you are, the model, three things to
+  type and how to take a change back. The permission mode is a badge at the
+  left of the status line, and the row above the input names the keys that
+  matter right now.
+- Tool calls have a coloured edge and end their line with the time, and with
+  `failed` or `denied` when that is what happened. Copying leaves the edge
+  out. Dialogs keep the conversation in view, dimmed, behind them.
+- A verified turn ends on one line that says `/undo` takes it back. Tokens
+  paid for twice are a warning in plain words.
 
 ### Offline
 
