@@ -2421,13 +2421,28 @@ kbd {
 .cx-field input:focus, .cx-field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .cx-field input::placeholder { color: var(--faint); }
 .cx-field input[aria-invalid="true"] { border-color: var(--bad); }
+/* Removing is about the provider picked, so it stands beside it. */
+.cx-saved { display: flex; align-items: flex-end; gap: 0.5rem; }
+.cx-saved .cx-field { flex: 1; min-width: 0; }
+#cx-remove {
+  flex: none;
+  height: 34px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font-size: 0.82rem;
+  color: var(--mute);
+}
+#cx-remove[hidden] { display: none; }
+#cx-remove:hover { color: var(--bad); border-color: var(--line-strong); }
+#cx-remove:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft-border); }
 .cx-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
 .cx-pair[hidden] { display: none; }
 .cx-msg { margin: 0; min-height: 1.2em; font-size: 0.82rem; line-height: 1.45; color: var(--mute); }
 .cx-msg.bad { color: var(--bad); }
 .cx-msg.ok { color: var(--ok); }
 .cx-msg b { font-weight: 600; }
-.cx-actions { align-items: center; margin-top: 0.2rem; }
+.cx-actions { align-items: center; margin-top: 0.2rem; flex-wrap: wrap; }
 .cx-actions .spacer { flex: 1; }
 #model.unconnected { color: var(--warn); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

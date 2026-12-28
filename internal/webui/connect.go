@@ -44,10 +44,14 @@ type connectProvider struct {
 	Connected bool   `json:"connected"`
 	Default   bool   `json:"default"`
 	KeyEnv    string `json:"key_env,omitempty"`
+	// Keys is how many are saved. RemoveBlocked says why a configured
+	// provider cannot be removed; empty when it can.
+	Keys          int    `json:"keys,omitempty"`
+	RemoveBlocked string `json:"remove_blocked,omitempty"`
 }
 
 type connectRequest struct {
-	Action string `json:"action"` // "models", "test" or "connect"
+	Action string `json:"action"` // "models", "test", "connect" or "remove"
 	Name   string `json:"name"`
 	Type   string `json:"type"`
 	URL    string `json:"url"`
@@ -86,6 +90,15 @@ func (s *server) connectAPI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
+	if req.Action == "remove" {
+		note, err := s.removeProvider(req.Name)
+		if err != nil {
+			writeJSON(w, map[string]any{"error": llm.Explanation{Reason: err.Error()}})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "note": note})
+		return
+	}
 	next, p, err := s.connectConfig(req)
 	if err != nil {
 		writeJSON(w, map[string]any{"error": llm.Explanation{Reason: err.Error()}})
@@ -115,7 +128,7 @@ func (s *server) connectAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, map[string]any{"ok": true, "note": note})
 	default:
-		http.Error(w, "action is models, test or connect", http.StatusBadRequest)
+		http.Error(w, "action is models, test, connect or remove", http.StatusBadRequest)
 	}
 }
 
@@ -135,20 +148,27 @@ func (s *server) connectProviders() []connectProvider {
 		p := cfg.Providers[n]
 		// The loader puts a keyless default in Providers on a machine
 		// with no config; that is a preset, not something the user set up.
-		if _, preset := config.FindPreset(n); preset && len(p.Keys()) == 0 {
+		if _, preset := config.FindPreset(n); preset && !usable(p) {
 			continue
 		}
 		label := n
 		if pre, ok := config.FindPreset(n); ok {
 			label = pre.Label
 		}
+		blocked := ""
+		if s.opts.ConfigPath == "" {
+			blocked = "there is no config file to remove it from"
+		} else if err := cfg.RemoveRefusal(n, s.provider()); err != nil {
+			blocked = err.Error()
+		}
 		out = append(out, connectProvider{Name: n, Label: label, Type: p.Type, URL: p.BaseURL,
 			HasKey: len(p.Keys()) > 0, NeedsKey: p.NeedsKey(), Configured: true,
-			Connected: n == s.provider(), Default: n == cfg.Provider, KeyEnv: p.KeyEnv})
+			Connected: n == s.provider(), Default: n == cfg.Provider, KeyEnv: p.KeyEnv,
+			Keys: len(p.Keys()), RemoveBlocked: blocked})
 	}
 	for _, pre := range config.Presets {
 		p, ok := cfg.Providers[pre.Name]
-		if ok && len(p.Keys()) > 0 {
+		if ok && usable(p) {
 			continue
 		}
 		if !ok {
@@ -157,6 +177,34 @@ func (s *server) connectProviders() []connectProvider {
 		out = append(out, connectProvider{Name: pre.Name, Label: pre.Label, Type: p.Type, URL: p.BaseURL, NeedsKey: p.NeedsKey()})
 	}
 	return out
+}
+
+// usable reports a provider entry that can be talked to as it is.
+func usable(p config.Provider) bool { return len(p.Keys()) > 0 || !p.NeedsKey() }
+
+// removeProvider deletes a saved provider and its keys. It refuses while
+// a turn runs, as connecting does: the turn may be on a model that goes.
+func (s *server) removeProvider(name string) (string, error) {
+	s.mu.Lock()
+	running := s.running
+	s.mu.Unlock()
+	if running {
+		return "", errors.New("wait for the current turn to finish, then remove it")
+	}
+	s.cfgMu.Lock()
+	cleared, err := settingsapply.RemoveProvider(s.opts.Config, s.opts.Agent, s.opts.ConfigPath, name, s.provider())
+	s.cfgMu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	// The model menu's list still names it.
+	s.modelsMu.Lock()
+	s.modelsCache = nil
+	s.modelsMu.Unlock()
+	note := settingsapply.RemovedNote(name, cleared)
+	s.notice(note)
+	s.emitStatus()
+	return note, nil
 }
 
 // connectConfig is a copy of the config with the form's provider selected,

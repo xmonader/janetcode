@@ -502,7 +502,10 @@
     <form id="connect-form" novalidate>
       <h2 id="connect-title">Connect a provider</h2>
       <p id="connect-lead" class="connect-lead">Pick where the model runs and paste an API key. It is saved in <span id="cx-path">the config file</span>.</p>
-      <label class="cx-field"><span>Provider</span><select id="cx-provider"></select></label>
+      <div class="cx-saved">
+        <label class="cx-field"><span>Provider</span><select id="cx-provider"></select></label>
+        <button type="button" id="cx-remove" class="ghost" hidden>Remove provider</button>
+      </div>
       <div id="cx-custom" class="cx-pair" hidden>
         <label class="cx-field"><span>Name</span><input id="cx-name" autocomplete="off" spellcheck="false" placeholder="my-server"></label>
         <label class="cx-field"><span>Speaks</span><select id="cx-type"><option value="openai">OpenAI API</option><option value="anthropic">Anthropic API</option></select></label>

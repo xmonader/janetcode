@@ -30,6 +30,7 @@
       env: document.getElementById("cx-env"),
       makeDefault: document.getElementById("cx-default"),
       go: document.getElementById("cx-go"),
+      remove: document.getElementById("cx-remove"),
       providers: [],
       busy: false,
       gen: 0,
@@ -57,6 +58,7 @@
     function cxPaint() {
       const p = cxChosen();
       cx.custom.hidden = !p.custom;
+      cx.remove.hidden = !p.configured;
       if (!p.custom) cx.url.value = p.url || "";
       cx.envOn.checked = !!p.key_env;
       cx.env.value = p.key_env || "";
@@ -80,7 +82,7 @@
     }
     function cxBusy(on, label) {
       cx.busy = on;
-      cx.list.disabled = cx.go.disabled = cx.test.disabled = on;
+      cx.list.disabled = cx.go.disabled = cx.test.disabled = cx.remove.disabled = on;
       cx.root.setAttribute("aria-busy", on ? "true" : "false");
       if (on) cxSay(label);
     }
@@ -118,6 +120,26 @@
       }
       cxSay((out.note || "Connection works") + ". Nothing was saved.", "ok");
     }
+    // The server holds the rules; a blocked provider only says why.
+    async function cxRemove() {
+      if (cx.busy) return;
+      const p = cxChosen();
+      if (p.remove_blocked) { cxSay(cxExplain({ reason: p.remove_blocked }), "bad"); return; }
+      const what = p.key_env ? `Remove ${p.name}? The variable $${p.key_env} itself is left alone.`
+        : p.keys ? `Remove ${p.name} and its saved ${p.keys === 1 ? "key" : "keys"}?` : `Remove ${p.name}?`;
+      if (!window.confirm(what)) return;
+      cxBusy(true, "Removing…");
+      let out;
+      try {
+        const r = await fetch("/api/connect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "remove", name: p.name }) });
+        out = r.ok ? await r.json() : { error: { reason: (await r.text()) || r.statusText } };
+      } catch (e) { out = { error: { reason: String(e) } }; }
+      cxBusy(false);
+      if (out.error) { cxSay(cxExplain(out.error), "bad"); return; }
+      // Read the list again: the removed one is a preset, or gone.
+      delete cx.root.dataset.ready;
+      await openConnect(out.note);
+    }
     async function openConnect(note) {
       closePalette();
       // Opening again while open would reset what is half filled in.
@@ -152,6 +174,7 @@
     cx.provider.addEventListener("change", cxPaint);
     cx.list.addEventListener("click", cxListModels);
     cx.test.addEventListener("click", cxTest);
+    cx.remove.addEventListener("click", cxRemove);
     cx.envOn.addEventListener("change", () => {
       cx.envField.hidden = !cx.envOn.checked;
       cx.keyRow.hidden = cx.envOn.checked;
