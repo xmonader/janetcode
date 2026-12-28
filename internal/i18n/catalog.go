@@ -206,6 +206,10 @@ var source = []string{
 	"prune old tool results and thinking without a summary call",
 	"reopen an earlier session here: alone opens a searchable list, or name one; fork continues in a copy, the way on when another janetcode has it open",
 	"mark this session done with (or active again); settled sessions list last in /resume",
+
+	// how a tool call ended
+	"failed",
+	"denied",
 }
 
 var spanish = map[string]string{
@@ -398,6 +402,8 @@ var spanish = map[string]string{
 	"prune old tool results and thinking without a summary call":                                                                                          "recortar resultados de herramientas y razonamientos antiguos sin una llamada de resumen",
 	"reopen an earlier session here: alone opens a searchable list, or name one; fork continues in a copy, the way on when another janetcode has it open": "reabrir aquí una sesión anterior: sola abre una lista con búsqueda, o nombra una; fork continúa en una copia, la salida cuando otro janetcode la tiene abierta",
 	"mark this session done with (or active again); settled sessions list last in /resume":                                                                "marcar esta sesión como terminada (o activa de nuevo); las sesiones terminadas aparecen al final en /resume",
+	"failed": "falló",
+	"denied": "denegado",
 }
 
 var french = map[string]string{
@@ -590,4 +596,6 @@ var french = map[string]string{
 	"prune old tool results and thinking without a summary call":                                                                                          "élaguer les anciens résultats d'outils et raisonnements sans appel de résumé",
 	"reopen an earlier session here: alone opens a searchable list, or name one; fork continues in a copy, the way on when another janetcode has it open": "rouvrir ici une session précédente : seule, ouvre une liste avec recherche, ou nommez-en une ; fork continue dans une copie, la solution quand un autre janetcode l'a ouverte",
 	"mark this session done with (or active again); settled sessions list last in /resume":                                                                "marquer cette session comme terminée (ou de nouveau active) ; les sessions terminées sont listées en dernier dans /resume",
+	"failed": "échec",
+	"denied": "refusé",
 }

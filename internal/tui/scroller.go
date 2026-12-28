@@ -32,6 +32,9 @@ type scroller struct {
 	// paint, when set, redraws a line in view: the find bar's highlights
 	// (see find.go). Only the lines on screen go through it.
 	paint func(i int, line string) string
+	// edgeAt, when set, is the column line i's tool edge is drawn at, or -1;
+	// copied text leaves it out (see selection.go).
+	edgeAt func(i int) int
 	// barOn reserves the last column for a scrollbar (see scrollbar.go);
 	// the content is then wrapped to Width-1 by whoever set it.
 	barOn              bool

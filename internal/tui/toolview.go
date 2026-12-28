@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/xmonader/janetcode/internal/agent"
+	"github.com/xmonader/janetcode/internal/i18n"
 	"github.com/xmonader/janetcode/internal/present"
 	"github.com/xmonader/janetcode/internal/textfmt"
 	"github.com/xmonader/janetcode/internal/tool"
@@ -92,17 +93,90 @@ func toolElapsed(sty *styles, e *entry, o renderOpts) string {
 	return ""
 }
 
-// applyToolChrome puts the icon and elapsed onto a cached tool body.
-func applyToolChrome(body, icon, elapsed string) string {
-	first, rest, found := strings.Cut(body, "\n")
-	line := icon + " " + first + elapsed
-	if found {
-		return line + "\n" + rest
+// A tool block has a thin coloured edge down its left, so calls can be
+// found by eye in a long transcript. The ✓/✗ sign stays: colour alone is
+// not enough.
+const (
+	edgeGlyph = "▎"
+	edgeCols  = 2 // the edge and the space after it
+)
+
+// toolWidth is the columns a tool block's text has inside width.
+func toolWidth(width int, o renderOpts) int {
+	if o.plain {
+		return width
 	}
-	return line
+	return width - edgeCols
+}
+
+// toolChrome puts what changes between frames onto a cached tool body: the
+// icon, the time, and the edge in the colour of the call's state.
+func (t *transcript) toolChrome(e *entry, width int, o renderOpts) string {
+	sty := t.styles
+	first, rest, found := strings.Cut(e.toolBody, "\n")
+	line := toolIcon(sty, e, o) + " " + first
+	if o.plain {
+		line += toolElapsed(sty, e, o)
+	} else if right := toolRight(sty, e, o); right != "" {
+		// One column short of the edge, so it does not run into the
+		// window's side or the scrollbar.
+		room := toolWidth(width, o) - ansi.StringWidth(right) - 1
+		if ansi.StringWidth(line) >= room {
+			line = ansi.Truncate(line, max(room-1, 0), "…")
+		}
+		line += strings.Repeat(" ", max(room-ansi.StringWidth(line), 1)) + right
+	}
+	if found {
+		line += "\n" + rest
+	}
+	if o.plain {
+		return line
+	}
+	edge := edgeStyle(sty, e, o).Render(edgeGlyph) + " "
+	return edge + strings.ReplaceAll(line, "\n", "\n"+edge)
+}
+
+// toolRight is what a tool line ends with: how long it took, and in words
+// when it did not go well.
+func toolRight(sty *styles, e *entry, o renderOpts) string {
+	took := strings.TrimPrefix(ansi.Strip(toolElapsed(sty, e, o)), " ")
+	word, style := "", sty.faint
+	switch {
+	case e.denied:
+		word, style = i18n.T("denied"), sty.warn
+	case e.done && e.isError:
+		word, style = i18n.T("failed"), sty.err
+	case flashing(sty, e, o.at()):
+		style = sty.accent
+	}
+	switch {
+	case word == "" && took == "":
+		return ""
+	case word == "":
+		return style.Render(took)
+	case took == "":
+		return style.Render(word)
+	}
+	return style.Render(word) + sty.faint.Render(" · "+took)
+}
+
+func edgeStyle(sty *styles, e *entry, o renderOpts) lipgloss.Style {
+	switch {
+	case e.denied:
+		return sty.warn
+	case e.done && e.isError:
+		return sty.err
+	case e.done:
+		return sty.ok
+	case e.running:
+		return sty.accent
+	}
+	return sty.faint
 }
 
 func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
+	full := width
+	width = toolWidth(width, o)
 	var sb strings.Builder
 	name := t.styles.tool.Bold(true).Render(e.call.Name)
 	summary := present.ToolSummary(e.call.Name, e.inputJSON(), summaryRoom(e.call.Name, width), o.cwd)
@@ -168,17 +242,17 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 				sb.WriteString("\n" + t.styles.faint.Render("  … long lines are cut, ctrl+o to expand"))
 			}
 		}
-		full := ""
+		text := ""
 		switch {
 		case e.call.Name == "bash":
-			full = strings.Join(commandRows(o.pending.call, width, o.cwd), "\n")
+			text = strings.Join(commandRows(o.pending.call, width, o.cwd), "\n")
 		case o.pending.call.Preview == "":
-			full = textfmt.Reveal(prettyInputFor(e.call.Name, e.inputJSON(), o.expand(e)))
+			text = textfmt.Reveal(prettyInputFor(e.call.Name, e.inputJSON(), o.expand(e)))
 		}
-		if full != "" {
-			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(full, inputMax, !o.expand(e)), "  ")))
+		if text != "" {
+			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(text, inputMax, !o.expand(e)), "  ")))
 		}
-		return t.finishTool(e, sb.String(), width, o)
+		return t.finishTool(e, sb.String(), full, o)
 	}
 	if e.running && !e.done && e.liveRows > 0 {
 		for _, l := range liveBlock(e, width, o) {
@@ -223,7 +297,7 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 			sb.WriteString("\n" + t.styles.err.Render(indent(lipgloss.NewStyle().Width(width-4).Render(clipNote(diag, 12, false)), "  ")))
 		}
 	}
-	return t.finishTool(e, sb.String(), width, o)
+	return t.finishTool(e, sb.String(), full, o)
 }
 
 // liveEdit reports whether a tool's call is previewed while it streams.
@@ -289,9 +363,8 @@ func (t *transcript) finishTool(e *entry, body string, width int, o renderOpts) 
 	// The body is fitted here, not only once the chrome is on: a frame
 	// that splices a new spinner onto the cached body (see render) never
 	// passes through the fitting again.
-	body = fitWidth(body, width)
-	e.toolBody = body
-	return applyToolChrome(body, toolIcon(t.styles, e, o), toolElapsed(t.styles, e, o))
+	e.toolBody = fitWidth(body, toolWidth(width, o))
+	return t.toolChrome(e, width, o)
 }
 
 // streamingSummary is tool.StreamingSummary with the transcript's path
@@ -387,7 +460,7 @@ func summaryRoom(name string, width int) int { return width - len(name) - 14 }
 // pendingClipped reports whether the prompt on screen shows less of the
 // call than ctrl+o would.
 func (m *model) pendingClipped(c agent.ToolCall) bool {
-	width := m.contentWidth()
+	width := toolWidth(m.contentWidth(), renderOpts{plain: m.opts.Plain})
 	return pendingExpandable(c) || previewCut(c.Preview, width) ||
 		len(commandRows(c, width, m.opts.Cwd)) >= pendingInputLines+clipSlack
 }

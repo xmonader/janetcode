@@ -28,8 +28,9 @@ func multiClickModel(t *testing.T) (m *model, copied *[]string, at func(word str
 		top := 1 + m.planHeight()
 		for i := 0; i < m.viewport.Height; i++ {
 			if l := m.viewport.YOffset + i; l < len(m.viewport.lines) {
-				if x := strings.Index(ansi.Strip(m.viewport.lines[l]), word); x >= 0 {
-					return x + 1, top + i
+				line := ansi.Strip(m.viewport.lines[l])
+				if x := strings.Index(line, word); x >= 0 {
+					return ansi.StringWidth(line[:x]) + 1, top + i
 				}
 			}
 		}
@@ -113,5 +114,18 @@ func TestDoubleClickDoesNotLeaveEntryFolded(t *testing.T) {
 	}
 	if len(*copied) != 1 || (*copied)[0] != "bash" {
 		t.Fatalf("copied %q", *copied)
+	}
+}
+
+// The edge of a tool block is drawing: a copy over it gives the text the
+// screen showed before there was one.
+func TestCopyLeavesTheToolEdgeOut(t *testing.T) {
+	m, copied, _ := multiClickModel(t)
+	m.transcript.add(&entry{kind: entryTool, call: agent.ToolCall{ID: "t9", Name: "bash"}, output: "one\ntwo\n", done: true})
+	m.refresh(false)
+	m.viewport.setSelection(cell{0, 0}, cell{len(m.viewport.lines) - 1, 80})
+	m.copySelection()
+	if got := strings.Join(*copied, ""); strings.Contains(got, edgeGlyph) || !strings.Contains(got, "✓ bash") || !strings.Contains(got, "\n  one") {
+		t.Fatalf("copied %q", got)
 	}
 }

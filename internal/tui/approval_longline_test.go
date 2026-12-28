@@ -34,7 +34,7 @@ func TestApprovalDiffLinesCanBeReadToTheirEnd(t *testing.T) {
 			}
 			h.update(tea.KeyMsg{Type: tea.KeyCtrlO})
 			// The row breaks where the width falls: compare without spaces.
-			if v := strings.Join(strings.Fields(plain(h.m.viewport.View())), ""); !strings.Contains(v, long) {
+			if v := strings.Join(strings.Fields(strings.ReplaceAll(plain(h.m.viewport.View()), edgeGlyph, "")), ""); !strings.Contains(v, long) {
 				t.Fatalf("the expanded prompt still cuts the line:\n%s", plain(h.m.View()))
 			}
 		})

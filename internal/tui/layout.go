@@ -205,6 +205,7 @@ func (m *model) layout() {
 	if !m.ready {
 		m.viewport = newScroller(m.width, vh)
 		m.viewport.MouseWheelEnabled = true
+		m.viewport.edgeAt = m.edgeAt
 		if !m.opts.Plain {
 			// Plain mode is for terminals and readers that want the text
 			// and nothing else: no hyperlinks either.
@@ -252,6 +253,7 @@ func (m *model) refresh(resized bool) {
 		touches:   m.touchesCall,
 		renderer:  m.toolRenderer,
 		tight:     m.tight(),
+		plain:     m.opts.Plain,
 		noMermaid: m.opts.Agent != nil && m.opts.Agent.Off["mermaid"],
 	}
 	content := m.transcript.render(ro)

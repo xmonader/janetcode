@@ -34,6 +34,10 @@ call on one line with what it did and how long it took, and renders every
 edit as a diff with line numbers: three lines of context around each
 change, "… N unchanged lines" where a gap was skipped, and for a
 single-line replacement the changed tokens picked out in inverse video.
+In the terminal a thin edge runs down the left of each call, coloured by its
+state, and the line ends with the time it took and `failed` or `denied` when
+it did not go well. Copying with the mouse leaves the edge out. `--plain`
+draws neither.
 A ```mermaid block is drawn rather than printed (see below).
 
 While a `bash` call or a `!command` runs, the last lines it has printed are

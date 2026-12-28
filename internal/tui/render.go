@@ -45,6 +45,9 @@ type renderOpts struct {
 	// tight drops what is optional in a very short window (the welcome
 	// banner).
 	tight bool
+	// plain keeps the ASCII interface as it was: no edge, nothing aligned
+	// to the right.
+	plain bool
 	// preview computes what a call would do, for a call whose arguments
 	// have finished streaming but which has not run yet.
 	preview func(name string, input []byte) string
@@ -175,7 +178,7 @@ func (t *transcript) render(o renderOpts) string {
 			// result. e.flashed carries the one frame after the flash has
 			// faded, where the cached render still holds the bright mark
 			// and nothing else would ask for it to be redrawn.
-			e.rendered = applyToolChrome(e.toolBody, toolIcon(t.styles, e, o), toolElapsed(t.styles, e, o))
+			e.rendered = t.toolChrome(e, width, o)
 		}
 		if e.kind == entryTool {
 			e.flashed = flashing(t.styles, e, now)
