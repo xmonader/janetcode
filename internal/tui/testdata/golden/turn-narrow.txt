@@ -54,7 +54,7 @@ pass
 
 
  [ask] ✓ verified · done in 1m42s · 1 file changed … ctx 0%
-
+  enter sends · / commands · alt+p all actions · @ file
 ╭──────────────────────────────────────────────────────────╮
 │❯ Ask for a change or a fix · / for commands              │
 ╰──────────────────────────────────────────────────────────╯

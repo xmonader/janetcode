@@ -502,8 +502,13 @@ func TestCtrlGPromotesARunningCommand(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	// While a command is promotable the status line offers the key.
+	// While a command is promotable the key row offers the key, and the
+	// status line does in a window too short for the row.
 	h.m.turn.running = true
+	if row := plain(h.m.footerNotice()); !strings.Contains(row, "ctrl+g") {
+		t.Errorf("the key row does not offer the key: %q", row)
+	}
+	h.m.height = 18
 	if !strings.Contains(h.m.statusView(), "ctrl+g") {
 		t.Errorf("the status line does not offer the key:\n%s", h.m.statusView())
 	}
@@ -651,6 +656,12 @@ func TestCtrlTOpensAgentsOverlay(t *testing.T) {
 func TestTheBoxNamesBothQueueingAndSteering(t *testing.T) {
 	h := newHarness(t)
 	h.m.turn.running = true
+	// With room for the key row, the row names them instead of the box.
+	h.m.width = 200
+	if row := plain(h.m.footerNotice()); !strings.Contains(row, "enter queues") || !strings.Contains(row, "ctrl+s steers") {
+		t.Errorf("the key row names only one of the two: %q", row)
+	}
+	h.m.height = 18
 	for _, width := range []int{110, 80, 50, 34} {
 		h.m.input.SetWidth(width)
 		got := h.m.placeholder()

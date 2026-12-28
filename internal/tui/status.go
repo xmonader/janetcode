@@ -168,6 +168,9 @@ func (m *model) footerNotice() string {
 	case m.notice.live():
 		return fitLine("  "+m.styles.dim.Render(m.notice.text), room)
 	}
+	if m.keyRowShown() {
+		return m.keyRow(room - 2 - m.gutter())
+	}
 	return ""
 }
 
@@ -419,11 +422,15 @@ func (m *model) statusView() string {
 		left = m.spinner.View() + " " + m.styles.dim.Render(phase)
 	case m.turn.running:
 		el := textfmt.Duration(m.elapsed())
-		hint := quietNote(m.turn.quietFor()) + " · esc to cancel"
-		// Only while there is something to promote: a key that does
-		// nothing is worse than no key.
-		if k := m.keys.First(keymap.Background); k != "" && len(m.opts.Running.List()) > 0 {
-			hint += " · " + k + " backgrounds it"
+		hint := quietNote(m.turn.quietFor())
+		// The key row says these when it is there.
+		if !m.keyRowShown() {
+			hint += " · esc to cancel"
+			// Only while there is something to promote: a key that does
+			// nothing is worse than no key.
+			if k := m.keys.First(keymap.Background); k != "" && len(m.opts.Running.List()) > 0 {
+				hint += " · " + k + " backgrounds it"
+			}
 		}
 		hint += m.shellInputHint()
 		phase := m.turn.phaseText()
@@ -654,6 +661,8 @@ func (m *model) placeholder() string {
 			"Ask on the side · /side keep brings the last answer back · /side done discards",
 			"Ask on the side · /side done discards",
 			"Ask on the side")
+	case m.turn.running && m.keyRowShown():
+		return fitPhrase(room, i18n.T("Type to queue your next message"), "")
 	case m.turn.running:
 		// Both intents, at every width. Queueing and steering are one
 		// keystroke apart and the difference — after this turn, or into

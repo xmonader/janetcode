@@ -40,6 +40,12 @@ it did not go well. Copying with the mouse leaves the edge out. `--plain`
 draws neither.
 A ```mermaid block is drawn rather than printed (see below).
 
+While it has nothing else to say, the row above the input names a few keys
+for what is going on: sending, commands and files when the prompt is empty;
+stopping, queueing and steering while a turn runs. It names your own
+`keybindings`, and is left out in a window under 20 rows and under a
+`status_line` of your own.
+
 While a `bash` call or a `!command` runs, the last lines it has printed are
 shown under it — up to five, fewer in a short window — and the result takes
 their place when it ends. A command that is done within about half a second

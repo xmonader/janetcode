@@ -18,7 +18,7 @@
 
 
   [ask] ready                                                  ctx ▱▱▱▱▱▱▱▱▱▱ 104 · compacts at 80k
-
+    enter sends · / commands · alt+p all actions · @ file · shift+tab mode
   ╭────────────────────────────────────────────────────────────────────────────────────────────────╮
   │❯ Ask for a change, a fix, or an explanation… · / for commands                                  │
   ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
