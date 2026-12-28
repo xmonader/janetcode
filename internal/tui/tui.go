@@ -498,6 +498,11 @@ func (m *model) view() string {
 		default:
 			body = m.overlayView(bodyH)
 		}
+		// A question keeps the reply it is about in full colour above it
+		// (see askPlace).
+		if mode != modeAsk {
+			body = m.behindDialog(body)
+		}
 		return lipgloss.JoinVertical(lipgloss.Left, m.headerView(), body, m.statusView())
 	}
 	parts := []string{m.headerView()}

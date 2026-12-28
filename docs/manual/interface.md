@@ -212,6 +212,10 @@ left alone, and `esc` closes the palette. The key is `alt+p` rather than
 `ctrl+k` because `ctrl+k` is the composer's kill-to-end-of-line; the `palette`
 action in `keybindings` moves it.
 
+The palette, pickers, `/connect` and the other centred dialogs leave the
+conversation in view behind them, dimmed; clicks and links there do nothing
+until the dialog is closed. With colours off the background is blank.
+
 ### Finding text in the transcript: ctrl+f
 
 `ctrl+f` on an empty prompt, or `/find [text]`, opens a find bar in the
