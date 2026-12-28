@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/i18n"
@@ -233,14 +234,60 @@ func (m *model) note(s string) {
 // workspace. It stays on every frame so toggling those does not have to
 // print into the conversation.
 func (m *model) statusState() string {
+	s := m.statusChips()
+	if !m.opts.Plain {
+		// The mode leads the line, so it is found in the same place
+		// whatever else is on it.
+		return m.modeBadge() + " " + s
+	}
 	mode := m.statusMode()
 	st := m.styles.faint
 	if mode != "ask" {
 		st = m.styles.key
 	}
-	s := st.Render(mode)
+	head := st.Render(mode)
 	if m.side != nil {
-		s = m.styles.warn.Bold(true).Render("SIDE") + m.styles.faint.Render(" · ") + s
+		head = m.styles.warn.Bold(true).Render("SIDE") + m.styles.faint.Render(" · ") + head
+	}
+	return head + m.styles.faint.Render(" · ") + s
+}
+
+// modeBadge is the permission mode, coloured by what it lets through: calm
+// for the modes that change nothing, neutral while everything asks, amber
+// when edits go through, red when nothing asks. With colours off the
+// brackets mark it.
+func (m *model) modeBadge() string {
+	mode := m.statusMode()
+	if lipgloss.ColorProfile() == termenv.Ascii {
+		return "[" + mode + "]"
+	}
+	col := m.styles.col
+	var c lipgloss.AdaptiveColor
+	switch mode {
+	case "PLAN", "READ-ONLY":
+		c = col.ok
+	case "EDITS", "AUTO":
+		c = col.warn
+	case "YOLO", "AWAY":
+		c = col.err
+	default:
+		return lipgloss.NewStyle().Foreground(col.headFg).Background(col.headBg).Render(" " + mode + " ")
+	}
+	st := lipgloss.NewStyle().Foreground(c).Bold(true)
+	if bg, ok := tint(c, 0.2); ok {
+		st = st.Background(bg)
+	} else {
+		st = st.Reverse(true)
+	}
+	return st.Render(" " + mode + " ")
+}
+
+// statusChips is what else stands beside the mode, each followed by a
+// separator.
+func (m *model) statusChips() string {
+	var s string
+	if !m.opts.Plain && m.side != nil {
+		s += m.styles.warn.Bold(true).Render(" · SIDE")
 	}
 	if chip := m.vimChip(); chip != "" {
 		s += m.styles.faint.Render(" · ") + chip
@@ -283,7 +330,12 @@ func (m *model) statusState() string {
 			s += m.styles.warn.Render(" · " + b)
 		}
 	}
-	return s + m.styles.faint.Render(" · ")
+	// Each chip was written with the separator before it; turn that round.
+	if s == "" {
+		return ""
+	}
+	sep := m.styles.faint.Render(" · ")
+	return strings.Replace(s, " · ", "", 1) + sep
 }
 
 // quietSince is how long a turn may produce nothing before the status

@@ -48,8 +48,10 @@ and have secrets redacted like a result; a line appears once it is complete.
 They are only on screen: the model, the saved session, a reload of the web
 page, `/export` and a guest link never have them, and `-p`, ACP and
 screen-reader mode do not produce them.
-The status line shows the session mode (ask, PLAN, AUTO, YOLO, EDITS),
-whether bash is sandboxed or the workspace is remote, what the agent is
+The status line shows the session mode (ask, PLAN, AUTO, YOLO, EDITS), in
+the terminal as a badge at its left end (green for plan and read-only, grey
+while everything asks, amber for edits and auto, red for yolo and away; in
+brackets with colours off), whether bash is sandboxed or the workspace is remote, what the agent is
 doing (including what it is waiting on: a retry and its countdown, a
 compaction, a subagent), the elapsed time, and a gauge of how full the
 context window is. While the model is thinking — not running a tool, not

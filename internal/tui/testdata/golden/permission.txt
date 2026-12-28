@@ -19,7 +19,7 @@
 
 
 
-  ask · ● approval needed                                        ctx ▱▱▱▱▱▱▱▱▱▱ 0 · compacts at 80k
+  [ask] ● approval needed                                        ctx ▱▱▱▱▱▱▱▱▱▱ 0 · compacts at 80k
     allow bash rm -rf build && make -j8 all
   ╭────────────────────────────────────────────────────────────────────────────────────────────────╮
   │▸ Allow this once                       y                                                       │

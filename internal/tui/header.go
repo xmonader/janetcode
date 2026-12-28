@@ -9,7 +9,8 @@ import (
 )
 
 // headerView is the one-line header: the name and model on the left, the
-// mode prefix, working directory and branch on the right. When they do not
+// working directory and branch (and in plain mode the permission mode) on
+// the right. When they do not
 // all fit the session title goes first, then the branch, then the path is
 // shortened — nothing is ever cut mid-glyph or allowed to wrap.
 func (m *model) headerView() string {
@@ -35,6 +36,8 @@ func (m *model) headerView() string {
 	}
 	prefix := ""
 	switch modes := m.opts.Agent.Settings(); {
+	case !m.opts.Plain:
+		// The badge on the status line says it (see modeBadge).
 	case modes.PlanMode:
 		prefix = "PLAN · "
 	case modes.ReadOnly:

@@ -146,7 +146,7 @@ func TestPlanModeHidesToolsUntilApproved(t *testing.T) {
 	h.enter()
 	h.pump(func() bool { return !h.m.turn.running })
 	sc := h.m.opts.Agent.Provider.(*scripted)
-	if !h.m.opts.Agent.PlanMode || !strings.Contains(plain(h.m.View()), "PLAN ·") {
+	if !h.m.opts.Agent.PlanMode || !strings.Contains(plain(h.m.View()), "[PLAN]") {
 		t.Fatalf("plan mode not on; view:\n%s", plain(h.m.View()))
 	}
 	for _, d := range sc.reqs()[0].Tools {

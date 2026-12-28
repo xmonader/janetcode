@@ -326,8 +326,8 @@ func TestStatusBarFitsWidth(t *testing.T) {
 }
 
 // TestHeaderTitleKeepsAGapFromTheRightSide: at every width where the title
-// is shown it is at least three columns clear of the mode that follows it,
-// instead of running into it ("…request YOLO · …").
+// is shown it is at least three columns clear of the path that follows it,
+// instead of running into it ("…request …/proj").
 func TestHeaderTitleKeepsAGapFromTheRightSide(t *testing.T) {
 	h := newHarness(t, &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "x"), StopReason: llm.StopEndTurn})
 	h.m.opts.Cwd = "/home/someone/work/projects/janetcode/internal/tui"
@@ -338,13 +338,12 @@ func TestHeaderTitleKeepsAGapFromTheRightSide(t *testing.T) {
 	for w := 50; w <= 160; w++ {
 		h.update(tea.WindowSizeMsg{Width: w, Height: 24})
 		line := plain(h.m.headerView())
-		i := strings.Index(line, "YOLO")
-		if !strings.Contains(line, "· pol") || i < 0 {
+		if !strings.Contains(line, "· pol") {
 			continue
 		}
 		shown++
-		if gap := line[:i]; !strings.HasSuffix(gap, "   ") {
-			t.Fatalf("width %d: title is less than 3 columns from the mode:\n%s", w, line)
+		if !regexp.MustCompile(`\S {3,}\S*/tui ⎇`).MatchString(line) {
+			t.Fatalf("width %d: title is less than 3 columns from the path:\n%s", w, line)
 		}
 	}
 	if shown == 0 {
@@ -373,7 +372,11 @@ func TestHeaderNarrowWidths(t *testing.T) {
 		return plain(line)
 	}
 	wide := at(120)
-	for _, want := range []string{"janetcode", "polishing the terminal", "YOLO", "tui", "feature/very-long-branch-name"} {
+	// The mode is the status line's badge, not the header's.
+	if status := plain(h.m.statusView()); !strings.Contains(status, "[YOLO]") {
+		t.Errorf("no mode badge on the status line:\n%s", status)
+	}
+	for _, want := range []string{"janetcode", "polishing the terminal", "tui", "feature/very-long-branch-name"} {
 		if !strings.Contains(wide, want) {
 			t.Errorf("at 120 columns the header lost %q:\n%s", want, wide)
 		}
@@ -395,7 +398,7 @@ func TestHeaderNarrowWidths(t *testing.T) {
 		t.Errorf("at 60 columns the path should survive:\n%s", narrower)
 	}
 	// Then the path is shortened from the front, keeping the leaf.
-	if got := at(40); !strings.Contains(got, "…/tui") {
+	if got := at(40); !strings.Contains(got, "…/") || !strings.Contains(got, "/tui") {
 		t.Errorf("at 40 columns the path should be shortened to its tail:\n%s", got)
 	}
 	// Below that, whatever is left still fits exactly.
