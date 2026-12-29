@@ -195,3 +195,30 @@ func TestAtomicWriteGoesThroughASymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Someone reading the file, as another janetcode window does, must not
+// make a write to it fail.
+func TestAtomicWriteWhileOthersRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f")
+	if err := os.WriteFile(path, []byte("0"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				_, _ = os.ReadFile(path)
+			}
+		}
+	}()
+	defer func() { close(stop); <-done }()
+	for i := range 50 {
+		if err := WriteFileAtomic(path, []byte{byte(i)}, 0o600); err != nil {
+			t.Fatalf("write %d: %v", i, err)
+		}
+	}
+}

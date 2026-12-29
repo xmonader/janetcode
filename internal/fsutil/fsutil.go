@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 )
 
 // WriteFileAtomic writes data to path via a temp file created in the same
@@ -68,7 +69,8 @@ func OpenShared(path string, flag int, perm os.FileMode) (*os.File, error) {
 
 // replace renames from over to in the same directory. Windows refuses
 // os.Rename while anyone holds to open; the rename os.Root makes goes
-// through when they opened it with OpenShared.
+// through when they opened it with OpenShared, and one who is only reading
+// the file is done in a moment.
 func replace(from, to string) error {
 	err := os.Rename(from, to)
 	if err == nil || runtime.GOOS != "windows" {
@@ -79,10 +81,13 @@ func replace(from, to string) error {
 		return err
 	}
 	defer root.Close()
-	if root.Rename(filepath.Base(from), filepath.Base(to)) != nil {
-		return err
+	for range 20 {
+		if root.Rename(filepath.Base(from), filepath.Base(to)) == nil {
+			return nil
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
-	return nil
+	return err
 }
 
 // syncDir forces the rename itself to durable storage. Syncing the temp
