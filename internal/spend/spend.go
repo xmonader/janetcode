@@ -8,6 +8,7 @@
 package spend
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/filelock"
+	"github.com/xmonader/janetcode/internal/fsutil"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/xdg"
 )
@@ -145,12 +148,17 @@ func (l *Ledger) Add(usd float64) error {
 	if err := os.MkdirAll(filepath.Dir(l.path), 0o700); err != nil {
 		return err
 	}
-	unlock, err := lockFile(l.path + ".lock")
+	ctx, cancel := context.WithTimeout(context.Background(), lockWait)
+	defer cancel()
+	unlock, err := filelock.Wait(ctx, l.path+".lock")
 	if err != nil {
-		return err
+		return fmt.Errorf("spend ledger lock %s.lock: %w", l.path, err)
 	}
 	defer unlock()
 	d, err := l.read()
+	if unread := (*readError)(nil); errors.As(err, &unread) {
+		return err // what is there may be fine, so it is not written over
+	}
 	if err != nil {
 		// A corrupt file is started over rather than wedging the feature
 		// for good; the spend it held is lost, which errs toward working.
@@ -164,6 +172,12 @@ func (l *Ledger) Add(usd float64) error {
 	return l.write(d)
 }
 
+// readError is a ledger that is there and could not be read, as opposed to
+// one that holds something else.
+type readError struct{ error }
+
+func (e *readError) Unwrap() error { return e.error }
+
 func (l *Ledger) read() (data, error) {
 	d := data{Days: map[string]float64{}, Months: map[string]float64{}}
 	b, err := os.ReadFile(l.path)
@@ -171,7 +185,7 @@ func (l *Ledger) read() (data, error) {
 		return d, nil
 	}
 	if err != nil {
-		return d, err
+		return d, &readError{err}
 	}
 	if err := json.Unmarshal(b, &d); err != nil {
 		return data{Days: map[string]float64{}, Months: map[string]float64{}}, err
@@ -190,21 +204,7 @@ func (l *Ledger) write(d data) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(l.path), File+".*.tmp")
-	if err != nil {
-		return err
-	}
-	_, werr := tmp.Write(b)
-	cerr := tmp.Close()
-	if err := errors.Join(werr, cerr); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := os.Rename(tmp.Name(), l.path); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	return nil
+	return fsutil.WriteFileAtomic(l.path, b, 0o600)
 }
 
 func prune(m map[string]float64, keep int) {
@@ -221,37 +221,9 @@ func prune(m map[string]float64, keep int) {
 	}
 }
 
-// Lock-file tuning: a holder keeps the lock for one small file rewrite,
-// so a lock older than staleAfter belongs to a process that died.
-const (
-	lockWait   = 3 * time.Second
-	staleAfter = 10 * time.Second
-)
-
-// lockFile takes an exclusive lock by creating path, which works the same
-// on every platform, and returns its release. It gives up after lockWait:
-// recording spend must never hang a model call.
-func lockFile(path string) (func(), error) {
-	deadline := time.Now().Add(lockWait)
-	for {
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err == nil {
-			f.Close()
-			return func() { os.Remove(path) }, nil
-		}
-		if !errors.Is(err, os.ErrExist) {
-			return nil, err
-		}
-		if st, serr := os.Stat(path); serr == nil && time.Since(st.ModTime()) > staleAfter {
-			os.Remove(path)
-			continue
-		}
-		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("spend ledger lock %s is held", path)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
+// lockWait is how long Add waits for another process: recording spend must
+// never hang a model call.
+const lockWait = 3 * time.Second
 
 // Guard is what the agent holds: the ledger and the caps it enforces.
 // A nil Guard is off, so callers need no check of their own.

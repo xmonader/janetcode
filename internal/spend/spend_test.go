@@ -161,19 +161,14 @@ func TestConcurrentWritersLoseNothing(t *testing.T) {
 	if err != nil || !near(day, want) || !near(month, want) {
 		t.Fatalf("totals = %v %v %v, want %v", day, month, err, want)
 	}
-	if _, err := os.Stat(path + ".lock"); !os.IsNotExist(err) {
-		t.Fatalf("lock file left behind: %v", err)
-	}
 }
 
-// A stale lock from a dead process must not stop spend being recorded.
-func TestStaleLockIsBroken(t *testing.T) {
+// The lock file of a process that died must not stop spend being recorded.
+func TestLeftoverLockFileIsNoLock(t *testing.T) {
 	path := filepath.Join(t.TempDir(), File)
 	if err := os.WriteFile(path+".lock", nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	old := time.Now().Add(-time.Minute)
-	os.Chtimes(path+".lock", old, old)
 	if err := New(path, nil).Add(1); err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +188,19 @@ func TestCorruptLedgerFailsOpen(t *testing.T) {
 	}
 	if day, _, _ := l.Totals(); !near(day, 0.5) {
 		t.Fatalf("day = %v", day)
+	}
+}
+
+// A ledger that cannot be read right now is not an empty one: starting it
+// over would hand back the whole cap.
+func TestUnreadableLedgerIsNotStartedOver(t *testing.T) {
+	path := filepath.Join(t.TempDir(), File)
+	if err := os.Mkdir(path, 0o700); err != nil { // reading a directory fails on every system
+		t.Fatal(err)
+	}
+	var unread *readError
+	if err := New(path, nil).Add(1); !errors.As(err, &unread) {
+		t.Fatalf("err = %v, want the read error", err)
 	}
 }
 
