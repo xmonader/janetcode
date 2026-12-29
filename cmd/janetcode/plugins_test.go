@@ -17,6 +17,7 @@ import (
 func TestPluginFlag(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	src := filepath.Join(t.TempDir(), "kit")
 	os.MkdirAll(filepath.Join(src, "commands"), 0o755)

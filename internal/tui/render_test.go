@@ -57,6 +57,7 @@ func TestTailPath(t *testing.T) {
 func TestShortPathNeedsAWholeHomeComponent(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "ann")
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	for in, want := range map[string]string{
 		home:                         "~",
 		filepath.Join(home, "x"):     "~/x",

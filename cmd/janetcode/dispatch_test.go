@@ -106,6 +106,7 @@ func TestBadPermissionFlagIsAUsageError(t *testing.T) {
 func TestConflictingEarlyModesAreRefused(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	missing := filepath.Join(home, "nothing-here")
 	for _, args := range [][]string{

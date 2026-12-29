@@ -99,6 +99,7 @@ func TestDryRunIsMutationFreeOnARealRepo(t *testing.T) {
 	// A stray write to the user's home or config would be a leak too.
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))

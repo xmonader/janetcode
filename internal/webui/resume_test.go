@@ -19,6 +19,7 @@ func TestWebResumeListsOpensAndForks(t *testing.T) {
 	data := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("HOME", data)
+	t.Setenv("USERPROFILE", data) // the home directory on Windows
 	dir, err := session.Dir()
 	if err != nil {
 		t.Fatal(err)

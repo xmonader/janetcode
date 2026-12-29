@@ -68,6 +68,7 @@ func TestShadowIgnoresGlobalConfig(t *testing.T) {
 	home := t.TempDir()
 	write(t, filepath.Join(home, ".gitconfig"), "[core]\n\tautocrlf = true\n")
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	dir := t.TempDir()
 	f := filepath.Join(dir, "notes.txt")

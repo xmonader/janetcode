@@ -13,6 +13,7 @@ func secretHome(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	for name, text := range map[string]string{
 		".ssh/id_rsa":                   "PRIVATE-KEY",

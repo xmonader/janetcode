@@ -63,6 +63,7 @@ func TestHeadlessEndToEnd(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")
@@ -221,6 +222,7 @@ func TestTheRateRefreshDoesNotOutliveTheRun(t *testing.T) {
 
 	cfgDir := filepath.Join(home, ".config", "janetcode")
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")
@@ -281,6 +283,7 @@ func TestHeadlessAppliesThePromptOverride(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")
@@ -330,6 +333,7 @@ func TestHeadlessAppliesThePromptOverride(t *testing.T) {
 func TestOfflineModesNeedNoKey(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	for _, k := range []string{"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "JANETCODE_MODEL", "JANETCODE_PROVIDER", "OPENAI_BASE_URL"} {
 		t.Setenv(k, "")

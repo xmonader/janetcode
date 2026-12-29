@@ -37,6 +37,7 @@ func TestOutputFormatJSONEndToEnd(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")
@@ -97,6 +98,7 @@ func TestOutputFormatStreamJSONEndToEnd(t *testing.T) {
 	}))
 	defer srv.Close()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")
@@ -146,6 +148,7 @@ func TestOutputFormatNeedsAHeadlessRun(t *testing.T) {
 func TestOutputFormatAcceptsRecover(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Chdir(t.TempDir())
@@ -181,6 +184,7 @@ func TestJSONEnvelopeReportsRecoveries(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")

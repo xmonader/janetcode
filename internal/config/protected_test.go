@@ -15,6 +15,7 @@ func TestProtectedPathsFromConfig(t *testing.T) {
 	dir := t.TempDir()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	path := filepath.Join(dir, "config.json")
 	if err := os.WriteFile(path, []byte(`{"protected_paths":["~/work/deploy/**","/srv/secrets.env"]}`), 0o600); err != nil {
 		t.Fatal(err)

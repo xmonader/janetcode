@@ -22,6 +22,7 @@ func repaired(t *testing.T, root, p string) string {
 func TestRepairPathsTilde(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	if got := repaired(t, "/work", "~/x/y.go"); got != filepath.Join(home, "x/y.go") {
 		t.Fatalf("~/ : %q", got)
 	}
@@ -33,6 +34,7 @@ func TestRepairPathsTilde(t *testing.T) {
 func TestRepairPathsDroppedSlash(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	bare := strings.TrimPrefix(home, "/")
 	if got := repaired(t, "/work", bare+"/a.go"); got != "/"+bare+"/a.go" {
 		t.Fatalf("dropped slash: %q", got)
@@ -72,6 +74,7 @@ func TestRepairPathsDuplicatedWorkspaceName(t *testing.T) {
 func TestRepairPathsKeepsConfinement(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	root := t.TempDir()
 	in, _ := json.Marshal(map[string]string{"path": "~/secret"})
 	fixed := RepairPaths(context.Background(), nil, root, in)

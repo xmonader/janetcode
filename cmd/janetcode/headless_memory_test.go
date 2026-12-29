@@ -29,6 +29,7 @@ func TestHeadlessSkipsMemoryByDefault(t *testing.T) {
 	}))
 	defer srv.Close()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")
@@ -66,6 +67,7 @@ func TestHeadlessSendsTheCodingCore(t *testing.T) {
 	}))
 	defer srv.Close()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")

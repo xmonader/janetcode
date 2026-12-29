@@ -495,6 +495,7 @@ func TestGrantStoreIsProtected(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir) // the home directory on Windows
 	found := false
 	for _, p := range perm.NewProtected(nil).Patterns() {
 		if strings.HasSuffix(p, string(filepath.Separator)+FileName) {

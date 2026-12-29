@@ -16,6 +16,7 @@ import (
 func TestRecipeRunsWithoutAKey(t *testing.T) {
 	home, work := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "")
@@ -50,6 +51,7 @@ func TestRecipeRunsWithoutAKey(t *testing.T) {
 func TestInitTwiceSaysWhatToDoNext(t *testing.T) {
 	home, work := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Chdir(work)
 	os.WriteFile(filepath.Join(work, "only.txt"), []byte("x\n"), 0o644)
@@ -73,6 +75,7 @@ func TestInitTwiceSaysWhatToDoNext(t *testing.T) {
 func TestSessionsListReadsCleanly(t *testing.T) {
 	home, work := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Chdir(work)
 	cwd, _ := os.Getwd()
@@ -101,6 +104,7 @@ func TestSessionsListReadsCleanly(t *testing.T) {
 func TestInspectSessionWithoutAKeyIsAUsageError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "")

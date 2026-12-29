@@ -12,6 +12,7 @@ import (
 func TestRedirectionTargetsAreReadAsTheShellPassesThem(t *testing.T) {
 	posixOnly(t)
 	t.Setenv("HOME", "/home/dev")
+	t.Setenv("USERPROFILE", "/home/dev") // the home directory on Windows
 	root := "/work/repo"
 	for _, cmd := range []string{
 		"echo x 1<>/home/dev/.bashrc",

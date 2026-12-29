@@ -109,6 +109,7 @@ func TestBgRunArgs(t *testing.T) {
 func TestSessionListingKeepsBgStatusOfSettledSession(t *testing.T) {
 	home, work := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Chdir(work)
 	dir, _ := session.Dir()
@@ -138,6 +139,7 @@ func TestSessionListingKeepsBgStatusOfSettledSession(t *testing.T) {
 func TestBgRunWaitsForAnswer(t *testing.T) {
 	home, work := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("ANTHROPIC_API_KEY", "")

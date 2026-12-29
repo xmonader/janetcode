@@ -21,6 +21,7 @@ func sessionEnv(t *testing.T) (s *server, dir, root string, cur, a, b *session.S
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	root = t.TempDir()
 	var err error

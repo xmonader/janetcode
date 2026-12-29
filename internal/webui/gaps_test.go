@@ -86,6 +86,7 @@ func TestWorkspaceCheckAndApply(t *testing.T) {
 func TestResolveWorkspacePathTilde(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	for in, want := range map[string]string{"~": home, "~/proj": filepath.Join(home, "proj")} {
 		if got, err := resolveWorkspacePath(in); err != nil || got != want {
 			t.Errorf("%q = %q, %v; want %q", in, got, err, want)

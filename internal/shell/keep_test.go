@@ -25,6 +25,7 @@ func TestChangesFindsACommandThatWouldChangeTheKeptTree(t *testing.T) {
 		}
 	}
 	t.Setenv("HOME", base)
+	t.Setenv("USERPROFILE", base) // the home directory on Windows
 	for _, cmd := range []string{
 		"cd P && pytest",
 		"cd P/src; ls",

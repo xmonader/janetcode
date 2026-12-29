@@ -57,6 +57,7 @@ func e2eServer(t *testing.T, steps ...e2eStep) {
 	t.Cleanup(srv.Close)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENAI_API_KEY", "test-key")

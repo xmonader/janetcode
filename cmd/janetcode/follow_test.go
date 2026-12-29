@@ -80,6 +80,7 @@ func followEnv(t *testing.T) (string, *session.Session) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	dir, err := session.Dir()
 	if err != nil {

@@ -40,6 +40,7 @@ func TestLeaseHolderHelper(t *testing.T) {
 func TestResumeOfALeasedSession(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	work := t.TempDir()
 	dir, err := session.Dir()

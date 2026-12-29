@@ -16,6 +16,7 @@ import (
 func TestOpenWorktreeFlagRunsTrustedSetupAndLeavesFailureInPlace(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 
 	repo := t.TempDir()
