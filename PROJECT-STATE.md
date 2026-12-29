@@ -14,11 +14,11 @@ tables, evidence) lives in `docs/notes/history.md`; experiment write-ups in
 - Verified live: Dashscope `qwen3.7-plus`, OpenRouter `deepseek/deepseek-v4-flash`
   and others; the Anthropic path through the ai02 broker's Messages API
   (2026-09-30, docs/notes/anthropic-live.md), not api.anthropic.com itself.
-- Windows: run under wine (tests + a live headless turn, docs/notes/
-  windows-wine.md); PowerShell paths need a real Windows run (CI job).
-- Last release: v0.4.0 (2026-12-26), repo public, built and published by
-  release.yml from the tag. CI's Windows test job has failed since at least
-  2026-12-23 (many packages); the Windows binary is compiled, not tested.
+- Windows: CI runs the whole suite there and passes since 2026-12-29;
+  commands go through Git's bash. No live model turn on a real Windows
+  machine yet.
+- Last release: v0.5.0 (2026-12-29), built and published by release.yml from
+  the tag.
 - Agent teams and spoken model names (2026-12-26): docs/manual/interface.md.
   Website: site/, written by `go run ./site/gen`, published by pages.yml.
 - Rounds since 2026-09-24 (user expectations, qwengo parity 1-2, novel and

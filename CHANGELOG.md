@@ -3,7 +3,30 @@
 User-visible changes. Commit-level detail is in `git log`; the reasoning
 and measurements behind each round are in `docs/notes/history.md`.
 
-## Unreleased
+## v0.5.0 (2026-12-29)
+
+### Windows
+
+- Commands, hooks and checks run through the bash of Git for Windows, which
+  is what models write for. PowerShell is used only without Git.
+- Stopping a command also stops everything it started.
+- Quotes, backslashes and paths such as `/c/Users` reach bash as written, and
+  the safety checks read them as the places they are.
+- A check run on a throwaway copy stays in the copy. Written with forward
+  slashes, the project's path led it back to your own files.
+- Explicit file mode, `/undo` and the proof notes work when the project was
+  opened through a link.
+- Reverting a hunk keeps a file's line endings.
+- A finished background run no longer keeps its session from being deleted.
+- The test suite passes on Windows. Missing there: the sandbox, the terminal
+  in the web page and the approver model.
+
+### Spending caps and subagents
+
+- The spending record is kept when it cannot be read for a moment. It started
+  over at zero, which gave back the whole cap.
+- Subagents started at the same instant no longer share a temporary file. One
+  of them could lose its work.
 
 ### Easier on screen
 
