@@ -51,16 +51,21 @@ jobs:
       - name: vet (darwin/arm64)
         run: GOOS=darwin GOARCH=arm64 go vet ./...
   # The test suite on the two platforms the Linux job only compiles for.
-  # A compile check says nothing about the PowerShell path, path
+  # A compile check says nothing about Git's bash on Windows, path
   # separators, drive-rooted paths, file locking or CRLF checkouts, and
   # wine (the only Windows available locally) runs neither PowerShell 7
   # nor Git for Windows' shell. fail-fast is off so one platform's
-  # failures do not hide the other's.
+  # failures do not hide the other's. Windows starts processes slowly, so
+  # its suite is split in three.
   test-os:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - {os: macos-latest, part: all}
+          - {os: windows-latest, part: agent}
+          - {os: windows-latest, part: screens}
+          - {os: windows-latest, part: rest}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -81,8 +86,26 @@ jobs:
           cache: true
       - name: build
         run: go build ./...
+      # The runner's own temp directory is spelled C:\Users\RUNNER~1, and
+      # git and the system answer with the long name, so every test that
+      # compares a path in it would compare two spellings.
+      - name: temp directory with its full name
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/t"
+          echo "TMP=$RUNNER_TEMP\\t" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP\\t" >> "$GITHUB_ENV"
       - name: test
-        run: go test ./...
+        shell: bash
+        run: |
+          screens='/(cmd/janetcode|internal/(tui|webui|tool))$'
+          case ${{ matrix.part }} in
+            all) go test ./... ;;
+            agent) go test -timeout 25m ./internal/agent ;;
+            screens) go test -timeout 25m $(go list ./... | grep -E "$screens") ;;
+            rest) go test -timeout 25m $(go list ./... | grep -vE "$screens|/internal/agent\$") ;;
+          esac
   # The page's own checks. `make check` runs the first two locally; without
   # this job the markdown renderer's XSS corpus and the contrast checks were
   # never run in CI, and nothing drove the page in a browser. ui-visual is
