@@ -3,6 +3,7 @@ package shell
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -93,6 +94,9 @@ func TestSeatbeltHidesSecrets(t *testing.T) {
 // Landlock only has rules that allow, so it cannot take a file away. That
 // has to be said rather than left to be found out.
 func TestLandlockSaysThatSecretsStayReadable(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("elsewhere the note is that landlock is Linux only")
+	}
 	for _, backend := range []string{BackendLandlock, BackendBwrap} {
 		s := &Sandbox{look: func(string) (string, error) { return "/bin/true", nil }, probe: func() bool { return true }, abi: func() int { return 6 }}
 		if err := s.SetBackend(backend); err != nil {
