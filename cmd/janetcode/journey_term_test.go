@@ -7,12 +7,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -461,10 +463,13 @@ func (p *journeyTerm) quit(keys ...string) string {
 		p.t.Fatalf("exit: %v\n%s", p.exitErr, p.screen())
 	}
 	after, err := term.GetState(int(p.tty.Fd()))
-	if err != nil {
+	// macOS takes a terminal away from everyone when the program that led
+	// it exits, so what it was left like cannot be read there.
+	gone := runtime.GOOS == "darwin" && errors.Is(err, syscall.ENOTTY)
+	if err != nil && !gone {
 		p.t.Fatal(err)
 	}
-	if !reflect.DeepEqual(p.before, after) {
+	if !gone && !reflect.DeepEqual(p.before, after) {
 		p.t.Errorf("terminal settings differ after exit:\nbefore %+v\nafter  %+v", p.before, after)
 	}
 	// Closing our end of the terminal lets the reader reach the end of
