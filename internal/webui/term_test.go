@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -135,6 +136,9 @@ func TestTerminalNeedsControlOfTheSession(t *testing.T) {
 
 // A terminal opened under control does not outlive it.
 func TestTerminalClosesWhenControlMovesOn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the page has no terminal on Windows")
+	}
 	t.Setenv("SHELL", "/bin/sh")
 	e := newCtlEnv(t, time.Minute)
 	ws, _, err := e.dialTerm("laptop")
@@ -176,6 +180,9 @@ func scriptTerm(t *testing.T, script string) *websocket.Conn {
 // A paste is one message. One past 32 KB closed the socket, and the shell
 // with whatever ran in it.
 func TestTerminalTakesALargePaste(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the page has no terminal on Windows")
+	}
 	const size = 200_000
 	ws := scriptTerm(t, "stty raw -echo; echo ready; head -c 200000 | wc -c; echo counted; sleep 30")
 	if got, err := readTerm(t, ws, "ready"); err != nil {
@@ -190,6 +197,9 @@ func TestTerminalTakesALargePaste(t *testing.T) {
 // A character whose bytes come in two reads reached the page as
 // replacement characters.
 func TestTerminalKeepsACharacterSplitBetweenReads(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the page has no terminal on Windows")
+	}
 	// The script waits for a key between the halves, so they are two reads
 	// however slow the machine is.
 	ws := scriptTerm(t, `stty raw -echo; printf 'ready\342\202'; head -c 1 >/dev/null; printf '\254 done'; sleep 30`)

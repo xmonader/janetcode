@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -50,6 +51,10 @@ func (s *server) termAPI(w http.ResponseWriter, r *http.Request) {
 	defer c.CloseNow()
 	c.SetReadLimit(termReadLimit)
 
+	if runtime.GOOS == "windows" {
+		c.Close(websocket.StatusInternalError, "the terminal is not available on Windows")
+		return
+	}
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/bash"

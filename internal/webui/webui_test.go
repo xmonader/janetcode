@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -917,6 +918,7 @@ func TestPermissionLadderPayloadAndChoice(t *testing.T) {
 func TestWebSessionListCarriesForkLineage(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	root := t.TempDir()
 	dir, err := session.Dir()
@@ -987,6 +989,7 @@ func TestWebSessionListCarriesForkLineage(t *testing.T) {
 func TestWebSessionListSearchesConversations(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	root := t.TempDir()
 	dir, err := session.Dir()
@@ -1398,6 +1401,9 @@ func TestAssistantEntryIsStampedWithTheTurnsBill(t *testing.T) {
 // round-trips through a real process, and the shell runs in the session
 // directory.
 func TestTerminalBridgeRunsAShellInTheSessionDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the page has no terminal on Windows")
+	}
 	root := t.TempDir()
 	sess, err := session.New(t.TempDir(), root, "fake", "m")
 	if err != nil {
