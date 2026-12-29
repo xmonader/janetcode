@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"regexp"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -278,14 +279,18 @@ func run(args []string) error {
 // directory by the real path. os.Getwd answers with $PWD, which in a
 // directory reached through a link is the link; git names the same files
 // by the real path, and explicit file mode, /undo and the proof notes,
-// which compare the two, then recognised none of them.
+// which compare the two, then recognised none of them. Windows has no $PWD
+// and answers with the name the directory was entered by.
 func enterRealWorkDir() error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil // the stage that needs it says so
 	}
-	if real := fsutil.RealDir(cwd); real != cwd && os.Getenv("PWD") == cwd {
+	if real := fsutil.RealDir(cwd); real != cwd && (os.Getenv("PWD") == cwd || runtime.GOOS == "windows") {
 		adoptLink(cwd, real)
+		if runtime.GOOS == "windows" { // nothing reads $PWD there
+			return os.Chdir(real)
+		}
 		return os.Setenv("PWD", real)
 	}
 	return nil
