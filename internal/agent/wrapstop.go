@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -74,7 +73,7 @@ func projectGreen(events []session.Event, turn int, root string) string {
 			if created[strings.TrimPrefix(w, "./")] || created[w] {
 				return true
 			}
-			return filepath.IsAbs(w) && root != "" && !strings.HasPrefix(w, root+string(filepath.Separator))
+			return root != "" && textfmt.Rooted(w) && textfmt.RelTo(root, w) == w
 		})
 		if !own && shell.IsCheck(c) {
 			cmd, green = c, !runFailed(e)

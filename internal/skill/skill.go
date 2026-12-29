@@ -200,7 +200,7 @@ func supportingFiles(dir string) []string {
 			return nil
 		}
 		rel, _ := filepath.Rel(dir, p)
-		out = append(out, rel)
+		out = append(out, filepath.ToSlash(rel))
 		return nil
 	})
 	return out

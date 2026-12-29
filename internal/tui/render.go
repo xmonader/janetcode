@@ -2,8 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -781,27 +779,11 @@ func sanitize(s string) string {
 // lines write them. Notices and verdicts are composed by the agent,
 // which only ever knows absolute paths, so a single file name could
 // wrap the line twice and bury the sentence it belonged to.
-func shortenPaths(cwd, s string) string {
-	if cwd != "" {
-		s = strings.ReplaceAll(s, cwd+string(filepath.Separator), "")
-	}
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		s = strings.ReplaceAll(s, home+string(filepath.Separator), "~"+string(filepath.Separator))
-	}
-	return s
-}
+func shortenPaths(cwd, s string) string { return present.ShortenPaths(cwd, s) }
 
 // relTo shows p relative to cwd when it lies under it, with the home
 // directory as ~ otherwise. A relative path is returned as it is.
-func relTo(cwd, p string) string {
-	if cwd == "" || !filepath.IsAbs(p) {
-		return p
-	}
-	if r := textfmt.RelTo(cwd, p); r != p {
-		return r
-	}
-	return shortPath(p)
-}
+func relTo(cwd, p string) string { return present.RelPath(cwd, p) }
 
 // cutWords shortens s to at most max characters at a word boundary, so a
 // folded thought never ends mid-word. The search for that boundary counts

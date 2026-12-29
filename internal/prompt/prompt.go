@@ -192,7 +192,7 @@ func Sections(cwd string, o Override) []Section {
 // by construction, which is why it is the first thing below the head.
 func environment(cwd string) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "- Working directory: %s\n", cwd)
+	fmt.Fprintf(&sb, "- Working directory: %s\n", filepath.ToSlash(cwd)) // the spelling bash takes on Windows too
 	fmt.Fprintf(&sb, "- Platform: %s/%s\n", runtime.GOOS, runtime.GOARCH)
 	fmt.Fprintf(&sb, "- Date: %s\n", time.Now().Format("2006-01-02"))
 	sb.WriteString(gitInfo(cwd))

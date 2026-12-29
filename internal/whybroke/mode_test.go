@@ -3,6 +3,7 @@ package whybroke
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/xmonader/janetcode/internal/change"
@@ -11,6 +12,9 @@ import (
 // A deleted script comes back executable, before the deletion and after an
 // edit that preceded it.
 func TestMaterializeKeepsTheMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	cs := []change.Change{
 		{Seq: 1, Path: "/r/run.sh", Existed: true, Mode: 0o755, Before: []byte("a"), After: []byte("b")},
 		{Seq: 2, Path: "/r/run.sh", Existed: true, Mode: 0o755, Before: []byte("b"), Gone: true},

@@ -271,7 +271,11 @@ func scanMCP(env Env) []Item {
 		}
 		out = append(out, it)
 	}
-	if pr, ok := f.Projects[env.Cwd]; ok {
+	pr, ok := f.Projects[env.Cwd]
+	if !ok { // on Windows the key may be spelled with forward slashes
+		pr, ok = f.Projects[filepath.ToSlash(env.Cwd)]
+	}
+	if ok {
 		for _, name := range sortedKeys(pr.Servers) {
 			cfg := pr.Servers[name]
 			it := mcpItem(name, cfg, "~/.claude.json (this project)", mcp.ProjectFile)

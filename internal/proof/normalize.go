@@ -1,6 +1,7 @@
 package proof
 
 import (
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -43,6 +44,7 @@ func NormalizeOutput(out, root string) string {
 	out = ansiRe.ReplaceAllString(out, "")
 	if root = strings.TrimRight(root, "/"); root != "" && root != "." {
 		out = strings.ReplaceAll(out, root, "<root>")
+		out = strings.ReplaceAll(out, filepath.ToSlash(root), "<root>") // bash's spelling on Windows
 	}
 	out = tempRe.ReplaceAllString(out, "<tmp>")
 	out = cachedRe.ReplaceAllString(out, "<dur>")

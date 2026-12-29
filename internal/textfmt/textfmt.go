@@ -7,6 +7,7 @@ package textfmt
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -23,15 +24,38 @@ func Plural(n int, word string) string {
 }
 
 // RelTo renders p relative to cwd when that stays within cwd; otherwise it
-// returns p unchanged.
+// returns p unchanged. The relative path has forward slashes on every
+// system, as git, patches and permission rules write it.
 func RelTo(cwd, p string) string {
-	if cwd == "" || !filepath.IsAbs(p) {
+	if cwd == "" || !Rooted(p) {
 		return p
 	}
 	if r, err := filepath.Rel(cwd, p); err == nil && !strings.HasPrefix(r, "..") {
-		return r
+		return filepath.ToSlash(r)
 	}
 	return p
+}
+
+// Rooted is filepath.IsAbs, and on Windows also a path from the root with
+// no drive: that is how the files of a Linux host are named there.
+func Rooted(p string) bool {
+	return filepath.IsAbs(p) || strings.HasPrefix(filepath.ToSlash(p), "/")
+}
+
+// Tilde writes the home directory at the start of p as ~. Home counts as
+// a whole component only: /home/ann is not the home of /home/anna, which
+// was shown as "~a".
+func Tilde(p string) string {
+	home, err := os.UserHomeDir()
+	home = strings.TrimRight(filepath.ToSlash(home), "/")
+	if err != nil || home == "" {
+		return p
+	}
+	rest, ok := strings.CutPrefix(filepath.ToSlash(p), home)
+	if !ok || rest != "" && rest[0] != '/' {
+		return p
+	}
+	return "~" + rest
 }
 
 // Tokens renders a token count compactly: "12k", "1.5k", "2.3M".

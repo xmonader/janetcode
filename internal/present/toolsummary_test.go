@@ -24,7 +24,7 @@ func TestToolSummary(t *testing.T) {
 		{"todo", `{"todos":[{"text":"Read","status":"done"},{"text":"Write tests","status":"in_progress"},{"text":"Ship","status":"pending"}]}`, "", "3 steps · Write tests"},
 	}
 	if home != "" {
-		cases = append(cases, struct{ name, raw, cwd, want string }{"read_file", `{"path":"` + filepath.Join(home, "notes.md") + `"}`, "/work/proj", "~/notes.md"})
+		cases = append(cases, struct{ name, raw, cwd, want string }{"read_file", `{"path":"` + filepath.ToSlash(filepath.Join(home, "notes.md")) + `"}`, "/work/proj", "~/notes.md"})
 	}
 	for _, c := range cases {
 		if got := ToolSummary(c.name, c.raw, 80, c.cwd); got != c.want {

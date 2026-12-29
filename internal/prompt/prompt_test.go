@@ -11,7 +11,7 @@ import (
 func TestSystemIncludesCwdAndInstructions(t *testing.T) {
 	dir := t.TempDir()
 	s := System(dir)
-	if !strings.Contains(s, "Working directory: "+dir) || strings.Contains(s, "Project instructions") {
+	if !strings.Contains(s, "Working directory: "+filepath.ToSlash(dir)) || strings.Contains(s, "Project instructions") {
 		t.Fatalf("prompt = %q", s)
 	}
 	os.WriteFile(filepath.Join(dir, "CLAUDE.md"), []byte("use tabs"), 0o644)
@@ -50,7 +50,7 @@ func TestSystemMDReplacesTheBaseButKeepsTheEnvironment(t *testing.T) {
 	if strings.Contains(got, "You are janetcode") {
 		t.Fatal("the base prompt was not replaced")
 	}
-	if !strings.Contains(got, "Working directory: "+dir) || !strings.Contains(got, "Platform:") {
+	if !strings.Contains(got, "Working directory: "+filepath.ToSlash(dir)) || !strings.Contains(got, "Platform:") {
 		t.Fatalf("the environment section is missing: %q", got)
 	}
 }

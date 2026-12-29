@@ -102,7 +102,7 @@ func TestWatchedFilesAreForwardedToMatchingWatchers(t *testing.T) {
 	m.NotifyChanged(FileEvent{"b.foo", Created}, FileEvent{"notes.txt", Changed}, FileEvent{filepath.Join(root, "sub", "c.foo"), Deleted})
 	waitFor(t, "watched event", func() bool { return strings.Count(readLog(logf), "watched ") >= 2 })
 	got := readLog(logf)
-	if !strings.Contains(got, "watched 1 file://"+filepath.ToSlash(root)+"/b.foo") || !strings.Contains(got, "watched 3 ") {
+	if !strings.Contains(got, "watched 1 "+toURI(filepath.Join(root, "b.foo"))) || !strings.Contains(got, "watched 3 ") {
 		t.Errorf("log:\n%s", got)
 	}
 	if strings.Contains(got, "notes.txt") {

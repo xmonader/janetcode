@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -358,7 +359,11 @@ func TestCommittedFilesUnquotedUnicodePath(t *testing.T) {
 	ctx := context.Background()
 	root := initRepo(t)
 	write(t, root, "café.go", "package a\n")
-	write(t, root, `say "hi".txt`, "hi\n")
+	quoted := `say "hi".txt`
+	if runtime.GOOS == "windows" { // where a name cannot hold a quote
+		quoted = "süß.txt"
+	}
+	write(t, root, quoted, "hi\n")
 	sha := commit(t, root, "unicode")
 	files, err := CommittedFiles(ctx, root, sha)
 	if err != nil {
@@ -368,8 +373,8 @@ func TestCommittedFilesUnquotedUnicodePath(t *testing.T) {
 	for _, f := range files {
 		got[f] = true
 	}
-	if len(files) != 2 || !got["café.go"] || !got[`say "hi".txt`] {
-		t.Fatalf("files = %q, want café.go and say \"hi\".txt unquoted", files)
+	if len(files) != 2 || !got["café.go"] || !got[quoted] {
+		t.Fatalf("files = %q, want café.go and %s unquoted", files, quoted)
 	}
 	vs, err := CommittedFileVersions(ctx, root, sha, files)
 	if err != nil {

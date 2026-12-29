@@ -67,11 +67,11 @@ func TestInstallFromGitReadsClaudeLayout(t *testing.T) {
 	}
 	// The plugin root is substituted, so a hook can run the plugin's own
 	// script wherever it was installed.
-	if !strings.Contains(string(parts.Hooks), rec.Dir+"/fmt.sh") || strings.Contains(string(parts.Hooks), "CLAUDE_PLUGIN_ROOT") {
+	if !strings.Contains(string(parts.Hooks), filepath.ToSlash(rec.Dir)+"/fmt.sh") || strings.Contains(string(parts.Hooks), "CLAUDE_PLUGIN_ROOT") {
 		t.Fatalf("hooks = %s", parts.Hooks)
 	}
 	var servers map[string]map[string]any
-	if err := json.Unmarshal(parts.MCP, &servers); err != nil || servers["lint"]["command"] != rec.Dir+"/lint-server" {
+	if err := json.Unmarshal(parts.MCP, &servers); err != nil || servers["lint"]["command"] != filepath.ToSlash(rec.Dir)+"/lint-server" {
 		t.Fatalf("mcp = %s (%v)", parts.MCP, err)
 	}
 	// The loaders see its directories; its hooks and servers do not run

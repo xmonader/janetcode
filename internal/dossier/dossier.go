@@ -430,12 +430,7 @@ func intentSuffix(in string) string {
 	return " — " + textfmt.Clip(in, 100)
 }
 
-func rel(root, p string) string {
-	if root != "" && strings.HasPrefix(p, root+"/") {
-		return strings.TrimPrefix(p, root+"/")
-	}
-	return p
-}
+func rel(root, p string) string { return textfmt.RelTo(root, p) }
 
 func appendUniq(xs []string, x string) []string {
 	for _, y := range xs {

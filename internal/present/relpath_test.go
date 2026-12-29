@@ -13,7 +13,7 @@ func TestRelPathHomeIsADirectoryNotAPrefix(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	cwd := filepath.Join(home, "proj")
-	if got, want := RelPath(cwd, filepath.Join(home, "notes", "a.md")), "~"+string(filepath.Separator)+filepath.Join("notes", "a.md"); got != want {
+	if got, want := RelPath(cwd, filepath.Join(home, "notes", "a.md")), "~/notes/a.md"; got != want {
 		t.Fatalf("under home: %q, want %q", got, want)
 	}
 	other := home + "2" + string(filepath.Separator) + "x"
@@ -40,7 +40,7 @@ func TestShortenPathsReplacesOnlyWholePathPrefixes(t *testing.T) {
 	}
 	notHome := filepath.Join(root, "y") + home + sep + "z"
 	got = ShortenPaths("", "ls '"+filepath.Join(home, "z")+"' "+notHome)
-	if want := "ls '~" + sep + "z' " + notHome; got != want {
+	if want := "ls '~/z' " + notHome; got != want {
 		t.Fatalf("home: %q, want %q", got, want)
 	}
 }

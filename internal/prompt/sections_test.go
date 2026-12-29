@@ -106,7 +106,7 @@ func TestHeadIsCacheStable(t *testing.T) {
 	if datePattern.MatchString(ha) {
 		t.Errorf("the head carries a date; it would fall out of cache every midnight:\n%s", datePattern.FindString(ha))
 	}
-	for _, volatile := range []string{a, b, "some-branch", "Working directory", "AGENTS.md", "never rewrite history"} {
+	for _, volatile := range []string{a, b, filepath.ToSlash(a), filepath.ToSlash(b), "some-branch", "Working directory", "AGENTS.md", "never rewrite history"} {
 		if strings.Contains(ha, volatile) {
 			t.Errorf("the head carries %q, which differs between sessions", volatile)
 		}
@@ -114,7 +114,7 @@ func TestHeadIsCacheStable(t *testing.T) {
 
 	// And the volatile tail is where all of it actually lives.
 	tail := strings.TrimPrefix(SystemWith(b, Override{}), hb)
-	for _, want := range []string{b, "some-branch", "never rewrite history"} {
+	for _, want := range []string{filepath.ToSlash(b), "some-branch", "never rewrite history"} {
 		if !strings.Contains(tail, want) {
 			t.Errorf("tail is missing %q", want)
 		}

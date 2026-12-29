@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -99,7 +100,7 @@ func TestKeySignerKeepsOneKeyAndTrustedFileIsChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("key mode %v, want 0600", fi.Mode().Perm())
 	}
 	id2, _ := NewKeySigner(dir).KeyID()

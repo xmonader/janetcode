@@ -424,13 +424,7 @@ func (r *Registry) Names() []string {
 // working directory when it lies under it, so the model and the user read
 // "main.go" rather than an absolute path that fills the line.
 func displayPath(root, p string) string {
-	if root == "" || !filepath.IsAbs(p) {
-		return p
-	}
-	if r, err := filepath.Rel(root, p); err == nil && !strings.HasPrefix(r, "..") {
-		return r
-	}
-	return p
+	return textfmt.RelTo(root, p)
 }
 
 func resolvePath(root, p string) (string, error) {
@@ -454,11 +448,7 @@ func confineIn(roots []string, p string, evalSymlinks bool) (string, error) {
 	if strings.TrimSpace(p) == "" {
 		return "", fmt.Errorf("path is empty")
 	}
-	abs := p
-	if !filepath.IsAbs(p) {
-		abs = filepath.Join(roots[0], p)
-	}
-	abs = filepath.Clean(abs)
+	abs := shell.AbsFrom(p, roots[0])
 	var last error
 	for _, root := range roots {
 		got, err := confineAbs(root, abs, p, evalSymlinks)
@@ -480,11 +470,7 @@ func confinePath(root, p string, evalSymlinks bool) (string, error) {
 	if strings.TrimSpace(p) == "" {
 		return "", fmt.Errorf("path is empty")
 	}
-	abs := p
-	if !filepath.IsAbs(p) {
-		abs = filepath.Join(root, p)
-	}
-	abs = filepath.Clean(abs)
+	abs := shell.AbsFrom(p, root)
 	return confineAbs(root, abs, p, evalSymlinks)
 }
 

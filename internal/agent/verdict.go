@@ -311,11 +311,7 @@ func ranEdited(cmd string, edited map[string]bool, root string) bool {
 // model's usual way of running what it changed counted as nothing, and the
 // turn read "nothing was run against it" over output that showed it ran.
 func runsPackageOf(cmd, path, root string) bool {
-	if root != "" && filepath.IsAbs(path) {
-		if rel, err := filepath.Rel(root, path); err == nil && !strings.HasPrefix(rel, "..") {
-			path = rel
-		}
-	}
+	path = textfmt.RelTo(root, path)
 	dir := filepath.ToSlash(filepath.Dir(filepath.Clean(path)))
 	for _, elem := range strings.FieldsFunc(cmd, func(r rune) bool { return r == ';' || r == '&' || r == '|' || r == '\n' }) {
 		w := shell.Words(elem)
@@ -536,7 +532,7 @@ func ranOutput(prog, line string) bool {
 // project it runs in: absolute, or climbing out with "..".
 func outsideProject(p string) bool {
 	c := filepath.Clean(p)
-	return filepath.IsAbs(c) || c == ".." || strings.HasPrefix(c, ".."+string(filepath.Separator))
+	return textfmt.Rooted(c) || c == ".." || strings.HasPrefix(c, ".."+string(filepath.Separator))
 }
 
 // projectBuild reports whether cmd builds this project through its build
@@ -962,7 +958,7 @@ func FoldOutcomeIn(events []session.Event, turn int, root string) TurnOutcome {
 			if createdHere[strings.TrimPrefix(w, "./")] {
 				return true
 			}
-			return filepath.IsAbs(w) && root != "" && !strings.HasPrefix(w, root+string(filepath.Separator))
+			return root != "" && textfmt.Rooted(w) && textfmt.RelTo(root, w) == w
 		})
 	}
 	// A red check that a later green check re-ran another way never

@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -43,12 +44,12 @@ func TestApplyTextEditsRefusals(t *testing.T) {
 
 func TestDecodeWorkspaceEdit(t *testing.T) {
 	files, err := decodeWorkspaceEdit([]byte(`{"changes":{"file:///b.go":[],"file:///a.go":[]}}`))
-	if err != nil || len(files) != 2 || files[0].path != "/a.go" {
+	if err != nil || len(files) != 2 || files[0].path != filepath.FromSlash("/a.go") {
 		t.Fatalf("files=%+v err=%v", files, err)
 	}
 	// documentChanges wins over changes.
 	files, err = decodeWorkspaceEdit([]byte(`{"changes":{"file:///a.go":[]},"documentChanges":[{"textDocument":{"uri":"file:///c.go","version":3},"edits":[]}]}`))
-	if err != nil || len(files) != 1 || files[0].path != "/c.go" || *files[0].version != 3 {
+	if err != nil || len(files) != 1 || files[0].path != filepath.FromSlash("/c.go") || *files[0].version != 3 {
 		t.Fatalf("files=%+v err=%v", files, err)
 	}
 	for in, want := range map[string]string{

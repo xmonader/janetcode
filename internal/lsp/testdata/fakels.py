@@ -96,12 +96,16 @@ def units(s):
 
 def rename_edits(word, new):
     root = urllib.parse.unquote(root_uri[len("file://"):])
+    windows = os.name == "nt"
+    if windows:
+        root = root[1:]  # /C:/x
     out = {}
     for dirpath, _, names in os.walk(root):
         for name in sorted(names):
             if not name.endswith(".foo"):
                 continue
-            uri = "file://" + urllib.parse.quote(os.path.join(dirpath, name))
+            path = os.path.join(dirpath, name)
+            uri = "file://" + ("/" + urllib.parse.quote(path.replace("\\", "/"), safe="/:") if windows else urllib.parse.quote(path))
             text = docs.get(uri)
             if text is None:
                 with open(os.path.join(dirpath, name), encoding="utf-8", newline="") as f:

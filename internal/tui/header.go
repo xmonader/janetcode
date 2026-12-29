@@ -1,11 +1,11 @@
 package tui
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // headerView is the one-line header: the name and model on the left, the
@@ -153,16 +153,4 @@ func tailPath(p string, max int) string {
 	return "…" + string(r)
 }
 
-func shortPath(p string) string {
-	// The home directory as a whole component only: /home/ann is not the
-	// home of /home/anna, which was shown as "~a".
-	home, err := os.UserHomeDir()
-	home = strings.TrimSuffix(home, string(filepath.Separator))
-	if err != nil || home == "" {
-		return p
-	}
-	if p == home || strings.HasPrefix(p, home+string(filepath.Separator)) {
-		return "~" + strings.TrimPrefix(p, home)
-	}
-	return p
-}
+func shortPath(p string) string { return textfmt.Tilde(p) }

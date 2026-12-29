@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // Queries a language server answers about the code itself, rather than
@@ -659,14 +661,7 @@ func (c *lineCache) at(m *Manager, path string, line int) string {
 // rel makes a path relative to the project root, so results read the way
 // the model's own paths do.
 func (m *Manager) rel(abs string) string {
-	root := m.root()
-	if root == "" || !filepath.IsAbs(abs) {
-		return abs
-	}
-	if r, err := filepath.Rel(root, abs); err == nil && !strings.HasPrefix(r, "..") {
-		return r
-	}
-	return abs
+	return textfmt.RelTo(m.root(), abs)
 }
 
 func lineLoc(path string, lines []string, line, col int) Location {

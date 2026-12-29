@@ -215,6 +215,7 @@ func (p *Parts) object(dir string, spec json.RawMessage, conventional, key strin
 // substituteRoot replaces the plugin-root variables in every string of
 // a JSON value, so a hook or server can name a file of its own plugin.
 func substituteRoot(raw json.RawMessage, dir string) json.RawMessage {
+	dir = filepath.ToSlash(dir) // a backslash in a hook's command is bash's escape
 	var v any
 	if json.Unmarshal(raw, &v) != nil {
 		return raw

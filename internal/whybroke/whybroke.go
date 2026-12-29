@@ -42,6 +42,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/change"
 	"github.com/xmonader/janetcode/internal/gitx"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/proof"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
@@ -545,7 +546,7 @@ func runTest(ctx context.Context, dir, cmd string, timeout time.Duration) (faile
 	shell.Supervise(c)
 	c.Env = shell.ScrubEnv(os.Environ())
 	c.Dir = dir
-	b, err := c.CombinedOutput()
+	b, err := procgroup.CombinedOutput(c)
 	out = string(b)
 	if ctx.Err() == context.DeadlineExceeded {
 		out += fmt.Sprintf("\n[timed out after %s]", timeout)
@@ -554,7 +555,7 @@ func runTest(ctx context.Context, dir, cmd string, timeout time.Duration) (faile
 }
 
 func relTo(root, p string) string {
-	if !filepath.IsAbs(p) {
+	if !textfmt.Rooted(p) {
 		return filepath.ToSlash(p)
 	}
 	rel, err := filepath.Rel(root, p)

@@ -58,7 +58,7 @@ func fixture(t *testing.T) Env {
 	  "files":{"command":"/usr/bin/npx","args":["x"],"env":{"TOKEN":"sk-SECRET-VALUE"}},
 	  "remote":{"type":"http","url":"https://mcp.example/path?key=SECRETKEY","headers":{"Authorization":"Bearer SECRET-HDR"}},
 	  "dup":{"command":"dup"}},
-	  "projects":{"`+cwd+`":{"mcpServers":{"local":{"command":"loc"}}}}}`)
+	  "projects":{"`+filepath.ToSlash(cwd)+`":{"mcpServers":{"local":{"command":"loc"}}}}}`)
 	put(t, filepath.Join(home, ".claude/settings.json"), `{"permissions":{"allow":["Bash(go test:*)","Task"],"deny":["Read(./.env)"]},"hooks":{},"env":{"A":"b"}}`)
 	put(t, filepath.Join(cwd, ".claude/settings.json"), `{"permissions":{"ask":["Bash(git push:*)"]}}`)
 	put(t, filepath.Join(home, ".claude/skills/lint/SKILL.md"), "---\nname: lint\n---\nrun lint")

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -167,6 +168,7 @@ func (v *readViews) forget(a *Agent, t tool.Tool, u llm.Block) {
 }
 
 func sameFile(x, y string) bool {
+	x, y = filepath.ToSlash(x), filepath.ToSlash(y)
 	return x == y || strings.HasSuffix(y, "/"+strings.TrimPrefix(x, "./")) || strings.HasSuffix(x, "/"+strings.TrimPrefix(y, "./"))
 }
 

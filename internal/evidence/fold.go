@@ -11,6 +11,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // GateExtra is the Extra a turn-end gate writes on its session.TypeGate
@@ -80,12 +81,7 @@ const maxFiles = 20
 // own check commands, file changes and the decision service's advisories.
 func FromEvents(events []session.Event, o Options) Report {
 	exempt := func(p string) bool { return o.Exempt != nil && o.Exempt(p) }
-	rel := func(p string) string {
-		if o.Root != "" && strings.HasPrefix(p, o.Root+"/") {
-			return p[len(o.Root)+1:]
-		}
-		return p
-	}
+	rel := func(p string) string { return textfmt.RelTo(o.Root, p) }
 	changed := map[string]bool{} // call ids with a file/change event
 	for _, e := range events {
 		if e.Type == session.TypeFileChange && e.CallID != "" {

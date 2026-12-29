@@ -32,6 +32,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/change"
 	"github.com/xmonader/janetcode/internal/project"
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 const (
@@ -451,7 +452,7 @@ func Measure(c Contract, root string, changes []change.Change) *Report {
 			continue
 		}
 		rel := ch.Path
-		if filepath.IsAbs(rel) {
+		if textfmt.Rooted(rel) {
 			x, err := filepath.Rel(root, rel)
 			if err != nil || strings.HasPrefix(x, "..") {
 				continue

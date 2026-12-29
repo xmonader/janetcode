@@ -133,28 +133,33 @@ func Clip(s string, max int) string {
 // RelPath shows p relative to cwd when it lies under it, and with the
 // home directory as ~ otherwise. A relative path is returned as it is.
 func RelPath(cwd, p string) string {
-	if cwd == "" || !filepath.IsAbs(p) {
+	if cwd == "" {
 		return p
 	}
 	if r := textfmt.RelTo(cwd, p); r != p {
 		return r
 	}
-	// Home itself or a path under it — not any path that merely starts
-	// with the same letters, which turned /home/me2/x into "~2/x".
-	if home, err := os.UserHomeDir(); err == nil && home != "" && (p == home || strings.HasPrefix(p, home+string(filepath.Separator))) {
-		return "~" + strings.TrimPrefix(p, home)
-	}
-	return p
+	return textfmt.Tilde(p)
 }
 
 // ShortenPaths takes the project directory out of the paths inside a
 // command and writes the home directory as ~.
 func ShortenPaths(cwd, s string) string {
 	if cwd != "" {
-		s = replacePathPrefix(s, cwd+string(filepath.Separator), "")
+		s = replaceDir(s, cwd, "")
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		s = replacePathPrefix(s, home+string(filepath.Separator), "~"+string(filepath.Separator))
+		s = replaceDir(s, home, "~/")
+	}
+	return s
+}
+
+// replaceDir replaces dir and the separator after it, in the system's
+// spelling and with forward slashes, which on Windows are both in use.
+func replaceDir(s, dir, with string) string {
+	s = replacePathPrefix(s, dir+string(filepath.Separator), with)
+	if slashed := filepath.ToSlash(dir); slashed != dir || filepath.Separator != '/' {
+		s = replacePathPrefix(s, slashed+"/", with)
 	}
 	return s
 }

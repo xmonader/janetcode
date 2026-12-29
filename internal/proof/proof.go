@@ -26,6 +26,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/diff"
 	"github.com/xmonader/janetcode/internal/gitx"
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // NotesRef is where proof records are stored, as git notes.
@@ -437,12 +438,7 @@ func CommittedFileVersions(ctx context.Context, repoDir, commit string, paths []
 // normPath makes an absolute-or-relative path comparable to what git
 // reports for a commit: relative to repoRoot, forward slashes.
 func normPath(repoRoot, p string) string {
-	if repoRoot != "" && filepath.IsAbs(p) {
-		if rel, err := filepath.Rel(repoRoot, p); err == nil && !strings.HasPrefix(rel, "..") {
-			p = rel
-		}
-	}
-	return filepath.ToSlash(filepath.Clean(p))
+	return filepath.ToSlash(filepath.Clean(textfmt.RelTo(repoRoot, p)))
 }
 
 // Root resolves the top level of the git work tree containing dir, the

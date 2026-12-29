@@ -17,6 +17,7 @@ import (
 	"github.com/xmonader/janetcode/internal/replay"
 	"github.com/xmonader/janetcode/internal/repomap"
 	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // ResolveSession turns --what-if's or --replay's argument into a session file: arg is
@@ -132,10 +133,9 @@ func toolCallSeq(events []session.Event, minTurn int, root string) []CallInfo {
 func callTarget(name, args, root string) string {
 	t := perm.Subject(name, json.RawMessage(args))
 	if root != "" {
-		if rel, err := filepath.Rel(root, t); err == nil && filepath.IsAbs(t) && !strings.HasPrefix(rel, "..") {
-			t = rel
-		}
+		t = textfmt.RelTo(root, t)
 		t = strings.ReplaceAll(t, root+string(filepath.Separator), "")
+		t = strings.ReplaceAll(t, filepath.ToSlash(root)+"/", "")
 	}
 	return strings.Join(strings.Fields(t), " ")
 }

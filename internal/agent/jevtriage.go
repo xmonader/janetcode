@@ -157,11 +157,7 @@ func (a *Agent) turnChangedFiles() []string {
 	out := make([]string, 0, len(order))
 	for _, p := range order {
 		e := byPath[p]
-		rel := p
-		if root != "" && strings.HasPrefix(p, root+string([]byte{'/'})) {
-			rel = p[len(root)+1:]
-		}
-		out = append(out, fmt.Sprintf("%s (%s +%d/-%d)", rel, e.tool, e.add, e.del))
+		out = append(out, fmt.Sprintf("%s (%s +%d/-%d)", textfmt.RelTo(root, p), e.tool, e.add, e.del))
 	}
 	return out
 }
