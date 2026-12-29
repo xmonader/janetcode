@@ -3,10 +3,14 @@ package fsutil
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestWriteFileAtomicCreatesWithPerm(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	dir := t.TempDir()
 	p := filepath.Join(dir, "sub", "file.txt")
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -32,6 +36,9 @@ func TestWriteFileAtomicCreatesWithPerm(t *testing.T) {
 }
 
 func TestWriteFileAtomicOverwritesAndAppliesPerm(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	dir := t.TempDir()
 	p := filepath.Join(dir, "file.txt")
 	if err := os.WriteFile(p, []byte("old"), 0o644); err != nil {
@@ -77,6 +84,9 @@ func TestWriteFileAtomicNoTempFileLeftBehind(t *testing.T) {
 // person reads with other tools; AtomicWriteMode is for the ones that
 // write on the user's behalf.
 func TestAtomicWriteModes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	dir := t.TempDir()
 	def := filepath.Join(dir, "public.json")
 	if err := AtomicWrite(def, []byte("{}")); err != nil {
@@ -97,6 +107,9 @@ func TestAtomicWriteModes(t *testing.T) {
 // Neither form re-modes a file that already exists: a user who opened a
 // file up, or locked it down, keeps their decision.
 func TestAtomicWriteKeepsAnExistingMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	dir := t.TempDir()
 	p := filepath.Join(dir, "kept.json")
 	if err := os.WriteFile(p, []byte("old"), 0o640); err != nil {
@@ -169,7 +182,7 @@ func TestAtomicWriteGoesThroughASymlink(t *testing.T) {
 	if data, _ := os.ReadFile(target); string(data) != "new" {
 		t.Fatalf("target = %q, want the new content", data)
 	}
-	if st, _ := os.Stat(target); st.Mode().Perm() != 0o640 {
+	if st, _ := os.Stat(target); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 {
 		t.Fatalf("target mode = %v, want 0640 kept", st.Mode().Perm())
 	}
 	// A dangling link has nothing to write through; the write still

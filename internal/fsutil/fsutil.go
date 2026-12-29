@@ -42,7 +42,7 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 		cleanup()
 		return err
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := replace(tmpName, path); err != nil {
 		cleanup()
 		return err
 	}
@@ -64,6 +64,25 @@ func OpenShared(path string, flag int, perm os.FileMode) (*os.File, error) {
 	}
 	defer root.Close()
 	return root.OpenFile(filepath.Base(path), flag, perm)
+}
+
+// replace renames from over to in the same directory. Windows refuses
+// os.Rename while anyone holds to open; the rename os.Root makes goes
+// through when they opened it with OpenShared.
+func replace(from, to string) error {
+	err := os.Rename(from, to)
+	if err == nil || runtime.GOOS != "windows" {
+		return err
+	}
+	root, rerr := os.OpenRoot(filepath.Dir(to))
+	if rerr != nil {
+		return err
+	}
+	defer root.Close()
+	if root.Rename(filepath.Base(from), filepath.Base(to)) != nil {
+		return err
+	}
+	return nil
 }
 
 // syncDir forces the rename itself to durable storage. Syncing the temp
