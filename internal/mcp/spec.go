@@ -3,6 +3,7 @@ package mcp
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 )
 
@@ -222,15 +223,22 @@ func plural(n int, what string) string {
 // cases a server entry needs: 'single' and "double" quotes keep spaces in
 // one word ("--header 'Authorization: Bearer x'"), and a backslash
 // outside single quotes takes the next character as it is. An unclosed
-// quote is an error rather than a guess.
-func SplitArgs(s string) ([]string, error) {
+// quote is an error rather than a guess. On Windows, where it separates
+// the parts of a path, a backslash is only special before a quote or a
+// space.
+func SplitArgs(s string) ([]string, error) { return splitArgs(s, runtime.GOOS == "windows") }
+
+func splitArgs(s string, windows bool) ([]string, error) {
 	var words []string
 	var cur strings.Builder
 	inWord := false
 	var quote rune
 	escaped := false
-	for _, r := range s {
+	for i, r := range s {
 		switch {
+		case windows && r == '\\' && !escaped && (i+1 == len(s) || !strings.ContainsRune("'\" ", rune(s[i+1]))):
+			cur.WriteRune(r)
+			inWord = true
 		case escaped:
 			cur.WriteRune(r)
 			escaped = false

@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -152,6 +153,12 @@ func Loopback(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// portTaken reports whether err says that the port is in use. Windows has
+// its own number for it, WSAEADDRINUSE, which syscall.EADDRINUSE is not.
+func portTaken(err error) bool {
+	return errors.Is(err, syscall.EADDRINUSE) || runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(10048))
+}
+
 // Run listens on opts.Addr and serves until ctx ends. When the asked-for
 // port is already taken — a second --web on the same box — it serves on a
 // random port instead of refusing to start, and says so next to the URL.
@@ -164,7 +171,7 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	addr := ListenAddr(opts.Addr)
 	ln, err := net.Listen("tcp", addr)
-	if err != nil && errors.Is(err, syscall.EADDRINUSE) {
+	if err != nil && portTaken(err) {
 		host, _, splitErr := net.SplitHostPort(addr)
 		if splitErr == nil {
 			ln, err = net.Listen("tcp", net.JoinHostPort(host, "0"))

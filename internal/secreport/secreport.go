@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -322,6 +323,10 @@ func (b *builder) storeFile(name, path string, secret bool) {
 	}
 	mode := info.Mode().Perm()
 	switch {
+	case runtime.GOOS == "windows":
+		// The mode is made up there; who may open the file is in an
+		// access list this does not read.
+		b.add("trust", name, Info, path+": who else can open it is not checked on Windows")
 	case mode&0o022 != 0:
 		b.add("trust", name, Fail, fmt.Sprintf("%s is writable by others (mode %04o): anyone who can write it can approve their own files; chmod go-w", path, mode))
 	case secret && mode&0o044 != 0 && name != "project approvals" && name != "extension grants":

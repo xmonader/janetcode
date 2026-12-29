@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -85,6 +86,9 @@ func TestDoctorSecurityPrintsNoCredential(t *testing.T) {
 // A failing check is the exit status: a world-writable approval store
 // lets anyone approve their own project files.
 func TestDoctorSecurityFailsOnAWritableApprovalStore(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	_, cfgDir, _ := securityProject(t)
 	store := filepath.Join(cfgDir, "mcp-trust.json")
 	if err := os.WriteFile(store, []byte(`{}`), 0o600); err != nil {
