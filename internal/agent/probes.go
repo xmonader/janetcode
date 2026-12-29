@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
@@ -373,9 +372,7 @@ func (a *Agent) gateCommand(cmd string) bool {
 // would run against the work tree after all.
 func (a *Agent) runProbe(ctx context.Context, cmd, dir string) probeResult {
 	if dir != "" {
-		if root := a.displayRoot(); root != "" {
-			cmd = strings.ReplaceAll(cmd, root, dir)
-		}
+		cmd = shell.MovePaths(cmd, a.displayRoot(), dir)
 		cmd = fmt.Sprintf("cd %s || exit %d\n%s", shellQuote(dir), probeCdFailed, cmd)
 	}
 	if a.probeExec != nil {
@@ -433,7 +430,7 @@ func (a *Agent) preEditTree(ctx context.Context) string {
 	if a.probePreTree != nil {
 		return a.probePreTree(ctx)
 	}
-	if runtime.GOOS == "windows" {
+	if shell.Default().PowerShell() {
 		// The pre-edit run is a POSIX `cd` and a quoted path.
 		return ""
 	}

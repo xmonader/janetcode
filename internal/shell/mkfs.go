@@ -133,7 +133,7 @@ func formatRisk(toks []string, seg, root, cwd string, cwdKnown bool) (Risk, stri
 		!rooted(target) && (!cwdKnown || cwd == "") {
 		return RiskCatastrophic, formatsFS
 	}
-	if !plainFile(absFrom(target, cwd)) {
+	if !plainFile(AbsFrom(target, cwd)) {
 		return RiskCatastrophic, formatsFS + ": " + target + " may be a device"
 	}
 	return judgeWrite("formats", target, root, cwd, cwdKnown)

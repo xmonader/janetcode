@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -152,6 +154,27 @@ func TestCommandSurvivesTheTrip(t *testing.T) {
 			if got := strings.TrimSuffix(string(out), "\n"); err != nil || got != want {
 				t.Errorf("%q gave %q (%v), want %q", cmd, got, err, want)
 			}
+		}
+	}
+}
+
+// The rewritten form means the same to every bash.
+func TestMsysArgKeepsTheCommand(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs a bash that takes its arguments as they are")
+	}
+	for _, cmd := range []string{
+		`printf '%s|' 'a\\b\' "\"q\"" $HOME`, "cat <<'EOF'\n\\\\x \"é\" 'y'\nEOF", `echo a; false | true; echo "$?\\"; exit 3`, `echo`,
+	} {
+		want, err1 := exec.Command(bash, "-c", cmd).CombinedOutput()
+		arg := msysArg(cmd)
+		if strings.Contains(arg, `\\`) || strings.Contains(arg, `"`) {
+			t.Errorf("msysArg(%q) = %q still holds what gets lost", cmd, arg)
+		}
+		got, err2 := exec.Command(bash, "-c", arg).CombinedOutput()
+		if string(got) != string(want) || (err1 == nil) != (err2 == nil) {
+			t.Errorf("%q gave %q (%v), want %q (%v)", cmd, got, err2, want, err1)
 		}
 	}
 }

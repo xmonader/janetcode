@@ -73,6 +73,9 @@ func TestAProjectInsideASecretDirectoryIsNotHidden(t *testing.T) {
 }
 
 func TestSeatbeltHidesSecrets(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the profile is macOS's")
+	}
 	home := secretHome(t)
 	real, err := filepath.EvalSymlinks(home)
 	if err != nil {

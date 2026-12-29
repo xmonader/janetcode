@@ -397,10 +397,8 @@ func outsideWorkspace(root string, input json.RawMessage) []string {
 				v = filepath.Join(home, strings.TrimPrefix(v, "~"))
 			}
 		}
-		if !filepath.IsAbs(v) {
-			v = filepath.Join(root, v)
-		}
-		rel, err := filepath.Rel(root, filepath.Clean(v))
+		v = shell.AbsFrom(v, root)
+		rel, err := filepath.Rel(root, v)
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			out = append(out, "path "+v+" is outside the workspace")
 		}

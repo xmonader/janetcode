@@ -212,7 +212,18 @@ func Classify(command, root string) (Risk, string) {
 // means the directory could not be followed, and relative paths are then
 // judged as they are after an unresolvable cd.
 func ClassifyFrom(command, root, cwd string, known bool) (Risk, string) {
-	command = WindowsPaths(command)
+	paths := WindowsPaths(command)
+	r, why := classifyText(paths, root, cwd, known)
+	// Reading backslashes as path separators also rewrites the \n in text
+	// a script is given, so bash's own reading counts as well.
+	if asBash := DrivePath(command); asBash != paths && !Default().PowerShell() {
+		r2, why2 := classifyText(asBash, root, cwd, known)
+		r, why = worse(r, why, r2, why2)
+	}
+	return r, why
+}
+
+func classifyText(command, root, cwd string, known bool) (Risk, string) {
 	worst, reason := RiskOrdinary, ""
 	for _, text := range readings(command) {
 		r, why := classifyAt(text, root, cwd, known, 0)
@@ -1053,6 +1064,26 @@ func drivePaths(s string) string {
 	return s
 }
 
+// MovePaths is s, a command or what one printed, with every mention of the
+// directory from pointed at to. On Windows one directory has three
+// spellings (C:\x, C:/x and bash's /c/x), and a command that kept any of
+// them would go on running where it was meant to leave.
+func MovePaths(s, from, to string) string {
+	if from == "" {
+		return s
+	}
+	s = strings.ReplaceAll(s, from, to)
+	if runtime.GOOS != "windows" {
+		return s
+	}
+	from, to = filepath.ToSlash(from), filepath.ToSlash(to)
+	s = strings.ReplaceAll(s, from, to)
+	if len(from) > 2 && from[1] == ':' {
+		s = strings.ReplaceAll(s, "/"+strings.ToLower(from[:1])+from[2:], to)
+	}
+	return s
+}
+
 // WindowsPaths readies a command line for the POSIX word splitting the
 // classifier does. In PowerShell a backslash is an ordinary character (its escape is the backtick) and is how every
 // path is written; read as a POSIX escape it vanished, so C:\Users became
@@ -1091,10 +1122,10 @@ func WindowsPaths(command string) string {
 	return string(b)
 }
 
-// absFrom resolves p from cwd as the operating system would: a rooted
+// AbsFrom resolves p from cwd as the operating system would: a rooted
 // path as itself (on Windows, a slash-rooted one on cwd's drive), any
 // other joined to cwd.
-func absFrom(p, cwd string) string {
+func AbsFrom(p, cwd string) string {
 	p = DrivePath(p)
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
@@ -1325,7 +1356,7 @@ func resolvePathArg(tk, cwd string) (string, bool) {
 	if strings.ContainsAny(tk, "$*?") {
 		return "", false // a glob or variable: cannot judge, leave it to the prompt
 	}
-	return absFrom(tk, cwd), true
+	return AbsFrom(tk, cwd), true
 }
 
 // ExpandTilde expands a leading ~ the way the shell does: ~ and ~/x to the
@@ -2093,8 +2124,7 @@ func TrimWorkspaceCd(command, root string) string {
 		if root == "" {
 			return command
 		}
-		dir = absFrom(dir, root)
-		if filepath.Clean(dir) != filepath.Clean(root) {
+		if AbsFrom(dir, root) != AbsFrom(root, root) {
 			return command
 		}
 	}

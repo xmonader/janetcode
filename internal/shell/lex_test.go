@@ -448,7 +448,7 @@ func TestShellArgumentsAreNotSafeReads(t *testing.T) {
 		"git diff --no-index --output=/work/repo/f a b": "/work/repo/f",
 		"echo hi > /work/repo/{f..f}":                   "/work/repo/f",
 	} {
-		if got := WriteTargets(cmd, "/work/repo"); !slices.Contains(got, want) {
+		if got := WriteTargets(cmd, "/work/repo"); !slices.Contains(got, filepath.FromSlash(want)) {
 			t.Errorf("WriteTargets(%q) = %q, want %s", cmd, got, want)
 		}
 	}

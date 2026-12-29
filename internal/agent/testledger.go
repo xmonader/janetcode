@@ -350,7 +350,7 @@ func (a *Agent) replayOriginals(ctx context.Context, root string, originals map[
 	// A command that names the project by its absolute path (`cd /w &&
 	// pytest`, `pytest /w/tests`) names the copy instead.
 	for i, c := range commands {
-		commands[i] = strings.ReplaceAll(c, root, copyRoot)
+		commands[i] = shell.MovePaths(c, root, copyRoot)
 	}
 	run := &verify.Runner{Config: verify.Config{Commands: commands, Timeout: timeout}, Cwd: copyRoot}
 	res := run.Run(ctx)
@@ -360,7 +360,7 @@ func (a *Agent) replayOriginals(ctx context.Context, root string, originals map[
 	if res.Failed == "" {
 		return command, false, "", ""
 	}
-	return command, true, "", strings.ReplaceAll(res.Output, copyRoot, root)
+	return command, true, "", shell.MovePaths(res.Output, copyRoot, root)
 }
 
 // goTestPackages are the package directories of the edited test files,

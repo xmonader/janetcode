@@ -20,6 +20,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/difffuzz"
 	"github.com/xmonader/janetcode/internal/project"
+	"github.com/xmonader/janetcode/internal/shell"
 )
 
 // File is one file the turn changed, relative to the root with slashes.
@@ -137,7 +138,7 @@ func Check(ctx context.Context, p Plan, root, dir string, run Run, revert func()
 	if shared(ctx, p, root, dir, run) {
 		return false
 	}
-	cmd := strings.ReplaceAll(p.Command, root, dir)
+	cmd := shell.MovePaths(p.Command, root, dir)
 	if ok, out := run(ctx, cmd); !ok || !p.passed(out) || ctx.Err() != nil {
 		return false
 	}

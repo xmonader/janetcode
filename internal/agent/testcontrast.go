@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -57,7 +56,7 @@ func (a *Agent) TestContrastOn() bool {
 // the turn was sent back with the note.
 func (a *Agent) testContrastGate(ctx context.Context, g *contrastState, emit func(Event)) bool {
 	// The copy is run with POSIX commands, as the probe ledger's is.
-	if !a.TestContrastOn() || runtime.GOOS == "windows" || !a.localTree() || a.mutations == 0 || a.mutations == g.seen || a.readOnly() || a.DryRunOn() {
+	if !a.TestContrastOn() || shell.Default().PowerShell() || !a.localTree() || a.mutations == 0 || a.mutations == g.seen || a.readOnly() || a.DryRunOn() {
 		return false
 	}
 	g.seen = a.mutations

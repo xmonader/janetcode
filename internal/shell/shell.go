@@ -30,6 +30,8 @@ type Shell struct {
 	// encoded means the command is passed base64 UTF-16LE encoded
 	// (PowerShell's -EncodedCommand), which sidesteps quoting rules.
 	encoded bool
+	// msys means Git's bash on Windows, see msysArg.
+	msys bool
 }
 
 // Command builds the exec.Cmd for one command line.
@@ -37,6 +39,8 @@ func (s Shell) Command(ctx context.Context, command string) *exec.Cmd {
 	args := append([]string(nil), s.Args...)
 	if s.encoded {
 		args = append(args, encodePowerShell(command))
+	} else if s.msys {
+		args = append(args, msysArg(command))
 	} else {
 		args = append(args, command)
 	}
@@ -77,7 +81,20 @@ func Override(path string) (Shell, bool) {
 	if strings.HasPrefix(name, "busybox") {
 		return Shell{Name: "sh (busybox)", Path: path, Args: []string{"sh", "-c"}}, true
 	}
-	return Shell{Name: name, Path: path, Args: posixArgs(name)}, true
+	return Shell{Name: name, Path: path, Args: posixArgs(name), msys: runtime.GOOS == "windows"}, true
+}
+
+// msysArg is command in a form that survives the trip into Git's bash. A
+// Windows program gets one command line, not a list of arguments. That
+// bash splits it by its own rules, under which some runs of backslashes
+// come out shorter than they went in, and it expands a * in an argument
+// that needed no quotes. So where either could happen the command goes as
+// a $'...' string that holds no quote and no two backslashes together.
+func msysArg(command string) string {
+	if strings.ContainsAny(command, " \t") && !strings.Contains(command, `\\`) && !strings.Contains(command, `\"`) && !strings.HasSuffix(command, `\`) {
+		return command
+	}
+	return "eval $'" + strings.NewReplacer(`\`, `\x5c`, `'`, `\x27`, `"`, `\x22`).Replace(command) + "'"
 }
 
 // posixArgs are the flags before the command for a POSIX shell. Shells
@@ -110,7 +127,7 @@ func (s Shell) PowerShell() bool { return s.encoded }
 func shellFor(goos string, lookPath func(string) (string, error), getenv func(string) string, exists func(string) bool) Shell {
 	if goos == "windows" {
 		if p := gitBash(lookPath, getenv, exists); p != "" {
-			return Shell{Name: "bash", Path: p, Args: posixArgs("bash")}
+			return Shell{Name: "bash", Path: p, Args: posixArgs("bash"), msys: true}
 		}
 		path := "powershell"
 		if p, err := lookPath("pwsh"); err == nil {

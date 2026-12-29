@@ -20,6 +20,7 @@ import (
 	"github.com/xmonader/janetcode/internal/persona"
 	"github.com/xmonader/janetcode/internal/secret"
 	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/shell"
 	agentprofile "github.com/xmonader/janetcode/internal/skill/profile"
 	"github.com/xmonader/janetcode/internal/team"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -408,9 +409,7 @@ func (t *Task) teamMemberAgent(run *teamRun, spec team.Spec, sm team.Member, par
 		root := t.Root
 		t.mu.Unlock()
 		for _, dir := range []string{root, wt.Root} {
-			if dir != "" {
-				child.System = strings.ReplaceAll(child.System, dir, wt.Dir)
-			}
+			child.System = shell.MovePaths(child.System, dir, wt.Dir)
 		}
 	}
 	child.System += teamSystem(spec, sm, words)

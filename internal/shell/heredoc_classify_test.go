@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -142,7 +143,7 @@ func TestHeredocTextHasNoEffects(t *testing.T) {
 	if dir, known := EndCwd(cmd, root, true); dir != root || !known {
 		t.Errorf("EndCwd = %q, %v; want %q", dir, known, root)
 	}
-	if got := WriteTargets(cmd, root); !slices.Equal(got, []string{root + "/a.md"}) {
+	if got := WriteTargets(cmd, root); !slices.Equal(got, []string{filepath.FromSlash(root + "/a.md")}) {
 		t.Errorf("WriteTargets = %q, want only a.md", got)
 	}
 }

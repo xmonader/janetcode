@@ -213,11 +213,10 @@ proprietary `jev-*` endpoint are excluded. See the current
 [model APIs](https://opencode.ai/docs/console/models/).
 
 `JANETCODE_SHELL` names the shell that `bash`, hooks, verify commands
-and background jobs run through, in place of bash on Unix and PowerShell
-on Windows. It must take the command after `-c`: Git Bash
-(`C:\Program Files\Git\bin\bash.exe`) and busybox-w32 (`busybox.exe`,
-run as `busybox.exe sh -c`) are the Windows choices for people who would
-rather write bash than PowerShell.
+and background jobs run through, in place of bash. It must take the command after `-c`. On Windows the
+bash of Git for Windows is found by itself, and PowerShell is used when
+there is none; busybox-w32 (`busybox.exe`, run as `busybox.exe sh -c`)
+is another choice.
 
 `effort` is how hard the model thinks: `low`, `medium`, `high`, `xhigh` or
 `max`, in that order, or absent for whatever the provider does on its own.
@@ -856,7 +855,7 @@ cannot be narrowed (`make test`); a test is skipped; the tree is over
 64 MB; the project is installed into the Python environment, a
 `node_modules` package or `go.mod` points back into the tree, or a JS test
 imports built output; an untrusted verify file; under `/sandbox` with no
-verify command; on a `/ssh` or `/docker` workspace; and on Windows.
+verify command; on a `/ssh` or `/docker` workspace; and on Windows without Git's bash.
 `JANETCODE_OFF=testcontrast` turns it off.
 
 A `read_file` result carries a note when the

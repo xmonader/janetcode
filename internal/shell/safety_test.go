@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -202,8 +203,9 @@ func TestWriteTargetsExpandsTildeUser(t *testing.T) {
 	if err != nil || u.HomeDir == "" {
 		t.Skip("no current user")
 	}
+	name := u.Username[strings.LastIndexByte(u.Username, '\\')+1:] // MACHINE\name on Windows
 	root := t.TempDir()
-	got := WriteTargets("echo x > ~"+u.Username+"/.ssh/authorized_keys", root)
+	got := WriteTargets("echo x > ~"+name+"/.ssh/authorized_keys", root)
 	want := filepath.Join(u.HomeDir, ".ssh", "authorized_keys")
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("targets = %v, want [%s]", got, want)
@@ -385,5 +387,25 @@ func TestNestedShellsAreBounded(t *testing.T) {
 	}
 	if !SafeRead(`sh -c "ls"`) {
 		t.Fatal("a nested ls is still a safe read")
+	}
+}
+
+// A command copied into a scratch tree must name that tree however it
+// spelled the directory.
+func TestMovePaths(t *testing.T) {
+	from, to, cases := "/work/p", "/tmp/c", []string{"cd /work/p && pytest /work/p/t"}
+	want := "cd /tmp/c && pytest /tmp/c/t"
+	if runtime.GOOS == "windows" {
+		from, to = `D:\work\p`, `C:\tmp\c`
+		cases = []string{"cd D:/work/p && pytest /d/work/p/t"}
+		want = "cd C:/tmp/c && pytest C:/tmp/c/t"
+	}
+	for _, c := range cases {
+		if got := MovePaths(c, from, to); got != want {
+			t.Errorf("%q = %q, want %q", c, got, want)
+		}
+	}
+	if got := MovePaths("ls", "", to); got != "ls" {
+		t.Errorf("no directory: %q", got)
 	}
 }

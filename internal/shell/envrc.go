@@ -104,6 +104,30 @@ func LoadEnvrc(ctx context.Context, dir string, base []string, timeout time.Dura
 	_, _ = rand.Read(sentinel)
 	mark := "__JANETCODE_ENVRC_" + hex.EncodeToString(sentinel)
 	script := "set -e\n" + direnvStubs + `. "$1"` + "\nenv -0\nprintf '%s' '" + mark + "'\n"
+	if runtime.GOOS == "windows" {
+		// Git's bash adds variables of its own and writes PATH its own
+		// way, so what the file changed is judged against that bash's
+		// environment, and PATH is given back as Windows writes it.
+		const printEnv = "p=$(cygpath -wp \"$PATH\")\nenv -u p -0 PATH=\"$p\"\nprintf '%s' '"
+		before, err := runBounded(ctx, dir, base, envrcBash(), "-c", printEnv+mark+"'\n", "bash", path)
+		if err != nil {
+			return nil, fmt.Errorf(".envrc: %w", err)
+		}
+		env, err := parseBashEnv(before, mark, nil)
+		if err != nil {
+			return nil, fmt.Errorf(".envrc: %w", err)
+		}
+		var seen []string
+		for k, v := range env {
+			seen = append(seen, k+"="+v)
+		}
+		script = "set -e\n" + direnvStubs + `. "$1"` + "\n" + printEnv + mark + "'\n"
+		out, err := runBounded(ctx, dir, base, envrcBash(), "-c", script, "bash", path)
+		if err != nil {
+			return nil, fmt.Errorf(".envrc: %w", err)
+		}
+		return parseBashEnv(out, mark, seen)
+	}
 	out, err := runBounded(ctx, dir, base, envrcBash(), "-c", script, "bash", path)
 	if err != nil {
 		return nil, fmt.Errorf(".envrc: %w", err)
@@ -134,7 +158,7 @@ func runBounded(ctx context.Context, dir string, env []string, name string, args
 	out := &capBuffer{max: maxEnvrcOutput}
 	cmd.Stdout = out
 	cmd.Stderr = nil
-	err := cmd.Run()
+	err := procgroup.Run(cmd)
 	if ctx.Err() != nil {
 		return nil, errors.New("timed out")
 	}

@@ -518,7 +518,7 @@ func (n *namer) git(toks []string, words []fileWord, at place) place {
 			continue
 		}
 		for _, d := range append([]string{n.root}, at.dirs...) {
-			n.add(absFrom(file, d)) // it need not be on the disk
+			n.add(AbsFrom(file, d)) // it need not be on the disk
 		}
 	}
 	return at
@@ -627,7 +627,7 @@ func (n *namer) operand(w fileWord, at place, u use) {
 			}
 			continue
 		}
-		if p := absFrom(text, d); (reads || writes || i > 0 || strings.ContainsAny(text, "/.")) && (!n.local || onDisk(p)) {
+		if p := AbsFrom(text, d); (reads || writes || i > 0 || strings.ContainsAny(text, "/.")) && (!n.local || onDisk(p)) {
 			add(p)
 		}
 	}

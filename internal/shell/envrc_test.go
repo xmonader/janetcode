@@ -57,7 +57,7 @@ func TestLoadEnvrcBashFallback(t *testing.T) {
 	if _, ok := env["EMPTY"]; !ok {
 		t.Errorf("an empty value is still a value: %v", env)
 	}
-	if !strings.HasPrefix(env["PATH"], filepath.Join(fsutil.RealDir(dir), "bin")+":") {
+	if !strings.HasPrefix(env["PATH"], filepath.Join(fsutil.RealDir(dir), "bin")+string(os.PathListSeparator)) {
 		t.Errorf("PATH_add stub: %q", env["PATH"])
 	}
 	for _, noise := range []string{"_", "SHLVL", "PWD", "OLDPWD", "HOME"} {

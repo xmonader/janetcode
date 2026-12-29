@@ -6,13 +6,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/session"
+	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/tool"
 	"github.com/xmonader/janetcode/internal/verify"
 )
@@ -20,7 +20,7 @@ import (
 // contrastProject writes files into a temporary project.
 func contrastProject(t *testing.T, files map[string]string) string {
 	t.Helper()
-	if runtime.GOOS == "windows" {
+	if shell.Default().PowerShell() {
 		t.Skip("the check does not run on Windows")
 	}
 	root := t.TempDir()
@@ -163,7 +163,9 @@ func TestTestContrastRemovesItsCopy(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := goContrastProject(t)
 			tmp := t.TempDir()
-			t.Setenv("TMPDIR", tmp)
+			for _, v := range []string{"TMPDIR", "TMP", "TEMP"} {
+				t.Setenv(v, tmp)
+			}
 			old := contrastBudget
 			contrastBudget = tc.budget
 			t.Cleanup(func() { contrastBudget = old })
