@@ -2,17 +2,24 @@
 
 package session
 
-import "os"
+import (
+	"errors"
+	"os"
 
-// processAlive reports whether pid is a running process: on Windows,
-// FindProcess opens a handle and fails when there is no such process.
+	"golang.org/x/sys/windows"
+)
+
+// processAlive reports whether pid is a running process. One that has
+// ended can still be opened while anyone holds a handle to it, so being
+// there is not enough: a process is signalled once it has ended.
 func processAlive(pid int) bool {
-	p, err := os.FindProcess(pid)
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
 	if err != nil {
-		return false
+		return errors.Is(err, windows.ERROR_ACCESS_DENIED) // someone else's, but there
 	}
-	_ = p.Release()
-	return true
+	defer windows.CloseHandle(h)
+	ev, err := windows.WaitForSingleObject(h, 0)
+	return err != nil || ev == uint32(windows.WAIT_TIMEOUT)
 }
 
 // stopProcess ends pid; Windows has no gentler signal to send.

@@ -120,8 +120,16 @@ func TestDeleteRefusesLiveBackgroundRun(t *testing.T) {
 		t.Fatalf("InUse with a live background run = %v", err)
 	}
 	dead := exec.Command("true")
-	if err := dead.Run(); err != nil {
+	if err := dead.Start(); err != nil {
 		t.Skip("no true binary:", err)
+	}
+	// Held on purpose: Windows keeps an ended process findable while
+	// anyone has a handle to it.
+	if held, err := os.FindProcess(dead.Process.Pid); err == nil {
+		defer held.Release()
+	}
+	if err := dead.Wait(); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.WritePID(dead.Process.Pid); err != nil {
 		t.Fatal(err)
