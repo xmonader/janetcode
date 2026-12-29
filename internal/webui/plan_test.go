@@ -167,6 +167,7 @@ func TestWebPlanTurnWritesThePlanFile(t *testing.T) {
 		Message:    llm.TextMessage(llm.RoleAssistant, "Looked.\n\n## Plan\n1. rename Parser"),
 		StopReason: llm.StopEndTurn,
 	})
+	endTurnFirst(t, s)
 	if err := s.runCommand("/plan rename the parser"); err != nil {
 		t.Fatal(err)
 	}

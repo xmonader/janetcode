@@ -103,16 +103,7 @@ func testApp(t *testing.T, responses ...*llm.Response) (*httptest.Server, *agent
 		Root:     root,
 	}
 	srv := newServer(context.Background(), Options{Agent: ag, Session: sess, Provider: "fake", Cwd: root, Version: "test"})
-	// The reply a test waits for is shown before its turn has written the
-	// end of the session, into a directory about to be removed.
-	t.Cleanup(func() {
-		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-			if busy, _ := srv.busyQueued(); !busy {
-				return
-			}
-		}
-		t.Error("a turn was still running 10 s after the test")
-	})
+	endTurnFirst(t, srv)
 	return httptest.NewServer(srv.handler()), ag
 }
 
@@ -1835,4 +1826,19 @@ func TestUsageFollowsItsCardWithThePlan(t *testing.T) {
 		}
 	}
 	t.Fatal("no balance followed the usage card")
+}
+
+// endTurnFirst holds the end of the test until the server's turn is over.
+// What a test waits for is there before its turn has written the end of the
+// session, into a directory about to be removed.
+func endTurnFirst(t *testing.T, srv *server) {
+	t.Helper()
+	t.Cleanup(func() {
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			if busy, _ := srv.busyQueued(); !busy {
+				return
+			}
+		}
+		t.Error("a turn was still running 10 s after the test")
+	})
 }
