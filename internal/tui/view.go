@@ -211,7 +211,13 @@ func revertOneHunk(ctx context.Context, dir, path string, pick func(hunks []stri
 	if i, err = pick(hunks); err != nil {
 		return 0, 0, err
 	}
-	if _, err := gitx.RunInput(ctx, dir, []byte(header+hunks[i]), "apply", "-R", "--recount", "-"); err != nil {
+	// Git for Windows writes what it applies with CRLF endings by default.
+	// A file that has none keeps the endings it has.
+	env := gitx.ByteExactEnv("")
+	if data, err := os.ReadFile(filepath.Join(dir, path)); err == nil && bytes.Contains(data, []byte("\r\n")) {
+		env = nil
+	}
+	if _, err := gitx.RunInputEnv(ctx, dir, env, []byte(header+hunks[i]), "apply", "-R", "--recount", "-"); err != nil {
 		return 0, 0, fmt.Errorf("git apply -R: %s", gitx.Detail(err))
 	}
 	return i, len(hunks) - 1, nil

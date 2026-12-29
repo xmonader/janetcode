@@ -171,14 +171,9 @@ var PatchFormat = []string{"--no-color", "--no-ext-diff", "--no-textconv", "--sr
 
 // Apply applies patch (held in memory, never a path: `-C dir` would read a
 // relative path from dir rather than from the caller's directory) to the
-// work tree at dir.
+// work tree at dir, with the line endings the patch has.
 func Apply(ctx context.Context, dir string, patch []byte) error {
-	return ApplyEnv(ctx, dir, nil, patch)
-}
-
-// ApplyEnv is Apply with extra environment, such as ByteExact.
-func ApplyEnv(ctx context.Context, dir string, env []string, patch []byte) error {
-	_, err := RunInputEnv(ctx, dir, env, patch, "apply", "--binary")
+	_, err := RunInputEnv(ctx, dir, ByteExactEnv(""), patch, "apply", "--binary")
 	return err
 }
 
