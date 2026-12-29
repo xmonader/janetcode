@@ -121,7 +121,7 @@ func TestCtrlClickOpensFileInEditor(t *testing.T) {
 		return func() tea.Msg { return fn(nil) }
 	}
 	rel, _ := filepath.Rel(root, outside)
-	reply(h, "edit `sub/a.go:3` then "+outside+":1 and "+rel+":2 and missing.go:4 and link.go:1 and words")
+	reply(h, "edit `sub/a.go:3` then `"+outside+":1` and `"+rel+":2` and missing.go:4 and link.go:1 and words")
 
 	x, y := cellOf(t, h, "sub/a.go:3")
 	if cmd := ctrlClickAt(h, x+2, y); cmd != nil {

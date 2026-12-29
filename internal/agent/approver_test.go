@@ -204,6 +204,9 @@ func TestApproverExclusionsNeverAskTheModel(t *testing.T) {
 
 // The ordinary commands the feature is for do reach the model.
 func TestApproverGateLetsOrdinaryCommandsThrough(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the approver is off on Windows")
+	}
 	root := t.TempDir()
 	for _, command := range []string{
 		"go test ./...", "go build ./...", "go vet ./internal/agent", "go test -run TestX -count=1 ./pkg", "gofmt -l .", "go mod tidy",

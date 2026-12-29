@@ -157,7 +157,7 @@ func TestEditingSubagentIsKeptOutOfTheProject(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(root, "a.txt")); string(b) != "alpha\n" {
 		t.Fatalf("the project changed: %q", b)
 	}
-	if out, err := run("cat " + filepath.Join(root, "a.txt") + " && echo y > a.txt"); err != nil || !strings.HasPrefix(out, "alpha") {
+	if out, err := run("cat " + filepath.ToSlash(filepath.Join(root, "a.txt")) + " && echo y > a.txt"); err != nil || !strings.HasPrefix(out, "alpha") {
 		t.Fatalf("%q %v", out, err)
 	}
 	child, err := task.editingChild(wt, nil)

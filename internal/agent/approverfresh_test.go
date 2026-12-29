@@ -3,6 +3,7 @@ package agent
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -10,6 +11,9 @@ import (
 // What runs a script or build file changed in this session goes to the
 // user; the same files unchanged, and commands that do not run them, do not.
 func TestApproverGateHoldsFreshScripts(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the approver is off on Windows")
+	}
 	root := t.TempDir()
 	start := time.Now().Add(-time.Hour)
 	for _, n := range []string{"x.py", "x.js", "run.sh", "Makefile", "package.json", "Cargo.toml", "cmd/app/main.go", "sub/notes.txt"} {
@@ -72,6 +76,9 @@ func TestApproverGateHoldsFreshScripts(t *testing.T) {
 // Programs nobody listed, flags that load code, and writes over a file that
 // is there already: none of them is for a model to approve.
 func TestApproverGateRefusesWhatItDoesNotKnow(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the approver is off on Windows")
+	}
 	root := t.TempDir()
 	for _, n := range []string{"README.md", "main.go", "x.py", "sub/x.py", "credentials.json"} {
 		p := filepath.Join(root, n)

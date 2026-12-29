@@ -33,12 +33,12 @@ func TestWorkspaceCheckAndApply(t *testing.T) {
 		want              int
 		check             func(t *testing.T, r result)
 	}{
-		{"existing dir", "check", `{"path":"` + sib + `"}`, 200, func(t *testing.T, r result) {
+		{"existing dir", "check", `{"path":"` + filepath.ToSlash(sib) + `"}`, 200, func(t *testing.T, r result) {
 			if !r.Exists || !r.IsDir || r.Created {
 				t.Fatalf("%+v", r)
 			}
 		}},
-		{"missing dir is only reported", "check", `{"path":"` + fresh + `"}`, 200, func(t *testing.T, r result) {
+		{"missing dir is only reported", "check", `{"path":"` + filepath.ToSlash(fresh) + `"}`, 200, func(t *testing.T, r result) {
 			if r.Exists {
 				t.Fatalf("%+v", r)
 			}
@@ -46,17 +46,17 @@ func TestWorkspaceCheckAndApply(t *testing.T) {
 				t.Fatal("check created the folder without being asked")
 			}
 		}},
-		{"a file is refused", "check", `{"path":"` + file + `"}`, 400, nil},
+		{"a file is refused", "check", `{"path":"` + filepath.ToSlash(file) + `"}`, 400, nil},
 		{"relative is refused", "check", `{"path":"sibling"}`, 400, nil},
 		{"empty is refused", "check", `{"path":" "}`, 400, nil},
-		{"apply missing without create", "apply", `{"path":"` + fresh + `"}`, 404, nil},
-		{"apply a file", "apply", `{"path":"` + file + `"}`, 400, nil},
-		{"apply moves the session", "apply", `{"path":"` + sib + `"}`, 200, func(t *testing.T, r result) {
+		{"apply missing without create", "apply", `{"path":"` + filepath.ToSlash(fresh) + `"}`, 404, nil},
+		{"apply a file", "apply", `{"path":"` + filepath.ToSlash(file) + `"}`, 400, nil},
+		{"apply moves the session", "apply", `{"path":"` + filepath.ToSlash(sib) + `"}`, 200, func(t *testing.T, r result) {
 			if cd.Dir() != sib || s.cwd() != sib {
 				t.Fatalf("cd = %q, server = %q", cd.Dir(), s.cwd())
 			}
 		}},
-		{"create on confirm", "apply", `{"path":"` + fresh + `","create":true}`, 200, func(t *testing.T, r result) {
+		{"create on confirm", "apply", `{"path":"` + filepath.ToSlash(fresh) + `","create":true}`, 200, func(t *testing.T, r result) {
 			if !r.Created || cd.Dir() != fresh {
 				t.Fatalf("%+v dir=%q", r, cd.Dir())
 			}
@@ -78,7 +78,7 @@ func TestWorkspaceCheckAndApply(t *testing.T) {
 	s.mu.Lock()
 	s.running = true
 	s.mu.Unlock()
-	if w := postJSON(t, h, "/api/workspace/apply", `{"path":"`+here+`"}`); w.Code != http.StatusConflict {
+	if w := postJSON(t, h, "/api/workspace/apply", `{"path":"`+filepath.ToSlash(here)+`"}`); w.Code != http.StatusConflict {
 		t.Errorf("apply while running = %d", w.Code)
 	}
 }
@@ -159,7 +159,7 @@ func TestPermOfWarningsAndSource(t *testing.T) {
 		{"path outside", agent.ToolCall{ID: "3", Name: "write_file", Input: json.RawMessage(`{"path":"/etc/hosts"}`)}, nil, "", true},
 		{"relative escape", agent.ToolCall{ID: "4", Name: "edit_file", Input: json.RawMessage(`{"file_path":"../x.go"}`)}, nil, "", true},
 		{"inside", agent.ToolCall{ID: "5", Name: "edit_file", Input: json.RawMessage(`{"path":"sub/x.go"}`)}, nil, "", false},
-		{"inside absolute", agent.ToolCall{ID: "6", Name: "edit_file", Input: json.RawMessage(`{"path":"` + filepath.Join(here, "x.go") + `"}`)}, nil, "", false},
+		{"inside absolute", agent.ToolCall{ID: "6", Name: "edit_file", Input: json.RawMessage(`{"path":"` + filepath.ToSlash(filepath.Join(here, "x.go")) + `"}`)}, nil, "", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

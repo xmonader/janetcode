@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,9 @@ func TestResolveTokenPath(t *testing.T) {
 		{"rel/tok", "", "absolute"},
 		{"", "", "absolute"},
 	} {
+		if runtime.GOOS == "windows" && strings.HasPrefix(c.want, "/") {
+			continue // names no drive, so it is not absolute there
+		}
 		got, err := resolveTokenPath(c.in)
 		if c.err != "" {
 			if err == nil || !strings.Contains(err.Error(), c.err) {

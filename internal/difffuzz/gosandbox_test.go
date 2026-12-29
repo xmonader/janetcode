@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -83,6 +84,9 @@ func TestRunContainsWhatTheReadingMisses(t *testing.T) {
 }
 
 func TestRunSkipsWithoutASandbox(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-ins on PATH are shell scripts")
+	}
 	goBin, err := exec.LookPath("go")
 	if err != nil {
 		t.Skip("no go toolchain")

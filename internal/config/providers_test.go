@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -95,7 +96,7 @@ func TestSavesWriteThroughASymlinkedConfig(t *testing.T) {
 		if !strings.Contains(string(data), "compact_at") || string(data) == `{"compact_at": 5}` {
 			t.Errorf("%s: the linked file holds %s", name, data)
 		}
-		if st, _ := os.Stat(target); st.Mode().Perm() != 0o600 {
+		if st, _ := os.Stat(target); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 			t.Errorf("%s: mode = %v; a config holds keys and is kept private", name, st.Mode().Perm())
 		}
 	}

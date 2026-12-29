@@ -675,6 +675,9 @@ func TestUndoRefusesWhenGitCannotSayWhatChanged(t *testing.T) {
 // turn's own typechange was left in the tree and the undo told the user it
 // had been changed after the turn.
 func TestUndoRevertsATypechange(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("ln -s makes a copy in Git's bash")
+	}
 	f := &fake{responses: []*llm.Response{
 		toolCall("t1", "bash", `{"command":"rm a.txt && ln -s b.txt a.txt"}`),
 		text("done"),

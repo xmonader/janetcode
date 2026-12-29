@@ -56,7 +56,7 @@ func TestRunInstallsANewerRelease(t *testing.T) {
 	}
 	b, _ := os.ReadFile(exe)
 	fi, _ := os.Stat(exe)
-	if string(b) != "new binary" || fi.Mode().Perm()&0o111 == 0 {
+	if string(b) != "new binary" || runtime.GOOS != "windows" && fi.Mode().Perm()&0o111 == 0 {
 		t.Fatalf("exe = %q mode %v", b, fi.Mode())
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".janetcode-update-*")); len(left) > 0 {

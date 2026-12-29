@@ -3,6 +3,7 @@ package tool
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -55,12 +56,12 @@ func TestTermCwdTracking(t *testing.T) {
 		{[]string{"pushd /usr", "popd"}, "", false},
 		{[]string{"ls"}, "/work", true},
 	} {
-		terms := &Terms{all: []*Term{{ID: 1, cwd: "/work", cwdKnown: true}}}
+		terms := &Terms{all: []*Term{{ID: 1, cwd: filepath.FromSlash("/work"), cwdKnown: true}}}
 		for _, cmd := range c.cmds {
 			terms.follow(1, cmd)
 		}
 		cwd, known := terms.cwdOf(1, "")
-		if known != c.known || (known && !strings.EqualFold(cwd, c.cwd)) {
+		if known != c.known || (known && !strings.EqualFold(cwd, filepath.FromSlash(c.cwd))) {
 			t.Errorf("%q: cwd = (%q, %v), want (%q, %v)", c.cmds, cwd, known, c.cwd, c.known)
 		}
 	}

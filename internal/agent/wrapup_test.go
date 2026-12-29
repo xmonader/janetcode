@@ -22,7 +22,7 @@ func wrapRun(t *testing.T, headless bool, off map[string]bool, after ...string) 
 	t.Helper()
 	root := t.TempDir()
 	os.WriteFile(filepath.Join(root, "go.mod"), []byte("module m\n\ngo 1.21\n"), 0o644)
-	goTest := `{"command":"cd ` + root + ` && go test ./..."}`
+	goTest := `{"command":"cd ` + filepath.ToSlash(root) + ` && go test ./..."}`
 	rs := []*llm.Response{
 		toolCall("t1", "write_file", `{"path":"a.go","content":"package m\n\nfunc A() int { return 1 }\n"}`),
 		toolCall("t2", "write_file", `{"path":"a_test.go","content":"package m\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { if A() != 1 { t.Fatal() } }\n"}`),
@@ -36,7 +36,7 @@ func wrapRun(t *testing.T, headless bool, off map[string]bool, after ...string) 
 		case "green":
 			rs = append(rs, toolCall(id, "bash", goTest))
 		case "red":
-			rs = append(rs, toolCall(id, "bash", `{"command":"cd `+root+` && go test ./nonexistent/..."}`))
+			rs = append(rs, toolCall(id, "bash", `{"command":"cd `+filepath.ToSlash(root)+` && go test ./nonexistent/..."}`))
 		}
 	}
 	rs = append(rs, text("Done."))

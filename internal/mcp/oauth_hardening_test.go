@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -470,7 +471,7 @@ func TestTokenStorePerServerAndMigration(t *testing.T) {
 		t.Fatalf("ParseKey = %q %q", name, su)
 	}
 	// The file stays private.
-	if fi, err := os.Stat(store.Path); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(store.Path); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %v %v", fi.Mode(), err)
 	}
 }

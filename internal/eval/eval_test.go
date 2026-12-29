@@ -365,6 +365,7 @@ type fakeDecisions struct{ calls int }
 func (f *fakeDecisions) Available() bool { return true }
 func (f *fakeDecisions) Evaluate(_ context.Context, _ string, _ []jev.Question) (*jev.Result, error) {
 	f.calls++
+	time.Sleep(20 * time.Millisecond) // more than one tick of a coarse clock
 	return &jev.Result{Model: "jev-1.13.0", TokensIn: 430, TokensOut: 73, Cost: 0.00001806,
 		Latency: 250 * time.Millisecond,
 		Answers: map[string]jev.Answer{

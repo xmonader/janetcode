@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -53,14 +54,18 @@ func fetch(s *server, path string, token string) *httptest.ResponseRecorder {
 
 func TestDownloadSendsAFileAsAnAttachment(t *testing.T) {
 	s, work, added, _ := downloadServer(t)
-	page := put(t, filepath.Join(work, "out", "rapport é \"x\".html"), "<script>alert(1)</script>")
+	name := "rapport é \"x\".html"
+	if runtime.GOOS == "windows" { // where a name cannot hold a quote
+		name = "rapport é 'x'.html"
+	}
+	page := put(t, filepath.Join(work, "out", name), "<script>alert(1)</script>")
 	w := fetch(s, page, "s3cret")
 	if w.Code != 200 || w.Body.String() != "<script>alert(1)</script>" {
 		t.Fatalf("code %d body %q", w.Code, w.Body)
 	}
 	h := w.Header()
 	kind, params, err := mime.ParseMediaType(h.Get("Content-Disposition"))
-	if err != nil || kind != "attachment" || params["filename"] != `rapport é "x".html` {
+	if err != nil || kind != "attachment" || params["filename"] != name {
 		t.Errorf("disposition %q (%v)", h.Get("Content-Disposition"), err)
 	}
 	if h.Get("Content-Type") != "application/octet-stream" || h.Get("X-Content-Type-Options") != "nosniff" ||

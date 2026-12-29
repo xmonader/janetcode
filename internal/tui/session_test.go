@@ -710,6 +710,7 @@ func TestAcksStayOffTranscript(t *testing.T) {
 // welcome with a resumed banner rather than stacking one under the other.
 func TestClearAndResumeBanners(t *testing.T) {
 	h := newHarness(t, &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "hello back"), StopReason: llm.StopEndTurn})
+	h.update(tea.WindowSizeMsg{Width: 200, Height: 30}) // a long temporary path would push the title out
 	if err := h.m.opts.Session.SetTitle("an older conversation"); err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,9 @@ import (
 // A staged secrets file whose command never comes removes itself, one an
 // earlier session left is swept, and the caller is not kept waiting.
 func TestStagedSecretsDoNotOutliveAnAbandonedCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	for _, sh := range []string{"sh", "bash", "busybox"} {
 		bin, err := exec.LookPath(sh)
 		if err != nil {
@@ -81,6 +85,9 @@ func TestStagedSecretsDoNotOutliveAnAbandonedCommand(t *testing.T) {
 // run: without them it would fail for a reason nobody could see, or worse,
 // half succeed.
 func TestSSHCommandRefusesToRunWithoutItsSecrets(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	fs := installFakeSSH(t)
 	tmp := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", tmp)

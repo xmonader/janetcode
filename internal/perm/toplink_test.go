@@ -3,6 +3,7 @@ package perm
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -10,6 +11,9 @@ import (
 // merged-/usr Linux) covers the files in it. A link anywhere below, which
 // the model could have made, widens nothing.
 func TestAllowRuleThroughATopLevelLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the links are those of a Unix system")
+	}
 	covered := false
 	for _, dir := range []string{"/etc", "/bin", "/lib"} {
 		fi, err := os.Lstat(dir)

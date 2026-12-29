@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -123,6 +124,9 @@ func TestSelfModifyGuardSeesThroughSymlinksAndCase(t *testing.T) {
 		t.Error("on a case-insensitive filesystem .MCP.json is .mcp.json")
 	}
 	caseInsensitiveFS = false
+	if runtime.GOOS == "windows" {
+		return // the filesystem itself takes one for the other
+	}
 	if ask, _ := w.Guard(json.RawMessage(`{"path":".JanetCode/hooks.json","content":"x"}`)); ask {
 		t.Error("on a case-sensitive filesystem .JanetCode is a different directory")
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,11 +15,11 @@ import (
 func TestBashRunsInRoot(t *testing.T) {
 	root := fsutil.RealDir(t.TempDir()) // what pwd answers
 	b := Bash{Root: root}
-	out, err := b.Run(context.Background(), raw(`{"command":"pwd; echo hi >&2; echo done"}`))
+	out, err := b.Run(context.Background(), raw(`{"command":"pwd -W 2>/dev/null || pwd; echo hi >&2; echo done"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(out, root) || !strings.Contains(out, "hi\n") || !strings.HasSuffix(out, "done\n") {
+	if !strings.HasPrefix(out, filepath.ToSlash(root)) || !strings.Contains(out, "hi\n") || !strings.HasSuffix(out, "done\n") {
 		t.Fatalf("got %q", out)
 	}
 }

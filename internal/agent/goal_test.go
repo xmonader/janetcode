@@ -392,7 +392,7 @@ func TestATurnThatClosesAGoalOnARedCheckIsPutBack(t *testing.T) {
 	a := &Agent{Model: "m", Log: &session.Memory{}, AutoApprove: true, Root: root}
 	a.Tools = tool.NewRegistry(tool.WriteFile{Root: root}, tool.Bash{Root: root}, &GoalStatus{Parent: a})
 	a.Provider = &fake{responses: []*llm.Response{
-		toolCall("w1", "write_file", `{"path":"`+filepath.Join(root, "a.py")+`","content":"x = 1\n"}`),
+		toolCall("w1", "write_file", `{"path":"`+filepath.ToSlash(filepath.Join(root, "a.py"))+`","content":"x = 1\n"}`),
 		toolCall("b1", "bash", `{"command":"exit 1 # run the tests"}`),
 		toolCall("g1", "goal_status", `{"status":"complete"}`),
 		{Message: llm.TextMessage(llm.RoleAssistant, "done"), StopReason: llm.StopEndTurn},

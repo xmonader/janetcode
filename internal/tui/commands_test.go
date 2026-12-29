@@ -613,6 +613,7 @@ func TestVerifyCommandSetsRunsAndGatesTurns(t *testing.T) {
 		&llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockToolUse, ID: "t2", Name: "write_file", Input: json.RawMessage(`{"path":"a.txt","content":"ok"}`)}}}, StopReason: llm.StopToolUse},
 		&llm.Response{Message: llm.TextMessage(llm.RoleAssistant, "fixed"), StopReason: llm.StopEndTurn},
 	)
+	h.update(tea.WindowSizeMsg{Width: 140, Height: 40}) // so a slow run's time does not wrap the lines
 	h.m.opts.Agent.AutoApprove = true
 	h.m.opts.Verify = &VerifyOptions{Trust: trust.Store{Path: filepath.Join(t.TempDir(), "trust.json")}}
 	h.keys("/verify")

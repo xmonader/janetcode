@@ -165,7 +165,7 @@ func TestShellCacheNeverReplaysACommandThatWrites(t *testing.T) {
 	for _, c := range []struct{ name, file, write string }{
 		{"untracked file", "gen.txt", "echo hi > gen.txt"},
 		{"gitignored file", "out.log", "echo hi > out.log"},
-		{"file outside the repository", outside, "echo hi > " + outside},
+		{"file outside the repository", outside, "echo hi > " + filepath.ToSlash(outside)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, run := cacheRepo(t)
@@ -192,7 +192,7 @@ func TestShellCacheNeverReplaysAReadGitCannotVouchFor(t *testing.T) {
 		{"gitignored file", "out.log", "cat out.log"},
 		{"gitignored file in a search", "out.log", "grep -r . --include=out.log ."},
 		{"gitignored file read by a script", "out.log", "sh -c 'cat out.log'"},
-		{"file outside the repository", outside, "cat " + outside},
+		{"file outside the repository", outside, "cat " + filepath.ToSlash(outside)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, run := cacheRepo(t)

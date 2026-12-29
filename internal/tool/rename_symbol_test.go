@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -141,11 +142,15 @@ func TestRenameSymbolRunsOnlyWhatWasPlanned(t *testing.T) {
 func TestRenameSymbolRefusals(t *testing.T) {
 	outside := t.TempDir()
 	writeTree(t, outside, map[string]string{"x.foo": "old\n"})
+	slashed := filepath.ToSlash(outside)
+	if slashed[0] != '/' { // C:/x is /C:/x in a URI
+		slashed = "/" + slashed
+	}
 	one := `{"range":{"start":{"line":0,"character":4},"end":{"line":0,"character":7}},"newText":"fresh"}`
 	mine := `"ROOT/a.foo":[` + one + `]`
 	theirs := `[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":3}},"newText":"fresh"}]`
 	for name, c := range map[string]struct{ reply, want string }{
-		"outside the workspace": {`{"changes":{` + mine + `,"file://` + outside + `/x.foo":` + theirs + `}}`, "outside"},
+		"outside the workspace": {`{"changes":{` + mine + `,"file://` + slashed + `/x.foo":` + theirs + `}}`, "outside"},
 		"through a link":        {`{"changes":{` + mine + `,"ROOT/link/x.foo":` + theirs + `}}`, "outside"},
 		"a file operation":      {`{"documentChanges":[{"textDocument":{"uri":"ROOT/a.foo"},"edits":[` + one + `]},{"kind":"rename","oldUri":"ROOT/a.foo","newUri":"ROOT/c.foo"}]}`, "rename a file"},
 		"overlapping edits":     {`{"changes":{"ROOT/a.foo":[` + one + `,{"range":{"start":{"line":0,"character":5},"end":{"line":0,"character":6}},"newText":"q"}]}}`, "overlap"},
@@ -189,6 +194,9 @@ func TestRenameSymbolSaysWhyItCannot(t *testing.T) {
 }
 
 func TestRenameSymbolRestoresOnAFailedWrite(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a directory cannot be made read-only that way on Windows")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root writes into read-only directories")
 	}

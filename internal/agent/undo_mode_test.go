@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/xmonader/janetcode/internal/llm"
@@ -16,6 +17,9 @@ import (
 // no longer executable; git, which records only an executable bit, did
 // the same to a private file the turn had merely edited.
 func TestUndoGivesBackTheMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	modes := map[string]os.FileMode{"key.pem": 0o600, "run.sh": 0o755, "private.sh": 0o700, "edited.key": 0o600, "shell.key": 0o600}
 	undoTurn := func(a *Agent) error {
 		_, err := a.Undo(context.Background())

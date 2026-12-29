@@ -266,7 +266,7 @@ func (s *editScript) Stream(ctx context.Context, req llm.Request, emit func(llm.
 		case 0:
 			return toolCall("c1", "write_file", `{"path":"b.txt","content":"new file\n"}`), nil
 		case 1:
-			return toolCall("c2", "bash", `{"command":"pwd && echo changed >> a.txt"}`), nil
+			return toolCall("c2", "bash", `{"command":"(pwd -W 2>/dev/null || pwd) && echo changed >> a.txt"}`), nil
 		case 2:
 			s.mu.Lock()
 			s.dirs = append(s.dirs, strings.TrimSpace(strings.Split(last.Blocks[0].Text, "\n")[0]))

@@ -16,7 +16,12 @@ import (
 // loads something eagerly shows up here instead of as "it feels slow".
 // The budget is several times what it takes today, so a busy CI machine
 // passes and a real regression does not.
-const startupBudget = 100 * time.Millisecond
+var startupBudget = func() time.Duration {
+	if runtime.GOOS == "windows" { // where starting git alone takes tens of milliseconds
+		return 400 * time.Millisecond
+	}
+	return 100 * time.Millisecond
+}()
 
 func TestStartupBudget(t *testing.T) {
 	if runtime.GOOS == "darwin" && os.Getenv("CI") != "" {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -14,6 +15,9 @@ import (
 // returning on ctx.Done left it parked, so the reader received the
 // payload after the caller had been told the write failed.
 func TestWriteDeliversNothingWhenAbandoned(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a pipe has no write deadline on Windows, so every abandoned write is indeterminate")
+	}
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +51,9 @@ func TestWriteDeliversNothingWhenAbandoned(t *testing.T) {
 // happened and the pipe is good; a partial frame means the reader holds
 // the front of a message and will read whatever comes next as the rest.
 func TestAbandonedWriteReportsWhetherThePipeIsStillUsable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a pipe has no write deadline on Windows, so every abandoned write is indeterminate")
+	}
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

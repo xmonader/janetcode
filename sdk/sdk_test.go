@@ -272,11 +272,12 @@ func TestRelativeDirAndBinary(t *testing.T) {
 	srv := fakeModel(t)
 	base := t.TempDir()
 	os.Mkdir(filepath.Join(base, "work"), 0o755)
-	os.Link(bin, filepath.Join(base, "jc"))
+	name := "jc" + filepath.Ext(bin)
+	os.Link(bin, filepath.Join(base, name))
 	t.Chdir(base)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	_, err := sdk.Run(ctx, sdk.Options{Binary: "./jc", Dir: "work", Provider: "openai", Model: "test-model", Mode: sdk.ModeYolo, Env: isolatedEnv(t, srv.URL)}, "write hi to out.txt")
+	_, err := sdk.Run(ctx, sdk.Options{Binary: "./" + name, Dir: "work", Provider: "openai", Model: "test-model", Mode: sdk.ModeYolo, Env: isolatedEnv(t, srv.URL)}, "write hi to out.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

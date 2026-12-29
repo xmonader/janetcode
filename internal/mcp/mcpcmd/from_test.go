@@ -118,7 +118,7 @@ func TestFetchClonesARepository(t *testing.T) {
 	}
 	h := newHarness(t)
 	h.env.InstallDir = filepath.Join(t.TempDir(), "servers")
-	man, err := Fetch(ctx, h.env, "file://"+origin)
+	man, err := Fetch(ctx, h.env, "file://"+filepath.ToSlash(origin))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestFetchClonesARepository(t *testing.T) {
 		t.Fatalf("the cloned server runs from %q", man.Servers["docs"].Cwd)
 	}
 	// A second fetch updates the checkout instead of cloning again.
-	again, err := Fetch(ctx, h.env, "file://"+origin)
+	again, err := Fetch(ctx, h.env, "file://"+filepath.ToSlash(origin))
 	if err != nil {
 		t.Fatal(err)
 	}

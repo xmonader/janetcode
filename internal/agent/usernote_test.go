@@ -15,9 +15,9 @@ import (
 // once the wait has started.
 func noteAgent(t *testing.T, during func(*Agent)) (string, *Agent, *fake) {
 	t.Helper()
+	root := t.TempDir() // before the cleanup, so it goes after the job in it
 	jobs := &tool.Jobs{}
 	t.Cleanup(jobs.KillAll)
-	root := t.TempDir()
 	job, err := jobs.Start(root, "sleep 30")
 	if err != nil {
 		t.Fatal(err)

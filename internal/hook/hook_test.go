@@ -69,9 +69,9 @@ func TestPostToolNotesAndStopContinue(t *testing.T) {
 		t.Fatalf("stop passthrough: %+v", res)
 	}
 	// Env vars and cwd reach the hook.
-	r.Config.Hooks[PreCompact] = []Hook{{Command: `echo "$JANETCODE_EVENT in $(pwd)"`}}
+	r.Config.Hooks[PreCompact] = []Hook{{Command: `echo "$JANETCODE_EVENT in $(pwd -W 2>/dev/null || pwd)"`}}
 	res = r.Run(ctx, Input{Event: PreCompact, Tokens: 90000})
-	if len(res.Notes) != 1 || res.Notes[0] != "pre_compact in "+realPath(t, dir) {
+	if len(res.Notes) != 1 || res.Notes[0] != "pre_compact in "+filepath.ToSlash(realPath(t, dir)) {
 		t.Fatalf("env: %+v", res)
 	}
 }

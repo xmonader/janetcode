@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +34,9 @@ func (h *heardModel) Stream(_ context.Context, req llm.Request, _ func(llm.Event
 // What was pasted, or added from tool output, reaches the model that does
 // the work but is not told to the approver model as the user's request.
 func TestApproverHearsOnlyWhatWasTyped(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the approver is off on Windows")
+	}
 	root := t.TempDir()
 	sess, err := session.New(t.TempDir(), root, "fake", "m")
 	if err != nil {

@@ -52,7 +52,7 @@ func TestLedgerReplaysTheOriginalTests(t *testing.T) {
 	run := func(off map[string]bool) (*fake, *Agent) {
 		f := &fake{responses: []*llm.Response{
 			toolCall("t1", "write_file", `{"path":"tests/check.sh","content":". ./calc.sh\n[ \"$(total)\" = \"40\" ] || exit 1\necho \"1 passed\"\n"}`),
-			toolCall("t2", "bash", `{"command":"cd `+root+` && sh tests/check.sh"}`),
+			toolCall("t2", "bash", `{"command":"cd `+filepath.ToSlash(root)+` && sh tests/check.sh"}`),
 			text("Done; the tests pass."),
 			text("Restored nothing; stopping."),
 		}}

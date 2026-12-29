@@ -67,7 +67,7 @@ func TestApplyPluginsRunsOnlyTrustedHooksAndServers(t *testing.T) {
 	cfg = &config.Config{MCPServers: map[string]mcp.ServerConfig{"mine": {Command: "users-own"}}, Hooks: hook.Config{Limits: hook.Limits{Timeout: 7}}}
 	applyPlugins(cfgDir, cfg)
 	hs := cfg.Hooks.For(hook.PostTool)
-	if len(hs) != 1 || hs[0].Command != rec.Dir+"/fmt.sh" {
+	if len(hs) != 1 || hs[0].Command != filepath.ToSlash(rec.Dir)+"/fmt.sh" {
 		t.Fatalf("hooks = %+v", cfg.Hooks)
 	}
 	if cfg.Hooks.Limits.Timeout != 7 {

@@ -179,7 +179,7 @@ func TestCopiesPatchApplies(t *testing.T) {
 	if err := os.WriteFile(patchFile, []byte(patch), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("git", "apply", patchFile)
+	cmd := exec.Command("git", "-c", "core.autocrlf=false", "apply", patchFile)
 	cmd.Dir = clean
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git apply: %v\n%s\n--- patch:\n%s", err, out, patch)

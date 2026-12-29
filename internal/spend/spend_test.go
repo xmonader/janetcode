@@ -204,7 +204,7 @@ func TestNilGuardIsOff(t *testing.T) {
 }
 
 func TestDefaultPathFollowsXDGStateHome(t *testing.T) {
-	env := map[string]string{"XDG_STATE_HOME": "/s", "HOME": "/h"}
+	env := map[string]string{"XDG_STATE_HOME": "/s", "HOME": "/h", "USERPROFILE": "/h"}
 	p, err := DefaultPath(func(k string) string { return env[k] })
 	if err != nil || p != filepath.Join("/s", "janetcode", File) {
 		t.Fatalf("path = %q, %v", p, err)

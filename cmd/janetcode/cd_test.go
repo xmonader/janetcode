@@ -95,10 +95,10 @@ func TestNothingStillPointsAtTheOldRoot(t *testing.T) {
 	// The system prompt's environment section is what tells the model
 	// where it is, and it is built once — so it has to be rebuilt.
 	sys := ag.SystemPrompt()
-	if !strings.Contains(sys, "Working directory: "+sib) {
+	if !strings.Contains(sys, "Working directory: "+filepath.ToSlash(sib)) {
 		t.Errorf("the system prompt does not state the new working directory:\n%s", tailOf(sys))
 	}
-	if strings.Contains(sys, "Working directory: "+here) {
+	if strings.Contains(sys, "Working directory: "+filepath.ToSlash(here)) {
 		t.Error("the system prompt still states the directory the session left")
 	}
 	// The cached part of the prompt is everything above "# Environment";

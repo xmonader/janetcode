@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -79,24 +80,28 @@ func TestReadFileStructuredEmptyAndErrors(t *testing.T) {
 
 func TestSearchStructuredData(t *testing.T) {
 	root := t.TempDir()
+	name := "a:b.go"
+	if runtime.GOOS == "windows" { // where a name cannot hold a colon
+		name = "a-b.go"
+	}
 	if err := os.Mkdir(filepath.Join(root, "pkg"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "pkg", "a:b.go"), []byte("skip\n12\tneedle: data\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "pkg", name), []byte("skip\n12\tneedle: data\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	g, err := (Glob{Root: root}).RunRich(context.Background(), raw(`{"pattern":"*.go","path":"pkg"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireData(t, g.Data, `{"path":"pkg","paths":["a:b.go"],"truncated":false}`)
+	requireData(t, g.Data, `{"path":"pkg","paths":["`+name+`"],"truncated":false}`)
 	grep := Grep{Root: root}
 	r, err := grep.RunRich(context.Background(), raw(`{"pattern":"needle","path":"pkg"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireData(t, r.Data, `{"path":"pkg","matches":[{"path":"a:b.go","line":2,"text":"12\tneedle: data","truncated":false}],"truncated":false,"partially_searched_lines":0}`)
-	if r.Text != "a:b.go:2:12\tneedle: data\n" {
+	requireData(t, r.Data, `{"path":"pkg","matches":[{"path":"`+name+`","line":2,"text":"12\tneedle: data","truncated":false}],"truncated":false,"partially_searched_lines":0}`)
+	if r.Text != name+":2:12\tneedle: data\n" {
 		t.Fatalf("display changed: %q", r.Text)
 	}
 	r, err = grep.RunRich(context.Background(), raw(`{"pattern":"absent"}`))

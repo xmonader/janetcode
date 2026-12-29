@@ -1,6 +1,8 @@
 package main
 
 import (
+	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -11,18 +13,22 @@ import (
 // A live session runs under what the front was started with, and never
 // under more than the front runs under now.
 func TestLiveArgsNeverWiden(t *testing.T) {
+	start, abs := filepath.FromSlash("/start/here"), filepath.FromSlash("/abs")
+	if runtime.GOOS == "windows" {
+		start, abs = "C:"+start, "C:"+abs
+	}
 	o := &options{
 		yolo: true, allow: "bash(go test *)", deny: "bash(rm *)", safeMode: true, sandboxOn: true,
 		maxCost: 2.5, maxToolCalls: 7, maxWallTime: time.Hour, trustLevel: "untrusted",
-		addDir: stringList{"../lib", "/abs"}, sets: stringList{"escalate_after=1"},
+		addDir: stringList{"../lib", abs}, sets: stringList{"escalate_after=1"},
 		web: true, webAddr: "127.0.0.1:8787", resume: "old", promptText: "hi", cont: true,
 	}
 	now := webui.LiveLaunch{Provider: "p", Model: "m", Effort: "high", AutoApprove: true}
-	got := liveArgs(o, now, "/start/here")
+	got := liveArgs(o, now, start)
 	for _, want := range []string{
 		"--web", "--web-addr=127.0.0.1:0", "--yolo", "--allow", "bash(go test *)", "--deny", "--safe-mode", "--sandbox",
 		"--provider=p", "--model=m", "--effort=high", "--max-cost=2.5", "--max-tool-calls=7", "--max-wall-time=1h0m0s",
-		"--trust=untrusted", "--add-dir=/start/lib", "--add-dir=/abs", "--set=escalate_after=1",
+		"--trust=untrusted", "--add-dir=" + filepath.Join(start, "..", "lib"), "--add-dir=" + abs, "--set=escalate_after=1",
 	} {
 		if !slices.Contains(got, want) {
 			t.Errorf("missing %q in %q", want, got)

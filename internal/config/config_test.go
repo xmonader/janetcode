@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/perm"
+	"runtime"
 
 	"os"
 	"path/filepath"
@@ -264,7 +265,7 @@ func TestUpdateEditsOnlyProviderKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _ := os.Stat(p)
-	if st.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %v", st.Mode())
 	}
 	cfg, err := load(p, env(nil), Overrides{})
@@ -341,7 +342,7 @@ func TestAddPermissionKeepsOtherKeys(t *testing.T) {
 	if raw["model"] != "m" || len(perms["allow"].([]any)) != 1 || perms["allow"].([]any)[0] != "bash(go test *)" || perms["deny"].([]any)[0] != "bash(git push*)" {
 		t.Fatalf("config = %s", data)
 	}
-	if info, _ := os.Stat(p); info.Mode().Perm() != 0o600 {
+	if info, _ := os.Stat(p); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %v", info.Mode())
 	}
 	// A fresh file works too.

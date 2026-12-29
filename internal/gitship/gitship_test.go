@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -129,6 +130,9 @@ esac
 }
 
 func TestPullRequestPushesAndOpens(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	dir := repo(t)
 	log := fakeGH(t)
 	ctx := context.Background()

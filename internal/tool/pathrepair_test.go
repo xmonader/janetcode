@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,9 @@ func TestRepairPathsTilde(t *testing.T) {
 }
 
 func TestRepairPathsDroppedSlash(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Windows path starts with the slash that gets dropped")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home) // the home directory on Windows

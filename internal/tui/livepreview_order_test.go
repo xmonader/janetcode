@@ -61,7 +61,7 @@ func livePreviewOrder(t *testing.T, viaTool bool) {
 	stream("e1", first)
 	second := "f.txt"
 	if viaTool {
-		second = path // absolute: the same file as the first's f.txt
+		second = filepath.ToSlash(path) // absolute: the same file as the first's f.txt
 	}
 	stream("e2", `{"path":"`+second+`","from_line":3,"to_line":3,"new_string":"THREE"}`)
 	stream("e3", `{"path":"g.txt","old_string":"x","new_string":"y"}`)

@@ -120,7 +120,7 @@ func TestHeadlessEndToEnd(t *testing.T) {
 	// The last request carried the system prompt with the working directory
 	// and the full tool history.
 	msgs := lastReq["messages"].([]any)
-	if sys := msgs[0].(map[string]any); sys["role"] != "system" || !strings.Contains(sys["content"].(string), fsutil.RealDir(work)) {
+	if sys := msgs[0].(map[string]any); sys["role"] != "system" || !strings.Contains(sys["content"].(string), filepath.ToSlash(fsutil.RealDir(work))) {
 		t.Fatalf("system message = %v", sys)
 	}
 	if len(msgs) != 6 { // system, user, assistant, tool, assistant, tool
@@ -323,7 +323,7 @@ func TestHeadlessAppliesThePromptOverride(t *testing.T) {
 	if strings.Count(sys, "You are BASEBOT") != 2 { // the base, and the appended @file
 		t.Fatalf("override not applied twice over: %q", sys)
 	}
-	if !strings.Contains(sys, fsutil.RealDir(work)) {
+	if !strings.Contains(sys, filepath.ToSlash(fsutil.RealDir(work))) {
 		t.Fatalf("the environment section went missing with the base: %q", sys)
 	}
 }

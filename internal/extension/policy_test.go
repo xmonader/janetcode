@@ -3,6 +3,7 @@ package extension
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -54,7 +55,7 @@ func TestStoreRoundTripAndFailClosed(t *testing.T) {
 	if err != nil || !ok || !got.Has(Mutate) || got.DisabledTools[0] != "a" {
 		t.Fatalf("got %+v %v %v", got, ok, err)
 	}
-	if info, _ := os.Stat(st.Path); info.Mode().Perm() != 0o600 {
+	if info, _ := os.Stat(st.Path); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("store mode %v", info.Mode().Perm())
 	}
 	if err := st.Delete(UserKey("srv")); err != nil {

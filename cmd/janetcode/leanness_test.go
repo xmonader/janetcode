@@ -138,7 +138,7 @@ func TestFirstRequestSystemPromptCeiling(t *testing.T) {
 	dir := t.TempDir()
 	// Where the machine keeps temporary files is not the prompt's cost: a
 	// macOS path is 40 bytes longer than the one the ceiling was set with.
-	s := strings.ReplaceAll(prompt.System(dir), dir, "/tmp/TestFirstRequestSystemPromptCeiling1234567890/001")
+	s := strings.ReplaceAll(prompt.System(dir), filepath.ToSlash(dir), "/tmp/TestFirstRequestSystemPromptCeiling1234567890/001")
 	t.Logf("empty-project system prompt: %d bytes (ceiling %d)", len(s), emptyProjectSystemCeiling)
 	if len(s) > emptyProjectSystemCeiling {
 		t.Fatalf("the system prompt for an empty project is %d bytes, over the ceiling of %d; "+

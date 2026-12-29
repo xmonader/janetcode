@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/xmonader/janetcode/internal/llm"
 )
 
@@ -14,6 +15,7 @@ func TestCopyAnEarlierReplyAndWriteOneToAFile(t *testing.T) {
 		return &llm.Response{Message: llm.TextMessage(llm.RoleAssistant, s), StopReason: llm.StopEndTurn}
 	}
 	h := newHarness(t, say("first answer"), say("second answer"))
+	h.update(tea.WindowSizeMsg{Width: 240, Height: 40}) // so a long temporary path does not wrap the messages
 	var got []string
 	h.m.copyText = func(s string) error { got = append(got, s); return nil }
 	for _, q := range []string{"one", "two"} {

@@ -7,6 +7,7 @@ import (
 	"github.com/xmonader/janetcode/internal/textfmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -144,7 +145,7 @@ func TestWriteAndEdit(t *testing.T) {
 		t.Fatalf("overwrite: %v %q", err, out)
 	}
 	st, _ := os.Stat(filepath.Join(root, "sub/dir/f.go"))
-	if st.Mode().Perm() != 0o755 {
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o755 {
 		t.Fatalf("mode not preserved: %v", st.Mode())
 	}
 	// No temp files left behind.
@@ -513,7 +514,7 @@ func TestEditFileRepairsMalformedEdits(t *testing.T) {
 // and the model read; a path outside the root is left as it is.
 func TestToolResultsNameFilesRelatively(t *testing.T) {
 	root := t.TempDir()
-	if got := displayPath(root, filepath.Join(root, "pkg", "a.go")); got != filepath.Join("pkg", "a.go") {
+	if got := displayPath(root, filepath.Join(root, "pkg", "a.go")); got != "pkg/a.go" {
 		t.Fatalf("got %q", got)
 	}
 	if got := displayPath(root, "pkg/a.go"); got != "pkg/a.go" {

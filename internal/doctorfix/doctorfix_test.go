@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -161,6 +162,9 @@ func TestEachFixableCase(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" && (tc.want == "config-readable" || tc.want == "dir-unreadable") {
+				t.Skip("Windows keeps no permission bits")
+			}
 			h := newHome(t)
 			tc.setup(t, h)
 			found := Check(h.Env)

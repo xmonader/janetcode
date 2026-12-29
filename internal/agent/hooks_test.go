@@ -18,12 +18,12 @@ import (
 )
 
 // hookLog binds a hook that saves each stdin it gets to its own file,
-// named by the time it ran (background hooks run at once), and returns a
+// named by the time and process it ran in (background hooks run at once), and returns a
 // reader for what was recorded, oldest first.
 func hookLog(t *testing.T) (string, func() []map[string]any) {
 	t.Helper()
 	dir := t.TempDir()
-	cmd := `cat > '` + dir + `'/$(date +%s%N)`
+	cmd := `cat > '` + dir + `'/$(date +%s%N)-$$`
 	return cmd, func() []map[string]any {
 		names, _ := filepath.Glob(filepath.Join(dir, "*"))
 		sort.Strings(names)

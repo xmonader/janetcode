@@ -41,7 +41,7 @@ func abBranchRecording(t *testing.T, oldDir string) string {
 // branch point must go to the live model, not the recording.
 func TestABBranchReplaysIntoThisWorkspaceThenGoesLive(t *testing.T) {
 	oldDir, newDir := filepath.Join(t.TempDir(), "old"), t.TempDir()
-	path := abBranchRecording(t, oldDir)
+	path := abBranchRecording(t, filepath.ToSlash(oldDir))
 	live := &abBranchLive{}
 	ag := &agent.Agent{Provider: live, Tools: tool.NewRegistry(tool.WriteFile{Root: newDir}), Model: "m", AutoApprove: true}
 	if err := abBranch(ag, path, 1, newDir); err != nil {

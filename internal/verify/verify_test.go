@@ -153,7 +153,7 @@ func TestOutputIsBounded(t *testing.T) {
 // command itself is still what ran.
 func TestDisplayHidesTheCommand(t *testing.T) {
 	dir := t.TempDir()
-	secret := filepath.Join(dir, "held-out-9f3a2b", "gate.sh")
+	secret := filepath.ToSlash(filepath.Join(dir, "held-out-9f3a2b", "gate.sh"))
 	if err := os.MkdirAll(filepath.Dir(secret), 0o755); err != nil {
 		t.Fatal(err)
 	}

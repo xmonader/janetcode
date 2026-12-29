@@ -103,7 +103,7 @@ func TestReplayOfAnEditingSessionMatches(t *testing.T) {
 	add(session.Event{Type: session.TypeUserMessage, Turn: 1, Surface: true, Message: &u})
 	for i, c := range []struct{ name, args string }{
 		{"write_file", `{"path":"hello.txt","content":"hi"}`},
-		{"bash", `{"command":"touch ` + marker + `"}`},
+		{"bash", `{"command":"touch ` + filepath.ToSlash(marker) + `"}`},
 	} {
 		id := fmt.Sprintf("c%d", i)
 		m := llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockToolUse, ID: id, Name: c.name, Input: json.RawMessage(c.args)}}}

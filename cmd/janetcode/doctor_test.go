@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -91,6 +92,9 @@ func TestDoctorReportsProjectFeatures(t *testing.T) {
 // untrusted verify.json is not one of them: it is listed as a step for
 // the user and stays untrusted however often --fix runs.
 func TestDoctorFixListsThenRepairs(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	work := t.TempDir()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -192,6 +196,9 @@ func TestDoctorFailsOnlyTheProviderInUse(t *testing.T) {
 // A repair --fix could not carry out fails the run: every check passing
 // and a failed repair used to end in "all checks passed" and exit 0.
 func TestDoctorFixFailsWhenARepairFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root writes into a read-only directory")
 	}
@@ -283,7 +290,7 @@ func TestDoctorJSON(t *testing.T) {
 	if got.OK || got.Failed == 0 || err == nil {
 		t.Errorf("ok=%v failed=%d err=%v; a failed check must fail the run", got.OK, got.Failed, err)
 	}
-	if got.Repairs == nil || !strings.Contains(got.Repairs.Sheet, "config-readable") && !strings.Contains(got.Repairs.Sheet, "private") {
+	if runtime.GOOS != "windows" && (got.Repairs == nil || !strings.Contains(got.Repairs.Sheet, "config-readable") && !strings.Contains(got.Repairs.Sheet, "private")) {
 		t.Errorf("the 0644 config should be listed as a repair: %+v", got.Repairs)
 	}
 }

@@ -7,18 +7,22 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
 // aged writes a file and backdates it past the racy window, as any file
 // the agent read a while ago would be.
+var agedCalls atomic.Int64
+
 func aged(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	old := time.Now().Add(-time.Hour)
+	// One stamp per call: a coarse clock gives two writes the same.
+	old := time.Now().Add(-time.Hour + time.Duration(agedCalls.Add(1))*10*time.Millisecond)
 	if err := os.Chtimes(path, old, old); err != nil {
 		t.Fatal(err)
 	}

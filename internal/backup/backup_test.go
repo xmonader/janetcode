@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -48,7 +49,7 @@ func TestBackupThenRestoreElsewhere(t *testing.T) {
 	if sum.Files != 3 {
 		t.Fatalf("backed up %d files, want 3 (the symlink is not state)", sum.Files)
 	}
-	if fi, _ := os.Stat(archive); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(archive); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("archive mode %04o; it holds API keys", fi.Mode().Perm())
 	}
 
@@ -63,7 +64,7 @@ func TestBackupThenRestoreElsewhere(t *testing.T) {
 	if read(t, filepath.Join(dst["data"], "sessions", "abc.jsonl")) != "{}\n{}\n" {
 		t.Error("session not restored")
 	}
-	if fi, _ := os.Stat(filepath.Join(dst["config"], "config.json")); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(filepath.Join(dst["config"], "config.json")); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("config mode %04o after restore", fi.Mode().Perm())
 	}
 }

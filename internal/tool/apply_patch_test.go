@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -392,6 +393,9 @@ func TestPatchSameFileThroughASymlink(t *testing.T) {
 // A moved file is the same file: a script stays executable and a private
 // key private. The destination used to be created 0644.
 func TestPatchMoveKeepsTheMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
 	root := t.TempDir()
 	for name, mode := range map[string]os.FileMode{"run.sh": 0o755, "key": 0o600} {
 		write(t, root, name, "a\n")

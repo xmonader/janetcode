@@ -50,7 +50,7 @@ func TestSessionHasConfiguredAndClientMCPServers(t *testing.T) {
 	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	cfg := `{"mcp_servers": {"cfgsrv": {"command": "` + os.Args[0] + `", "env": {"SDK_FAKE_MCP": "1"}}}}`
+	cfg := `{"mcp_servers": {"cfgsrv": {"command": "` + filepath.ToSlash(os.Args[0]) + `", "env": {"SDK_FAKE_MCP": "1"}}}}`
 	if err := os.WriteFile(filepath.Join(cfgDir, "config.json"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}

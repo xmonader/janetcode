@@ -275,7 +275,7 @@ func TestProbeLedgerEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	newCode, _ := json.Marshal(map[string]string{"path": "m.py", "content": "def old():\n    return 1\n\ndef f(x):\n    return 2 * x\n"})
-	disc, _ := json.Marshal(map[string]string{"command": "cd " + root + ` && python3 -c "import m; assert m.f(2) == 4"`})
+	disc, _ := json.Marshal(map[string]string{"command": "cd " + filepath.ToSlash(root) + ` && python3 -c "import m; assert m.f(2) == 4"`})
 	vac, _ := json.Marshal(map[string]string{"command": `python3 -c "import m; assert m.old() == 1"`})
 	f := &fake{responses: []*llm.Response{
 		toolCall("t1", "write_file", string(newCode)),

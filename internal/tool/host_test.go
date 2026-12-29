@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -175,6 +176,9 @@ func installFakeSSH(t *testing.T) string {
 }
 
 func TestDialSSHWithFakeBinary(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	fs := installFakeSSH(t)
 	os.WriteFile(filepath.Join(fs, "note.txt"), []byte("remote-hi\n"), 0o644)
 	h, err := DialSSH("user@host")
@@ -206,6 +210,9 @@ func TestDialSSHWithFakeBinary(t *testing.T) {
 // under a skipped directory is visited. It used to skip only the
 // directory's own entry, so a glob over ssh listed .git and node_modules.
 func TestRemoteWalkDirSkipsWhatIsUnderASkippedDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	fs := installFakeSSH(t)
 	for _, p := range []string{"src/a.go", ".git/objects/x", "node_modules/m/i.js", "b.txt"} {
 		full := filepath.Join(fs, p)
@@ -246,6 +253,9 @@ func TestRemoteWalkDirSkipsWhatIsUnderASkippedDirectory(t *testing.T) {
 // arrive as one opaque word. Without quoting, "note.txt; cmd" reparses
 // into a second command on the remote host.
 func TestSSHRemoteWordsShellOpaque(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	fs := installFakeSSH(t)
 	os.WriteFile(filepath.Join(fs, "note.txt"), []byte("remote-hi\n"), 0o644)
 	h, err := DialSSH("user@host")
@@ -286,6 +296,9 @@ func TestSSHRemoteWordsShellOpaque(t *testing.T) {
 // values go over ssh's stdin into a private file the command sources and
 // removes, so the ssh argument vector carries only the file's name.
 func TestSSHCommandReceivesSessionSecrets(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	fs := installFakeSSH(t)
 	argLog := filepath.Join(t.TempDir(), "args")
 	t.Setenv("FAKE_ARGLOG", argLog)
@@ -334,6 +347,9 @@ func TestSSHCommandReceivesSessionSecrets(t *testing.T) {
 // A docker workspace takes the secret by name: docker copies the value
 // from its own environment, so it is not on the command line either.
 func TestDockerCommandReceivesSessionSecretsByName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	bin := t.TempDir()
 	argLog := filepath.Join(t.TempDir(), "args")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$FAKE_ARGLOG\"\nprintf '%s' \"$JANETCODE_SECRET_TOK\" > \"$FAKE_ARGLOG.env\"\n"
@@ -374,6 +390,9 @@ func readTestFile(t *testing.T, path string) string {
 // Every edit of a remote file ended with chmod 0644, which took the
 // executable bit off a script and opened a private key to everyone.
 func TestRemoteWriteKeepsAnExistingFilesMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in on PATH is a shell script")
+	}
 	fs := installFakeSSH(t)
 	h, err := DialSSH("user@host")
 	if err != nil {

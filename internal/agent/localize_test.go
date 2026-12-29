@@ -263,7 +263,7 @@ func TestAPatchAppliedByBashIsLocalized(t *testing.T) {
 			}
 			a.SetLocalizeFailures(true)
 			a.localized.again(a.turnN) // the turn was red once before
-			out := runBash(t, a, "b1", "cp "+src+" calc/calc.go && go test ./...")
+			out := runBash(t, a, "b1", "cp "+filepath.ToSlash(src)+" calc/calc.go && go test ./...")
 			if !strings.Contains(out, "[localize] Of the 2 hunks") || !strings.Contains(out, "hunk 2 of 2: calc/calc.go") {
 				t.Errorf("not localized:\n%s", out)
 			}
@@ -278,14 +278,14 @@ func TestAPatchAppliedByBashIsLocalized(t *testing.T) {
 // The reruns are unconfined local processes: none under /sandbox or on a
 // remote workspace.
 func TestNoLocalizationUnderASandboxOrOnARemoteWorkspace(t *testing.T) {
-	for name, confine := range map[string]func(*Agent){
-		"sandbox": func(a *Agent) {
+	for name, confine := range map[string]func(*testing.T, *Agent){
+		"sandbox": func(t *testing.T, a *Agent) {
 			a.Sandbox = &shell.Sandbox{}
 			if err := a.Sandbox.Enable(); err != nil {
 				t.Skip(err)
 			}
 		},
-		"remote": func(a *Agent) {
+		"remote": func(_ *testing.T, a *Agent) {
 			a.Workspace = tool.NewLocal(a.Root)
 			a.Workspace.Set(fakeRemote{root: "/srv/app"})
 		},
@@ -294,7 +294,7 @@ func TestNoLocalizationUnderASandboxOrOnARemoteWorkspace(t *testing.T) {
 			a, root := newAgent(t, &fake{}, nil)
 			a.Root = root
 			a.SetLocalizeFailures(true)
-			confine(a)
+			confine(t, a)
 			a.Localize = func(context.Context, localize.Request) localize.Report {
 				t.Fatal("localized")
 				return localize.Report{}
