@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 )
 
@@ -281,7 +282,7 @@ func runGoPackage(ctx context.Context, goBin string, req Request, p goPackage, l
 		// bounds the wait on the pipe.
 		shell.Supervise(cmd)
 		cmd.Dir, cmd.Env = copyRoot, env
-		out, err := cmd.CombinedOutput()
+		out, err := procgroup.CombinedOutput(cmd)
 		// go test exited 0 and only the leaked child held the pipe:
 		// the run itself passed.
 		if errors.Is(err, exec.ErrWaitDelay) {

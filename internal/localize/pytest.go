@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 )
 
@@ -212,7 +213,7 @@ func pytestCmd(ctx context.Context, t Tree, env []string, args ...string) (strin
 	dropBytecode(t.Dir)
 	cmd.Env = append(base, "JANETCODE_VERIFY=1", "PYTHONPATH="+strings.Join(path, string(os.PathListSeparator)),
 		"PYTHONDONTWRITEBYTECODE=1", "COLUMNS=1000")
-	out, err := cmd.CombinedOutput()
+	out, err := procgroup.CombinedOutput(cmd)
 	var exit *exec.ExitError
 	switch {
 	case err == nil, errors.Is(err, exec.ErrWaitDelay):

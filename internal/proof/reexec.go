@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/gitx"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/secret"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -455,7 +456,7 @@ func ExecCommand(ctx context.Context, dir, command, sandbox, backend string) (in
 	}
 	out := &boundedBuffer{}
 	cmd.Stdout, cmd.Stderr = out, out
-	err := cmd.Run()
+	err := procgroup.Run(cmd)
 	if errors.Is(err, exec.ErrWaitDelay) {
 		err = nil
 	}

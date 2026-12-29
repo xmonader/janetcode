@@ -126,7 +126,7 @@ func start(ctx context.Context, root string, command []string, log func(string))
 	// Its own process group is what lets close() take the workers with it
 	// instead of leaving a gigabyte of rust-analyzer behind.
 	procgroup.Set(cmd)
-	if err := cmd.Start(); err != nil {
+	if err := procgroup.Start(cmd); err != nil {
 		return nil, err
 	}
 	c := &client{cmd: cmd, stdin: stdin, log: log, pend: map[int64]chan rpcResponse{}, docs: map[string]int{}, diags: map[string]diagState{}, waits: map[string]chan struct{}{}, done: make(chan struct{}), reaped: make(chan struct{})}

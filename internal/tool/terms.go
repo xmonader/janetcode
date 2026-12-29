@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/pipewrite"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -143,7 +144,7 @@ func (t *Terms) Open(dir string) (*Term, error) {
 	}
 	out := &termBuffer{}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = pr, out, out
-	if err := cmd.Start(); err != nil {
+	if err := procgroup.Start(cmd); err != nil {
 		pw.Close()
 		pr.Close()
 		return nil, fmt.Errorf("start terminal: %w", err)

@@ -22,6 +22,7 @@ import (
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/memory"
 	"github.com/xmonader/janetcode/internal/present"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/sleepfold"
@@ -472,7 +473,7 @@ func check(ctx context.Context, cwd, command string) (string, int) {
 	// ignored both the timeout and ctrl+c.
 	shell.Supervise(cmd)
 	cmd.Dir = cwd
-	out, err := cmd.CombinedOutput()
+	out, err := procgroup.CombinedOutput(cmd)
 	// The command itself succeeded (exit 0) but left something running
 	// that held its pipes: the supervise's bounded pipe wait cut the
 	// read early. That is not a failed check.

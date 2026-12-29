@@ -24,6 +24,9 @@ func terminateGroup(cmd *exec.Cmd) error {
 }
 
 func killGroup(cmd *exec.Cmd) error {
+	if killJob(cmd) {
+		return nil
+	}
 	if err := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run(); err != nil {
 		return cmd.Process.Kill()
 	}

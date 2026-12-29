@@ -65,7 +65,7 @@ func newStdioTransport(c *Client, cfg ServerConfig, root string) (*stdioTranspor
 	// on done forever. Once the process itself is gone the pipes get a
 	// moment to drain and are then closed from this end.
 	cmd.WaitDelay = 2 * time.Second
-	if err := cmd.Start(); err != nil {
+	if err := procgroup.Start(cmd); err != nil {
 		return nil, fmt.Errorf("start %q: %w", cfg.Command, err)
 	}
 	read := make(chan struct{})

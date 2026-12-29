@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 )
 
@@ -208,7 +209,7 @@ func goCmd(ctx context.Context, dir string, args ...string) (string, error) {
 	shell.Supervise(cmd)
 	cmd.Dir = dir
 	cmd.Env = append(shell.ScrubEnv(os.Environ()), "JANETCODE_VERIFY=1")
-	out, err := cmd.CombinedOutput()
+	out, err := procgroup.CombinedOutput(cmd)
 	if errors.Is(err, exec.ErrWaitDelay) {
 		err = nil
 	}

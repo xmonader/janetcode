@@ -124,6 +124,6 @@ func runCmd(ctx context.Context, name string, args ...string) (string, error) {
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
-	err := cmd.Run()
+	err := procgroup.Run(cmd)
 	return strings.TrimSpace(buf.String()), err
 }

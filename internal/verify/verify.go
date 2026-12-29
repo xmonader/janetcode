@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/fsutil"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/secret"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
@@ -289,7 +290,7 @@ func (r *Runner) runOne(ctx context.Context, command string, timeout time.Durati
 	// for as long as it runs, and only the ends are ever read.
 	out := &capture{}
 	cmd.Stdout, cmd.Stderr = out, out
-	err := cmd.Run()
+	err := procgroup.Run(cmd)
 	// A command that exits 0 but leaks a grandchild holding its pipes
 	// surfaces as ErrWaitDelay once the bounded pipe wait cuts the
 	// read — the command itself passed.

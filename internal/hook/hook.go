@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 )
 
@@ -704,7 +705,7 @@ func (r *Runner) exec(ctx context.Context, h Hook, in Input) (execOut, int, erro
 	// would otherwise be paid for by every following model call.
 	stdout, stderr := &capped{max: lim.Output}, &capped{max: lim.Output}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	err = cmd.Run()
+	err = procgroup.Run(cmd)
 	out := execOut{stdout.String(), stderr.String()}
 	if ctx.Err() != nil {
 		return out, -1, fmt.Errorf("timed out after %s", timeout)

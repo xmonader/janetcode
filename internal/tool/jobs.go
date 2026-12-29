@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/pipewrite"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -215,7 +216,7 @@ func (j *Jobs) startPipe(id int, command string, cmd *exec.Cmd, out *os.File, gu
 	// *os.File stdin is handed to the child directly. io.Pipe would make
 	// Wait hang on a copy goroutine until we closed the write end.
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = out, out, pr
-	if err := cmd.Start(); err != nil {
+	if err := procgroup.Start(cmd); err != nil {
 		pw.Close()
 		pr.Close()
 		out.Close()

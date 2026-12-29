@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
@@ -257,7 +258,7 @@ func (t Bash) Run(ctx context.Context, input json.RawMessage) (string, error) {
 	}
 
 	guard := sandboxGitGuard(t.WS, t.Sandbox, root)
-	err = cmd.Start()
+	err = procgroup.Start(cmd)
 	if pipeR != nil {
 		pipeR.Close() // the child holds its own copy
 	}

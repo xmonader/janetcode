@@ -23,6 +23,7 @@ import (
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/evidence"
 	"github.com/xmonader/janetcode/internal/llm"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -659,7 +660,7 @@ func runCheck(ctx context.Context, t Task, dir, outPath, hiddenGate string) (str
 		taskDir = abs
 	}
 	cmd.Env = append(shell.ScrubEnv(os.Environ()), "EVAL_OUTPUT="+outPath, "EVAL_DIR="+dir, "EVAL_TASK_DIR="+taskDir, "EVAL_HIDDEN_GATE="+hiddenGate)
-	out, err := cmd.CombinedOutput()
+	out, err := procgroup.CombinedOutput(cmd)
 	// The check exited 0 and only a leaked child's hold on the pipe was
 	// cut: the check passed.
 	if errors.Is(err, exec.ErrWaitDelay) {

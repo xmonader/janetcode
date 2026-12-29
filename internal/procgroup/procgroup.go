@@ -14,6 +14,7 @@
 package procgroup
 
 import (
+	"bytes"
 	"os/exec"
 	"time"
 )
@@ -39,6 +40,33 @@ func KillOnCancel(cmd *exec.Cmd) {
 	cmd.Cancel = func() error {
 		return killGroup(cmd)
 	}
+}
+
+// Start is cmd.Start for a command given to Set or KillOnCancel. Use it,
+// Run or CombinedOutput rather than cmd's own: Windows can only gather
+// what a command starts once the command itself is running.
+func Start(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	adopt(cmd)
+	return nil
+}
+
+// Run is cmd.Run, see Start.
+func Run(cmd *exec.Cmd) error {
+	if err := Start(cmd); err != nil {
+		return err
+	}
+	return cmd.Wait()
+}
+
+// CombinedOutput is cmd.CombinedOutput, see Start.
+func CombinedOutput(cmd *exec.Cmd) ([]byte, error) {
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := Run(cmd)
+	return out.Bytes(), err
 }
 
 // Stop ends the whole group: a termination signal first, so a server that

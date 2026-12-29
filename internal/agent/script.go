@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
 	"github.com/xmonader/janetcode/internal/tool"
@@ -353,7 +354,7 @@ func (s *Script) Run(ctx context.Context, input json.RawMessage) (string, error)
 	stdout := scriptCapture{limit: scriptMaxOutput - 128}
 	stderr := scriptCapture{limit: 4000 - 128}
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	runErr := cmd.Run()
+	runErr := procgroup.Run(cmd)
 	if errors.Is(runErr, exec.ErrWaitDelay) {
 		// The script itself exited cleanly; only its pipes were cut.
 		runErr = nil

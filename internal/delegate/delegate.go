@@ -212,7 +212,7 @@ func (t *Tool) run(ctx context.Context, name string, spec Spec, bin, dir, prompt
 		return "", err
 	}
 	start := time.Now()
-	if err := cmd.Start(); err != nil {
+	if err := procgroup.Start(cmd); err != nil {
 		return "", fmt.Errorf("delegate %s: %w", name, err)
 	}
 	res := parse(spec.Format, stdout, func(line string) {

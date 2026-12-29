@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/gitx"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/secret"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -447,7 +448,7 @@ func runFileCommands(ctx context.Context, dir, label string, cmds []string, time
 		cmd.Env = append(shell.ScrubEnv(os.Environ()), "JANETCODE_WORKTREE=1")
 		out := &tailWriter{max: 16 << 10}
 		cmd.Stdout, cmd.Stderr = out, out
-		err := cmd.Run()
+		err := procgroup.Run(cmd)
 		timedOut := errors.Is(cctx.Err(), context.DeadlineExceeded)
 		cancelled := ctx.Err() != nil
 		cancel()

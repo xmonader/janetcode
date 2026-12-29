@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/gitx"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/project"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
@@ -486,7 +487,7 @@ func (r *Runner) runMutants(ctx context.Context, mutants []Mutant) (Report, erro
 		// Scrubbed of the agent's credentials, as verify's commands are:
 		// this runs the tests the model just wrote.
 		cmd.Env = append(shell.ScrubEnv(os.Environ()), "JANETCODE_VERIFY=1", "JANETCODE_MUTANT="+m.String())
-		out, runErr := cmd.CombinedOutput()
+		out, runErr := procgroup.CombinedOutput(cmd)
 		// A test command that exits 0 but leaks a grandchild holding its
 		// pipes (a server a package test starts and forgets) surfaces as
 		// ErrWaitDelay once the bounded pipe wait cuts the read — the

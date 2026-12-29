@@ -11,6 +11,7 @@ import (
 
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/present"
+	"github.com/xmonader/janetcode/internal/procgroup"
 	"github.com/xmonader/janetcode/internal/session"
 	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
@@ -140,7 +141,7 @@ func (a *InboxApprover) notify(ctx context.Context, what, answer string) {
 		"JANETCODE_ASK="+what,
 		"JANETCODE_ANSWER="+answer,
 	)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := procgroup.CombinedOutput(cmd); err != nil {
 		fmt.Fprintf(a.Log, "[notify] %s failed: %v %s\n", NotifyEnv, err, textfmt.Clip(textfmt.OneLine(string(out)), 200))
 	}
 }
