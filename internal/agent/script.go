@@ -2,7 +2,10 @@ package agent
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -302,7 +306,14 @@ func (s *Script) Run(ctx context.Context, input json.RawMessage) (string, error)
 		return "", err
 	}
 
-	ln, err := net.Listen("unix", sock)
+	// Python on Windows has no unix sockets. There the channel is a port
+	// on this machine, which any program on it could reach, so a
+	// connection first has to say the token only the script was given.
+	network, addr, token := "unix", sock, ""
+	if runtime.GOOS == "windows" {
+		network, addr, token = "tcp", "127.0.0.1:0", rand.Text()
+	}
+	ln, err := net.Listen(network, addr)
 	if err != nil {
 		return "", fmt.Errorf("could not open the tool socket: %w", err)
 	}
@@ -311,7 +322,7 @@ func (s *Script) Run(ctx context.Context, input json.RawMessage) (string, error)
 	ctx, cancel := context.WithTimeout(ctx, scriptTimeout)
 	defer cancel()
 
-	srv := &rpc{parent: s.Parent, max: scriptMaxCalls}
+	srv := &rpc{parent: s.Parent, max: scriptMaxCalls, token: token}
 	go srv.serve(ctx, ln)
 	// No tool call the script started may still be running once this
 	// returns: the model is told what the script did, and a call landing
@@ -319,7 +330,8 @@ func (s *Script) Run(ctx context.Context, input json.RawMessage) (string, error)
 	defer srv.shutdown()
 
 	env := []string{
-		"JANETCODE_RPC_SOCKET=" + sock,
+		"JANETCODE_RPC_SOCKET=" + ln.Addr().String(),
+		"JANETCODE_RPC_TOKEN=" + token,
 		"PYTHONPATH=" + dir,
 		"PYTHONDONTWRITEBYTECODE=1",
 		"PYTHONUNBUFFERED=1",
@@ -454,6 +466,8 @@ func nl(b *strings.Builder) {
 type rpc struct {
 	parent *Agent
 	max    int
+	// token, when set, is the first line every connection must send.
+	token string
 
 	mu sync.Mutex
 	n  int
@@ -535,7 +549,15 @@ func (r *rpc) serve(ctx context.Context, ln net.Listener) {
 
 func (r *rpc) handle(ctx context.Context, conn net.Conn) {
 	defer conn.Close()
-	dec := json.NewDecoder(bufio.NewReaderSize(conn, 1<<16))
+	in := bufio.NewReaderSize(conn, 1<<16)
+	if r.token != "" {
+		// ReadSlice, so a stranger can make this hold one buffer at most.
+		line, err := in.ReadSlice('\n')
+		if err != nil || subtle.ConstantTimeCompare(bytes.TrimSpace(line), []byte(r.token)) != 1 {
+			return
+		}
+	}
+	dec := json.NewDecoder(in)
 	enc := json.NewEncoder(conn)
 	for {
 		var req struct {
@@ -654,9 +676,16 @@ class ToolError(Exception):
 def _channel():
     global _fh
     if _fh is None:
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        s.connect(os.environ["JANETCODE_RPC_SOCKET"])
+        at, token = os.environ["JANETCODE_RPC_SOCKET"], os.environ.get("JANETCODE_RPC_TOKEN")
+        if token:
+            host, port = at.rsplit(":", 1)
+            s = socket.create_connection((host, int(port)))
+        else:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect(at)
         _fh = s.makefile("rwb")
+        if token:
+            _fh.write(token.encode() + b"\n")
     return _fh
 
 
