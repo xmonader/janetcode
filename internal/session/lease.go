@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/xmonader/janetcode/internal/filelock"
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 // A session is driven by one process at a time. Two janetcode processes
@@ -136,7 +137,7 @@ func (s *Session) Acquire() error {
 		s.setLeased(true)
 		return nil
 	}
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	f, err := fsutil.OpenShared(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return fmt.Errorf("session lease: %w", err)
 	}
@@ -211,7 +212,7 @@ func Holder(sessionPath string) (LeaseInfo, bool) {
 		return LeaseInfo{PID: os.Getpid(), Host: hostname(), Holder: holder()}, true
 	}
 	heldMu.Unlock()
-	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	f, err := fsutil.OpenShared(path, os.O_RDWR, 0)
 	if err != nil {
 		return LeaseInfo{}, false
 	}

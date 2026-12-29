@@ -6,6 +6,7 @@ package fsutil
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // WriteFileAtomic writes data to path via a temp file created in the same
@@ -47,6 +48,22 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	}
 	syncDir(filepath.Dir(path))
 	return nil
+}
+
+// OpenShared is os.OpenFile for a file held open for long: elsewhere the
+// file may still be renamed over or deleted meanwhile. Unix always allows
+// that. Windows allows it only when the one who opened the file said so,
+// which os.OpenFile does not and os.Root does.
+func OpenShared(path string, flag int, perm os.FileMode) (*os.File, error) {
+	if runtime.GOOS != "windows" {
+		return os.OpenFile(path, flag, perm)
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.OpenFile(filepath.Base(path), flag, perm)
 }
 
 // syncDir forces the rename itself to durable storage. Syncing the temp

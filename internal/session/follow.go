@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"github.com/xmonader/janetcode/internal/fsutil"
 )
 
 // TypeFollowReset is the event Follow delivers when the file was rewritten
@@ -49,7 +51,7 @@ func Follow(ctx context.Context, path string, after int, interval time.Duration,
 	for {
 		if f == nil {
 			var err error
-			if f, err = os.Open(path); err != nil {
+			if f, err = fsutil.OpenShared(path, os.O_RDONLY, 0); err != nil {
 				if !errors.Is(err, os.ErrNotExist) {
 					return err
 				}
