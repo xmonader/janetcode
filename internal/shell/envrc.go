@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -103,11 +104,22 @@ func LoadEnvrc(ctx context.Context, dir string, base []string, timeout time.Dura
 	_, _ = rand.Read(sentinel)
 	mark := "__JANETCODE_ENVRC_" + hex.EncodeToString(sentinel)
 	script := "set -e\n" + direnvStubs + `. "$1"` + "\nenv -0\nprintf '%s' '" + mark + "'\n"
-	out, err := runBounded(ctx, dir, base, "/bin/bash", "-c", script, "bash", path)
+	out, err := runBounded(ctx, dir, base, envrcBash(), "-c", script, "bash", path)
 	if err != nil {
 		return nil, fmt.Errorf(".envrc: %w", err)
 	}
 	return parseBashEnv(out, mark, base)
+}
+
+// envrcBash is the bash that reads an .envrc: the system's, not one that
+// happens to be first on PATH. Windows has only the one Git brings.
+func envrcBash() string {
+	if runtime.GOOS == "windows" {
+		if sh := Default(); sh.Name == "bash" {
+			return sh.Path
+		}
+	}
+	return "/bin/bash"
 }
 
 // runBounded runs a command in its own process group under ctx, capping

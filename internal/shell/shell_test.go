@@ -4,10 +4,76 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
 )
+
+func noEnv(string) string { return "" }
+func noFile(string) bool  { return false }
+
+func TestWindowsPrefersGitsBash(t *testing.T) {
+	files := func(names ...string) func(string) bool {
+		return func(p string) bool { return slices.Contains(names, p) }
+	}
+	git := func(at string) func(string) (string, error) {
+		return func(n string) (string, error) {
+			if n == "git" && at != "" {
+				return at, nil
+			}
+			if n == "bash" { // the WSL launcher must never be chosen
+				return `C:\Windows\System32\bash.exe`, nil
+			}
+			return "", errors.New("not found")
+		}
+	}
+	const top = `D:\Tools\Git`
+	all := files(top+`\bin\bash.exe`, top+`\git-cmd.exe`)
+	for _, at := range []string{top + `\cmd\git.exe`, top + `\mingw64\bin\git.exe`, `D:/Tools/Git/cmd/git.exe`} {
+		if s := shellFor("windows", git(at), noEnv, all); s.Path != top+`\bin\bash.exe` || s.Name != "bash" || s.PowerShell() {
+			t.Errorf("git at %s: %+v", at, s)
+		}
+	}
+	env := func(k string) string {
+		if k == "LocalAppData" {
+			return `C:\Users\u\AppData\Local`
+		}
+		return ""
+	}
+	const own = `C:\Users\u\AppData\Local\Programs\Git`
+	if s := shellFor("windows", git(""), env, files(own+`\bin\bash.exe`, own+`\git-cmd.exe`)); s.Path != own+`\bin\bash.exe` {
+		t.Errorf("a per-user install: %+v", s)
+	}
+	if s := shellFor("windows", git(`C:\scoop\shims\git.exe`), noEnv, files(`C:\scoop\bin\bash.exe`)); !s.PowerShell() {
+		t.Errorf("a stray bash.exe was taken for Git's: %+v", s)
+	}
+	if s := shellFor("windows", git(""), noEnv, noFile); !s.PowerShell() {
+		t.Errorf("no Git: %+v", s)
+	}
+}
+
+func TestDrivePaths(t *testing.T) {
+	for in, want := range map[string]string{
+		"/c/Users/me":            "C:/Users/me",
+		"rm -rf /c":              "rm -rf C:/",
+		"rm -rf /c/ /d":          "rm -rf C:/ D:/",
+		"cat /c/a /d/b /e/f":     "cat C:/a D:/b E:/f",
+		`echo x > "/c/a b"`:      `echo x > "C:/a b"`,
+		"echo x >/c/a":           "echo x >C:/a",
+		"/proc/cygdrive/c/Users": "C:/Users",
+		"/cygdrive/d/x":          "D:/x",
+		"cp --target=/c/x a":     "cp --target=C:/x a",
+		"src/c/x.go":             "src/c/x.go",
+		"/cc/x":                  "/cc/x",
+		"/etc/hosts ./c/d a/c":   "/etc/hosts ./c/d a/c",
+		"ls C:/c/x":              "ls C:/c/x",
+	} {
+		if got := drivePaths(in); got != want {
+			t.Errorf("drivePaths(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
 
 func TestShellForPicksByOS(t *testing.T) {
 	only := func(names ...string) func(string) (string, error) {
@@ -20,25 +86,25 @@ func TestShellForPicksByOS(t *testing.T) {
 			return "", errors.New("not found")
 		}
 	}
-	if s := shellFor("linux", only("bash", "sh")); s.Name != "bash" || s.Path != "/bin/bash" || strings.Join(s.Args, " ") != "-o pipefail -c" {
+	if s := shellFor("linux", only("bash", "sh"), noEnv, noFile); s.Name != "bash" || s.Path != "/bin/bash" || strings.Join(s.Args, " ") != "-o pipefail -c" {
 		t.Fatalf("linux: %+v", s)
 	}
-	if s := shellFor("linux", only("sh")); s.Name != "sh" || s.Path != "sh" || strings.Join(s.Args, " ") != "-c" {
+	if s := shellFor("linux", only("sh"), noEnv, noFile); s.Name != "sh" || s.Path != "sh" || strings.Join(s.Args, " ") != "-c" {
 		t.Fatalf("linux without bash: %+v", s)
 	}
-	if s := shellFor("windows", only("powershell")); s.Name != "PowerShell" || s.Path != "/bin/powershell" || !s.encoded {
+	if s := shellFor("windows", only("powershell"), noEnv, noFile); s.Name != "PowerShell" || s.Path != "/bin/powershell" || !s.encoded {
 		t.Fatalf("windows: %+v", s)
 	}
-	if s := shellFor("windows", only("pwsh", "powershell")); s.Path != "/bin/pwsh" {
+	if s := shellFor("windows", only("pwsh", "powershell"), noEnv, noFile); s.Path != "/bin/pwsh" {
 		t.Fatalf("windows with pwsh: %+v", s)
 	}
-	if s := shellFor("windows", only()); s.Path != "powershell" {
+	if s := shellFor("windows", only(), noEnv, noFile); s.Path != "powershell" {
 		t.Fatalf("windows with nothing on PATH: %+v", s)
 	}
 }
 
 func TestPowerShellCommandIsEncodedWithExitStatus(t *testing.T) {
-	s := shellFor("windows", func(string) (string, error) { return "", errors.New("nope") })
+	s := shellFor("windows", func(string) (string, error) { return "", errors.New("nope") }, noEnv, noFile)
 	cmd := s.Command(context.Background(), `go test ./... "quoted arg" $env:HOME`)
 	args := cmd.Args
 	if args[0] != "powershell" || args[len(args)-2] != "-EncodedCommand" {
@@ -65,6 +131,28 @@ func TestShellCommandRunsHere(t *testing.T) {
 	}
 	if n := Default().Name; n != "bash" && n != "sh" && n != "PowerShell" {
 		t.Fatalf("shell name %q", n)
+	}
+}
+
+// The command reaches the shell as written: on Windows it travels through
+// a command line that two programs split by rules of their own.
+func TestCommandSurvivesTheTrip(t *testing.T) {
+	if Default().PowerShell() {
+		t.Skip("the command is bash")
+	}
+	for _, want := range []string{
+		`a b`, `*`, `a\b`, `a\\b\`, `"q"`, `\"`, `\\"x\\`, `$HOME {a,b} ~ %PATH%`, "two\nlines", "tab\there", `é → ✓`, `/c/x`,
+	} {
+		for _, cmd := range []string{
+			"printf '%s' '" + want + "'",
+			"printf %s '" + want + "'",
+			"cat <<'EOF'\n" + want + "\nEOF",
+		} {
+			out, err := Command(context.Background(), cmd).Output()
+			if got := strings.TrimSuffix(string(out), "\n"); err != nil || got != want {
+				t.Errorf("%q gave %q (%v), want %q", cmd, got, err, want)
+			}
+		}
 	}
 }
 

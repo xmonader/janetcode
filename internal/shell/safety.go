@@ -1021,9 +1021,40 @@ func rooted(p string) bool {
 	return runtime.GOOS == "windows" && (strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`))
 }
 
+// drivePathRe is a drive as Git's bash writes it (/c/Users, /cygdrive/c,
+// /proc/cygdrive/c), where a word or a path in one begins.
+var drivePathRe = regexp.MustCompile(`(^|[\s'"=(){},;|&<>])/(?:(?:proc/)?cygdrive/)?([A-Za-z])(/|$|[\s'"){},;|&<>])`)
+
+// DrivePath is p with a drive written the way Git's bash does (/c/Users)
+// written the way Windows does (C:/Users). bash prints such paths and
+// models copy them; to Windows they name \c\Users on the current drive.
+func DrivePath(p string) string {
+	if runtime.GOOS != "windows" || Default().PowerShell() {
+		return p
+	}
+	return drivePaths(p)
+}
+
+func drivePaths(s string) string {
+	if !strings.Contains(s, "/") {
+		return s
+	}
+	// Twice, because one match takes the separator the next begins with.
+	for range 2 {
+		s = drivePathRe.ReplaceAllStringFunc(s, func(m string) string {
+			g := drivePathRe.FindStringSubmatch(m)
+			end := g[3]
+			if end != "/" {
+				end = "/" + end
+			}
+			return g[1] + strings.ToUpper(g[2]) + ":" + end
+		})
+	}
+	return s
+}
+
 // WindowsPaths readies a command line for the POSIX word splitting the
-// classifier does. The shell on Windows is PowerShell, where a backslash
-// is an ordinary character (its escape is the backtick) and is how every
+// classifier does. In PowerShell a backslash is an ordinary character (its escape is the backtick) and is how every
 // path is written; read as a POSIX escape it vanished, so C:\Users became
 // C:Users and \Windows became Windows, a relative name, and neither was
 // judged. A forward slash means the same to Windows and to filepath, so a
@@ -1032,9 +1063,15 @@ func rooted(p string) bool {
 // split. One before a quote, a dollar sign, a newline or another
 // backslash is left as the escape a bash-minded command means by it:
 // models write bash quoting on Windows too, and reading it as bash keeps
-// the quoting checks' judgement.
+// the quoting checks' judgement. In Git's bash the backslash is an escape,
+// and such a path is judged as the one that was meant. Drives in its
+// notation are rewritten too (see DrivePath).
 func WindowsPaths(command string) string {
-	if runtime.GOOS != "windows" || !strings.Contains(command, `\`) {
+	if runtime.GOOS != "windows" {
+		return command
+	}
+	command = DrivePath(command)
+	if !strings.Contains(command, `\`) {
 		return command
 	}
 	b := []byte(command)
@@ -1058,6 +1095,7 @@ func WindowsPaths(command string) string {
 // path as itself (on Windows, a slash-rooted one on cwd's drive), any
 // other joined to cwd.
 func absFrom(p, cwd string) string {
+	p = DrivePath(p)
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}

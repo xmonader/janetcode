@@ -19,8 +19,8 @@ import (
 	"github.com/xmonader/janetcode/internal/procgroup"
 )
 
-// Shell is the interpreter commands run through: bash (or sh) on Unix,
-// PowerShell on Windows.
+// Shell is the interpreter commands run through: bash (or sh) on Unix; on
+// Windows the bash of Git for Windows, or PowerShell without it.
 type Shell struct {
 	// Name is shown to the model and the user ("bash", "PowerShell").
 	Name string
@@ -56,17 +56,15 @@ func Default() Shell {
 			defaultShell = s
 			return
 		}
-		defaultShell = shellFor(runtime.GOOS, exec.LookPath)
+		defaultShell = shellFor(runtime.GOOS, exec.LookPath, os.Getenv, isFile)
 	})
 	return defaultShell
 }
 
 // Override is the shell JANETCODE_SHELL names: a POSIX shell given the
-// command after -c. On Windows it is how Git Bash (C:\Program
-// Files\Git\bin\bash.exe) or busybox-w32 replaces PowerShell, for people
-// whose commands and habits are bash's. busybox.exe is run as
-// `busybox.exe sh -c`, since it is a multi-call binary. Empty means no
-// override.
+// command after -c. On Windows it is how busybox-w32 or a bash that
+// gitBash does not find is used. busybox.exe is run as `busybox.exe sh
+// -c`, since it is a multi-call binary. Empty means no override.
 func Override(path string) (Shell, bool) {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -102,10 +100,18 @@ func Command(ctx context.Context, command string) *exec.Cmd {
 	return Default().Command(ctx, command)
 }
 
-// shellFor chooses by OS and what is installed: pwsh (PowerShell 7) over
-// Windows PowerShell 5, bash over sh.
-func shellFor(goos string, lookPath func(string) (string, error)) Shell {
+// PowerShell reports whether this is PowerShell, whose syntax is its own.
+func (s Shell) PowerShell() bool { return s.encoded }
+
+// shellFor chooses by OS and what is installed. On Windows that is Git's
+// bash first: models write bash, and the checks on a command read it as
+// bash, so any other shell runs something they did not judge. Without it,
+// pwsh (PowerShell 7) over Windows PowerShell 5. Elsewhere bash over sh.
+func shellFor(goos string, lookPath func(string) (string, error), getenv func(string) string, exists func(string) bool) Shell {
 	if goos == "windows" {
+		if p := gitBash(lookPath, getenv, exists); p != "" {
+			return Shell{Name: "bash", Path: p, Args: posixArgs("bash")}
+		}
 		path := "powershell"
 		if p, err := lookPath("pwsh"); err == nil {
 			path = p
@@ -118,6 +124,46 @@ func shellFor(goos string, lookPath func(string) (string, error)) Shell {
 		return Shell{Name: "bash", Path: p, Args: posixArgs("bash")}
 	}
 	return Shell{Name: "sh", Path: "sh", Args: []string{"-c"}}
+}
+
+func isFile(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
+}
+
+// gitBash finds the bash that comes with Git for Windows: beside the git
+// on PATH (Git\cmd\git.exe or Git\mingw64\bin\git.exe), else where the
+// installer puts it. A bash on PATH is not looked for, because the one
+// Windows itself ships (System32\bash.exe) starts a Linux machine with
+// another filesystem.
+func gitBash(lookPath func(string) (string, error), getenv func(string) string, exists func(string) bool) string {
+	var roots []string
+	if git, err := lookPath("git"); err == nil {
+		dir := strings.ReplaceAll(git, "/", `\`)
+		for range 3 {
+			i := strings.LastIndexByte(dir, '\\')
+			if i < 0 {
+				break
+			}
+			dir = dir[:i]
+			roots = append(roots, dir)
+		}
+	}
+	for _, v := range []struct{ env, sub string }{
+		{"ProgramFiles", `\Git`}, {"ProgramW6432", `\Git`}, {"ProgramFiles(x86)", `\Git`}, {"LocalAppData", `\Programs\Git`},
+	} {
+		if base := getenv(v.env); base != "" {
+			roots = append(roots, base+v.sub)
+		}
+	}
+	for _, r := range roots {
+		// git-cmd.exe marks the top of an installation, so a bash.exe
+		// that merely sits near some other git is not taken for it.
+		if p := r + `\bin\bash.exe`; exists(p) && exists(r+`\git-cmd.exe`) {
+			return p
+		}
+	}
+	return ""
 }
 
 // encodePowerShell wraps the command so its exit status reaches us the

@@ -484,8 +484,7 @@ type Runner struct {
 	Config Config
 	Cwd    string
 	Log    func(string)
-	// Shell overrides the shell used with -c (bash on Unix and PowerShell
-	// on Windows by default, see shell.Default).
+	// Shell overrides the shell used with -c (see shell.Default).
 	Shell string
 	// noAllow ignores a hook's allow (see Guards).
 	noAllow bool

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
@@ -75,6 +76,7 @@ func repairPath(ctx context.Context, ws *Workspace, root, p string, local bool) 
 		return p
 	}
 	if local {
+		p = shell.DrivePath(p)
 		if home, err := os.UserHomeDir(); err == nil && home != "" && home != "/" {
 			switch {
 			case p == "~":

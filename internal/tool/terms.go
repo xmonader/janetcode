@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -200,7 +199,7 @@ func (t *Terms) follow(id int, command string) {
 func interactiveShell(ctx context.Context, dir string) *exec.Cmd {
 	sh := shell.Default()
 	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
+	if sh.PowerShell() {
 		cmd = exec.CommandContext(ctx, sh.Path, "-NoProfile", "-NonInteractive", "-Command", "-")
 	} else {
 		cmd = exec.CommandContext(ctx, sh.Path, "--noprofile", "--norc", "-s")
@@ -292,7 +291,7 @@ func (t *Terms) Send(ctx context.Context, id int, line string, wait time.Duratio
 }
 
 func sentinelLine() string {
-	if runtime.GOOS == "windows" {
+	if shell.Default().PowerShell() {
 		return "Write-Output '" + termSentinel + "'"
 	}
 	return "printf '%s\\n' " + termSentinel
