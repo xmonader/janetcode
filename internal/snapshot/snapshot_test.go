@@ -503,3 +503,17 @@ func TestRestoreTakesFileNamesLiterally(t *testing.T) {
 		t.Fatalf("d.tsx = %q: a skipped file was overwritten", b)
 	}
 }
+
+// Subagents started together each snapshot the project. Two that shared a
+// temporary index failed on its lock, and one of them lost its run.
+func TestTempIndexNamesDiffer(t *testing.T) {
+	r := &Repo{gitDir: t.TempDir()}
+	seen := map[string]bool{}
+	for range 1000 {
+		p, _, err := r.tempIndex()
+		if err != nil || seen[p] {
+			t.Fatalf("%s given twice (%v)", p, err)
+		}
+		seen[p] = true
+	}
+}

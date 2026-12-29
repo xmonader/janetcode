@@ -56,16 +56,17 @@ func TestPatchBetweenSnapshotsAndToTheWorkTree(t *testing.T) {
 	// The patch applies: replayed on the committed tree it reproduces
 	// the mid state.
 	clone := t.TempDir()
-	tarOut, err := exec.Command("git", "-C", root, "archive", "--format=tar", "HEAD").Output()
+	tarOut, err := exec.Command("git", "-C", root, "-c", "core.autocrlf=false", "archive", "--format=tar", "HEAD").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	untar := exec.Command("tar", "-x", "-C", clone)
+	untar := exec.Command("tar", "-x")
+	untar.Dir = clone
 	untar.Stdin = strings.NewReader(string(tarOut))
 	if err := untar.Run(); err != nil {
 		t.Fatal(err)
 	}
-	apply := exec.Command("git", "-C", clone, "apply", "--unsafe-paths", "-")
+	apply := exec.Command("git", "-C", clone, "-c", "core.autocrlf=false", "apply", "--unsafe-paths", "-")
 	apply.Dir = clone
 	apply.Stdin = strings.NewReader(between)
 	if out, err := apply.CombinedOutput(); err != nil {

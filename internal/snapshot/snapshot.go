@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/xmonader/janetcode/internal/gitx"
@@ -595,8 +596,12 @@ func (r *Repo) head(ctx context.Context) (string, error) {
 	return h, err
 }
 
+// tempIndexes numbers this process's temporary indexes: subagents started
+// together can read the same time from a coarse clock.
+var tempIndexes atomic.Int64
+
 func (r *Repo) tempIndex() (string, func(), error) {
-	p := filepath.Join(r.gitDir, "janetcode-index-"+strconv.Itoa(os.Getpid())+"-"+strconv.FormatInt(time.Now().UnixNano(), 36))
+	p := filepath.Join(r.gitDir, "janetcode-index-"+strconv.Itoa(os.Getpid())+"-"+strconv.FormatInt(time.Now().UnixNano(), 36)+"-"+strconv.FormatInt(tempIndexes.Add(1), 36))
 	return p, func() { os.Remove(p) }, nil
 }
 

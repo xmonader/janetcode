@@ -3,11 +3,13 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/tool"
@@ -419,7 +421,13 @@ func (s *fanScript) Stream(ctx context.Context, req llm.Request, emit func(llm.E
 	}
 	if n == 1 {
 		s.barrier.Done()
-		s.barrier.Wait()
+		all := make(chan struct{})
+		go func() { s.barrier.Wait(); close(all) }()
+		select {
+		case <-all:
+		case <-time.After(time.Minute): // one of them failed before its edit
+			return nil, errors.New("the other subagents never got here")
+		}
 	}
 	return occSay("REPORT: changed " + fn), nil
 }
