@@ -17,7 +17,7 @@ status rather than a TODO elsewhere.
 | Project bootstrap (instruction file) | ✅ `/init`, `--init-project` |
 | Uninstall | ✅ `--uninstall` / `--purge`, install.sh receipt |
 | Log in with a Claude/ChatGPT subscription | ➖ API keys only, by decision (2026-09-30) |
-| Windows native | 🟡 run under wine (tests, live headless turn, bash via `JANETCODE_SHELL`); PowerShell needs the windows CI job |
+| Windows native | 🟡 the test suite runs on Windows in CI, commands through Git's bash; no sandbox, and no live model turn on a real Windows machine yet |
 
 ## 2. Models and providers
 | Expectation | Status |

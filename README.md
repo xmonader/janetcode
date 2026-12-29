@@ -41,22 +41,16 @@ docker run -it --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
 The `Dockerfile` header shows the `--web` variant. `make dist` builds the
 release binaries locally.
 
-Linux and macOS are where janetcode is developed and tested. Windows
-support is best effort: `GOOS=windows go build ./...` (`make cross`) is
-kept green and the shell paths are switched by OS, so `bash`, hooks,
-verification commands, `--watch`/`--until` checks and background jobs
-run through PowerShell (`pwsh` if installed, else Windows PowerShell)
-with the command passed as `-EncodedCommand` to avoid quoting rules, and
-cancelled commands are killed with `taskkill /T`. The Windows build has
-been run under wine (a live headless edit against a real model works;
-see `docs/notes/windows-wine.md`), and CI runs the test suite on
-`windows-latest`, but PowerShell itself could not be exercised under
-wine, and the command safety classifier reads commands as bash with
-Windows paths, so treat the shell side as lightly tested.
-`JANETCODE_SHELL` names a POSIX shell to use instead, such as Git Bash
-(`C:\Program Files\Git\bin\bash.exe`) or busybox-w32; that path has
-run live under wine. The cheapest way to use janetcode on Windows today
-is WSL.
+janetcode is developed on Linux; every push also runs the test suite on
+macOS and Windows.
+
+On Windows, install [Git for Windows](https://git-scm.com/download/win)
+too. Commands, hooks, checks and background jobs run through the bash
+that comes with it, because that is the shell models write for. Without
+it they run through PowerShell, which works but is less tested.
+`JANETCODE_SHELL` names another POSIX shell. Three things are missing
+there: the OS sandbox, the terminal inside the web page, and permission
+checks on janetcode's own files. WSL has all of them.
 
 ## Quick start
 

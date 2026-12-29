@@ -1,5 +1,9 @@
 # Windows under wine (2026-09-29)
 
+> History. Since 2026-12-29 commands run through Git's bash on Windows,
+> and the whole test suite runs there in CI; what this note could not
+> check has been checked there.
+
 No Windows machine was available, so janetcode's Windows build was run
 under wine 9.0 (Ubuntu 24.04), with MinGit 2.56.0 for Windows and
 PowerShell 7.6.6 (portable zip) in the wine prefix.
