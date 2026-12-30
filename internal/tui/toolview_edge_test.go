@@ -21,3 +21,15 @@ func TestToolLineSaysFailedAndDenied(t *testing.T) {
 		}
 	}
 }
+
+// A note printed while the model is writing does not cut its sentence.
+func TestNoteDoesNotSplitTheReply(t *testing.T) {
+	tr := newTranscriptStyled("dark", defaultStyles())
+	tr.apply(agent.Event{Kind: agent.EvText, Text: "the same behav"})
+	tr.errorf("not now")
+	tr.apply(agent.Event{Kind: agent.EvText, Text: "iour"})
+	tr.finishTurn()
+	if len(tr.entries) != 2 || tr.entries[0].text != "the same behaviour" || !tr.entries[0].done {
+		t.Fatalf("the reply was split: %+v", tr.entries)
+	}
+}

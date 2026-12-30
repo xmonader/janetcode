@@ -226,14 +226,29 @@ func (t *transcript) errorf(f string, a ...any) {
 	t.add(&entry{kind: entryError, text: fmt.Sprintf(f, a...)})
 }
 
-// last returns the trailing entry if it has the given kind and is still open.
+// last returns the trailing entry if it has the given kind and is still
+// open. Notes printed since do not end it: a command refused while the model
+// was writing cut its sentence in two, the rest of the word below the note.
 func (t *transcript) last(kind entryKind) *entry {
-	if n := len(t.entries); n > 0 {
-		if e := t.entries[n-1]; e.kind == kind && !e.done {
+	for i := len(t.entries) - 1; i >= 0; i-- {
+		e := t.entries[i]
+		if e.kind == kind && !e.done {
 			return e
+		}
+		if !isNote(e.kind) {
+			break
 		}
 	}
 	return nil
+}
+
+// isNote reports whether an entry is the interface talking.
+func isNote(k entryKind) bool {
+	switch k {
+	case entryInfo, entryError, entryTip, entryHelp, entryCode:
+		return true
+	}
+	return false
 }
 
 // namesItsCall reports whether a tool event carries the call it is
@@ -417,7 +432,7 @@ func (t *transcript) closeOpen() {
 			}
 			continue
 		}
-		if e.kind == entryTool {
+		if e.kind == entryTool || isNote(e.kind) {
 			continue
 		}
 		break
