@@ -3,6 +3,22 @@
 User-visible changes. Commit-level detail is in `git log`; the reasoning
 and measurements behind each round are in `docs/notes/history.md`.
 
+## Unreleased
+
+### A smoother terminal
+
+- A screen update appears at once. It could be seen half drawn, with the new
+  top over the old bottom, in terminals that support synchronized output.
+- Only what changed is sent: a wheel notch costs about 1 KB instead of 16, and
+  a streaming answer 6 KB a second instead of 111. Over SSH it is easy to feel.
+- Typed letters show up sooner, and answers stream in smaller steps.
+- A fast wheel or trackpad no longer types `[<65;40;15M` into the prompt.
+- Opening a dialog leaves the status line and the input where they are.
+- Tool calls, your messages, dialogs and the status line have quiet
+  backgrounds mixed from your terminal's own, and the highlighted row of a
+  list is a bar. They are left out with sixteen colours, `NO_COLOR` or
+  `--plain`.
+
 ## v0.5.0 (2026-12-29)
 
 ### Windows
