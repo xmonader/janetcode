@@ -979,10 +979,10 @@ commands are never queued in the terminal: they apply as you type them, and
 the ones that must wait for the turn are refused.
 
 In a short terminal the interface gives way rather than crowding out the
-transcript: how much of a tool result is shown is a third of the visible
-area (never fewer than four lines, never more than forty); below twenty
+transcript: a tool result shows at most a third of the visible area (never
+fewer than four lines, never more than forty); below twenty
 rows the input box and the completion menu shrink; below sixteen the
-welcome banner and the cache rate go. None of it is remembered — growing
+welcome banner goes. None of it is remembered — growing
 the window puts everything back.
 
 `↑` and `↓` walk the prompts you have sent in this directory. The history

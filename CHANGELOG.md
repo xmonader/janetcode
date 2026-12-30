@@ -5,6 +5,22 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### A quieter screen
+
+- A call that only looked at something (a file read, `grep`, `ls`, `git log`,
+  `sed -n`) is one row with how much it found: `84 lines`. A command that ran
+  something shows its last three lines, a failure its last eight. `ctrl+o` or
+  a click shows the rest.
+- Lines meant for the model, about shortened output or a better tool, are no
+  longer shown, in the terminal or the web page.
+- The status line has two figures: what was spent and how full the context
+  is. Token counts and the cache rate are in `/usage`.
+- The model list shows names in full and in plain text, with only the
+  highlighted one in colour. A provider that did not answer is one line.
+- Plan steps are marked `✓`, `▸` and `○`; `--plain` keeps `[x]`, `[>]`, `[ ]`.
+- Errors in the monokai theme no longer have the colour of its headings.
+- A note printed while the model is writing no longer cuts its sentence in two.
+
 ### A smoother terminal
 
 - A screen update appears at once. It could be seen half drawn, with the new
