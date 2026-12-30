@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/bubbles/textarea"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/xmonader/janetcode/internal/keymap"
 	"github.com/xmonader/janetcode/internal/llm"
@@ -96,6 +97,8 @@ type model struct {
 	// bgDark is the terminal background probed once at startup. auto and
 	// adaptive themes follow it; /theme switching never re-probes.
 	bgDark bool
+	// background is that colour, for the surfaces mixed over it.
+	background string
 	// pinned is true while the transcript follows new output. The user
 	// scrolling away from the bottom clears it; reaching the bottom again,
 	// sending a prompt or starting a new session sets it. Resizing the
@@ -254,9 +257,11 @@ func newModel(opts Options) *model {
 	// remember the real answer rather than re-reading it (re-reading would
 	// also talk to the terminal and eat keystrokes).
 	bgDark := lipgloss.HasDarkBackground()
+	background := terminalBackground()
 	th, dark := resolveTheme(opts.Theme, opts.Themes, bgDark)
 	lipgloss.SetHasDarkBackground(dark)
 	st := newStyles(th, ansi)
+	st.setSurfaces(background)
 	styleInput(&ta, st)
 	// The spinner is drawn in the theme's accent, as a /theme switch
 	// sets it. It used to be given the default palette's accent before
@@ -271,6 +276,7 @@ func newModel(opts Options) *model {
 	m := &model{
 		opts:       opts,
 		bgDark:     bgDark,
+		background: background,
 		pinned:     true,
 		approver:   &tuiApprover{},
 		asker:      &tuiAsker{},
@@ -532,6 +538,27 @@ func dropCursorControls(frame string) string {
 	}, frame)
 }
 
+// roomyDialog is the transcript height every dialog fits in whole.
+const roomyDialog = 24
+
+func (m *model) modalBody(mode uiMode, height int) string {
+	switch mode {
+	case modeAsk:
+		return m.askView(height)
+	case modeSecret:
+		return m.secretView(height)
+	case modeHold:
+		return m.holdView(height)
+	case modePicker:
+		return m.pickerView(height)
+	case modeConnect:
+		return m.connectView(height)
+	case modeWizard:
+		return m.wizardView(height)
+	}
+	return m.overlayView(height)
+}
+
 func (m *model) view() string {
 	if !m.ready {
 		return "loading…"
@@ -549,27 +576,16 @@ func (m *model) view() string {
 		// its own: the two used to rank overlay and picker differently,
 		// so with both up the picker was on screen and the overlay was
 		// taking the keys.
-		bodyH := m.height - 2 // header, status
-		if bodyH < 3 {
-			bodyH = 3
+		bodyH := max(m.height-2, 3) // header, status
+		// With room for it the box goes over the transcript alone and the
+		// status line and the input stay in their places: they used to swap,
+		// and the bottom of the screen jumped with every dialog.
+		if over := m.viewport.Height; mode != modeAsk && over >= roomyDialog && !m.opts.Plain && lipgloss.ColorProfile() != termenv.Ascii {
+			if body := m.modalBody(mode, over); isBox(strings.Split(body, "\n")) {
+				return lipgloss.JoinVertical(lipgloss.Left, m.headerView(), m.behindDialog(body), m.statusView(), m.quietly(m.footerView()))
+			}
 		}
-		body := ""
-		switch mode {
-		case modeAsk:
-			body = m.askView(bodyH)
-		case modeSecret:
-			body = m.secretView(bodyH)
-		case modeHold:
-			body = m.holdView(bodyH)
-		case modePicker:
-			body = m.pickerView(bodyH)
-		case modeConnect:
-			body = m.connectView(bodyH)
-		case modeWizard:
-			body = m.wizardView(bodyH)
-		default:
-			body = m.overlayView(bodyH)
-		}
+		body := m.modalBody(mode, bodyH)
 		// A question keeps the reply it is about in full colour above it
 		// (see askPlace).
 		if mode != modeAsk {

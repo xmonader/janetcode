@@ -37,7 +37,8 @@ func newScrolledFlash(t *testing.T) (*harness, string) {
 	if h.m.scheduleFlash() != nil {
 		t.Fatal("no timer while scrolled up")
 	}
-	bright := h.m.styles.accent.Bold(true).Render("✓")
+	// Without the reset it ends in: what follows depends on the block's surface.
+	bright := strings.TrimSuffix(h.m.styles.accent.Bold(true).Render("✓"), "\x1b[0m")
 	if !strings.Contains(strings.Join(h.m.viewport.lines, "\n"), bright) {
 		t.Fatal("test setup: the finished call is not drawn bright")
 	}

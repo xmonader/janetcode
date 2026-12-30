@@ -135,6 +135,9 @@ func (m *model) choiceLines() []string {
 	lines := make([]string, len(choices))
 	for i := range choices {
 		lines[i] = m.choiceLine(choices, i, idx, room)
+		if i == idx {
+			lines[i] = on(m.styles.surf.chosen, lines[i], m.width-4-m.gutter())
+		}
 	}
 	if spare > len(choices) {
 		lines = append(lines, "  "+m.styles.faint.Render(fitLine(m.choiceHint(), room)))

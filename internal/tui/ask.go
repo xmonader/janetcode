@@ -312,7 +312,11 @@ func (m *model) askView(height int) string {
 		if o.Description != "" {
 			desc = "  " + m.styles.faint.Render(sanitize(o.Description))
 		}
-		add(zoneMark("ask:"+strconv.Itoa(i)) + mark + fmt.Sprintf("%d. ", i+1) + sanitize(o.Label) + picked + desc)
+		line := mark + fmt.Sprintf("%d. ", i+1) + sanitize(o.Label) + picked + desc
+		if i == s.opt {
+			line = on(m.styles.surf.chosen, truncateLine(line, inner), inner)
+		}
+		add(zoneMark("ask:"+strconv.Itoa(i)) + line)
 	}
 	if s.othering {
 		add("")
@@ -326,7 +330,7 @@ func (m *model) askView(height int) string {
 		add(m.styles.faint.Render("tab / ←→ switch questions · ↑↓ choose · 1-9 or enter picks · esc skip remaining"))
 	}
 	box := m.styles.dialog.Width(w - 2).Render(strings.Join(lines, "\n"))
-	return m.askPlace(box, height)
+	return m.askPlace(onLines(m.styles.surf.dialog, box, lipgloss.Width(box)), height)
 }
 
 // askPlace puts the question box on screen with the transcript still

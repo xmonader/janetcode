@@ -26,13 +26,7 @@ func (m *model) behindDialog(body string) string {
 		return body
 	}
 	back := m.screenBehind(len(rows))
-	quiet := lipgloss.NewStyle().Foreground(m.styles.col.border)
-	paint := func(s string) string {
-		if strings.TrimSpace(s) == "" {
-			return s
-		}
-		return quiet.Render(s)
-	}
+	paint := m.quietly
 	for i, row := range rows {
 		text := strings.TrimRight(ansi.Strip(row), " ")
 		if text == "" {
@@ -52,9 +46,22 @@ func (m *model) behindDialog(body string) string {
 		}
 		// The empty zone ends the box's last one, so a click on the text
 		// behind does nothing.
-		rows[i] = paint(left) + ansi.Cut(row, from, to) + zoneMark("") + paint(right)
+		rows[i] = paint(left) + on(m.styles.surf.dialog, ansi.Cut(row, from, to), to-from) + zoneMark("") + paint(right)
 	}
 	return strings.Join(rows, "\n")
+}
+
+// quietly draws text that is behind something: one faint colour, line by line.
+func (m *model) quietly(s string) string {
+	quiet := lipgloss.NewStyle().Foreground(m.styles.col.border)
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if l = ansi.Strip(l); strings.TrimSpace(l) != "" {
+			l = quiet.Render(l)
+		}
+		lines[i] = l
+	}
+	return strings.Join(lines, "\n")
 }
 
 // isBox reports whether the drawn part of rows is one bordered box.

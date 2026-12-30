@@ -132,7 +132,8 @@ func (t *transcript) toolChrome(e *entry, width int, o renderOpts) string {
 	if o.plain {
 		return line
 	}
-	edge := edgeStyle(sty, e, o).Render(edgeGlyph) + " "
+	line = onLines(sty.surf.block, line, toolWidth(width, o))
+	edge := on(sty.surf.block, edgeStyle(sty, e, o).Render(edgeGlyph)+" ", edgeCols)
 	return edge + strings.ReplaceAll(line, "\n", "\n"+edge)
 }
 

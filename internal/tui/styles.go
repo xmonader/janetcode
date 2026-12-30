@@ -2,6 +2,8 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
+
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
@@ -84,7 +86,8 @@ func themePalette(t theme.Theme) palette {
 // a new one and the model swaps it in, so any number of models (and tests)
 // can render at once.
 type styles struct {
-	col palette
+	col  palette
+	surf surfaces
 
 	// gutter is the transcript's left gutter in columns, taken from the
 	// theme. It is the base width; the frame collapses it to 0 on a narrow
@@ -129,6 +132,7 @@ func defaultStyles() *styles {
 	s := buildStyles(defaultPalette)
 	s.gutter = theme.DefaultGutter
 	s.themeName = theme.DefaultName
+	s.setSurfaces("")
 	return s
 }
 
@@ -151,6 +155,7 @@ func newStyles(t theme.Theme, ansiOnly bool) *styles {
 	s.gutter = t.GutterWidth()
 	s.themeName = t.Name
 	s.ansiOnly = ansiOnly
+	s.setSurfaces("")
 	return s
 }
 
@@ -215,17 +220,22 @@ func tint(c lipgloss.AdaptiveColor, frac float64) (lipgloss.AdaptiveColor, bool)
 	return lipgloss.AdaptiveColor{Light: light, Dark: dark}, ok1 && ok2
 }
 
-func mixHex(hex string, base [3]float64, frac float64) (string, bool) {
+func parseHex(hex string) (rgb [3]float64, err error) {
 	if len(hex) != 7 || hex[0] != '#' {
-		return "", false
+		return rgb, fmt.Errorf("%q is not #rrggbb", hex)
 	}
-	var rgb [3]int
-	if _, err := fmt.Sscanf(hex[1:], "%02x%02x%02x", &rgb[0], &rgb[1], &rgb[2]); err != nil {
+	n, err := strconv.ParseUint(hex[1:], 16, 32)
+	return [3]float64{float64(n >> 16), float64(n >> 8 & 0xff), float64(n & 0xff)}, err
+}
+
+func mixHex(hex string, base [3]float64, frac float64) (string, bool) {
+	rgb, err := parseHex(hex)
+	if err != nil {
 		return "", false
 	}
 	var out [3]int
 	for i := range rgb {
-		out[i] = int(base[i] + (float64(rgb[i])-base[i])*frac + 0.5)
+		out[i] = int(base[i] + (rgb[i]-base[i])*frac + 0.5)
 	}
 	return fmt.Sprintf("#%02x%02x%02x", out[0], out[1], out[2]), true
 }

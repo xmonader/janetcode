@@ -557,7 +557,7 @@ func (m *model) statusView() string {
 	if gap < 1 {
 		gap = 1
 	}
-	return fitLine(strings.Repeat(" ", lead)+left+strings.Repeat(" ", gap)+right+" ", m.width)
+	return on(m.styles.surf.block, fitLine(strings.Repeat(" ", lead)+left+strings.Repeat(" ", gap)+right+" ", m.width), m.width)
 }
 
 // contextGauges are the gauge's wordings, richest first: the bar with the
@@ -756,7 +756,11 @@ func (m *model) footerView() string {
 					head += " " + m.styles.dim.Render(args)
 				}
 				pad := strings.Repeat(" ", max(0, col-lipgloss.Width(menuHead(cmd))))
-				parts = append(parts, zoneMark("menu:"+strconv.Itoa(i))+fitLine(mark+head+pad+"  "+help, m.width-1-m.gutter()))
+				line := fitLine(mark+head+pad+"  "+help, m.width-1-m.gutter())
+				if i == idx {
+					line = on(m.styles.surf.chosen, line, m.width-1-m.gutter())
+				}
+				parts = append(parts, zoneMark("menu:"+strconv.Itoa(i))+line)
 			}
 			for i := end - start; i < rows; i++ {
 				parts = append(parts, "")

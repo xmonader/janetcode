@@ -304,7 +304,11 @@ func (t *transcript) renderEntry(e *entry, width int, o renderOpts) string {
 		return style.Render(wrap(text))
 	case entryUser:
 		body := unpad(lipgloss.NewStyle().Width(width - 4).Render(text))
-		return t.styles.user.Render("❯ ") + t.styles.userBody.Render(strings.ReplaceAll(body, "\n", "\n  "))
+		said := t.styles.user.Render("❯ ") + t.styles.userBody.Render(strings.ReplaceAll(body, "\n", "\n  "))
+		if o.plain {
+			return said
+		}
+		return onLines(t.styles.surf.block, said, width)
 	case entryThinking:
 		// Faint, never italic: many terminals have no italic face and
 		// draw SGR italic as reverse video.

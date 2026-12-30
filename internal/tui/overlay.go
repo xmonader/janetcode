@@ -352,6 +352,9 @@ func (m *model) listBox(height, w int, head []string, items [][]string, foot []s
 		}
 		// Every line of an item is a place to click it (see zones.go).
 		for _, l := range it {
+			if i == m.ov.idx && l != "" {
+				l = on(m.styles.surf.chosen, l, w-4)
+			}
 			body = append(body, zoneMark("row:"+strconv.Itoa(i))+l)
 		}
 	}

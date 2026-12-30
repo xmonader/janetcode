@@ -322,7 +322,11 @@ func (m *model) trajListView(height int) string {
 		if abs == selectedRow {
 			mark = m.styles.accent.Render("▸ ")
 		}
-		lines = append(lines, truncateLine(mark+r.text, w))
+		line := truncateLine(mark+r.text, w)
+		if abs == selectedRow {
+			line = on(m.styles.surf.chosen, line, w)
+		}
+		lines = append(lines, line)
 	}
 	return m.trajFrame(height, w, lines)
 }

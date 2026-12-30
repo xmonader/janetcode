@@ -438,6 +438,8 @@ draw:
 				cell = markHits(cell, r.words, sty.selected)
 			case j == 0:
 				cell = markHits(cell, r.words, sty.key)
+			case j == len(r.cells)-1 && i == idx:
+				cell = sty.dim.Render(cell) // faint is lost on the highlight
 			case j == len(r.cells)-1:
 				cell = sty.faint.Render(cell)
 			default:
@@ -455,7 +457,11 @@ draw:
 			line = "  " + line
 		}
 		// The mark makes the row clickable (see zones.go).
-		out = append(out, zoneMark("row:"+strconv.Itoa(i))+truncateLine(line, inner))
+		line = truncateLine(line, inner)
+		if i == idx {
+			line = on(sty.surf.chosen, line, inner)
+		}
+		out = append(out, zoneMark("row:"+strconv.Itoa(i))+line)
 	}
 	if shown < len(rows) {
 		out = append(out, sty.faint.Render(fmt.Sprintf("  %d of %d", idx+1, len(rows))))
