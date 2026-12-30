@@ -275,8 +275,13 @@ func TruncateTo(s string, max int) string {
 	for tail > 0 && !utf8.RuneStart(s[len(s)-tail]) {
 		tail--
 	}
-	return s[:head] + fmt.Sprintf("\n... [%d bytes omitted; the output continues] ...\n", len(s)-head-tail) + s[len(s)-tail:]
+	return s[:head] + fmt.Sprintf("\n... [%d bytes"+omittedMark, len(s)-head-tail) + s[len(s)-tail:]
 }
+
+const omittedMark = " omitted; the output continues] ...\n"
+
+// Truncated reports whether TruncateTo took something out of s.
+func Truncated(s string) bool { return strings.Contains(s, omittedMark) }
 
 // PunctuationOnly reports whether s holds nothing but punctuation and
 // space — the bare "." some models emit between tool calls. Symbols such

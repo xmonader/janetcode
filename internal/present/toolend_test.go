@@ -50,3 +50,20 @@ func TestMissingPathIsAnAnswer(t *testing.T) {
 		t.Fatalf("a real read failure lost its ✗: %+v", perm)
 	}
 }
+
+// A shortened result opens with a line telling the model how to ask for the
+// rest. The person reading the row has ctrl+o, and no use for the line.
+func TestEndOfHidesTheArchiveNote(t *testing.T) {
+	note := `[output is 9.7KB (sha256 0123456789ab); about 5.7KB of the middle is omitted here. The full output is saved as ctx-3: expand_output {"id":"ctx-3"} returns it]` + "\n"
+	for in, want := range map[string]string{
+		note + "head\ntail":                     "head\ntail",
+		"cancelled\n" + note + "half":           "cancelled\nhalf",
+		"a\nb\nc\n" + note + "printed by a cat": "a\nb\nc\n" + note + "printed by a cat",
+		"a\n(tip: use the grep tool for this)":  "a",
+		"[output is fine]\nok":                  "[output is fine]\nok",
+	} {
+		if got := EndOf("bash", `{"command":"cat x"}`, in, false, 0).Output; got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}

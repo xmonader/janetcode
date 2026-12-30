@@ -301,11 +301,15 @@ func TestPlanUpdatesRenderAsTheToolWroteThem(t *testing.T) {
 	tr.apply(agent.Event{Kind: agent.EvToolStart, Call: &c2})
 	tr.apply(agent.Event{Kind: agent.EvToolRun, Call: &c2})
 	tr.apply(agent.Event{Kind: agent.EvToolResult, Call: &c2, Output: update})
-	out := plain(tr.renderTool(tr.findTool("2"), 80, renderOpts{renderer: builtinRenderers}))
+	// Folded, it is the tally: the plan itself stands above the transcript.
+	if out := plain(tr.renderTool(tr.findTool("2"), 80, renderOpts{renderer: builtinRenderers})); strings.Contains(out, "design") || !strings.Contains(out, "0 of 3 done") {
+		t.Fatalf("the folded update is not its tally:\n%s", out)
+	}
+	out := plain(tr.renderTool(tr.findTool("2"), 80, renderOpts{renderer: builtinRenderers, verbose: true}))
 	if strings.Contains(out, "[ ] parse") || !strings.Contains(out, "[>] design") || !strings.Contains(out, "0 of 3 done") {
 		t.Fatalf("the update was not shown as the tool wrote it:\n%s", out)
 	}
-	whole := plain(tr.renderTool(tr.findTool("1"), 80, renderOpts{renderer: builtinRenderers}))
+	whole := plain(tr.renderTool(tr.findTool("1"), 80, renderOpts{renderer: builtinRenderers, verbose: true}))
 	if !strings.Contains(whole, "[ ] parse") {
 		t.Fatalf("the first plan was not shown whole:\n%s", whole)
 	}
@@ -430,7 +434,7 @@ func TestToolResultCollapsing(t *testing.T) {
 	}
 
 	// Six lines of any other tool's output are shown whole now.
-	other := agent.ToolCall{ID: "b1", Name: "bash", Input: json.RawMessage(`{"command":"ls"}`)}
+	other := agent.ToolCall{ID: "b1", Name: "bash", Input: json.RawMessage(`{"command":"make"}`)}
 	tr := newTranscript()
 	tr.apply(agent.Event{Kind: agent.EvToolRun, Call: &other})
 	tr.apply(agent.Event{Kind: agent.EvToolResult, Call: &other, Output: body})
@@ -447,9 +451,9 @@ func TestToolResultCollapsing(t *testing.T) {
 	tr.apply(agent.Event{Kind: agent.EvToolRun, Call: &other})
 	tr.apply(agent.Event{Kind: agent.EvToolResult, Call: &other, Output: long})
 	out = plain(tr.render(renderOpts{width: 80, renderer: builtinRenderers}))
-	// Command output keeps its tail: two lines of head, three of tail.
-	if !strings.Contains(out, "… +7 lines") || !strings.Contains(out, "line 12") || strings.Contains(out, "line 6") {
-		t.Errorf("twelve lines were not folded head 2 / tail 3:\n%s", out)
+	// Command output keeps its last three lines.
+	if !strings.Contains(out, "… +9 lines") || !strings.Contains(out, "line 12") || strings.Contains(out, "line 6") {
+		t.Errorf("twelve lines were not folded to the last 3:\n%s", out)
 	}
 
 	// read_file folds to one line, and expands again with ctrl+o.
@@ -457,7 +461,7 @@ func TestToolResultCollapsing(t *testing.T) {
 	tr.apply(agent.Event{Kind: agent.EvToolRun, Call: &read})
 	tr.apply(agent.Event{Kind: agent.EvToolResult, Call: &read, Output: body + "... (36 more lines)\n"})
 	out = plain(tr.render(renderOpts{width: 80, renderer: builtinRenderers}))
-	if !strings.Contains(out, "read main.go: 6 of 42 lines") {
+	if !strings.Contains(out, "6 of 42 lines") {
 		t.Errorf("read_file not folded:\n%s", out)
 	}
 	if strings.Contains(out, "line 3") {
@@ -774,8 +778,8 @@ func TestToolOwnedRenderingWithFallback(t *testing.T) {
 		tr.apply(agent.Event{Kind: agent.EvToolResult, Call: &c, Output: long})
 		return plain(tr.renderTool(tr.findTool("1"), 80, renderOpts{width: 80, renderer: r}))
 	}
-	// bash renders itself: head two, tail three.
-	if got := render("bash", builtinRenderers); !strings.Contains(got, "… +25 lines") {
+	// bash renders itself: the last three lines.
+	if got := render("bash", builtinRenderers); !strings.Contains(got, "… +27 lines") {
 		t.Fatalf("bash did not render itself:\n%s", got)
 	}
 	// An MCP tool has no renderer and folds generically, from the head.
@@ -783,7 +787,7 @@ func TestToolOwnedRenderingWithFallback(t *testing.T) {
 	if !strings.Contains(got, "more lines, ctrl+o to expand") {
 		t.Fatalf("no fallback fold for an MCP tool:\n%s", got)
 	}
-	if strings.Contains(got, "… +25 lines") {
+	if strings.Contains(got, "… +27 lines") {
 		t.Fatalf("the MCP tool got bash's rendering:\n%s", got)
 	}
 	// With no renderer at all — a headless render — the fallback holds.

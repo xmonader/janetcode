@@ -123,6 +123,7 @@ type entry struct {
 	// toolBody is the tool entry without the leading icon and without the
 	// trailing elapsed on the first line. Spinner and elapsed are chrome:
 	// they are applied each frame without rebuilding the body.
+	lookedAt  string // what stands for the output of a call that only looked (see lookedAt)
 	toolBody  string
 	toolStamp string // last content fingerprint; chrome is not in it
 }

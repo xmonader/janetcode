@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/i18n"
 	"github.com/xmonader/janetcode/internal/present"
+	"github.com/xmonader/janetcode/internal/shell"
 	"github.com/xmonader/janetcode/internal/textfmt"
 	"github.com/xmonader/janetcode/internal/tool"
 )
@@ -141,6 +143,9 @@ func (t *transcript) toolChrome(e *entry, width int, o renderOpts) string {
 // when it did not go well.
 func toolRight(sty *styles, e *entry, o renderOpts) string {
 	took := strings.TrimPrefix(ansi.Strip(toolElapsed(sty, e, o)), " ")
+	if e.lookedAt != "" {
+		took = strings.TrimSuffix(e.lookedAt+" · "+took, " · ")
+	}
 	word, style := "", sty.faint
 	switch {
 	case e.denied:
@@ -159,6 +164,62 @@ func toolRight(sty *styles, e *entry, o renderOpts) string {
 		return style.Render(word)
 	}
 	return style.Render(word) + sty.faint.Render(" · "+took)
+}
+
+// sedPrint is sed used to print lines by number. The approval rules do not
+// count any sed as a safe read, as it can write and run commands; for how a
+// finished call is drawn, a script of only numbers and p is one.
+var sedPrint = regexp.MustCompile(`\bsed -n (?:'[\d,$;p ]+'|"[\d,;p ]+"|[\d,]+p) `)
+
+// cdFirst is the "cd dir &&" a command starts with, which the approval rules
+// do not count as a read either.
+var cdFirst = regexp.MustCompile(`^\s*cd [^;&|<>$` + "`" + `\n]+&& *`)
+
+// failedLines is how much of a failure shows before ctrl+o: enough for the
+// error itself, not for the build that led up to it.
+const failedLines = 8
+
+// lookedAt is how much a call that only looked at something found, "84
+// lines", or "" for a call whose output is worth showing: it changed or ran
+// something, it failed, or it said so little that a count would say less.
+func lookedAt(e *entry, body string) string {
+	if e.isError || e.denied {
+		return ""
+	}
+	switch e.call.Name {
+	case "read_file":
+		// "6 of 42 lines", when it was a part of the file.
+		if s := tool.ReadSummary(body, ""); s != "" {
+			return s[strings.LastIndex(s, ": ")+1+len(" "):]
+		}
+	case "grep", "glob", "list_dir":
+	case "todo":
+		// The plan itself stands above the transcript.
+		if tally := body[strings.LastIndexByte(body, '\n')+1:]; strings.HasSuffix(tally, " done") {
+			return tally
+		}
+		return ""
+	case "bash":
+		cmd := cdFirst.ReplaceAllString(shell.CommandOf(e.inputJSON()), "")
+		if !shell.SafeRead(sedPrint.ReplaceAllString(cmd, "cat ")) {
+			return ""
+		}
+	default:
+		return ""
+	}
+	n := 0
+	for _, l := range strings.Split(body, "\n") {
+		if strings.TrimSpace(l) != "" {
+			n++
+		}
+	}
+	if n <= 2 && e.call.Name != "read_file" {
+		return ""
+	}
+	if textfmt.Truncated(body) {
+		return fmt.Sprintf("over %d lines", n-1) // less the mark of the gap
+	}
+	return textfmt.Plural(n, "line")
 }
 
 func edgeStyle(sty *styles, e *entry, o renderOpts) lipgloss.Style {
@@ -274,10 +335,19 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 		}
 		body, diag := splitDiagnostics(strings.TrimRight(displayText(e.output), "\n"))
 		out := ""
+		e.lookedAt = ""
+		if !o.plain && !o.expand(e) {
+			e.lookedAt = lookedAt(e, body)
+		}
 		switch lines := t.toolLines(e, body, o, max); {
+		case e.lookedAt != "":
+			// The row says how much there was; ctrl+o or a click shows it.
 		case e.isError:
 			// A failed build says what went wrong at the end. Keeping the
 			// head kept the compiler's preamble and dropped the error.
+			if !o.expand(e) {
+				max = min(max, failedLines)
+			}
 			out = tailLines(body, max)
 		case lines != nil:
 			// The tool said how its result reads (see tool.Renderer).

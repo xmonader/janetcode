@@ -58,13 +58,13 @@ func HeadTail(s string, head, tail int) []string {
 
 func (Bash) RenderCall(json.RawMessage, RenderContext) []string { return nil }
 
-// RenderResult keeps the tail of the output: what a command has to say
-// about how it went is on its last lines.
+// RenderResult keeps the last lines of the output: they say how the command
+// went. Its first ones are rarely more than a banner.
 func (Bash) RenderResult(_ json.RawMessage, out string, o RenderContext) []string {
 	if o.Expanded {
 		return nil
 	}
-	return HeadTail(out, 2, 3)
+	return HeadTail(strings.Trim(out, "\n"), 0, 3)
 }
 
 // --- read_file ---

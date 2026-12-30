@@ -50,7 +50,7 @@ func TestToolFoldFollowsTheWindowHeight(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		out = append(out, "output-line")
 	}
-	call := &agent.ToolCall{ID: "c1", Name: "bash", Input: json.RawMessage(`{"command":"ls"}`)}
+	call := &agent.ToolCall{ID: "c1", Name: "mcp__srv__thing", Input: json.RawMessage(`{"command":"make"}`)}
 	h.m.transcript.apply(agent.Event{Kind: agent.EvToolStart, Call: call})
 	h.m.transcript.apply(agent.Event{Kind: agent.EvToolResult, Call: call, Output: strings.Join(out, "\n")})
 	h.m.refresh(false)
@@ -118,7 +118,7 @@ func TestFitWidthReopensTheStyleAfterABreak(t *testing.T) {
 func TestNoCursorControlReachesTheFrame(t *testing.T) {
 	h := newHarness(t)
 	m := h.m
-	call := &agent.ToolCall{ID: "c1", Name: "bash", Input: json.RawMessage(`{"command":"ls"}`)}
+	call := &agent.ToolCall{ID: "c1", Name: "bash", Input: json.RawMessage(`{"command":"make"}`)}
 	m.transcript.apply(agent.Event{Kind: agent.EvToolStart, Call: call})
 	m.transcript.apply(agent.Event{Kind: agent.EvToolResult, Call: call, Output: "progress 10%\rprogress 100%\r\nbell\x07 bad\b\b\bwow\n\x1b[31mred\x1b[0m 5%\r\x1b[31mred\x1b[0m 99%"})
 	m.transcript.user("user\x07 text")

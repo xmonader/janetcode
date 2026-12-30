@@ -143,6 +143,7 @@ func (t *transcript) render(o renderOpts) string {
 	// separator before the next entry as a blank top row, in the one
 	// window too short to spare it.
 	first := true
+	afterRow := false
 	// The pass keeps each tool's latest result as it goes, so a tool
 	// entry's previous result is a lookup rather than a scan back through
 	// the transcript: a full re-render (a resize, a theme) was quadratic
@@ -156,11 +157,6 @@ func (t *transcript) render(o renderOpts) string {
 			e.lineFrom, e.lineTo = -1, -1
 			continue
 		}
-		if !first {
-			sb.WriteByte('\n')
-			line++
-		}
-		first = false
 		if t.needsRender(e, o, now) {
 			start := time.Now()
 			e.rendered = fitWidth(t.renderEntry(e, width, o), width)
@@ -186,6 +182,13 @@ func (t *transcript) render(o renderOpts) string {
 		if e.kind == entryTool {
 			e.flashed = flashing(t.styles, e, now)
 		}
+		// One-line calls in a row read as a list, without a gap between them.
+		row := e.kind == entryTool && !strings.Contains(e.rendered, "\n")
+		if !first && (o.plain || !row || !afterRow) {
+			sb.WriteByte('\n')
+			line++
+		}
+		first, afterRow = false, row
 		// The gutter is applied on the way out, not baked into the cached
 		// render, so it costs nothing when it collapses to zero and the
 		// per-entry cache survives a width-preserving toggle. Indenting adds
