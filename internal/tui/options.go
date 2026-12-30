@@ -9,8 +9,11 @@ import (
 	"github.com/xmonader/janetcode/internal/statusline"
 	"io"
 	"os"
+	"runtime"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"golang.org/x/term"
+
 	"github.com/xmonader/janetcode/internal/agent"
 	"github.com/xmonader/janetcode/internal/config"
 	"github.com/xmonader/janetcode/internal/feature"
@@ -143,11 +146,27 @@ type Options struct {
 	AutoMemory bool
 }
 
+// programOptions is how Bubble Tea drives the terminal. Plain mode keeps its
+// own way of writing: a screen reader follows whole lines.
+func programOptions(plain bool) []tea.ProgramOption {
+	// Twice the default rate halves the wait between a key and its letter;
+	// a frame that changed nothing still costs nothing.
+	o := []tea.ProgramOption{tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(120)}
+	if !plain && term.IsTerminal(int(os.Stdout.Fd())) {
+		o = append(o, tea.WithOutput(newPainter(os.Stdout)))
+	}
+	// Windows reads console events, not bytes.
+	if runtime.GOOS != "windows" && term.IsTerminal(int(os.Stdin.Fd())) {
+		o = append(o, tea.WithInput(&ttyInput{File: os.Stdin}))
+	}
+	return o
+}
+
 // Run starts the interactive UI and blocks until the user quits.
 func Run(opts Options) error {
 	m := newModel(opts)
 	defer m.endLife()
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus())
+	p := tea.NewProgram(m, programOptions(opts.Plain)...)
 	m.send = p.Send
 	m.queue.send = p.Send
 	m.approver.send = p.Send

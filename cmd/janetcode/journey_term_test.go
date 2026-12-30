@@ -45,6 +45,8 @@ type screen struct {
 	inAlt     bool
 	x, y      int
 	saved     [2]int
+	top       int // the band of rows that scrolls
+	bottom    int
 	modes     map[int]bool // DEC private modes that are set
 	pending   []byte       // a sequence cut off by the end of a read
 	parser    *ansi.Parser
@@ -52,7 +54,7 @@ type screen struct {
 }
 
 func newScreen(reply io.Writer) *screen {
-	s := &screen{modes: map[int]bool{25: true}, parser: ansi.NewParser(), reply: reply}
+	s := &screen{modes: map[int]bool{25: true}, parser: ansi.NewParser(), reply: reply, bottom: journeyRows - 1}
 	s.main, s.alt = blankCells(), blankCells()
 	return s
 }
@@ -214,6 +216,21 @@ func (s *screen) csi() {
 			s.erase(s.y, 0, s.x+1)
 		default:
 			s.erase(s.y, 0, journeyCols)
+		}
+	case 'r':
+		s.top, s.bottom = count-1, max(arg(1, journeyRows), 1)-1
+		s.x, s.y = 0, 0
+	case 'S':
+		for range count {
+			band := s.cells()[s.top : s.bottom+1]
+			copy(band, band[1:])
+			band[len(band)-1] = blankLine()
+		}
+	case 'T':
+		for range count {
+			band := s.cells()[s.top : s.bottom+1]
+			copy(band[1:], band)
+			band[0] = blankLine()
 		}
 	case 'n':
 		if arg(0, 0) == 6 {

@@ -176,7 +176,7 @@ type transcript struct {
 }
 
 // liveRenderInterval throttles markdown rendering of streaming text.
-const liveRenderInterval = 80 * time.Millisecond
+const liveRenderInterval = 33 * time.Millisecond
 
 func newTranscriptStyled(style string, sty *styles) *transcript {
 	return &transcript{styleName: style, styles: sty}
