@@ -18,7 +18,7 @@ func TestToolLineSaysFailedAndDenied(t *testing.T) {
 	tr.add(&entry{kind: entryTool, call: agent.ToolCall{ID: "b", Name: "write_file"}, done: true, isError: true, denied: true})
 	lines := strings.Split(plain(tr.render(renderOpts{width: 60})), "\n")
 	for i, want := range map[int]string{0: "failed · exit 1 · 2s", 1: "denied"} {
-		if !strings.HasPrefix(lines[i], edgeGlyph) || !strings.HasSuffix(lines[i], want) || lipgloss.Width(lines[i]) != 59 {
+		if !strings.HasSuffix(lines[i], want) || lipgloss.Width(lines[i]) != 59 {
 			t.Errorf("line %d = %q, want it to end %q", i, lines[i], want)
 		}
 	}
@@ -45,7 +45,7 @@ func TestReadsAreOneRowEach(t *testing.T) {
 	if !strings.Contains(lines[0], "4 lines") || !strings.Contains(lines[1], "3 lines") || strings.Contains(out, "}") {
 		t.Fatalf("reads are not one row each:\n%s", out)
 	}
-	if !strings.Contains(out, "over 1") {
+	if !strings.Contains(out, "+ lines") {
 		t.Fatalf("a shortened result is counted as if it were whole:\n%s", out)
 	}
 	if !strings.Contains(out, "wrote") || !strings.Contains(out, "built") || !strings.Contains(out, "boom") {
@@ -53,6 +53,26 @@ func TestReadsAreOneRowEach(t *testing.T) {
 	}
 	if all := plain(tr.render(renderOpts{width: 80, verbose: true, renderer: builtinRenderers})); !strings.Contains(all, "}") {
 		t.Fatalf("ctrl+o does not bring the output back:\n%s", all)
+	}
+}
+
+// Steps are one list, whatever they printed; only messages stand apart.
+func TestBlankLinesOnlyAroundMessages(t *testing.T) {
+	tr := newTranscriptStyled("dark", defaultStyles())
+	tr.user("go")
+	tr.add(&entry{kind: entryThinking, text: "hm", done: true})
+	for _, id := range []string{"a", "b"} {
+		tr.add(&entry{kind: entryTool, call: agent.ToolCall{ID: id, Name: "bash", Input: json.RawMessage(`{"command":"make"}`)}, done: true, output: "one\ntwo"})
+	}
+	tr.info("a note")
+	tr.add(&entry{kind: entryAssistant, text: "said", done: true})
+	var got []string
+	for _, l := range strings.Split(strings.TrimRight(plain(tr.render(renderOpts{width: 60})), "\n"), "\n") {
+		got = append(got, strings.TrimSpace(l))
+	}
+	want := "❯ go||· thought: hm|✓ bash make|one|two|✓ bash make|one|two|a note||said"
+	if s := strings.Join(got, "|"); s != want {
+		t.Fatalf("got  %s\nwant %s", s, want)
 	}
 }
 

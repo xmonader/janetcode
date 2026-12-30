@@ -100,33 +100,12 @@ func (s *scroller) selectedText() string {
 	return strings.TrimRight(strings.Join(out, "\n"), "\n")
 }
 
-// plainCells is the text of line i between two columns, without the tool
-// edge: it is drawing, not something anybody wants pasted.
+// plainCells is the text of line i between two columns.
 func (s *scroller) plainCells(i, left, right int) string {
-	cut := func(a, b int) string {
-		if b <= a {
-			return ""
-		}
-		return ansi.Strip(ansi.Cut(s.lines[i], a, b))
+	if right <= left {
+		return ""
 	}
-	if s.edgeAt != nil {
-		if at := s.edgeAt(i); at >= 0 {
-			return cut(left, min(right, at)) + cut(max(left, at+edgeCols), right)
-		}
-	}
-	return cut(left, right)
-}
-
-// edgeAt is the scroller's hook: where line i's tool edge is.
-func (m *model) edgeAt(i int) int {
-	if e := m.transcript.entryAt(i); e == nil || e.kind != entryTool || m.opts.Plain {
-		return -1
-	}
-	before, _, ok := strings.Cut(ansi.Strip(m.viewport.lines[i]), edgeGlyph)
-	if !ok || strings.TrimLeft(before, " ") != "" {
-		return -1
-	}
-	return len(before)
+	return ansi.Strip(ansi.Cut(s.lines[i], left, right))
 }
 
 // highlight draws line i with its selected cells in reverse video,

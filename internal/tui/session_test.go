@@ -837,8 +837,8 @@ func TestExpandShowsTheRestAndSaysSoHonestly(t *testing.T) {
 	h.m.transcript.apply(agent.Event{Kind: agent.EvToolResult, Call: &call, Output: body.String()})
 
 	folded := plain(h.m.transcript.render(renderOpts{width: 100, cwd: h.m.opts.Cwd, cap: 8}))
-	if !strings.Contains(folded, "ctrl+o to expand") {
-		t.Fatalf("folded result offers no way to see more:\n%s", folded)
+	if !strings.Contains(folded, "500 lines") || strings.Contains(folded, "line 499") {
+		t.Fatalf("folded result does not say how much there is:\n%s", folded)
 	}
 	full := h.m.transcript.render(renderOpts{width: 100, cwd: h.m.opts.Cwd, cap: 8, verbose: true})
 	if !strings.Contains(plain(full), "line 400") {

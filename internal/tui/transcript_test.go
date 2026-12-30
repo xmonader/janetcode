@@ -451,9 +451,9 @@ func TestToolResultCollapsing(t *testing.T) {
 	tr.apply(agent.Event{Kind: agent.EvToolRun, Call: &other})
 	tr.apply(agent.Event{Kind: agent.EvToolResult, Call: &other, Output: long})
 	out = plain(tr.render(renderOpts{width: 80, renderer: builtinRenderers}))
-	// Command output keeps its last three lines.
-	if !strings.Contains(out, "… +9 lines") || !strings.Contains(out, "line 12") || strings.Contains(out, "line 6") {
-		t.Errorf("twelve lines were not folded to the last 3:\n%s", out)
+	// Command output keeps its last line and says how many there were.
+	if !strings.Contains(out, "12 lines") || !strings.Contains(out, "line 12") || strings.Contains(out, "line 11") {
+		t.Errorf("twelve lines were not folded to the last one:\n%s", out)
 	}
 
 	// read_file folds to one line, and expands again with ctrl+o.
@@ -778,20 +778,20 @@ func TestToolOwnedRenderingWithFallback(t *testing.T) {
 		tr.apply(agent.Event{Kind: agent.EvToolResult, Call: &c, Output: long})
 		return plain(tr.renderTool(tr.findTool("1"), 80, renderOpts{width: 80, renderer: r}))
 	}
-	// bash renders itself: the last three lines.
-	if got := render("bash", builtinRenderers); !strings.Contains(got, "… +27 lines") {
-		t.Fatalf("bash did not render itself:\n%s", got)
+	// A command says how much it printed and keeps the last line.
+	if got := render("bash", builtinRenderers); !strings.Contains(got, "30 lines") {
+		t.Fatalf("bash was not folded to its last line:\n%s", got)
 	}
 	// An MCP tool has no renderer and folds generically, from the head.
 	got := render("mcp__srv__thing", builtinRenderers)
 	if !strings.Contains(got, "more lines, ctrl+o to expand") {
 		t.Fatalf("no fallback fold for an MCP tool:\n%s", got)
 	}
-	if strings.Contains(got, "… +27 lines") {
+	if strings.Contains(got, "30 lines") {
 		t.Fatalf("the MCP tool got bash's rendering:\n%s", got)
 	}
 	// With no renderer at all — a headless render — the fallback holds.
-	if got := render("bash", nil); !strings.Contains(got, "more lines, ctrl+o to expand") {
+	if got := render("mcp__srv__thing", nil); !strings.Contains(got, "more lines, ctrl+o to expand") {
 		t.Fatalf("no fallback without a registry:\n%s", got)
 	}
 }

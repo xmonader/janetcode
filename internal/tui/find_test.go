@@ -193,7 +193,7 @@ func foldedTool(word string) *entry {
 	for i := 0; i < 60; i++ {
 		fmt.Fprintf(&out, "row %d\n", i)
 	}
-	out.WriteString("the " + word + " row\n")
+	out.WriteString("the " + word + " row\nthe end\n")
 	return &entry{kind: entryTool, call: agent.ToolCall{ID: "t1", Name: "bash",
 		Input: json.RawMessage(`{"command":"seq 60"}`)}, output: out.String(), done: true}
 }

@@ -9,8 +9,10 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 - A call that only looked at something (a file read, `grep`, `ls`, `git log`,
   `sed -n`) is one row with how much it found: `84 lines`. A command that ran
-  something shows its last three lines, a failure its last eight. `ctrl+o` or
-  a click shows the rest.
+  something adds its last line, a failure its last eight. `ctrl+o` or a click
+  shows the rest.
+- Thoughts, calls and one-line notes are one list, without the boxes, side
+  bars and gaps that broke it up. Blank lines stand only around messages.
 - Lines meant for the model, about shortened output or a better tool, are no
   longer shown, in the terminal or the web page.
 - The status line has two figures: what was spent and how full the context
@@ -30,7 +32,7 @@ and measurements behind each round are in `docs/notes/history.md`.
 - Typed letters show up sooner, and answers stream in smaller steps.
 - A fast wheel or trackpad no longer types `[<65;40;15M` into the prompt.
 - Opening a dialog leaves the status line and the input where they are.
-- Tool calls, your messages, dialogs and the status line have quiet
+- Your messages, dialogs and the status line have quiet
   backgrounds mixed from your terminal's own, and the highlighted row of a
   list is a bar. They are left out with sixteen colours, `NO_COLOR` or
   `--plain`.

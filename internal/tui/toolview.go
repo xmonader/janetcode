@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -95,24 +96,8 @@ func toolElapsed(sty *styles, e *entry, o renderOpts) string {
 	return ""
 }
 
-// A tool block has a thin coloured edge down its left, so calls can be
-// found by eye in a long transcript. The ✓/✗ sign stays: colour alone is
-// not enough.
-const (
-	edgeGlyph = "▎"
-	edgeCols  = 2 // the edge and the space after it
-)
-
-// toolWidth is the columns a tool block's text has inside width.
-func toolWidth(width int, o renderOpts) int {
-	if o.plain {
-		return width
-	}
-	return width - edgeCols
-}
-
 // toolChrome puts what changes between frames onto a cached tool body: the
-// icon, the time, and the edge in the colour of the call's state.
+// icon and the time.
 func (t *transcript) toolChrome(e *entry, width int, o renderOpts) string {
 	sty := t.styles
 	first, rest, found := strings.Cut(e.toolBody, "\n")
@@ -122,7 +107,7 @@ func (t *transcript) toolChrome(e *entry, width int, o renderOpts) string {
 	} else if right := toolRight(sty, e, o); right != "" {
 		// One column short of the edge, so it does not run into the
 		// window's side or the scrollbar.
-		room := toolWidth(width, o) - ansi.StringWidth(right) - 1
+		room := width - ansi.StringWidth(right) - 1
 		if ansi.StringWidth(line) >= room {
 			line = ansi.Truncate(line, max(room-1, 0), "…")
 		}
@@ -131,12 +116,7 @@ func (t *transcript) toolChrome(e *entry, width int, o renderOpts) string {
 	if found {
 		line += "\n" + rest
 	}
-	if o.plain {
-		return line
-	}
-	line = onLines(sty.surf.block, line, toolWidth(width, o))
-	edge := on(sty.surf.block, edgeStyle(sty, e, o).Render(edgeGlyph)+" ", edgeCols)
-	return edge + strings.ReplaceAll(line, "\n", "\n"+edge)
+	return line
 }
 
 // toolRight is what a tool line ends with: how long it took, and in words
@@ -169,7 +149,7 @@ func toolRight(sty *styles, e *entry, o renderOpts) string {
 // sedPrint is sed used to print lines by number. The approval rules do not
 // count any sed as a safe read, as it can write and run commands; for how a
 // finished call is drawn, a script of only numbers and p is one.
-var sedPrint = regexp.MustCompile(`\bsed -n (?:'[\d,$;p ]+'|"[\d,;p ]+"|[\d,]+p) `)
+var sedPrint = regexp.MustCompile(`\bsed -n (?:'[\d,$;p ]+'|"[\d,;p ]+"|[\d,]+p\b)`)
 
 // cdFirst is the "cd dir &&" a command starts with, which the approval rules
 // do not count as a read either.
@@ -201,44 +181,51 @@ func lookedAt(e *entry, body string) string {
 		return ""
 	case "bash":
 		cmd := cdFirst.ReplaceAllString(shell.CommandOf(e.inputJSON()), "")
-		if !shell.SafeRead(sedPrint.ReplaceAllString(cmd, "cat ")) {
+		if !shell.SafeRead(sedPrint.ReplaceAllString(cmd, "cat")) {
 			return ""
 		}
 	default:
 		return ""
 	}
+	if n := filledLines(body); n <= 2 && e.call.Name != "read_file" {
+		return ""
+	}
+	return lineCount(body)
+}
+
+func filledLines(body string) int {
 	n := 0
 	for _, l := range strings.Split(body, "\n") {
 		if strings.TrimSpace(l) != "" {
 			n++
 		}
 	}
-	if n <= 2 && e.call.Name != "read_file" {
-		return ""
-	}
+	return n
+}
+
+// lineCount is how long a result is: "84 lines", or "56+ lines" when the
+// middle was taken out of it.
+func lineCount(body string) string {
+	n := filledLines(body)
 	if textfmt.Truncated(body) {
-		return fmt.Sprintf("over %d lines", n-1) // less the mark of the gap
+		return fmt.Sprintf("%d+ lines", n-1) // less the mark of the gap
 	}
 	return textfmt.Plural(n, "line")
 }
 
-func edgeStyle(sty *styles, e *entry, o renderOpts) lipgloss.Style {
-	switch {
-	case e.denied:
-		return sty.warn
-	case e.done && e.isError:
-		return sty.err
-	case e.done:
-		return sty.ok
-	case e.running:
-		return sty.accent
+// lastWords is the last line of a command's output that says something:
+// "30 passed in 0.4s", not the brace or the blank line after it.
+func lastWords(body string) string {
+	lines := strings.Split(body, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if strings.ContainsFunc(lines[i], func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+			return strings.TrimSpace(lines[i])
+		}
 	}
-	return sty.faint
+	return ""
 }
 
 func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
-	full := width
-	width = toolWidth(width, o)
 	var sb strings.Builder
 	name := t.styles.tool.Bold(true).Render(e.call.Name)
 	summary := present.ToolSummary(e.call.Name, e.inputJSON(), summaryRoom(e.call.Name, width), o.cwd)
@@ -314,7 +301,7 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 		if text != "" {
 			sb.WriteString("\n" + t.styles.dim.Render(indent(clipTool(text, inputMax, !o.expand(e)), "  ")))
 		}
-		return t.finishTool(e, sb.String(), full, o)
+		return t.finishTool(e, sb.String(), width, o)
 	}
 	if e.running && !e.done && e.liveRows > 0 {
 		for _, l := range liveBlock(e, width, o) {
@@ -339,7 +326,14 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 		if !o.plain && !o.expand(e) {
 			e.lookedAt = lookedAt(e, body)
 		}
+		// What a command that ran printed is told by its last line.
+		said := ""
+		if e.call.Name == "bash" && !e.isError && !o.plain && !o.expand(e) && e.lookedAt == "" && filledLines(body) > 3 {
+			e.lookedAt, said = lineCount(body), truncateLine(lastWords(body), width-4)
+		}
 		switch lines := t.toolLines(e, body, o, max); {
+		case said != "":
+			out = said
 		case e.lookedAt != "":
 			// The row says how much there was; ctrl+o or a click shows it.
 		case e.isError:
@@ -368,7 +362,7 @@ func (t *transcript) renderTool(e *entry, width int, o renderOpts) string {
 			sb.WriteString("\n" + t.styles.err.Render(indent(lipgloss.NewStyle().Width(width-4).Render(clipNote(diag, 12, false)), "  ")))
 		}
 	}
-	return t.finishTool(e, sb.String(), full, o)
+	return t.finishTool(e, sb.String(), width, o)
 }
 
 // liveEdit reports whether a tool's call is previewed while it streams.
@@ -434,7 +428,7 @@ func (t *transcript) finishTool(e *entry, body string, width int, o renderOpts) 
 	// The body is fitted here, not only once the chrome is on: a frame
 	// that splices a new spinner onto the cached body (see render) never
 	// passes through the fitting again.
-	e.toolBody = fitWidth(body, toolWidth(width, o))
+	e.toolBody = fitWidth(body, width)
 	return t.toolChrome(e, width, o)
 }
 
@@ -531,7 +525,7 @@ func summaryRoom(name string, width int) int { return width - len(name) - 14 }
 // pendingClipped reports whether the prompt on screen shows less of the
 // call than ctrl+o would.
 func (m *model) pendingClipped(c agent.ToolCall) bool {
-	width := toolWidth(m.contentWidth(), renderOpts{plain: m.opts.Plain})
+	width := m.contentWidth()
 	return pendingExpandable(c) || previewCut(c.Preview, width) ||
 		len(commandRows(c, width, m.opts.Cwd)) >= pendingInputLines+clipSlack
 }

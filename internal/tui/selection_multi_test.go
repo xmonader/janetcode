@@ -125,7 +125,7 @@ func TestCopyLeavesTheToolEdgeOut(t *testing.T) {
 	m.refresh(false)
 	m.viewport.setSelection(cell{0, 0}, cell{len(m.viewport.lines) - 1, 80})
 	m.copySelection()
-	if got := strings.Join(*copied, ""); strings.Contains(got, edgeGlyph) || !strings.Contains(got, "✓ bash") || !strings.Contains(got, "\n  one") {
+	if got := strings.Join(*copied, ""); !strings.Contains(got, "✓ bash") || !strings.Contains(got, "\n  one") {
 		t.Fatalf("copied %q", got)
 	}
 }

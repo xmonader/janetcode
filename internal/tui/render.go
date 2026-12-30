@@ -182,8 +182,9 @@ func (t *transcript) render(o renderOpts) string {
 		if e.kind == entryTool {
 			e.flashed = flashing(t.styles, e, now)
 		}
-		// One-line calls in a row read as a list, without a gap between them.
-		row := e.kind == entryTool && !strings.Contains(e.rendered, "\n")
+		// What the model did between two things that were said is one list:
+		// a blank line sets a message apart, never one step from the next.
+		row := isStep(e)
 		if !first && (o.plain || !row || !afterRow) {
 			sb.WriteByte('\n')
 			line++
@@ -209,6 +210,18 @@ func (t *transcript) render(o renderOpts) string {
 	}
 	t.lastRender = sb.Len()
 	return sb.String()
+}
+
+// isStep reports whether an entry is one of the steps between messages: a
+// thought, a call, or a note of one line.
+func isStep(e *entry) bool {
+	switch e.kind {
+	case entryTool, entryThinking:
+		return true
+	case entryInfo, entryError, entryVerdict:
+		return !strings.Contains(e.text, "\n")
+	}
+	return false
 }
 
 // fixedText reports whether an entry's content can never change after it
