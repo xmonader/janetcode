@@ -20,7 +20,10 @@ const (
 	assumedLight = "#ffffff"
 )
 
-type surfaces struct{ block, dialog, chosen lipgloss.AdaptiveColor }
+type surfaces struct {
+	block, dialog, chosen lipgloss.AdaptiveColor
+	behind                lipgloss.AdaptiveColor // text under a dialog
+}
 
 // setSurfaces mixes them over the terminal's background, "" when unknown.
 func (s *styles) setSurfaces(background string) {
@@ -48,6 +51,7 @@ func (s *styles) setSurfaces(background string) {
 	s.surf.chosen = chosen
 	s.surf.block, _ = mix(ink, 0.03)
 	s.surf.dialog, _ = mix(ink, 0.045)
+	s.surf.behind, _ = mix(ink, 0.24)
 }
 
 func rgbOf(hex string) (rgb [3]float64, ok bool) {

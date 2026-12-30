@@ -375,7 +375,7 @@ func TestConnectDialogSwitchesProvider(t *testing.T) {
 	if h.m.connect == nil || h.m.connect.step != stepPick {
 		t.Fatalf("dialog not open: %+v", h.m.connect)
 	}
-	if v := plain(h.m.View()); !strings.Contains(v, "Connect to a provider") || !strings.Contains(v, "CONFIGURED") || !strings.Contains(v, "fake") || !strings.Contains(v, "OpenRouter") {
+	if v := plain(h.m.View()); !strings.Contains(v, "Connect to a provider") || !strings.Contains(v, "configured") || !strings.Contains(v, "fake") || !strings.Contains(v, "OpenRouter") {
 		t.Fatalf("view:\n%s", v)
 	}
 	h.keys("openrouter")
@@ -462,7 +462,7 @@ func TestConnectDialogSwitchesProvider(t *testing.T) {
 	lister.err = errors.New("boom")
 	h.keys("/model")
 	h.updateCmd(tea.KeyMsg{Type: tea.KeyEnter})
-	if !strings.Contains(plain(h.m.View()), "could not list models: boom") {
+	if !strings.Contains(plain(h.m.View()), "openrouter did not list its models: boom") {
 		t.Fatalf("view:\n%s", plain(h.m.View()))
 	}
 	h.update(esc)

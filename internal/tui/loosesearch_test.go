@@ -52,8 +52,8 @@ func TestModelStepEnterWithGuesses(t *testing.T) {
 		typed, help, want string
 		keys              []tea.KeyType
 	}{
-		{typed: "sonet", help: "enter uses claude-sonnet", want: "claude-sonnet"},
-		{typed: "cldsnt", help: "enter uses claude-sonnet", want: "claude-sonnet"},
+		{typed: "sonet", help: "▸ claude-sonnet", want: "claude-sonnet"},
+		{typed: "cldsnt", help: "▸ claude-sonnet", want: "claude-sonnet"},
 		// The typed text is still reachable for a plain word.
 		{typed: "sonet", want: "sonet", keys: []tea.KeyType{tea.KeyUp}},
 		{typed: "gpt-9-preview", help: `enter uses "gpt-9-preview" as the model id · ↓ guesses`, want: "gpt-9-preview"},

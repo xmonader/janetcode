@@ -39,7 +39,7 @@ const (
 	seeAuthFailed    = "Authentication failed"
 	seeOfferOldKey   = "leave empty to keep"
 	seeModelPicker   = "Choose a model"
-	seeEnterUses     = "uses " // followed by the highlighted model
+	seeChosen        = "▸ " // followed by the highlighted model
 	seeConnected     = "connected to"
 	seeSaved         = "saved to"
 	seePermission    = "No, and say why" // only the permission question offers it
@@ -85,7 +85,7 @@ func journeyFirstRun(t *testing.T, bin string) {
 	h := newJourneyHome(t, bin, m.url)
 	p := h.start(t)
 	m.connect(p, journeyKey)
-	p.waitFor("model-beta", seeEnterUses+"model-alpha")
+	p.waitFor("model-beta", seeChosen+"model-alpha")
 	p.keys(keyEnter)
 	p.waitFor(seeConnected, seeSaved)
 
@@ -212,7 +212,7 @@ func journeySession(t *testing.T, bin string) {
 		p.enter("/model")
 		p.waitFor(seeModelPicker, "model-beta")
 		p.keys("beta")
-		p.waitFor(seeEnterUses + "model-beta")
+		p.waitFor(seeChosen + "model-beta")
 		p.keys(keyEnter)
 		p.waitFor(seeConnected)
 		p.enter("which one are you")

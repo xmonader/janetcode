@@ -94,7 +94,7 @@ func TestPaletteOpensOnPlainWords(t *testing.T) {
 	h.update(tea.WindowSizeMsg{Width: 110, Height: 38})
 	h.update(altP)
 	v := plain(h.m.View())
-	for _, want := range []string{"▸ Choose a model", "/model", "Resume a conversation", "Undo the last change", "EVERYTHING ELSE"} {
+	for _, want := range []string{"▸ Choose a model", "/model", "Resume a conversation", "Undo the last change", "Everything else"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing %q in\n%s", want, v)
 		}

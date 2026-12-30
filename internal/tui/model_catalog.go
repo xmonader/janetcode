@@ -80,7 +80,15 @@ func (m *model) handleConfiguredModels(msg modelsMsg) {
 	c.loading = c.pendingModels > 0
 	if msg.err != nil {
 		c.loadErr = msg.provider + ": " + llm.Explain(msg.err, msg.provider, connectRemedies).String()
-		c.problem = "could not list models: " + llm.Explain(msg.err, msg.provider, connectRemedies).String() + " (" + msg.provider + ")"
+		x := llm.Explain(msg.err, msg.provider, connectRemedies)
+		why := x.Headline
+		if why == "" {
+			why = truncateLine(x.String(), 80)
+		}
+		c.problem = msg.provider + " did not list its models: " + why
+		if x.Headline == "Authentication failed" {
+			c.problem = msg.provider + " refused its API key · /connect " + msg.provider + " takes a new one"
+		}
 	} else if len(msg.models) > 0 {
 		m.opts.Config.Listed.Put(msg.provider, llm.ModelIDs(msg.models))
 		seen := map[string]bool{}
@@ -133,7 +141,7 @@ func (m *model) catalogRows(provider string, p config.Provider, infos []llm.Mode
 			tag = "suggested"
 		}
 		c.models = append(c.models, row{section: p.Label(provider), key: provider + " " + p.Label(provider) + " " + mi.ID + " " + mi.Name,
-			cells: []string{mi.ID, provider, desc}, name: mi.ID, provider: provider, prov: p, info: mi, tag: tag,
+			cells: []string{mi.ID, desc}, name: mi.ID, provider: provider, prov: p, info: mi, tag: tag,
 			fav: m.opts.Config.IsFavorite(provider, mi.ID)})
 	}
 	rank := func(r row) int {

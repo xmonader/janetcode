@@ -446,7 +446,7 @@ var builtins = []Theme{
 			RoleDim:          solid("#f8f8f2"),
 			RoleFaint:        solid("#75715e"),
 			RoleWarn:         solid("#e6db74"),
-			RoleErr:          solid("#f92672"),
+			RoleErr:          solid("#ff6b5e"),
 			RoleOK:           solid("#a6e22e"),
 			RoleUser:         solid("#66d9ef"),
 			RoleTool:         solid("#ae81ff"),

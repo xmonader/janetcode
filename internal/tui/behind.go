@@ -53,7 +53,11 @@ func (m *model) behindDialog(body string) string {
 
 // quietly draws text that is behind something: one faint colour, line by line.
 func (m *model) quietly(s string) string {
-	quiet := lipgloss.NewStyle().Foreground(m.styles.col.border)
+	c := m.styles.surf.behind
+	if c.Dark == "" {
+		c = m.styles.col.border
+	}
+	quiet := lipgloss.NewStyle().Foreground(c)
 	lines := strings.Split(s, "\n")
 	for i, l := range lines {
 		if l = ansi.Strip(l); strings.TrimSpace(l) != "" {

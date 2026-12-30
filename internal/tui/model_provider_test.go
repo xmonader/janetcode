@@ -29,7 +29,7 @@ func TestModelPickerNamesAndSwitchesProvider(t *testing.T) {
 	h.keys("/model")
 	h.updateCmd(tea.KeyMsg{Type: tea.KeyEnter})
 	v := plain(h.m.View())
-	if !strings.Contains(v, "all configured providers") || !strings.Contains(v, "opencode-go") || !strings.Contains(v, "opencode-zen") {
+	if !strings.Contains(v, "Choose a model") || !strings.Contains(v, "opencode-go") || !strings.Contains(v, "opencode-zen") {
 		t.Fatalf("provider is hidden:\n%s", v)
 	}
 	h.keys("opencode-zen")

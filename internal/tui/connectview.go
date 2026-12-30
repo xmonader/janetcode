@@ -114,7 +114,11 @@ func (m *model) connectView(height int) string {
 			if i == 0 {
 				prefix = "✗ "
 			}
-			add(m.styles.err.Render(prefix + strings.TrimRight(l, " ")))
+			style := m.styles.err
+			if c.modelOnly {
+				style = m.styles.warn // one provider of several; the list still works
+			}
+			add(style.Render(prefix + strings.TrimRight(l, " ")))
 		}
 	}
 	switch c.step {
@@ -169,7 +173,7 @@ func (m *model) dialogTitle() string {
 		if c.step == stepPick {
 			return "Choose a provider"
 		}
-		return "Choose a model · all configured providers"
+		return "Choose a model"
 	case c.step == stepPick:
 		return "Connect to a provider"
 	default:
@@ -205,7 +209,7 @@ func (m *model) dialogContext() string {
 		return ""
 	}
 	if c.modelOnly && c.slot == "" {
-		return "Current: " + m.opts.Config.Provider + "/" + m.opts.Agent.Settings().Model + " · search by model or provider"
+		return "now " + m.opts.Agent.Settings().Model + " · " + m.opts.Config.Provider
 	}
 	parts := []string{c.prov.Type + " API"}
 	if c.step > stepURL && c.prov.BaseURL != "" {
@@ -408,7 +412,7 @@ draw:
 			section = r.section
 			switch {
 			case len(out)+2 <= budget:
-				out = append(out, sty.section.Render(strings.ToUpper(section)))
+				out = append(out, sty.section.Render(section))
 			case i != idx:
 				break draw // a heading with no row under it says nothing
 			}
@@ -437,7 +441,9 @@ draw:
 			case i == idx && j == 0:
 				cell = markHits(cell, r.words, sty.selected)
 			case j == 0:
-				cell = markHits(cell, r.words, sty.key)
+				// Only the highlighted name is in the accent: with all of
+				// them in it, none stood out.
+				cell = markHits(cell, r.words, lipgloss.NewStyle())
 			case j == len(r.cells)-1 && i == idx:
 				cell = sty.dim.Render(cell) // faint is lost on the highlight
 			case j == len(r.cells)-1:
@@ -485,6 +491,9 @@ func columnWidths(rows []row, avail int) []int {
 		}
 	}
 	cap := avail / max(n, 1)
+	if n == 2 {
+		cap = avail * 2 / 3 // a name and a few words about it
+	}
 	for j := range widths {
 		widths[j] = min(widths[j], cap)
 	}
@@ -532,7 +541,7 @@ func (m *model) dialogHelp() string {
 			if c.slot == "" {
 				back = "* favorite · " + back
 			}
-			return "↑↓ move · enter uses " + rows[idx].name + " · " + back
+			return "enter uses it · " + back
 		}
 		return "↑↓ move · enter select · " + back
 	default:
