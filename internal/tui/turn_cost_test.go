@@ -6,9 +6,9 @@ import "testing"
 // event used to show the turn before's cost and tokens as its own.
 func TestStartTurnForgetsTheLastTurnsCost(t *testing.T) {
 	h := newHarness(t)
-	h.m.lastTurn, h.m.lastTurnTokens = "$0.42", "in 10k · out 2k"
+	h.m.lastTurn = "$0.42"
 	h.m.startTurn("thinking")
-	if h.m.lastTurn != "" || h.m.lastTurnTokens != "" {
-		t.Fatalf("stale cost kept: %q %q", h.m.lastTurn, h.m.lastTurnTokens)
+	if h.m.lastTurn != "" {
+		t.Fatalf("stale cost kept: %q", h.m.lastTurn)
 	}
 }

@@ -31,7 +31,7 @@ func TestSubmitAndStreamResponse(t *testing.T) {
 	}
 	h.pump(func() bool { return !h.m.turn.running })
 	v := plain(h.m.View())
-	for _, want := range []string{"❯ hi there", "hello back", "in 7 · out 2"} {
+	for _, want := range []string{"❯ hi there", "hello back", "done in"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing %q in view:\n%s", want, v)
 		}

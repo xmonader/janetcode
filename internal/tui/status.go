@@ -357,20 +357,6 @@ func quietNote(d time.Duration) string {
 	return " · quiet " + textfmt.Duration(d.Round(time.Second))
 }
 
-// usagePart is the session's token counts for the status line: what was
-// sent, what came back, and how much of the input was served from the
-// provider's cache. /stats and /usage have always been able to say this;
-// the status line could not, so the one number a long turn changes
-// fastest was the one thing you had to stop and ask for.
-func (m *model) usagePart() string {
-	u := m.opts.Agent.UsageSnapshot()
-	if u.InputTokens+u.OutputTokens+u.CacheReadTokens == 0 {
-		return ""
-	}
-	return m.styles.faint.Render(fmt.Sprintf("↑%s ↓%s ⧉%s",
-		textfmt.Tokens(u.InputTokens), textfmt.Tokens(u.OutputTokens), textfmt.Tokens(u.CacheReadTokens)))
-}
-
 // costPart is what the session has spent so far, for the status line:
 // the per-turn figure in the status text is replaced by the next note,
 // and a running total was otherwise only behind /cost. An estimate from
@@ -461,18 +447,10 @@ func (m *model) statusView() string {
 	if live := m.liveWork(); live != "" {
 		left += m.styles.warn.Render(" · " + live)
 	}
-	// The gauge keeps its place whatever else happens. The scroll hint and
-	// the cache rate are next to it only while the status text still has
-	// room to say something; the cache rate goes first, then the hint.
+	// The gauge keeps its place whatever else happens.
 	parts := []string{}
 	if !m.pinned {
 		parts = append(parts, m.styles.warn.Render("↓ pgdn for latest"))
-	}
-	// In a short window the cache rate is the first thing to go: the
-	// scroll hint and the gauge both say something you must act on.
-	cache := ""
-	if pct, ok := m.opts.Agent.CacheRate(); ok && !m.tight() {
-		cache = m.styles.faint.Render(fmt.Sprintf("cache %d%%", pct))
 	}
 	// The status line shares the gutter: its left margin is the gutter, or
 	// the single space it has always had when the gutter has collapsed.
@@ -480,63 +458,24 @@ func (m *model) statusView() string {
 	if lead < 1 {
 		lead = 1
 	}
-	// The token counts and the gauge's figures are worth room, but never
-	// the status text's room: a number can be asked for with /usage, and
-	// the message on the left cannot. Both are tried from richest to
-	// plainest, and the first combination that leaves the text uncut
-	// wins; if nothing does, the plainest is drawn and the text yields as
-	// it always has.
-	// The spend outlasts the token counts: it is shorter and it is the
-	// figure people watch, so the counts go first and the cost after.
+	// Two figures: what has been spent and how full the context is. Token
+	// counts and the cache rate were here too, and seven numbers in a row
+	// were read by nobody; /usage has them. What yields to the status text
+	// is the gauge's bar, then its words, then the spend.
 	cost := m.costPart()
-	usage := cost
-	if !m.tight() {
-		if u := m.usagePart(); u != "" {
-			usage = strings.TrimSpace(cost + "  " + u)
-		}
-	}
-	// The plan figure stands with the spend once it is running out, and
-	// with the token counts until then.
-	if q, high := m.quotaPart(); q != "" {
-		if high {
-			cost = strings.TrimSpace(q + "  " + cost)
-		}
-		if high || !m.tight() {
-			usage = strings.TrimSpace(q + "  " + usage)
-		}
+	if q, high := m.quotaPart(); q != "" && (high || !m.tight()) {
+		cost = strings.TrimSpace(q + "  " + cost)
 	}
 	gauges := m.contextGauges()
-	build := func(c, u, g string) []string {
-		p := append([]string{}, parts...)
-		if c != "" {
-			p = append(p, c)
+	bare := gauges[len(gauges)-1]
+	var chosen []string
+	for _, t := range []struct{ cost, gauge string }{{cost, gauges[0]}, {cost, gauges[min(1, len(gauges)-1)]}, {cost, bare}, {"", bare}} {
+		chosen = append([]string{}, parts...)
+		if t.cost != "" {
+			chosen = append(chosen, t.cost)
 		}
-		if u != "" {
-			p = append(p, u)
-		}
-		return append(p, g)
-	}
-	// The cache rate is the first to yield, before the token counts and
-	// the gauge's figures: a status cut to "/undo…" beside "cache 32%"
-	// kept the least useful of them.
-	chosen := build("", "", gauges[len(gauges)-1])
-	// What yields, in order: the cache rate, the token counts, the bar,
-	// the spend, and last the gauge's figures. The gauge's medium wording
-	// ("ctx 8.7k (10%) · compacts at 80k") says how much room is left, so
-	// it outranks the raw token counts, which drop before it gives way to
-	// the bare percentage; the spend outranks the token counts and the
-	// bar. Indices into gauges: 0 the bar, 1 the figures, 2 the percentage.
-	for _, t := range []struct {
-		c, u string
-		g    int
-	}{
-		{cache, usage, 0}, {cache, usage, 1}, {"", usage, 0}, {"", usage, 1},
-		{"", cost, 0}, {"", cost, 1}, {"", cost, 2},
-		{"", "", 0}, {"", "", 1}, {"", "", 2},
-	} {
-		cand := build(t.c, t.u, gauges[min(t.g, len(gauges)-1)])
-		if m.width-lipgloss.Width(strings.Join(cand, "  "))-lead-2 >= lipgloss.Width(left) {
-			chosen = cand
+		chosen = append(chosen, t.gauge)
+		if m.width-lipgloss.Width(strings.Join(chosen, "  "))-lead-2 >= lipgloss.Width(left) {
 			break
 		}
 	}
@@ -560,12 +499,12 @@ func (m *model) statusView() string {
 	return on(m.styles.surf.block, fitLine(strings.Repeat(" ", lead)+left+strings.Repeat(" ", gap)+right+" ", m.width), m.width)
 }
 
-// contextGauges are the gauge's wordings, richest first: the bar with the
-// figures and the percentage, the figures and the percentage, then the
-// percentage alone. It shows how full the context is relative to the
-// compaction threshold — which is not the model's window, it is where
-// compaction runs. It is the one thing on the status line that never
-// gives way, so the last wording is always drawable.
+// contextGauges are the gauge's wordings, richest first, ending in the
+// percentage alone. The figures join it once it is filling up. It shows
+// how full the context is relative to the compaction threshold — which is
+// not the model's window, it is where compaction runs. It is the one thing
+// on the status line that never gives way, so the last wording is always
+// drawable.
 func (m *model) contextGauges() []string {
 	// While a turn runs the history belongs to the turn goroutine; the
 	// gauge reads the estimate the agent published instead.
@@ -598,17 +537,17 @@ func (m *model) contextGauges() []string {
 	if m.width < 50 {
 		return []string{bare}
 	}
-	// The figures the percentage is of: a bare "12%" says nothing about
-	// whether the next file read is affordable.
-	// The figure after the estimate is where compaction runs, not the
-	// model's window; written as "7.5k/80k" it read as the window, which
-	// /connect reports as something else entirely.
-	sized := style.Render(fmt.Sprintf("ctx %s (%d%%) · compacts at %s", textfmt.Tokens(est), pct, textfmt.Tokens(limit)))
 	const cells = 10
 	filled := pct * cells / 100
 	bar := strings.Repeat("▰", filled) + strings.Repeat("▱", cells-filled)
-	full := style.Render(fmt.Sprintf("ctx %s %s · compacts at %s", bar, textfmt.Tokens(est), textfmt.Tokens(limit)))
-	return []string{full, sized, bare}
+	full := style.Render(fmt.Sprintf("context %s %d%%", bar, pct))
+	if pct < 60 {
+		return []string{full, bare}
+	}
+	// What happens at the end of the bar matters once it is near. The figure
+	// is where compaction runs, not the model's window.
+	near := style.Render(fmt.Sprintf(" · %s, compacts at %s", textfmt.Tokens(est), textfmt.Tokens(limit)))
+	return []string{full + near, bare + near, bare}
 }
 
 // inputBox is the border the input box wears in the current state; the

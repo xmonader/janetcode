@@ -297,7 +297,7 @@ func (m *model) resume(arg string) {
 		m.transcript.errorf("%v", openErr)
 	}
 	m.noteInterrupted()
-	m.lastTurn, m.lastTurnTokens = "", ""
+	m.lastTurn = ""
 	m.lastVerdict = ""
 	m.repin()
 }

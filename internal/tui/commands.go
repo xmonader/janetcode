@@ -588,7 +588,7 @@ func (m *model) newSession() bool {
 	if openErr != nil {
 		m.transcript.errorf("%v", openErr)
 	}
-	m.lastTurn, m.lastTurnTokens, m.lastVerdict = "", "", ""
+	m.lastTurn, m.lastVerdict = "", ""
 	// After the reset of the status line, which used to blank it as soon
 	// as it was set.
 	m.note("new session " + sess.Meta.ID)

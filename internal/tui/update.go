@@ -17,7 +17,6 @@ import (
 	"github.com/xmonader/janetcode/internal/llm"
 	"github.com/xmonader/janetcode/internal/memory"
 	"github.com/xmonader/janetcode/internal/present"
-	"github.com/xmonader/janetcode/internal/textfmt"
 )
 
 // Update is the loop. A window resize, a key and a spinner tick are
@@ -672,10 +671,6 @@ func (m *model) applyEvent(ev agent.Event) {
 	case agent.EvTurnDone:
 		u := ev.Usage
 		m.lastUsage = u
-		in := u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens
-		// The cost leads and the token counts trail: a narrow status
-		// line is cut from the right, and "$0…" kept the half nobody
-		// reads while the gauge on the right already shows the tokens.
 		var parts []string
 		// The turn's cost is what the session's total grew by: that total
 		// prices every call at its own tier, where pricing the turn's
@@ -699,6 +694,5 @@ func (m *model) applyEvent(ev agent.Event) {
 			parts = append(parts, "stopped: "+string(ev.StopReason))
 		}
 		m.lastTurn = strings.Join(parts, " · ")
-		m.lastTurnTokens = fmt.Sprintf("in %s · out %s", textfmt.Tokens(in), textfmt.Tokens(u.OutputTokens))
 	}
 }

@@ -187,7 +187,7 @@ func (m *model) cutBefore(p agent.RewindPrompt) {
 	m.transcript.cwd = m.opts.Cwd
 	m.transcript.banner(m.welcome(""))
 	m.transcript.loadHistory(ag.MessagesSnapshot())
-	m.lastTurn, m.lastTurnTokens, m.lastVerdict = "", "", ""
+	m.lastTurn, m.lastVerdict = "", ""
 	text := p.Text
 	if bigPaste(text) {
 		text = m.storePaste(text)

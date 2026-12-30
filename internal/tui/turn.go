@@ -239,7 +239,7 @@ func (m *model) startTurn(phase string) {
 	m.status = ""
 	// A turn that ends without EvTurnDone (an error, a cancel) must not
 	// report the previous turn's cost and tokens as its own.
-	m.lastVerdict, m.lastTurn, m.lastTurnTokens = "", "", ""
+	m.lastVerdict, m.lastTurn = "", ""
 	if ag := m.opts.Agent; ag != nil {
 		m.turn.pausedBefore = ag.PausedTotal()
 		m.turnCostStart, _, _, _ = ag.SessionCost()
@@ -378,9 +378,6 @@ func (m *model) finishTurn(msg agentDoneMsg) tea.Cmd {
 		}
 		if m.lastTurn != "" {
 			m.status += " · " + m.lastTurn
-		}
-		if m.lastTurnTokens != "" {
-			m.status += " · " + m.lastTurnTokens
 		}
 	}
 	// The end of a turn is where the hint rules get their chance: the

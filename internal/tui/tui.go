@@ -152,41 +152,40 @@ type model struct {
 	// openedAt is when this window opened. /stats used startedAt, which
 	// is the turn clock: before the first turn it was the zero time and
 	// the session was reported as up for 2562047h47m16.854775807s.
-	openedAt       time.Time
-	ai             aiWatch // --watch-ai (aiwatch.go)
-	pending        *permissionMsg
-	waitingPerms   []permissionMsg // prompts that arrived while another was up, in order
-	rung           int             // the highlighted rung of the pending call's rule ladder
-	denying        bool            // the input box is collecting a reason for a denial
-	status         string
-	callsSeen      int                      // the session's tool calls when the last turn ended
-	lastTurn       string                   // cost summary of the last turn
-	lastTurnTokens string                   // its token counts, said last
-	lastVerdict    string                   // the last turn's verdict line
-	ticks          int                      // tick count, for slow periodic checks
-	lastUsage      llm.Usage                // the last turn's usage
-	hint           hintsState               // the one-time hint engine and what it watches
-	custom         map[string]prompt.Custom // user-defined slash commands
-	clipboard      func() ([]byte, error)   // reads a PNG from the clipboard; swapped in tests
-	copyText       func(string) error       // writes text to the clipboard; swapped in tests
-	comp           completionState          // highlight in the completion menu
-	indexWait      bool                     // a command is waiting for the @ file list
-	skills         skillRowCache            // the menu's skill rows, as last read from disk
-	goal           goalCache                // the status line's goal note, as last folded from the log
-	fbar           *findBar                 // the find bar while it is open (ctrl+f, /find)
-	findLast       string                   // the last query found, for a bare /find
-	picker         *picker                  // open searchable list
-	lastEsc        time.Time                // an esc on an idle, empty prompt: a second soon after opens /checkpoints
-	connect        *connect                 // open provider/model dialog
-	wiz            *wizard                  // open step dialog (/mcp add)
-	ov             overlayState             // live panel over the transcript; empty kind is closed
-	dv             diffViewState            // /diff view (diffview.go)
-	settings       *settingsForm            // the /settings form; non-nil while its overlay is up
-	traj           trajBrowse               // the trajectory overlay's own state: mode, filter, ordering
-	planH          int                      // last reserved plan-strip height, so a rewrite relayouts
-	connectGen     int
-	quitting       bool
-	branch         string
+	openedAt     time.Time
+	ai           aiWatch // --watch-ai (aiwatch.go)
+	pending      *permissionMsg
+	waitingPerms []permissionMsg // prompts that arrived while another was up, in order
+	rung         int             // the highlighted rung of the pending call's rule ladder
+	denying      bool            // the input box is collecting a reason for a denial
+	status       string
+	callsSeen    int                      // the session's tool calls when the last turn ended
+	lastTurn     string                   // cost summary of the last turn
+	lastVerdict  string                   // the last turn's verdict line
+	ticks        int                      // tick count, for slow periodic checks
+	lastUsage    llm.Usage                // the last turn's usage
+	hint         hintsState               // the one-time hint engine and what it watches
+	custom       map[string]prompt.Custom // user-defined slash commands
+	clipboard    func() ([]byte, error)   // reads a PNG from the clipboard; swapped in tests
+	copyText     func(string) error       // writes text to the clipboard; swapped in tests
+	comp         completionState          // highlight in the completion menu
+	indexWait    bool                     // a command is waiting for the @ file list
+	skills       skillRowCache            // the menu's skill rows, as last read from disk
+	goal         goalCache                // the status line's goal note, as last folded from the log
+	fbar         *findBar                 // the find bar while it is open (ctrl+f, /find)
+	findLast     string                   // the last query found, for a bare /find
+	picker       *picker                  // open searchable list
+	lastEsc      time.Time                // an esc on an idle, empty prompt: a second soon after opens /checkpoints
+	connect      *connect                 // open provider/model dialog
+	wiz          *wizard                  // open step dialog (/mcp add)
+	ov           overlayState             // live panel over the transcript; empty kind is closed
+	dv           diffViewState            // /diff view (diffview.go)
+	settings     *settingsForm            // the /settings form; non-nil while its overlay is up
+	traj         trajBrowse               // the trajectory overlay's own state: mode, filter, ordering
+	planH        int                      // last reserved plan-strip height, so a rewrite relayouts
+	connectGen   int
+	quitting     bool
+	branch       string
 	// welcomeModel is the model the banner names, so a switch before the
 	// first prompt is followed.
 	welcomeModel string
