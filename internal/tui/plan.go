@@ -44,6 +44,23 @@ func (m *model) planTodos() []agent.Todo {
 	return todos
 }
 
+// planMark is a step's tick box; plain mode spells it in ASCII.
+func (m *model) planMark(status string) string {
+	switch {
+	case status == agent.TodoDone && m.opts.Plain:
+		return "[x]"
+	case status == agent.TodoDone:
+		return "✓"
+	case status == agent.TodoDoing && m.opts.Plain:
+		return "[>]"
+	case status == agent.TodoDoing:
+		return "▸"
+	case m.opts.Plain:
+		return "[ ]"
+	}
+	return "○"
+}
+
 func (m *model) planHeight() int {
 	if m.mode().blocked() {
 		return 0
@@ -73,19 +90,19 @@ func (m *model) planLines() []string {
 	if m.compactMode() {
 		line := tally
 		if doing != "" {
-			line += "  ·  [>] " + doing
+			line += "  ·  " + m.planMark(agent.TodoDoing) + " " + doing
 		}
 		return []string{truncateLine(line, w)}
 	}
 	lines := []string{m.styles.key.Render(tally)}
 	shown := selectPlanSteps(todos, planCapNormal-1)
 	for _, t := range shown {
-		mark, st := "[ ]", m.styles.dim
+		mark, st := m.planMark(t.Status), m.styles.dim
 		switch t.Status {
 		case agent.TodoDone:
-			mark, st = "[x]", m.styles.ok
+			st = m.styles.ok
 		case agent.TodoDoing:
-			mark, st = "[>]", m.styles.warn
+			st = m.styles.warn
 		}
 		line := st.Render(mark) + " " + t.Text
 		if len(t.BlockedBy) > 0 && !t.Done() {
@@ -143,7 +160,7 @@ func (m *model) planView() string {
 	if g := m.gutter(); g > 0 {
 		out = indent(out, strings.Repeat(" ", g))
 	}
-	return out
+	return onLines(m.styles.surf.block, out, m.width)
 }
 
 // planCommand is the terminal's half of /plan: it parses nothing the

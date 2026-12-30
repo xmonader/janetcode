@@ -408,7 +408,7 @@ func TestStickyPlanShowsProgress(t *testing.T) {
 	})
 	h.m.refresh(false)
 	v := plain(h.m.View())
-	for _, want := range []string{"plan", "1 of 3 done", "[>]", "write the parser", "[x]", "explore the parser", "[ ]", "add tests"} {
+	for _, want := range []string{"plan", "1 of 3 done", "▸ write the parser", "✓ explore the parser", "○ add tests"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("missing %q in sticky plan:\n%s", want, v)
 		}
@@ -423,7 +423,7 @@ func TestStickyPlanShowsProgress(t *testing.T) {
 	if !strings.Contains(v, "2 of 3 done") || !strings.Contains(v, "add tests") {
 		t.Fatalf("plan did not update:\n%s", v)
 	}
-	if strings.Contains(v, "write the parser") && !strings.Contains(v, "[x]") {
+	if strings.Contains(v, "write the parser") && !strings.Contains(v, "✓") {
 		t.Fatalf("completed step lost its mark:\n%s", v)
 	}
 }

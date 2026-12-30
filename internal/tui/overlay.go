@@ -250,13 +250,13 @@ func (m *model) todosOverlayView(height int) string {
 		add(m.styles.key.Render(fmt.Sprintf("%d of %d done", done, len(todos))))
 		add("")
 		for _, t := range todos {
-			mark, st := "[ ]", m.styles.dim
+			mark, st := m.planMark(t.Status), m.styles.dim
 			status := "pending"
 			switch t.Status {
 			case agent.TodoDone:
-				mark, st, status = "[x]", m.styles.ok, "completed"
+				st, status = m.styles.ok, "completed"
 			case agent.TodoDoing:
-				mark, st, status = "[>]", m.styles.warn, "in_progress"
+				st, status = m.styles.warn, "in_progress"
 			}
 			line := st.Render(mark) + " " + t.Text + "  " + m.styles.faint.Render(status)
 			if len(t.BlockedBy) > 0 && !t.Done() {
