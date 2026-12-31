@@ -108,11 +108,11 @@ func (d *deniedWalk) walk(top walkTop) error {
 		if p == top.real && slices.Contains(d.tops, top) {
 			return nil
 		}
-		rel, _ := filepath.Rel(top.real, p)
-		named := filepath.Join(top.named, rel)
-		i := slices.IndexFunc(d.patterns, func(pat string) bool {
-			return anyPath(pat, spellings(named, d.root)) || anyPath(pat, spellings(p, d.root))
-		})
+		names := spellings(p, d.root)
+		if top.named != top.real {
+			names = append(names, spellings(top.named+strings.TrimPrefix(p, top.real), d.root)...)
+		}
+		i := slices.IndexFunc(d.patterns, func(pat string) bool { return anyPath(pat, names) })
 		if i < 0 {
 			return nil
 		}

@@ -4696,10 +4696,12 @@ worktree and the directories `/add-dir` granted. After it, whatever
 changed is put back, and the command's output says so. A `commondir`
 file, which sends git to another directory for its config, is one of
 them. A repository the command makes where it runs may stay, without the
-hooks and keys that name programs. So may one it adds to the index with
-`git add`, where git runs from outside; if you had that one before, its
-config is kept as `config-from-sandbox`. Any other repository further down
-is not checked, so look at its `.git/config` before you run git in there. Config
+hooks and keys that name programs. So may a submodule it adds, or a
+repository it puts in the index with `git add`, where git runs from
+outside. What is taken from one of these is not deleted, since it could be
+yours: it gets a name git does not use, such as `config-from-sandbox` or
+`pre-commit-from-sandbox`. `core.worktree` may only name a place in the
+project. Any other repository further down is not checked, so look at its `.git/config` before you run git in there. Config
 is judged key by key: the keys ordinary git writes (`branch.*` tracking,
 `remote.*` URLs and refspecs, `user.name`, `user.email`, plain
 preferences such as `pull.rebase`) stand; any other key changed, added

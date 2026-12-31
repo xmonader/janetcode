@@ -10,7 +10,8 @@ and measurements behind each round are in `docs/notes/history.md`.
 - A sandboxed command could leave settings that ran a program outside the
   sandbox at your next git command: in a repository it made where there was
   none, through `.git/commondir`, behind a `.git` that is a link, or in a
-  directory granted with `/add-dir`. All are put back now.
+  directory granted with `/add-dir`. All are put back now, and so are those
+  of submodules and of repositories added with `git add`.
 - Deny and ask rules on commands see behind `eval`, `trap`, `watch`, `su -c`,
   `flock`, `find -exec` and `git -C dir`, and a plain rule such as
   `bash(rm *)` now sees behind what only `cmd:` rules did: `/bin/rm`, `sudo`,

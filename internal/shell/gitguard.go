@@ -3,6 +3,7 @@ package shell
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -49,13 +50,18 @@ import (
 // there cannot lead it to anything elsewhere.
 
 const (
-	// maxHookBytes bounds what one snapshot holds in memory. Hooks are small
-	// scripts; a hooks directory beyond this is not snapshotted.
+	// maxHookBytes bounds the hooks one snapshot keeps in memory. Of those
+	// beyond it only the hash is kept: a change is seen, and not undone.
 	maxHookBytes = 8 << 20
-	// maxGitFile bounds one config or hook file.
+	// maxGitFile bounds one file that is kept, maxHashed one that is hashed.
 	maxGitFile = 4 << 20
+	maxHashed  = 256 << 20
+	// maxSample bounds the sample hooks git puts into a new repository.
+	maxSample = 64 << 10
 	// maxNestedGit bounds submodules within submodules.
-	maxNestedGit = 8
+	maxNestedGit = 32
+	// setAside ends the name of what is moved out of git's sight.
+	setAside = "-from-sandbox"
 )
 
 type entryKind int
@@ -71,21 +77,29 @@ const (
 // entry is one path as it was: enough to tell a change and to undo it.
 type entry struct {
 	kind   entryKind
-	data   []byte // a file's
+	size   int64
+	sum    [sha256.Size]byte
+	data   []byte // a file's, nil when it was too large to keep
 	mode   fs.FileMode
 	target string // a link's
 }
 
 func (e entry) same(o entry) bool {
-	return e.kind == o.kind && e.mode == o.mode && e.target == o.target && bytes.Equal(e.data, o.data)
+	return e.kind == o.kind && e.mode == o.mode && e.target == o.target && e.size == o.size && e.sum == o.sum
 }
+
+// kept reports whether the entry can be put back.
+func (e entry) kept() bool { return e.kind != fileEntry || e.data != nil || e.size == 0 }
 
 // look reads a path without following a link at its end, and without waiting
 // on a pipe.
 func look(r *os.Root, name string) entry {
 	fi, err := r.Lstat(name)
 	if err != nil {
-		return entry{}
+		if errors.Is(err, fs.ErrNotExist) {
+			return entry{}
+		}
+		return entry{kind: oddEntry}
 	}
 	switch {
 	case fi.IsDir():
@@ -93,7 +107,7 @@ func look(r *os.Root, name string) entry {
 	case fi.Mode()&fs.ModeSymlink != 0:
 		to, _ := r.Readlink(name)
 		return entry{kind: linkEntry, target: to}
-	case !fi.Mode().IsRegular() || fi.Size() > maxGitFile:
+	case !fi.Mode().IsRegular() || fi.Size() > maxHashed:
 		return entry{kind: oddEntry}
 	}
 	f, err := r.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
@@ -101,11 +115,59 @@ func look(r *os.Root, name string) entry {
 		return entry{kind: oddEntry}
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxGitFile+1))
-	if err != nil || len(data) > maxGitFile {
+	e := entry{kind: fileEntry, mode: fi.Mode().Perm()}
+	h := sha256.New()
+	if fi.Size() <= maxGitFile {
+		data, err := io.ReadAll(io.LimitReader(f, maxGitFile+1))
+		if err != nil || len(data) > maxGitFile {
+			return entry{kind: oddEntry}
+		}
+		h.Write(data)
+		e.data, e.size = data, int64(len(data))
+	} else if e.size, err = io.Copy(h, io.LimitReader(f, maxHashed)); err != nil {
 		return entry{kind: oddEntry}
 	}
-	return entry{kind: fileEntry, data: data, mode: fi.Mode().Perm()}
+	h.Sum(e.sum[:0])
+	return e
+}
+
+// lookThrough is look for a link, at what it leads to.
+func lookThrough(p string) entry {
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return entry{}
+	}
+	r, err := os.OpenRoot(filepath.Dir(real))
+	if err != nil {
+		return entry{kind: oddEntry}
+	}
+	defer r.Close()
+	return look(r, filepath.Base(real))
+}
+
+// moveAside gives name a name git does not look at, and returns that.
+func moveAside(r *os.Root, name string) (string, error) {
+	to := name + setAside
+	for i := 2; ; i++ {
+		if _, err := r.Lstat(to); errors.Is(err, fs.ErrNotExist) {
+			return to, r.Rename(name, to)
+		} else if i > 100 {
+			return "", errors.New("there are too many set aside")
+		}
+		to = fmt.Sprintf("%s%s-%d", name, setAside, i)
+	}
+}
+
+// openGitDir opens a directory without links in its path. One the command
+// closed to its owner is opened again: git can still use what is in it.
+func openGitDir(dir string) (*os.Root, error) {
+	r, err := os.OpenRoot(dir)
+	if errors.Is(err, fs.ErrPermission) {
+		if real, lerr := filepath.EvalSymlinks(dir); lerr == nil && real == dir && os.Chmod(dir, 0o755) == nil {
+			return os.OpenRoot(dir)
+		}
+	}
+	return r, err
 }
 
 // put makes name what e says, in place of whatever is there.
@@ -134,115 +196,211 @@ func put(r *os.Root, name string, e entry) error {
 var gitDirFiles = []string{"config", "config.worktree", "commondir"}
 
 // gitDirSnap is one git directory: the repository's, a submodule's or a
-// linked worktree's. The zero value stands for one that was not there.
+// linked worktree's.
 type gitDirSnap struct {
 	files    map[string]entry
+	through  map[string]entry // what a config that is a link leads to
 	hooksDir entry
 	hooks    map[string]entry
-	big      bool // the hooks were too many to keep
 }
 
-func snapGitDir(r *os.Root, dir string) gitDirSnap {
-	s := gitDirSnap{files: map[string]entry{}, hooks: map[string]entry{}}
+func snapGitDir(r *os.Root, dir string) *gitDirSnap {
+	s := &gitDirSnap{files: map[string]entry{}, through: map[string]entry{}, hooks: map[string]entry{}}
 	for _, f := range gitDirFiles {
-		s.files[f] = look(r, path.Join(dir, f))
+		p := path.Join(dir, f)
+		s.files[f] = look(r, p)
+		if s.files[f].kind == linkEntry {
+			s.through[f] = lookThrough(filepath.Join(r.Name(), filepath.FromSlash(p)))
+		}
 	}
-	s.hooksDir = look(r, path.Join(dir, "hooks"))
+	hooks := path.Join(dir, "hooks")
+	s.hooksDir = look(r, hooks)
 	total := 0
-	for _, rel := range hookFiles(r, path.Join(dir, "hooks")) {
-		e := look(r, path.Join(dir, "hooks", rel))
+	files, _ := filesBelow(r, hooks)
+	for _, rel := range files {
+		e := look(r, path.Join(hooks, rel))
 		if total += len(e.data); total > maxHookBytes {
-			s.big = true
-			break
+			e.data = nil
 		}
 		s.hooks[rel] = e
 	}
 	return s
 }
 
-// hookFiles are the files below a hooks directory that is no link.
-func hookFiles(r *os.Root, hooks string) []string {
-	if fi, err := r.Lstat(hooks); err != nil || !fi.IsDir() {
-		return nil
+// filesBelow are the files below a directory that is no link. all is false
+// when some of it could not be listed.
+func filesBelow(r *os.Root, dir string) (files []string, all bool) {
+	if look(r, dir).kind != dirEntry {
+		return nil, true
 	}
-	var out []string
-	_ = fs.WalkDir(r.FS(), hooks, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			out = append(out, strings.TrimPrefix(p, hooks+"/"))
+	all = true
+	_ = fs.WalkDir(r.FS(), dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			all = false
+		} else if !d.IsDir() {
+			files = append(files, strings.TrimPrefix(p, dir+"/"))
 		}
 		return nil
 	})
-	return out
+	return files, all
 }
 
-// restore puts the git directory dir below r back, and names what it did.
-func (s gitDirSnap) restore(r *os.Root, dir string, name func(string) string) []string {
-	if fi, err := r.Lstat(dir); err != nil || !fi.IsDir() {
+// judge is one Restore under way.
+type judge struct {
+	top string // the directory commands work in, without links
+	// judged are the git directories dealt with, without links. Git is not
+	// left to follow anything to one that is not here.
+	judged map[string]bool
+	// known is what there was before anywhere: hooks and settings that only
+	// moved, as git submodule absorbgitdirs moves them, may stay.
+	known map[string]bool
+}
+
+func knownHook(rel string, e entry) string {
+	return "hook\x00" + path.Base(rel) + "\x00" + string(e.sum[:])
+}
+func knownKey(k string, v []string) string { return "key\x00" + k + "\x00" + strings.Join(v, "\x00") }
+
+func (j *judge) learn(s *gitDirSnap) {
+	if s == nil {
+		return
+	}
+	for rel, e := range s.hooks {
+		if e.kind == fileEntry {
+			j.known[knownHook(rel, e)] = true
+		}
+	}
+	for _, f := range []string{"config", "config.worktree"} {
+		e := s.files[f]
+		if e.kind == linkEntry {
+			e = s.through[f]
+		}
+		// An ordinary config costs no run of git here.
+		if e.kind != fileEntry || e.data == nil {
+			continue
+		}
+		if keys, ok := parseGitConfig(e.data); ok {
+			for k, v := range keys {
+				if !safeGitKey(k) {
+					j.known[knownKey(k, v)] = true
+				}
+			}
+		}
+	}
+}
+
+// restore deals with the git directory dir below r, and names what it did.
+// before is how it was; with nil it was not there, or not known to be a git
+// directory. That one may be the person's own, so nothing in it is deleted:
+// what git would run is moved aside.
+func (j *judge) restore(r *os.Root, dir string, before *gitDirSnap, name func(string) string) []string {
+	if look(r, dir).kind != dirEntry && dir != "." {
 		return nil // removed with all it held
+	}
+	real := filepath.Join(r.Name(), filepath.FromSlash(dir))
+	j.judged[real] = true
+	isNew := before == nil
+	if isNew {
+		before = &gitDirSnap{}
 	}
 	var out []string
 	undo := func(p string, e entry, why string) {
-		if err := put(r, p, e); err != nil {
-			why += "; it could not be put back: " + err.Error()
+		if look(r, p).kind != noEntry && (isNew || !e.kept()) {
+			to, err := moveAside(r, p)
+			if err != nil {
+				why += "; it could not be moved: " + err.Error()
+			} else {
+				why += "; it is now " + path.Base(to)
+			}
+		}
+		if e.kept() {
+			if err := put(r, p, e); err != nil {
+				why += "; it could not be put back: " + err.Error()
+			}
 		}
 		out = append(out, name(p)+" ("+why+")")
 	}
 	for _, f := range gitDirFiles {
 		p := path.Join(dir, f)
-		before, now := s.files[f], look(r, p)
-		if before.same(now) {
+		was, now := before.files[f], look(r, p)
+		if was.same(now) {
+			if was.kind != linkEntry || f == "commondir" {
+				continue
+			}
+			// The link is as it was; what it leads to may lie in the project.
+			was, now = before.through[f], lookThrough(filepath.Join(real, f))
+			if was.same(now) {
+				continue
+			}
+			if keep, why := j.config(real, was, now); why != "" {
+				if keep.kind != fileEntry {
+					keep = entry{}
+				}
+				undo(p, keep, "in the file it linked to, "+why)
+			}
 			continue
 		}
 		if f == "commondir" {
-			// git worktree add writes one that names the repository itself.
-			if before.kind == noEntry && now.kind == fileEntry && path.Dir(dir) == "worktrees" &&
-				path.Join(dir, filepath.ToSlash(strings.TrimSpace(string(now.data)))) == "." {
+			if was.kind == noEntry && namesItsRepository(dir, now) {
 				continue
 			}
-			undo(p, before, changeOf(before, now))
+			undo(p, was, changeOf(was, now))
 			continue
 		}
-		if now.kind == noEntry && before.kind == noEntry {
-			continue
-		}
-		keep, why := judgeConfig(before, now)
-		if why != "" {
+		if keep, why := j.config(real, was, now); why != "" {
 			undo(p, keep, why)
 		}
 	}
-	s.restoreHooks(r, path.Join(dir, "hooks"), undo)
+	j.restoreHooks(r, path.Join(dir, "hooks"), before, isNew, undo)
 	return out
 }
 
-func (s gitDirSnap) restoreHooks(r *os.Root, hooks string, undo func(string, entry, string)) {
-	if s.big {
+// namesItsRepository reports a commondir as git worktree add writes it.
+func namesItsRepository(dir string, e entry) bool {
+	return e.kind == fileEntry && path.Base(path.Dir(dir)) == "worktrees" &&
+		path.Join(dir, filepath.ToSlash(strings.TrimSpace(string(e.data)))) == path.Dir(path.Dir(dir))
+}
+
+func (j *judge) restoreHooks(r *os.Root, hooks string, before *gitDirSnap, isNew bool, undo func(string, entry, string)) {
+	now := look(r, hooks)
+	if before.hooksDir.kind == linkEntry {
+		if !now.same(before.hooksDir) && now.kind != noEntry {
+			undo(hooks, before.hooksDir, "the link was replaced")
+		}
 		return
 	}
-	if now := look(r, hooks); now.kind != dirEntry && now.kind != noEntry {
-		if s.hooksDir.same(now) {
-			return
-		}
+	if now.kind != dirEntry && now.kind != noEntry {
 		undo(hooks, entry{}, "was replaced by a link or file")
 	}
-	if s.hooksDir.kind == linkEntry {
-		if now := look(r, hooks); !now.same(s.hooksDir) {
-			undo(hooks, s.hooksDir, "the link was replaced")
+	files, all := filesBelow(r, hooks)
+	if !all { // git can run a hook in a directory that cannot be listed
+		_ = r.Chmod(hooks, 0o755)
+		if files, all = filesBelow(r, hooks); !all {
+			if to, err := moveAside(r, hooks); err == nil {
+				undo(hooks, entry{}, "it could not be listed, and is now "+path.Base(to))
+			} else {
+				undo(hooks, entry{}, "it could not be listed")
+			}
+			files = nil
 		}
-		return
 	}
 	seen := map[string]bool{}
-	for _, rel := range hookFiles(r, hooks) {
+	for _, rel := range files {
 		seen[rel] = true
 		p := path.Join(hooks, rel)
-		before, now := s.hooks[rel], look(r, p)
-		if before.same(now) || before.kind == noEntry && now.kind == fileEntry && strings.HasSuffix(rel, ".sample") {
+		was, now := before.hooks[rel], look(r, p)
+		if was.same(now) {
 			continue
 		}
-		undo(p, before, changeOf(before, now))
+		if was.kind == noEntry && now.kind == fileEntry &&
+			(strings.HasSuffix(rel, ".sample") && now.size <= maxSample || strings.Contains(rel, setAside) || isNew && j.known[knownHook(rel, now)]) {
+			continue
+		}
+		undo(p, was, changeOf(was, now))
 	}
-	for rel, before := range s.hooks {
+	for rel, was := range before.hooks {
 		if !seen[rel] {
-			undo(path.Join(hooks, rel), before, "removed")
+			undo(path.Join(hooks, rel), was, "removed")
 		}
 	}
 }
@@ -261,7 +419,7 @@ func changeOf(before, now entry) string {
 // linked worktrees, by their path below it.
 type repoSnap struct {
 	dir   string // without links
-	dirs  map[string]gitDirSnap
+	dirs  map[string]*gitDirSnap
 	links map[string]string // where a git directory could be a link instead
 }
 
@@ -270,58 +428,64 @@ func snapRepo(dir string) *repoSnap {
 	if err != nil {
 		return nil
 	}
-	s := &repoSnap{dir: real, dirs: map[string]gitDirSnap{}}
+	s := &repoSnap{dir: real, dirs: map[string]*gitDirSnap{}}
 	r, err := os.OpenRoot(real)
 	if err != nil {
 		return nil
 	}
 	defer r.Close()
 	var dirs []string
-	dirs, s.links = gitDirsIn(r)
+	dirs, s.links = gitDirsIn(r, false)
 	for _, d := range dirs {
 		s.dirs[d] = snapGitDir(r, d)
 	}
 	return s
 }
 
+// gitOwn are the directories a git directory has of its own.
+var gitOwn = []string{"objects", "refs", "logs", "hooks", "info", "lfs", "branches", "rr-cache"}
+
 // gitDirsIn lists the git directories in r: itself, and those below modules
-// and worktrees at any depth. links are the links met on the way to one.
-func gitDirsIn(r *os.Root) (dirs []string, links map[string]string) {
+// and worktrees at any depth. links are the links met on the way to one. With
+// open, a directory that cannot be listed is opened to its owner.
+func gitDirsIn(r *os.Root, open bool) (dirs []string, links map[string]string) {
 	dirs, links = []string{"."}, map[string]string{}
-	isGit := func(d string) bool { _, err := r.Lstat(path.Join(d, "HEAD")); return err == nil }
-	for _, top := range []string{"modules", "worktrees"} {
-		e := look(r, top)
-		if e.kind == linkEntry {
-			links[top] = e.target
+	isGit := func(d string) bool { return look(r, path.Join(d, "HEAD")).kind != noEntry }
+	var walk func(dir string)
+	walk = func(dir string) {
+		entries, err := fs.ReadDir(r.FS(), dir)
+		if err != nil && open && r.Chmod(dir, 0o755) == nil {
+			entries, _ = fs.ReadDir(r.FS(), dir)
 		}
-		if e.kind != dirEntry {
-			continue
-		}
-		_ = fs.WalkDir(r.FS(), top, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || p == top {
-				return nil
+		inGit := isGit(dir)
+		for _, e := range entries {
+			p := path.Join(dir, e.Name())
+			if inGit && slices.Contains(gitOwn, e.Name()) {
+				continue
 			}
-			parent := path.Dir(p)
-			inGit := parent != top && isGit(parent)
-			if inGit && d.Name() != "modules" && d.Name() != "worktrees" {
-				if d.IsDir() {
-					return fs.SkipDir // a git directory's own: objects, refs, hooks
-				}
-				return nil
-			}
-			if d.Type()&fs.ModeSymlink != 0 {
+			if e.Type()&fs.ModeSymlink != 0 && !inGit {
 				links[p], _ = r.Readlink(p)
 			}
-			if d.IsDir() && (isGit(p) || path.Base(parent) == "worktrees") {
-				dirs = append(dirs, p)
+			if e.IsDir() {
+				if isGit(p) || path.Base(dir) == "worktrees" {
+					dirs = append(dirs, p)
+				}
+				walk(p)
 			}
-			return nil
-		})
+		}
+	}
+	for _, top := range []string{"modules", "worktrees"} {
+		switch e := look(r, top); e.kind {
+		case linkEntry:
+			links[top] = e.target
+		case dirEntry:
+			walk(top)
+		}
 	}
 	return dirs, links
 }
 
-func (s *repoSnap) restore() []string {
+func (s *repoSnap) restore(j *judge) []string {
 	if s == nil {
 		return nil
 	}
@@ -331,14 +495,17 @@ func (s *repoSnap) restore() []string {
 		}
 		return nil
 	}
-	r, err := os.OpenRoot(s.dir)
-	if err != nil {
+	if !isDir(s.dir) {
 		return nil
 	}
-	defer r.Close()
 	name := func(p string) string { return path.Join(".git", p) }
+	r, err := openGitDir(s.dir)
+	if err != nil {
+		return []string{name("") + " (it cannot be looked at: " + err.Error() + ")"}
+	}
+	defer r.Close()
 	var out []string
-	_, links := gitDirsIn(r)
+	_, links := gitDirsIn(r, true)
 	for p, to := range links {
 		if before, had := s.links[p]; had && before == to {
 			continue
@@ -347,9 +514,9 @@ func (s *repoSnap) restore() []string {
 			out = append(out, name(p)+" (a link, removed)")
 		}
 	}
-	dirs, _ := gitDirsIn(r)
+	dirs, _ := gitDirsIn(r, true)
 	for _, d := range dirs {
-		out = append(out, s.dirs[d].restore(r, d, name)...)
+		out = append(out, j.restore(r, d, s.dirs[d], name)...)
 	}
 	return out
 }
@@ -361,7 +528,7 @@ type GitGuard struct {
 	dotGit  string // the .git entry of the work tree root lies in, "" for none
 	pointer entry  // what that entry was: a directory, a file or a link
 	repos   []*repoSnap
-	bare    gitDirSnap           // root itself, which git takes for a repository when it looks like one
+	bare    *gitDirSnap          // root itself, which git takes for a repository when it looks like one
 	links   map[string]*GitGuard // the repositories the index names as submodules
 	extra   []*GitGuard          // the other directories the command may write
 }
@@ -401,6 +568,10 @@ func snapshotGit(root string, depth int) *GitGuard {
 	}
 	if depth < maxNestedGit {
 		for _, p := range gitlinks(g.root, gitDir) {
+			if _, err := os.Lstat(filepath.Join(p, ".git")); err != nil {
+				g.links[p] = &GitGuard{root: p} // a submodule not checked out
+				continue
+			}
 			g.links[p] = snapshotGit(p, depth+1)
 		}
 	}
@@ -462,8 +633,7 @@ func gitlinks(root, gitDir string) []string {
 		if err != nil || !fi.Mode().IsRegular() {
 			return false
 		}
-		data, err := os.ReadFile(p)
-		return err == nil && bytes.Contains(data, gitlinkMode)
+		return fi.Size() > maxHashed || fileContains(p, gitlinkMode)
 	}) {
 		return nil
 	}
@@ -492,6 +662,29 @@ func gitlinks(root, gitDir string) []string {
 // topDir is where git runs when it is given a file: a command can make a
 // repository in the temp dir, and not here.
 const topDir = string(filepath.Separator)
+
+// fileContains looks for what in a file, a piece at a time.
+func fileContains(p string, what []byte) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	buf := make([]byte, 1<<20)
+	kept := 0
+	for {
+		n, err := f.Read(buf[kept:])
+		if bytes.Contains(buf[:kept+n], what) {
+			return true
+		}
+		if err != nil {
+			return false
+		}
+		end := kept + n
+		kept = min(end, len(what)-1)
+		copy(buf, buf[end-kept:end])
+	}
+}
 
 // plainGit runs a git command that only reads what it is given.
 func plainGit(dir string, stdin []byte, args ...string) ([]byte, error) {
@@ -530,9 +723,9 @@ func (g *GitGuard) Restore() string {
 	if g == nil {
 		return ""
 	}
-	reverted := g.restore(0)
+	reverted := g.judge()
 	for _, e := range g.extra {
-		for _, what := range e.restore(0) {
+		for _, what := range e.judge() {
 			reverted = append(reverted, "in "+e.root+": "+what)
 		}
 	}
@@ -543,49 +736,114 @@ func (g *GitGuard) Restore() string {
 	return "[sandbox: put back " + strings.Join(slices.Compact(reverted), "; ") + ". A sandboxed command may not change what git runs later outside the sandbox; if the change was meant, the person can make it with the sandbox off]"
 }
 
-func (g *GitGuard) restore(depth int) []string {
-	out := g.restorePointer()
-	for _, s := range g.repos {
-		out = append(out, s.restore()...)
+func (g *GitGuard) judge() []string {
+	j := &judge{top: g.root, judged: map[string]bool{}, known: map[string]bool{}}
+	if real, err := filepath.EvalSymlinks(g.root); err == nil {
+		j.top = real
 	}
-	own := filepath.Join(g.root, ".git")
-	if fi, err := os.Lstat(own); err != nil {
-		if r, err := os.OpenRoot(g.root); err == nil {
-			if isGitDir(g.root) {
-				out = append(out, g.bare.restore(r, ".", func(p string) string { return p })...)
-			}
-			r.Close()
-		}
-	} else if own != g.dotGit { // git finds this one before any further up
-		if fi.IsDir() {
-			made := &repoSnap{dir: own}
-			if real, err := filepath.EvalSymlinks(own); err == nil {
-				made.dir = real
-			}
-			out = append(out, made.restore()...)
-		} else if os.Remove(own) == nil {
-			out = append(out, ".git (added, and it pointed somewhere else)")
-		}
-	}
-	if depth >= maxNestedGit {
-		return out
-	}
-	links := maps.Clone(g.links)
-	if dot := findDotGit(g.root); dot != "" {
-		if gitDir, _ := gitDirsOf(dot); gitDir != "" {
-			for _, p := range gitlinks(g.root, gitDir) {
-				if _, had := links[p]; !had {
-					links[p] = nil
+	// Only a git directory that is new asks what was known before.
+	var learn func(g *GitGuard)
+	learn = func(g *GitGuard) {
+		for _, s := range g.repos {
+			if s != nil {
+				for _, d := range s.dirs {
+					j.learn(d)
 				}
 			}
 		}
+		for _, n := range g.links {
+			learn(n)
+		}
+	}
+	if g.mayHoldNew() {
+		learn(g)
+	}
+	return g.restore(j, 0)
+}
+
+// mayHoldNew reports whether there is a git directory now that the snapshot
+// did not have, or a .git entry of another kind, here or in a submodule.
+func (g *GitGuard) mayHoldNew() bool {
+	dot := findDotGit(g.root)
+	if dot != g.dotGit {
+		return true
+	}
+	if dot == "" {
+		return false
+	}
+	if fi, err := os.Lstat(dot); err != nil || fi.IsDir() != (g.pointer.kind == dirEntry) {
+		return true
+	}
+	for _, s := range g.repos {
+		if s == nil {
+			return true
+		}
+		r, err := os.OpenRoot(s.dir)
+		if err != nil {
+			return true
+		}
+		dirs, _ := gitDirsIn(r, false)
+		r.Close()
+		if slices.ContainsFunc(dirs, func(d string) bool { return s.dirs[d] == nil }) {
+			return true
+		}
+	}
+	for p, n := range g.links {
+		if n.dotGit == "" {
+			if _, err := os.Lstat(filepath.Join(p, ".git")); err != nil {
+				continue
+			}
+		}
+		if n.mayHoldNew() {
+			return true
+		}
+	}
+	gitDir, _ := gitDirsOf(dot)
+	return slices.ContainsFunc(gitlinks(g.root, gitDir), func(p string) bool { return g.links[p] == nil })
+}
+
+func (g *GitGuard) restore(j *judge, depth int) []string {
+	out := g.restorePointer(j)
+	for _, s := range g.repos {
+		out = append(out, s.restore(j)...)
+	}
+	own := filepath.Join(g.root, ".git")
+	if _, err := os.Lstat(own); err != nil {
+		if depth > 0 {
+			return out // a submodule not checked out
+		}
+		if isGitDir(g.root) {
+			if r, err := openGitDir(g.root); err == nil {
+				out = append(out, j.restore(r, ".", g.bare, func(p string) string { return p })...)
+				r.Close()
+			}
+		}
+	} else if own != g.dotGit { // git finds this one before any further up
+		out = append(out, j.newDotGit(own)...)
+	}
+	dot := findDotGit(g.root)
+	if dot == "" {
+		return out
+	}
+	gitDir, common := gitDirsOf(dot)
+	if gitDir == "" {
+		return out
+	}
+	// Wherever .git leads now, that has been looked at.
+	out = append(out, j.follow(gitDir, common)...)
+	links := map[string]*GitGuard{}
+	maps.Copy(links, g.links)
+	for _, p := range gitlinks(g.root, gitDir) {
+		if links[p] == nil {
+			links[p] = &GitGuard{root: p}
+		}
 	}
 	for p, nested := range links {
-		what := []string(nil)
-		if nested != nil {
-			what = nested.restore(depth + 1)
-		} else {
-			what = g.judgeNewLink(p)
+		var what []string
+		if depth < maxNestedGit {
+			what = nested.restore(j, depth+1)
+		} else if to, err := asideAt(filepath.Join(p, ".git")); err == nil {
+			what = []string{".git (nested too deeply to look at, and is now " + to + ")"}
 		}
 		for _, w := range what {
 			out = append(out, "in "+p+": "+w)
@@ -594,54 +852,71 @@ func (g *GitGuard) restore(depth int) []string {
 	return out
 }
 
-// judgeNewLink looks at a repository the command added to the index. It may
-// be one the person had there before, so nothing of it is lost: a config that
-// names programs is kept beside the one without them.
-func (g *GitGuard) judgeNewLink(p string) []string {
-	dot := filepath.Join(p, ".git")
-	if fi, err := os.Lstat(dot); err != nil {
-		return nil
-	} else if !fi.IsDir() {
-		// What git submodule add writes leads to a directory judged already.
-		if gitDir, _ := gitDirsOf(dot); gitDir != "" && slices.ContainsFunc(g.repos, func(s *repoSnap) bool { return s != nil && within(s.dir, gitDir) }) {
-			return nil
-		}
-		if os.Rename(dot, dot+"-from-sandbox") != nil {
-			return nil
-		}
-		return []string{".git (it pointed somewhere else, and is now .git-from-sandbox)"}
-	}
-	r, err := os.OpenRoot(dot)
-	if err != nil {
-		return nil
-	}
-	defer r.Close()
+// follow judges the git directories a .git entry leads to, unless that is
+// done. One outside where commands work is not theirs to change.
+func (j *judge) follow(dirs ...string) []string {
 	var out []string
-	for _, f := range gitDirFiles {
-		now := look(r, f)
-		keep, why := entry{}, "added"
-		if now.kind == noEntry {
+	for _, d := range dirs {
+		if j.judged[d] || !within(j.top, d) {
 			continue
 		}
-		if f != "commondir" {
-			keep, why = judgeConfig(entry{}, now)
+		s := &repoSnap{dir: d}
+		for _, w := range s.restore(j) {
+			out = append(out, w+" of "+d)
 		}
-		if why == "" || r.Rename(f, f+"-from-sandbox") != nil {
-			continue
-		}
-		_ = put(r, f, keep)
-		out = append(out, ".git/"+f+" ("+why+"; as it was in "+f+"-from-sandbox)")
 	}
 	return out
 }
 
+// newDotGit judges a .git entry that was not there before.
+func (j *judge) newDotGit(dot string) []string {
+	fi, err := os.Lstat(dot)
+	if err != nil {
+		return nil
+	}
+	if fi.IsDir() {
+		if real, err := filepath.EvalSymlinks(dot); err == nil {
+			return (&repoSnap{dir: real}).restore(j)
+		}
+		return nil
+	}
+	if j.mayLead(dot) {
+		return nil // to be followed next
+	}
+	to, err := asideAt(dot)
+	if err != nil {
+		return []string{".git (added, and it points somewhere else; it could not be moved: " + err.Error() + ")"}
+	}
+	return []string{".git (added, and it pointed somewhere else; it is now " + to + ")"}
+}
+
+// mayLead reports whether a .git file leads to a git directory that has been
+// judged or can be. A link may not: git makes none.
+func (j *judge) mayLead(dot string) bool {
+	if fi, err := os.Lstat(dot); err != nil || !fi.Mode().IsRegular() {
+		return false
+	}
+	gitDir, common := gitDirsOf(dot)
+	ok := func(d string) bool { return d != "" && (j.judged[d] || within(j.top, d)) }
+	return ok(gitDir) && ok(common)
+}
+
+func asideAt(p string) (string, error) {
+	r, err := openGitDir(filepath.Dir(p))
+	if err != nil {
+		return "", err
+	}
+	defer r.Close()
+	return moveAside(r, filepath.Base(p))
+}
+
 // restorePointer puts back the .git entry itself, which everything else is
 // found through.
-func (g *GitGuard) restorePointer() []string {
+func (g *GitGuard) restorePointer(j *judge) []string {
 	if g.dotGit == "" {
 		return nil
 	}
-	r, err := os.OpenRoot(filepath.Dir(g.dotGit))
+	r, err := openGitDir(filepath.Dir(g.dotGit))
 	if err != nil {
 		return nil
 	}
@@ -651,15 +926,20 @@ func (g *GitGuard) restorePointer() []string {
 	case now.kind == noEntry || g.pointer.kind == oddEntry:
 		return nil
 	case g.pointer.kind == dirEntry:
-		if now.kind == dirEntry {
+		// git submodule absorbgitdirs leaves a file that leads to where the
+		// directory went.
+		if now.kind == dirEntry || j.mayLead(g.dotGit) {
 			return nil
 		}
-		// The directory itself is gone and cannot be conjured back, so what
-		// git would follow is removed and the note says so.
-		_ = r.Remove(".git")
-		return []string{".git (was replaced by a link or file, now removed; the repository directory it replaced is gone)"}
-	case now.kind == g.pointer.kind && now.target == g.pointer.target && bytes.Equal(now.data, g.pointer.data):
+		if _, err := moveAside(r, ".git"); err != nil {
+			return []string{".git (was replaced by a link or file: " + err.Error() + ")"}
+		}
+		return []string{".git (was replaced by a link or file, now .git" + setAside + "; the repository directory it replaced is gone)"}
+	case now.kind == g.pointer.kind && now.target == g.pointer.target && now.sum == g.pointer.sum:
 		return nil
+	}
+	if now.kind == dirEntry {
+		_, _ = moveAside(r, ".git")
 	}
 	if put(r, ".git", g.pointer) != nil {
 		return nil
@@ -667,18 +947,21 @@ func (g *GitGuard) restorePointer() []string {
 	return []string{".git (it pointed somewhere else)"}
 }
 
-// judgeConfig reports why a config file may not stand as it is now, and what
-// to put in its place: "" when it is unchanged or its changes are all to keys
-// a sandboxed command may set. A changed file goes back as it was; a new one
-// loses the keys that name programs.
-func judgeConfig(before, now entry) (keep entry, why string) {
+// config reports why a config file of the git directory dir may not stand as
+// it is now, and what to put in its place: "" when it is unchanged or its
+// changes are all to keys a sandboxed command may set. A changed file goes
+// back as it was; a new one loses the keys that name programs.
+func (j *judge) config(dir string, before, now entry) (keep entry, why string) {
 	if now.kind == noEntry {
+		if before.kind == noEntry {
+			return before, ""
+		}
 		return before, "it was removed"
 	}
-	if now.kind != fileEntry || before.kind != noEntry && before.kind != fileEntry {
+	if now.kind != fileEntry || before.kind != noEntry && before.kind != fileEntry || now.data == nil && now.size > 0 {
 		return before, changeOf(before, now)
 	}
-	if bytes.Equal(before.data, now.data) {
+	if before.kind == fileEntry && before.sum == now.sum {
 		return before, "" // only its mode
 	}
 	a, okA := parseGitConfig(before.data)
@@ -690,9 +973,13 @@ func judgeConfig(before, now entry) (keep entry, why string) {
 	maps.Copy(keys, b)
 	var bad []string
 	for k := range keys {
-		if !slices.Equal(a[k], b[k]) && !safeGitKey(k) {
-			bad = append(bad, k)
+		if slices.Equal(a[k], b[k]) || before.kind == noEntry && j.known[knownKey(k, b[k])] {
+			continue
 		}
+		if k == "core.worktree" && !slices.ContainsFunc(b[k], func(v string) bool { return !j.holds(dir, v) }) || safeGitKey(k) {
+			continue
+		}
+		bad = append(bad, k)
 	}
 	if len(bad) == 0 {
 		return now, ""
@@ -701,10 +988,27 @@ func judgeConfig(before, now entry) (keep entry, why string) {
 	why = strings.Join(bad, ", ") + " changed"
 	if before.kind == noEntry {
 		if data, ok := withoutKeys(now.data, bad); ok {
-			return entry{kind: fileEntry, data: data, mode: now.mode}, why
+			e := entry{kind: fileEntry, data: data, size: int64(len(data)), mode: now.mode}
+			return e, why
 		}
 	}
 	return before, why
+}
+
+// holds reports whether a core.worktree of the git directory dir lies where
+// commands work: git checkout writes there, outside the sandbox.
+func (j *judge) holds(dir, worktree string) bool {
+	p := filepath.FromSlash(worktree)
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(dir, p)
+	}
+	for q := filepath.Clean(p); ; q = filepath.Dir(q) {
+		if real, err := filepath.EvalSymlinks(q); err == nil {
+			return within(j.top, real) && within(j.top, filepath.Clean(p))
+		} else if _, lerr := os.Lstat(q); lerr == nil || q == filepath.Dir(q) {
+			return false // a link to nothing yet
+		}
+	}
 }
 
 // withoutKeys is a config file with keys taken out of it.
@@ -746,7 +1050,7 @@ var safeGitKeys = map[string]bool{
 	"user.name": true, "user.email": true,
 	"core.repositoryformatversion": true, "core.filemode": true, "core.bare": true,
 	"core.logallrefupdates": true, "core.ignorecase": true, "core.precomposeunicode": true,
-	"core.symlinks": true, "core.worktree": true, "core.autocrlf": true, "core.eol": true, "core.sparsecheckout": true,
+	"core.symlinks": true, "core.autocrlf": true, "core.eol": true, "core.sparsecheckout": true,
 	"extensions.worktreeconfig": true, "extensions.objectformat": true, "extensions.refstorage": true,
 	"extensions.partialclone": true, "extensions.relativeworktrees": true, "core.sparsecheckoutcone": true,
 	"init.defaultbranch": true, "pull.rebase": true, "pull.ff": true,

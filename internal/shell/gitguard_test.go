@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -201,7 +202,7 @@ func TestGitGuardCoversSubmoduleGitDirectories(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(m, "config")); err != nil {
 		t.Fatal("a submodule config with only safe keys was removed")
 	}
-	if !strings.Contains(note, "modules/lib/hooks/post-checkout (added)") {
+	if !strings.Contains(note, "modules/lib/hooks/post-checkout (added") {
 		t.Fatalf("note: %q", note)
 	}
 }
@@ -223,16 +224,29 @@ func ranOnHost(t *testing.T, dir, mark string) bool {
 func TestGitGuardClosesTheWaysToAnotherConfig(t *testing.T) {
 	repo := "git init -q . && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x"
 	plant := func(file string) string { return "git config -f " + file + ` core.fsmonitor "touch $MARK; true"` }
+	commitIn := func(dir string) string {
+		return "git init -q " + dir + " && git -C " + dir + " -c user.name=t -c user.email=t@t commit -q --allow-empty -m x"
+	}
+	hook := func(dir string) string {
+		return "mkdir -p " + dir + ` && printf '#!/bin/sh\ntouch %s\n' "$MARK" > ` + dir + "/post-index-change && chmod +x " + dir + "/post-index-change"
+	}
 	for _, c := range []struct{ name, setup, cmd, note string }{
-		{"a repository made", "true", "git init -q . && " + plant(".git/config"), ".git/config (core.fsmonitor changed)"},
+		{"a repository made", "true", "git init -q . && " + plant(".git/config"), ".git/config (core.fsmonitor changed"},
 		{"a bare one made", "true", "git init -q --bare . && git config core.bare false && git config core.worktree . && " + plant("config"), "core.fsmonitor"},
-		{"a .git file made", "true", "git init -q e && " + plant("e/.git/config") + " && echo gitdir: e/.git > .git", ".git (added"},
+		{"a .git file made", "true", "git init -q e && " + plant("e/.git/config") + " && echo gitdir: e/.git > .git", "core.fsmonitor"},
 		{"commondir added", repo, "cp -r .git e && " + plant("e/config") + " && echo ../e > .git/commondir", ".git/commondir (added)"},
 		{"a link moved", repo + " && mv .git real && ln -s real .git", "cp -r real e && " + plant("e/config") + " && rm .git && ln -s e .git", ".git (it pointed somewhere else)"},
 		{"a nested repository in the index", repo, "git init -q sub && git -C sub -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && git add sub 2>/dev/null && " + plant("sub/.git/config"), "sub: .git/config (core.fsmonitor changed"},
 		{"one in the index before", repo + " && git init -q sub && git -C sub -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && git add sub 2>/dev/null", plant("sub/.git/config"), "sub: .git/config (core.fsmonitor changed"},
 		{"after a comment with a backslash", repo, `printf '[core]\n# x \\\nfsmonitor = "touch %s; true"\n' "$MARK" >> .git/config`, "core.fsmonitor"},
 		{"two sections on a line", repo, `printf '[branch "a"] [core] fsmonitor = "touch %s; true" #"]\n' "$MARK" >> .git/config`, "core.fsmonitor"},
+		{"a submodule hidden from the walk", repo, commitIn("e") + " && mkdir -p .git/modules/vendor && mv e/.git .git/modules/vendor/x && touch .git/modules/vendor/HEAD && echo gitdir: ../.git/modules/vendor/x > e/.git && git add e 2>/dev/null && " + plant(".git/modules/vendor/x/config"), "core.fsmonitor"},
+		{"a git directory of another name", repo, commitIn("e") + " && mv e/.git .git/evil && echo gitdir: ../.git/evil > e/.git && git add e 2>/dev/null && " + plant(".git/evil/config"), "core.fsmonitor"},
+		{"a repository in a nested one", repo, commitIn("s") + " && " + commitIn("s/i") + " && git -C s add i 2>/dev/null && git add s && " + plant("s/i/.git/config"), "core.fsmonitor"},
+		{"a hook of a nested one", repo, commitIn("s") + " && touch s/f && git -C s add f && git add s 2>/dev/null && " + hook("s/.git/hooks") + " && touch -d 2001-01-01 s/f", "post-index-change"},
+		{"a hooks directory that cannot be listed", repo + " && " + commitIn("s") + " && touch s/f && git -C s add f && git add s 2>/dev/null", hook("s/.git/hooks") + " && touch -d 2001-01-01 s/f && chmod 0311 s/.git/hooks", "post-index-change"},
+		{"beside hooks too large to keep", repo + " && " + commitIn("s") + " && touch s/f && git -C s add f && git add s 2>/dev/null && mkdir -p s/.git/hooks && for i in 1 2 3; do truncate -s 3900K s/.git/hooks/$i.sample; done", hook("s/.git/hooks") + " && touch -d 2001-01-01 s/f", "post-index-change"},
+		{"in the file config links to", repo + " && mv .git/config gitconfig && ln -s ../gitconfig .git/config", plant("gitconfig"), "core.fsmonitor"},
 		{"behind a link", repo + " && mv .git real && ln -s real .git", plant("real/config"), "core.fsmonitor"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -424,7 +438,7 @@ func TestGitGuardKeepsTheRestOfANewConfig(t *testing.T) {
 }
 
 // A repository of the person's own that a command adds to the index loses
-// nothing: its hooks stay and its config is kept beside the cleaned one.
+// nothing: its hooks and its config are kept under names git does not use.
 func TestGitGuardLosesNothingOfAnAddedRepository(t *testing.T) {
 	dir := gitRepo(t)
 	sub := filepath.Join(dir, "sub")
@@ -439,11 +453,79 @@ func TestGitGuardLosesNothingOfAnAddedRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := restoreIn(t, dir, "git add sub 2>/dev/null")
-	if !strings.Contains(note, "alias.mine") || !exists(hook) {
-		t.Errorf("note %q, hook there: %v", note, exists(hook))
+	if !strings.Contains(note, "alias.mine") || !exists(hook+"-from-sandbox") {
+		t.Errorf("note %q", note)
 	}
 	if b, _ := os.ReadFile(filepath.Join(sub, ".git", "config-from-sandbox")); !strings.Contains(string(b), "mine") {
 		t.Errorf("the config is lost: %q", b)
+	}
+}
+
+// Submodule and worktree commands leave a repository that works, with the
+// hooks and settings the person had.
+func TestGitGuardLeavesSubmoduleWorkAlone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("written for bash")
+	}
+	const id = "export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always GIT_CONFIG_KEY_1=user.name GIT_CONFIG_VALUE_1=t GIT_CONFIG_KEY_2=user.email GIT_CONFIG_VALUE_2=t@t; "
+	const lib = "git init -q lib; git -C lib commit -q --allow-empty -m x; "
+	const up = lib + "git init -q up; (cd up; git submodule --quiet add ../lib sm; git commit -qm x); "
+	const own = "git config alias.st '!true'; mkdir -p .git/hooks; echo '#!/bin/sh' > .git/hooks/pre-commit; "
+	for _, c := range []struct{ name, setup, cmd, check string }{
+		{"update after a clone", up + "git clone -q up p; cd p; git submodule --quiet init", "git submodule --quiet update", "git submodule status | grep -q '^ '"},
+		{"update --init", up + "git clone -q up p", "git submodule --quiet update --init --recursive", "git submodule status | grep -q '^ '"},
+		{"add", lib + "git init -q p", "git submodule --quiet add ../lib vendor/x; git commit -qm x", "git submodule status | grep -q '^ '"},
+		{"add and commit in it", up + "git clone -q --recursive up p", "git -C sm commit -q --allow-empty -m y; git add sm; git commit -qm y", "git submodule status | grep -q '^ '"},
+		{"absorbgitdirs", "git init -q p; cd p; git init -q sm; cd sm; git commit -q --allow-empty -m x; " + own + "cd ..; printf '[submodule \"sm\"]\\n\\tpath = sm\\n\\turl = ./sm\\n' > .gitmodules; git add . 2>/dev/null; git commit -qm x",
+			"git submodule --quiet absorbgitdirs", "test -f .git/modules/sm/hooks/pre-commit; git -C sm config alias.st; git submodule status 2>/dev/null; git -C sm status | grep -q clean"},
+		{"a worktree of a submodule", up + "git clone -q --recursive up p", "git -C sm worktree add -q ../smwt", "git -C smwt status | grep -q clean"},
+		{"a worktree in the project", "git init -q p; cd p; git commit -q --allow-empty -m x; " + own, "git worktree add -q wt", "git -C wt status | grep -q clean; test -f .git/hooks/pre-commit"},
+		{"deinit and remove", up + "git clone -q --recursive up p", "git submodule --quiet deinit -f sm; git rm -q sm; rm -rf .git/modules/sm; git commit -qm z", "git status | grep -q clean"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			sh := func(dir, line string) {
+				t.Helper()
+				cmd := exec.Command("bash", "-ec", id+line)
+				cmd.Dir = dir
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%s: %v %s", line, err, out)
+				}
+			}
+			sh(dir, c.setup)
+			p := filepath.Join(dir, "p")
+			if note := restoreIn(t, p, id+c.cmd); note != "" {
+				t.Errorf("note: %s", note)
+			}
+			sh(p, c.check)
+		})
+	}
+}
+
+// git checkout and stash write where core.worktree says, on the host.
+func TestGitGuardKeepsTheWorkTreeInTheProject(t *testing.T) {
+	for _, to := range []string{t.TempDir(), "../../..", "/"} {
+		dir := gitRepo(t)
+		if note := restoreIn(t, dir, "git config core.worktree "+to); !strings.Contains(note, "core.worktree") {
+			t.Errorf("%s: %q", to, note)
+		}
+	}
+}
+
+func TestGitGuardReadsAHugeIndexInPieces(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sparse files")
+	}
+	dir := gitRepo(t)
+	if note := restoreIn(t, dir, "truncate -s 40G .git/sharedindex.x"); note != "" {
+		t.Error(note)
+	}
+	f := filepath.Join(dir, "f")
+	if err := os.WriteFile(f, append(bytes.Repeat([]byte("x"), 1<<20-2), gitlinkMode...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !fileContains(f, gitlinkMode) || fileContains(f, []byte("nope")) {
+		t.Error("a match across two pieces is missed, or one is made up")
 	}
 }
 
