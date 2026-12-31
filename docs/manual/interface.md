@@ -4685,9 +4685,14 @@ next time you type a git command: hooks, config keys that name a
 program (`core.hooksPath`, `core.fsmonitor`, `core.sshCommand`,
 `alias.*`, filter and diff drivers, `include.path`, …), and the `.git`
 entry itself (a worktree's `gitdir:` line). Before each sandboxed
-command janetcode records them — for the repository, a worktree's
-common directory and every submodule under `.git/modules` — and after
-it puts back whatever changed, saying so in the command's output. Config
+command janetcode records them, for the repository, a worktree's
+common directory, every submodule under `.git/modules`, every linked
+worktree and the directories `/add-dir` granted. After it, whatever
+changed is put back, and the command's output says so. A `commondir`
+file, which sends git to another directory for its config, is one of
+them. A repository the command makes where it runs may stay, without the
+hooks and keys below; one it makes further down is not checked, so look
+at its `.git/config` before you run git in there. Config
 is judged key by key: the keys ordinary git writes (`branch.*` tracking,
 `remote.*` URLs and refspecs, `user.name`, `user.email`, plain
 preferences such as `pull.rebase`) stand; any other key changed, added

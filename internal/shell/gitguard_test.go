@@ -36,8 +36,8 @@ func TestGitGuardLeavesAnUntouchedRepositoryAlone(t *testing.T) {
 	if note := g.Restore(); note != "" {
 		t.Fatalf("nothing changed, yet: %s", note)
 	}
-	if SnapshotGit(t.TempDir()) != nil {
-		t.Fatal("a guard outside any repository")
+	if note := SnapshotGit(t.TempDir()).Restore(); note != "" {
+		t.Fatalf("nothing changed outside any repository, yet: %s", note)
 	}
 }
 
@@ -199,5 +199,117 @@ func TestGitGuardCoversSubmoduleGitDirectories(t *testing.T) {
 	}
 	if !strings.Contains(note, "modules/lib/hooks/post-checkout (added)") {
 		t.Fatalf("note: %q", note)
+	}
+}
+
+// ranOnHost reports whether git status in dir, as a person or their prompt
+// would run it, starts the program a command left in the settings.
+func ranOnHost(t *testing.T, dir, mark string) bool {
+	t.Helper()
+	_ = os.Remove(mark)
+	cmd := exec.Command("git", "status")
+	cmd.Dir = dir
+	_ = cmd.Run()
+	_, err := os.Stat(mark)
+	return err == nil
+}
+
+// What a command leaves must not run on the host at the next git command,
+// whichever way git is led to it.
+func TestGitGuardClosesTheWaysToAnotherConfig(t *testing.T) {
+	repo := "git init -q . && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x"
+	plant := func(file string) string { return "git config -f " + file + ` core.fsmonitor "touch $MARK; true"` }
+	for _, c := range []struct{ name, setup, cmd, note string }{
+		{"a repository made", "true", "git init -q . && " + plant(".git/config"), ".git/config (core.fsmonitor changed)"},
+		{"a bare one made", "true", "git init -q --bare . && git config core.bare false && git config core.worktree . && " + plant("config"), "core.fsmonitor"},
+		{"a .git file made", "true", "git init -q e && " + plant("e/.git/config") + " && echo gitdir: e/.git > .git", ".git (added"},
+		{"commondir added", repo, "cp -r .git e && " + plant("e/config") + " && echo ../e > .git/commondir", ".git/commondir (added)"},
+		{"a link moved", repo + " && mv .git real && ln -s real .git", "cp -r real e && " + plant("e/config") + " && rm .git && ln -s e .git", "the link led somewhere else"},
+		{"behind a link", repo + " && mv .git real && ln -s real .git", plant("real/config"), "core.fsmonitor"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, mark := t.TempDir(), filepath.Join(t.TempDir(), "ran")
+			sh := func(line string) {
+				cmd := exec.Command("bash", "-ec", line)
+				cmd.Dir, cmd.Env = dir, append(os.Environ(), "MARK="+filepath.ToSlash(mark))
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%s: %v %s", line, err, out)
+				}
+			}
+			sh(c.setup)
+			g := SnapshotGit(dir)
+			sh(c.cmd)
+			if !ranOnHost(t, dir, mark) {
+				t.Skip("this git does not run what was planted")
+			}
+			if note := g.Restore(); !strings.Contains(note, c.note) {
+				t.Errorf("note: %q, want %q", note, c.note)
+			}
+			if ranOnHost(t, dir, mark) {
+				t.Error("what the command planted ran on the host")
+			}
+		})
+	}
+}
+
+func TestGitGuardLeavesOrdinaryNewRepositoriesAlone(t *testing.T) {
+	dir := t.TempDir()
+	g := SnapshotGit(dir)
+	gitRun(t, dir, "init", "-q")
+	gitRun(t, dir, "config", "user.name", "t")
+	gitRun(t, dir, "remote", "add", "origin", "https://git.invalid/x")
+	if note := g.Restore(); note != "" {
+		t.Errorf("git init: %s", note)
+	}
+	gitRun(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+	g = SnapshotGit(dir)
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, dir, "worktree", "add", "-q", wt)
+	if note := g.Restore(); note != "" {
+		t.Errorf("git worktree add: %s", note)
+	}
+	g = SnapshotGit(dir)
+	gitRun(t, dir, "worktree", "remove", wt)
+	if note := g.Restore(); note != "" {
+		t.Errorf("git worktree remove: %s", note)
+	}
+	gitRun(t, dir, "status")
+}
+
+// A project's own config and hooks files are no part of a repository.
+func TestGitGuardLeavesAProjectsOwnConfigAlone(t *testing.T) {
+	dir := t.TempDir()
+	g := SnapshotGit(dir)
+	if err := os.Mkdir(filepath.Join(dir, "hooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"config", "hooks/use.ts"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if note := g.Restore(); note != "" {
+		t.Error(note)
+	}
+	if !exists(filepath.Join(dir, "config")) || !exists(filepath.Join(dir, "hooks", "use.ts")) {
+		t.Error("a project file was removed")
+	}
+}
+
+func TestGitGuardCoversGrantedDirectories(t *testing.T) {
+	root, granted := gitRepo(t), gitRepo(t)
+	g := SnapshotGit(root, granted)
+	hook := filepath.Join(granted, ".git", "hooks", "pre-commit")
+	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if note := g.Restore(); !strings.Contains(note, "in "+granted+": .git/hooks/pre-commit (added)") {
+		t.Errorf("note: %q", note)
+	}
+	if exists(hook) {
+		t.Error("the hook is still there")
 	}
 }

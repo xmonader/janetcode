@@ -5,6 +5,13 @@ and measurements behind each round are in `docs/notes/history.md`.
 
 ## Unreleased
 
+### Holes in the sandbox and the deny rules
+
+- A sandboxed command could leave settings that ran a program outside the
+  sandbox at your next git command: in a repository it made where there was
+  none, through `.git/commondir`, behind a `.git` that is a link, or in a
+  directory granted with `/add-dir`. All are put back now.
+
 ### A quieter screen
 
 - A call that only looked at something (a file read, `grep`, `ls`, `git log`,

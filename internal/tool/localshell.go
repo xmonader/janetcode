@@ -51,5 +51,9 @@ func sandboxGitGuard(ws *Workspace, sb *shell.Sandbox, root string) *shell.GitGu
 	if sb == nil || !sb.Enabled() || (ws != nil && !ws.Local()) {
 		return nil
 	}
-	return shell.SnapshotGit(root)
+	var extra []string
+	if ws != nil {
+		extra = ws.ExtraDirs()
+	}
+	return shell.SnapshotGit(root, extra...)
 }

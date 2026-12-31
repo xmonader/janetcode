@@ -52,32 +52,55 @@ type gitDirSnap struct {
 	hooks   map[string]fileSnap
 	big     bool
 	configs map[string]*fileSnap // nil value: the file did not exist
-	// freshModule marks a submodule git directory the command created:
-	// its sample hooks are allowed to appear.
+	// freshModule marks a git directory the command created: its sample
+	// hooks are allowed to appear.
 	freshModule bool
+	// commondir is the directory's commondir file, which names another
+	// directory for git to take the config and the hooks from; nil when
+	// there was none.
+	commondir *fileSnap
 }
 
 // GitGuard is one command's before-picture of the parts of a repository
 // that run code later.
 type GitGuard struct {
-	dotGit     string // the .git entry at the top of the work tree
-	dotGitFile []byte // its content when it is a file (a worktree), else nil
+	root       string      // where the command ran
+	top        *gitDirSnap // root itself, which git takes for a bare repository when it looks like one
+	rootDotGit bool        // root had a .git entry of its own
+	dotGit     string      // the .git entry at the top of the work tree, "" for none
+	dotGitFile []byte      // its content when it is a file (a worktree), else nil
 	dotGitDir  bool
+	dotGitLink string // where it led when it is a link
 	common     string // the common git directory (modules/ lives here)
 	dirs       map[string]*gitDirSnap
+	extra      []*GitGuard // the other directories the command may write
 }
 
-// SnapshotGit records the repository root sits in. It returns nil when
-// root is not inside a git work tree, and Restore on nil does nothing.
-func SnapshotGit(root string) *GitGuard {
-	dotGit := findDotGit(root)
-	if dotGit == "" {
-		return nil
+// SnapshotGit records the repository root sits in, or that it sits in none:
+// one the command makes is judged when it ends. The same goes for each of
+// extra, the directories granted beside it. Restore on nil does nothing.
+func SnapshotGit(root string, extra ...string) *GitGuard {
+	root = filepath.Clean(root)
+	g := &GitGuard{root: root, top: snapGitDir(root, filepath.Join(root, "config.worktree")), dirs: map[string]*gitDirSnap{}}
+	g.top.freshModule = !isGitDir(root)
+	for _, d := range extra {
+		g.extra = append(g.extra, SnapshotGit(d))
 	}
-	g := &GitGuard{dotGit: dotGit, dirs: map[string]*gitDirSnap{}}
+	_, err := os.Lstat(filepath.Join(root, ".git"))
+	g.rootDotGit = err == nil
+	g.snapRepository(findDotGit(root))
+	return g
+}
+
+// snapRepository records the repository dotGit belongs to. One it cannot
+// follow is left out.
+func (g *GitGuard) snapRepository(dotGit string) {
+	if dotGit == "" {
+		return
+	}
 	fi, err := os.Lstat(dotGit)
 	if err != nil {
-		return nil
+		return
 	}
 	gitDir := dotGit
 	switch {
@@ -86,22 +109,32 @@ func SnapshotGit(root string) *GitGuard {
 	case fi.Mode().IsRegular():
 		data, err := os.ReadFile(dotGit)
 		if err != nil {
-			return nil
+			return
 		}
 		g.dotGitFile = data
 		line := strings.TrimSpace(strings.SplitN(string(data), "\n", 2)[0])
 		p, ok := strings.CutPrefix(line, "gitdir:")
 		if !ok {
-			return nil
+			return
 		}
 		p = strings.TrimSpace(p)
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(filepath.Dir(dotGit), p)
 		}
 		gitDir = filepath.Clean(p)
+	case fi.Mode()&fs.ModeSymlink != 0:
+		to, err := os.Readlink(dotGit)
+		if err != nil || !isDir(dotGit) {
+			return
+		}
+		g.dotGitLink = to
+		if gitDir, err = filepath.EvalSymlinks(dotGit); err != nil {
+			return
+		}
 	default:
-		return nil
+		return
 	}
+	g.dotGit = dotGit
 	g.common = gitDir
 	if data, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil {
 		c := strings.TrimSpace(string(data))
@@ -111,10 +144,17 @@ func SnapshotGit(root string) *GitGuard {
 		g.common = filepath.Clean(c)
 	}
 	g.dirs[g.common] = snapGitDir(g.common, filepath.Join(gitDir, "config.worktree"))
+	if gitDir != g.common {
+		g.dirs[gitDir] = snapGitDir(gitDir)
+	}
 	for _, m := range moduleGitDirs(g.common) {
 		g.dirs[m] = snapGitDir(m)
 	}
-	return g
+	for _, w := range worktreeGitDirs(g.common) {
+		if g.dirs[w] == nil {
+			g.dirs[w] = snapGitDir(w, filepath.Join(w, "config.worktree"))
+		}
+	}
 }
 
 func snapGitDir(dir string, extraConfigs ...string) *gitDirSnap {
@@ -129,6 +169,9 @@ func snapGitDir(dir string, extraConfigs ...string) *gitDirSnap {
 		} else {
 			s.configs[c] = nil
 		}
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "commondir")); err == nil {
+		s.commondir = &fileSnap{data: data, mode: 0o644}
 	}
 	total := 0
 	hooks := filepath.Join(dir, "hooks")
@@ -181,6 +224,56 @@ func moduleGitDirs(common string) []string {
 	return out
 }
 
+// worktreeGitDirs lists the git directories of common's linked worktrees.
+func worktreeGitDirs(common string) []string {
+	entries, _ := os.ReadDir(filepath.Join(common, "worktrees"))
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() {
+			out = append(out, filepath.Join(common, "worktrees", e.Name()))
+		}
+	}
+	return out
+}
+
+// isGitDir reports whether git would take dir itself for a repository.
+func isGitDir(dir string) bool {
+	return exists(filepath.Join(dir, "HEAD")) && isDir(filepath.Join(dir, "objects")) && isDir(filepath.Join(dir, "refs"))
+}
+
+// restoreMade judges a git directory the command made: its sample hooks and
+// the config an ordinary git init or clone writes may stay.
+func restoreMade(dir, common string) []string {
+	fresh := &gitDirSnap{dir: dir, hooks: map[string]fileSnap{}, configs: map[string]*fileSnap{
+		filepath.Join(dir, "config"): nil, filepath.Join(dir, "config.worktree"): nil,
+	}, freshModule: true}
+	return fresh.restore(common)
+}
+
+// restoreMadeAt judges a repository the command made where it ran: git finds
+// that one before any further up.
+func (g *GitGuard) restoreMadeAt() []string {
+	dot := filepath.Join(g.root, ".git")
+	fi, err := os.Lstat(dot)
+	switch {
+	case err != nil:
+		if isGitDir(g.root) {
+			return g.top.restore(g.root)
+		}
+		return nil
+	case g.rootDotGit:
+		return nil // judged with the repository it belongs to
+	case !fi.IsDir():
+		_ = os.Remove(dot)
+		return []string{".git (added, and it pointed somewhere else)"}
+	}
+	out := restoreMade(dot, dot)
+	for _, d := range append(moduleGitDirs(dot), worktreeGitDirs(dot)...) {
+		out = append(out, restoreMade(d, dot)...)
+	}
+	return out
+}
+
 // findDotGit walks up from dir to the .git entry of the work tree it is
 // in, "" when there is none.
 func findDotGit(dir string) string {
@@ -204,6 +297,29 @@ func (g *GitGuard) Restore() string {
 	if g == nil {
 		return ""
 	}
+	reverted := g.restoreAll()
+	for _, e := range g.extra {
+		for _, what := range e.restoreAll() {
+			reverted = append(reverted, "in "+e.root+": "+what)
+		}
+	}
+	if len(reverted) == 0 {
+		return ""
+	}
+	sort.Strings(reverted)
+	return "[sandbox: put back " + strings.Join(reverted, "; ") + ". A sandboxed command may not change what git runs later outside the sandbox; if the change was meant, the person can make it with the sandbox off]"
+}
+
+func (g *GitGuard) restoreAll() []string {
+	reverted := g.restoreMadeAt()
+	if g.dotGit != "" {
+		reverted = append(reverted, g.restoreRepository()...)
+	}
+	return reverted
+}
+
+// restoreRepository puts back the repository there was before the command.
+func (g *GitGuard) restoreRepository() []string {
 	var reverted []string
 	// The .git entry first: everything else is found through it.
 	if fi, err := os.Lstat(g.dotGit); err == nil {
@@ -214,6 +330,13 @@ func (g *GitGuard) Restore() string {
 				_ = os.RemoveAll(g.dotGit)
 				if os.WriteFile(g.dotGit, g.dotGitFile, 0o644) == nil {
 					reverted = append(reverted, ".git (it pointed somewhere else)")
+				}
+			}
+		case g.dotGitLink != "":
+			if to, _ := os.Readlink(g.dotGit); to != g.dotGitLink {
+				_ = os.RemoveAll(g.dotGit)
+				if os.Symlink(g.dotGitLink, g.dotGit) == nil {
+					reverted = append(reverted, ".git (the link led somewhere else)")
 				}
 			}
 		case g.dotGitDir && !fi.IsDir():
@@ -227,21 +350,15 @@ func (g *GitGuard) Restore() string {
 	for _, s := range g.dirs {
 		reverted = append(reverted, s.restore(g.common)...)
 	}
-	// A submodule added by the command brings a git directory the
-	// snapshot never saw. Its sample hooks are inert; anything else in
+	// A submodule or a worktree added by the command brings a git directory
+	// the snapshot never saw. Its sample hooks are inert; anything else in
 	// its hooks, and any key in its config beyond the safe ones, is not.
-	for _, m := range moduleGitDirs(g.common) {
-		if _, seen := g.dirs[m]; seen {
-			continue
+	for _, m := range append(moduleGitDirs(g.common), worktreeGitDirs(g.common)...) {
+		if _, seen := g.dirs[m]; !seen {
+			reverted = append(reverted, restoreMade(m, g.common)...)
 		}
-		fresh := &gitDirSnap{dir: m, hooks: map[string]fileSnap{}, configs: map[string]*fileSnap{filepath.Join(m, "config"): nil}, freshModule: true}
-		reverted = append(reverted, fresh.restore(g.common)...)
 	}
-	if len(reverted) == 0 {
-		return ""
-	}
-	sort.Strings(reverted)
-	return "[sandbox: put back " + strings.Join(reverted, "; ") + ". A sandboxed command may not change what git runs later outside the sandbox; if the change was meant, the person can make it with the sandbox off]"
+	return reverted
 }
 
 // restore puts one git directory back and names what it put back,
@@ -264,6 +381,7 @@ func (s *gitDirSnap) restore(common string) []string {
 			out = append(out, name(path)+" ("+why+")")
 		}
 	}
+	out = append(out, s.restoreCommondir(common, name)...)
 	if s.big {
 		return out
 	}
@@ -316,6 +434,33 @@ func (s *gitDirSnap) restore(common string) []string {
 		}
 	}
 	return out
+}
+
+// restoreCommondir puts the commondir file back. A new one may stay where git
+// worktree add writes it, naming the repository the worktree belongs to.
+func (s *gitDirSnap) restoreCommondir(common string, name func(string) string) []string {
+	path := filepath.Join(s.dir, "commondir")
+	data, err := os.ReadFile(path)
+	switch {
+	case s.commondir == nil:
+		if _, lerr := os.Lstat(path); lerr != nil {
+			return nil
+		}
+		to := strings.TrimSpace(string(data))
+		if !filepath.IsAbs(to) {
+			to = filepath.Join(s.dir, to)
+		}
+		if err == nil && filepath.Dir(s.dir) == filepath.Join(common, "worktrees") && filepath.Clean(to) == common {
+			return nil
+		}
+		_ = os.RemoveAll(path)
+		return []string{name(path) + " (added)"}
+	case err == nil && bytes.Equal(data, s.commondir.data), !isDir(s.dir): // or git worktree remove took all of it
+		return nil
+	}
+	_ = os.RemoveAll(path)
+	_ = os.WriteFile(path, s.commondir.data, s.commondir.mode)
+	return []string{name(path) + " (changed)"}
 }
 
 // configChange reports why the config file at path, as it is now, may
@@ -469,7 +614,7 @@ func parseGitConfig(data []byte) (map[string][]string, bool) {
 
 // String is for debugging and tests.
 func (g *GitGuard) String() string {
-	if g == nil {
+	if g == nil || g.dotGit == "" {
 		return "<no repository>"
 	}
 	return fmt.Sprintf("guard %s: %d git directories", g.dotGit, len(g.dirs))
