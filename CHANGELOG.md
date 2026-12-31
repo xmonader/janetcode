@@ -15,6 +15,9 @@ and measurements behind each round are in `docs/notes/history.md`.
   `flock`, `find -exec` and `git -C dir`, and a plain rule such as
   `bash(rm *)` now sees behind what only `cmd:` rules did: `/bin/rm`, `sudo`,
   `env`, `sh -c`. With such a rule, `find . -exec rm {} +` still deleted files.
+- `/import-claude` brings a denied `Read(.env)` over as `*(read:**/.env)`. As
+  `read_file(.env)` it left `cat .env` free. If you imported such rules
+  before, run it again: the new ones are added beside the old.
 
 ### A quieter screen
 

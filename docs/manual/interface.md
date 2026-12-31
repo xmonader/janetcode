@@ -2232,8 +2232,9 @@ kind. What it reads:
 | `~/.claude/skills/*` and `~/.claude/agents/*.md` | `skills/` and `agents/` in the config directory |
 
 Rules are translated: `Bash(npm test:*)` becomes `bash(npm test)` and
-`bash(npm test *)`, `Read`/`Edit` paths become `read_file`/`edit_file` (and
-`write_file`) patterns, `WebFetch(domain:x)` becomes `fetch_url(domain:x)`;
+`bash(npm test *)`, `Read`/`Edit` paths you allow become `read_file`/`edit_file`
+(and `write_file`) patterns, those you deny or are asked about become
+`*(read:…)` and `*(write:…)`, which hold for shell commands too, `WebFetch(domain:x)` becomes `fetch_url(domain:x)`;
 a rule with no janetcode tool (a server-wide `mcp__server`, `Task`) is
 listed as skipped. An entry that already exists is skipped, never replaced.
 A server's env values and headers are copied so it works but are never

@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/xmonader/janetcode/internal/perm"
 )
 
 func put(t *testing.T, path, body string) {
@@ -25,6 +27,7 @@ func TestConvertRule(t *testing.T) {
 		want []string
 		skip string
 	}{
+		// Allowed to the file tools alone; see TestConvertRestrictions.
 		{"Bash(npm test:*)", []string{"bash(npm test)", "bash(npm test *)"}, ""},
 		{"Bash(git status)", []string{"bash(git status)"}, ""},
 		{"Bash", []string{"bash"}, ""},
@@ -41,13 +44,53 @@ func TestConvertRule(t *testing.T) {
 		{"mcp__github", nil, "server-wide"},
 		{"Task(Explore)", nil, "no janetcode tool"},
 	} {
-		got, why := ConvertRule(c.in, "HOME")
+		got, why := ConvertRule("allow", c.in, "HOME")
 		var names []string
 		for _, r := range got {
 			names = append(names, r.String())
 		}
 		if !reflect.DeepEqual(names, c.want) || (c.skip != "" && !strings.Contains(why, c.skip)) {
 			t.Errorf("%q: got %v (%q), want %v (%q)", c.in, names, why, c.want, c.skip)
+		}
+	}
+}
+
+// A denied file was imported as a rule on the file tools, and cat read it.
+func TestConvertRestrictions(t *testing.T) {
+	for _, c := range []struct{ in, want, cmd string }{
+		{"Read(.env)", "*(read:**/.env)", "cat sub/.env"},
+		{"Read(./.env)", "*(read:.env)", "cat .env"},
+		{"Read(./secrets/**)", "*(read:secrets/**)", "head secrets/a/key"},
+		{"Read(//etc/shadow)", "*(read:/etc/shadow)", "cat /etc/shadow"},
+		{"Read(~/.ssh/**)", "*(read:/home/u/.ssh/**)", "cat /home/u/.ssh/id"},
+		{"Edit(/deploy/**)", "*(write:deploy/**)", "echo x > deploy/a"},
+		{"Write(*.lock)", "*(write:**/*.lock)", "echo x > sub/go.lock"},
+		{"Bash(rm:*)", "bash(rm) bash(rm *)", "sudo rm x"},
+	} {
+		for _, kind := range []string{"deny", "ask"} {
+			rules, why := ConvertRule(kind, c.in, "/home/u")
+			var names []string
+			for _, r := range rules {
+				names = append(names, r.String())
+			}
+			if got := strings.Join(names, " "); got != c.want {
+				t.Errorf("%s %q: got %q (%s), want %q", kind, c.in, got, why, c.want)
+				continue
+			}
+			in, _ := json.Marshal(map[string]string{"command": c.cmd})
+			call := perm.Call{Tool: "bash", Subject: c.cmd, Input: in, Root: "/work"}
+			rs, want := perm.Rules{Allow: []perm.Rule{{Tool: "bash"}}, Deny: rules}, perm.Denied
+			if kind == "ask" {
+				rs.Deny, rs.Ask, want = nil, rules, perm.Ask
+			}
+			if v, _, _ := rs.DecideCall(call); v != want {
+				t.Errorf("%s %q: %q is %v, want %v", kind, c.in, c.cmd, v, want)
+			}
+		}
+	}
+	for _, in := range []string{"Read", "Read(a,b)"} {
+		if got, _ := ConvertRule("deny", in, "HOME"); len(got) != 1 || got[0].Tool != "read_file" {
+			t.Errorf("%q: %v", in, got)
 		}
 	}
 }
@@ -65,7 +108,7 @@ func fixture(t *testing.T) Env {
 	put(t, filepath.Join(home, ".claude/skills/lint/ref/a.txt"), "ref")
 	put(t, filepath.Join(home, ".claude/agents/rev.md"), "---\nname: rev\n---\nreview")
 	cfgPath := filepath.Join(cfg, "config.json")
-	put(t, cfgPath, `{"mcp_servers":{"dup":{"command":"mine"}},"permissions":{"deny":["read_file(.env)"]}}`)
+	put(t, cfgPath, `{"mcp_servers":{"dup":{"command":"mine"}},"permissions":{"deny":["*(read:.env)"]}}`)
 	return Env{Home: home, Cwd: cwd, ConfigPath: cfgPath, ConfigDir: cfg}
 }
 
@@ -79,7 +122,7 @@ func TestPreviewListsPlanWithoutSecretsOrWrites(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"+ files  npx, 1 env value(s)", "https://mcp.example, 1 header(s)", "- dup", "already in the config file",
-		"+ allow bash(go test)", "+ allow bash(go test *)", "- deny read_file(.env)", "already a rule", "no janetcode tool for Task",
+		"+ allow bash(go test)", "+ allow bash(go test *)", "- deny *(read:.env)", "already a rule", "no janetcode tool for Task",
 		"+ ask bash(git push *)", "+ lint", "+ rev", "hooks in", "env in", "/import-claude apply "} {
 		if !strings.Contains(res.Sheet, want) {
 			t.Errorf("preview lacks %q:\n%s", want, res.Sheet)
@@ -126,7 +169,7 @@ func TestApplyNeedsTheIDAndNeverOverwrites(t *testing.T) {
 	if _, ok := cfg.MCP["files"]; !ok || len(cfg.MCP) != 3 {
 		t.Errorf("servers %v", cfg.MCP)
 	}
-	if !reflect.DeepEqual(cfg.Perm.Allow, []string{"bash(go test)", "bash(go test *)"}) || !reflect.DeepEqual(cfg.Perm.Deny, []string{"read_file(.env)"}) {
+	if !reflect.DeepEqual(cfg.Perm.Allow, []string{"bash(go test)", "bash(go test *)"}) || !reflect.DeepEqual(cfg.Perm.Deny, []string{"*(read:.env)"}) {
 		t.Errorf("perm %+v", cfg.Perm)
 	}
 	pb, _ := os.ReadFile(filepath.Join(env.Cwd, ".janetcode/permissions.json"))

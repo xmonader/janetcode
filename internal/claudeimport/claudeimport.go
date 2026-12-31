@@ -381,7 +381,7 @@ func scanPermissions(env Env) []Item {
 			list []string
 		}{{"deny", cs.Permissions.Deny}, {"ask", cs.Permissions.Ask}, {"allow", cs.Permissions.Allow}} {
 			for _, raw := range kind.list {
-				rules, why := ConvertRule(raw, env.Home)
+				rules, why := ConvertRule(kind.name, raw, env.Home)
 				if len(rules) == 0 {
 					out = append(out, Item{Kind: "permissions", Name: kind.name + " " + raw, Source: s.label, Skip: why})
 					continue
@@ -496,8 +496,11 @@ func addProjectRule(cwd, kind, rule string) error {
 
 // ConvertRule turns one Claude permission rule ("Bash(npm test:*)") into
 // janetcode rules, or says why it has none. A Claude "prefix:*" matches the
-// prefix alone and anything after it, which is two janetcode patterns.
-func ConvertRule(s, home string) ([]perm.Rule, string) {
+// prefix alone and anything after it, which is two janetcode patterns. kind
+// is the list the rule is on: a path that is denied or asked about is kept
+// from every tool, bash included, where an allowed one is allowed to the
+// file tools alone.
+func ConvertRule(kind, s, home string) ([]perm.Rule, string) {
 	s = strings.TrimSpace(s)
 	tool, pat := s, ""
 	if i := strings.IndexByte(s, '('); i > 0 && strings.HasSuffix(s, ")") {
@@ -526,8 +529,14 @@ func ConvertRule(s, home string) ([]perm.Rule, string) {
 		}
 		return mk("bash", pat), ""
 	case "Read":
+		if r := restrictPath(kind, "read", pat, home); r != nil {
+			return r, ""
+		}
 		return mk("read_file", claudePath(pat, home)), ""
 	case "Edit", "Write", "MultiEdit":
+		if r := restrictPath(kind, "write", pat, home); r != nil {
+			return r, ""
+		}
 		p := claudePath(pat, home)
 		return append(mk("edit_file", p), mk("write_file", p)...), ""
 	case "NotebookEdit":
@@ -554,6 +563,24 @@ func ConvertRule(s, home string) ([]perm.Rule, string) {
 		return nil, "an MCP server-wide rule has no janetcode form; name the tools"
 	}
 	return nil, "no janetcode tool for " + tool
+}
+
+// restrictPath is a deny or ask rule about a path as a typed scope, nil when
+// it has no such form. Claude reads a bare name as .gitignore does: at any
+// depth.
+func restrictPath(kind, scope, pat, home string) []perm.Rule {
+	if kind == "allow" || pat == "" || strings.Contains(pat, ",") {
+		return nil // a comma would start another parameter
+	}
+	p := claudePath(pat, home)
+	if !strings.Contains(pat, "/") {
+		p = "**/" + p
+	}
+	r, err := perm.Parse("*(" + scope + ":" + p + ")")
+	if err != nil {
+		return nil
+	}
+	return []perm.Rule{r}
 }
 
 func paren(p string) string {
