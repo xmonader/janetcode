@@ -50,6 +50,8 @@ type Sandbox struct {
 	// proxy, when set, is the egress proxy a profile with a network is
 	// narrowed to (see sandbox_egress.go).
 	proxy EgressProxy
+	// denied, when set, finds the files the deny rules name (see SetDenied).
+	denied func(root string, extra []string) ([]DeniedPath, error)
 }
 
 // Force fixes the sandbox on at profile for the rest of the session:
@@ -357,7 +359,7 @@ func (s *Sandbox) Notes() []string {
 	case BackendSeatbelt:
 		out = append(out, "a command can read anything but keys and logins")
 	case BackendLandlock:
-		out = append(out, "Landlock cannot hide a file, so a command can read your keys and logins (~/.ssh, ~/.aws, janetcode's own config); bubblewrap hides them")
+		out = append(out, "Landlock cannot hide a file, so a command can read your keys and logins (~/.ssh, ~/.aws, janetcode's own config); bubblewrap hides them. The same goes for files your deny rules name: a command that does not spell the name out can read them")
 		if len(p.DenyGlobs) > 0 {
 			out = append(out, "Landlock has allow rules only, so deny globs are refused by command analysis, not by the kernel")
 		}
@@ -498,14 +500,18 @@ func (s *Sandbox) CommandIn(ctx context.Context, root string, extra []string, co
 	if err := p.CheckCommand(command, root, extra); err != nil {
 		return nil, err
 	}
+	denied, err := s.deniedPaths(root, extra)
+	if err != nil {
+		return nil, err
+	}
 	switch backend {
 	case BackendSeatbelt:
-		return s.seatbelt(ctx, p, root, extra, command)
+		return s.seatbelt(ctx, p, root, extra, denied, command)
 	case BackendLandlock:
 		return s.landlock(ctx, p, root, extra, command)
 	case BackendBwrap:
-		return s.bwrap(ctx, p, root, extra, command)
+		return s.bwrap(ctx, p, root, extra, denied, command)
 	default:
-		return s.docker(ctx, p, root, extra, command)
+		return s.docker(ctx, p, root, extra, denied, command)
 	}
 }

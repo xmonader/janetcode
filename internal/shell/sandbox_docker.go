@@ -41,7 +41,7 @@ func wildcardGlobs(globs []string) []string {
 // are bind-mounted read-write and everything else the command can see is
 // read-only, deny globs with a literal prefix are re-mounted read-only on
 // top, and a profile with no network gets --network=none.
-func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []string, command string) (*exec.Cmd, error) {
+func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []string, denied []hiddenPath, command string) (*exec.Cmd, error) {
 	bin, err := s.lookPath("docker")
 	if err != nil {
 		return nil, err
@@ -116,6 +116,24 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 	}
 	if writable[filepath.Clean(os.TempDir())] {
 		args = append(args, "--tmpfs", "/tmp")
+	}
+	for _, h := range denied {
+		file, dir, err := closedStandIns()
+		if err != nil {
+			return nil, fmt.Errorf("hiding what a deny rule names: %w", err)
+		}
+		if h.dir {
+			file = dir
+		}
+		for _, d := range mounted {
+			// The rule's path has no links; the mount may be named by one.
+			real, err := filepath.EvalSymlinks(d)
+			if err != nil || !within(real, h.path) {
+				continue
+			}
+			rel, _ := filepath.Rel(real, h.path)
+			args = append(args, "-v", file+":"+filepath.Join(d, rel)+":ro")
+		}
 	}
 	args = append(args, "-w", root)
 	if uid := sandboxUser(); uid != "" {

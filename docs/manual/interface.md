@@ -4707,6 +4707,18 @@ mount or deny `.git/hooks` directly; Landlock cannot, since its grants
 cover everything beneath the project root, so there the after-the-fact
 check is the enforcement.
 
+**What your deny rules name.** A script can read a file without its name
+standing on the command line, so the sandbox also hides the files that deny
+rules keep from commands: `*(read:…)`, `*(touches:…)` and the same with
+`bash(…)`, in the project, the `/add-dir` directories and a place outside
+them that a rule names (not your home directory as a whole). Opening one
+fails with "Permission denied", for writing too. They are looked up before
+each command. When that takes more than a million files, or a rule matches
+more than 2,000 (a rule ending in `/**` counts as one), the command does not
+run and says why. bubblewrap, docker and seatbelt hide files; Landlock
+cannot. Under docker and seatbelt a command can still rename a directory
+that a rule names, which the rule then no longer finds.
+
 **Backends.** macOS uses `sandbox-exec` (seatbelt). Linux uses
 **bubblewrap** (`bwrap`) when it is installed and can run, then docker
 when it is installed, and **Landlock** otherwise — the kernel LSM, no

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 )
 
@@ -22,7 +23,7 @@ import (
 // the command line. --die-with-parent with the PID namespace means
 // killing the bwrap process (a timeout, ^C) kills everything the command
 // started: the namespace's init goes, and the kernel takes the rest.
-func (s *Sandbox) bwrap(ctx context.Context, p Profile, root string, extra []string, command string) (*exec.Cmd, error) {
+func (s *Sandbox) bwrap(ctx context.Context, p Profile, root string, extra []string, denied []hiddenPath, command string) (*exec.Cmd, error) {
 	path, err := s.lookPath("bwrap")
 	if err != nil {
 		return nil, fmt.Errorf("bwrap not found")
@@ -40,7 +41,7 @@ func (s *Sandbox) bwrap(ctx context.Context, p Profile, root string, extra []str
 		eg = &bwrapEgress{Sock: sock, Port: port}
 		env = WithProxyEnv(env, fmt.Sprintf("http://127.0.0.1:%d", port))
 	}
-	args, err := bwrapArgs(p, root, extra, os.TempDir(), command, eg)
+	args, err := bwrapArgs(p, root, extra, denied, os.TempDir(), command, eg)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +60,7 @@ type bwrapEgress struct {
 	Port int
 }
 
-func bwrapArgs(p Profile, root string, extra []string, tempDir, command string, eg *bwrapEgress) ([]string, error) {
+func bwrapArgs(p Profile, root string, extra []string, denied []hiddenPath, tempDir, command string, eg *bwrapEgress) ([]string, error) {
 	args := []string{
 		"--die-with-parent",
 		// A new session: a sandboxed command cannot push keystrokes into
@@ -126,7 +127,11 @@ func bwrapArgs(p Profile, root string, extra []string, tempDir, command string, 
 		}
 	}
 	// Last, so that no mount above brings one of them back.
-	args = append(args, bwrapHidden(hiddenPaths(append([]string{root}, roots...)))...)
+	hidden, err := bwrapHidden(slices.Concat(hiddenPaths(append([]string{root}, roots...)), denied))
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, hidden...)
 	args = append(args, "--chdir", root, "--")
 	return append(args, argv...), nil
 }

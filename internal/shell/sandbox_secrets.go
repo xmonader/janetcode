@@ -1,6 +1,8 @@
 package shell
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +29,83 @@ type hiddenPath struct {
 	// which an agent can hold, so that git push over ssh works; and skills,
 	// whose scripts commands are meant to run.
 	shown []string
+	// denied is one a deny rule names. It lies in the project, where an
+	// empty stand-in would be committed as the file's new content, so what
+	// stands in for it cannot be opened.
+	denied bool
+	// held are the directories above it that may not be renamed, because
+	// the rule knows it by where it lies.
+	held []string
+}
+
+// DeniedPath is a file or directory a sandboxed command may not read.
+type DeniedPath struct {
+	Path string // without links
+	Dir  bool
+	// ByPlace is set when the rule names more than the last part of the
+	// path, so that moving a directory above it would lose it.
+	ByPlace bool
+}
+
+// SetDenied tells the sandbox which files the deny rules keep from commands.
+// It is asked before each one, so a rule added meanwhile holds from the next
+// command on. An error keeps the command from running.
+func (s *Sandbox) SetDenied(find func(root string, extra []string) ([]DeniedPath, error)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.denied = find
+}
+
+// deniedPaths is what the deny rules hide from a command run in root.
+func (s *Sandbox) deniedPaths(root string, extra []string) ([]hiddenPath, error) {
+	s.mu.Lock()
+	find := s.denied
+	s.mu.Unlock()
+	if find == nil {
+		return nil, nil
+	}
+	paths, err := find(root, extra)
+	if err != nil {
+		return nil, err
+	}
+	var out []hiddenPath
+	for _, p := range paths {
+		h := hiddenPath{path: p.Path, dir: p.Dir, denied: true}
+		if p.ByPlace {
+			for _, r := range append([]string{root}, extra...) {
+				if r, err := filepath.EvalSymlinks(r); err == nil && within(r, p.Path) {
+					for d := filepath.Dir(p.Path); d != r && within(r, d); d = filepath.Dir(d) {
+						h.held = append(h.held, d)
+					}
+				}
+			}
+		}
+		out = append(out, h)
+	}
+	return out, nil
+}
+
+// closedStandIns are a file and a directory nobody may open, to mount over
+// what a deny rule names.
+func closedStandIns() (file, dir string, err error) {
+	base, err := xdg.StateDir(os.Getenv)
+	if err != nil {
+		return "", "", err
+	}
+	base = filepath.Join(base, "sandbox-closed")
+	file, dir = filepath.Join(base, "file"), filepath.Join(base, "dir")
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		return "", "", err
+	}
+	if err := os.Mkdir(dir, 0); err != nil && !os.IsExist(err) {
+		return "", "", err
+	}
+	if f, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0); err == nil {
+		f.Close()
+	} else if !os.IsExist(err) {
+		return "", "", err
+	}
+	return file, dir, errors.Join(os.Chmod(file, 0), os.Chmod(dir, 0))
 }
 
 // hiddenPaths are the secrets of this machine that a sandboxed command may
@@ -104,9 +183,29 @@ func sshPublic(dir string) []string {
 
 // bwrapHidden puts an empty read-only directory over each hidden directory
 // and /dev/null over each hidden file.
-func bwrapHidden(hidden []hiddenPath) []string {
+func bwrapHidden(hidden []hiddenPath) ([]string, error) {
 	var args []string
+	held := map[string]bool{}
 	for _, h := range hidden {
+		for _, d := range slices.Backward(h.held) { // the outermost first
+			if !held[d] {
+				held[d] = true
+				args = append(args, "--bind", d, d) // a mount cannot be renamed
+			}
+		}
+	}
+	for _, h := range hidden {
+		if h.denied {
+			file, dir, err := closedStandIns()
+			if err != nil {
+				return nil, fmt.Errorf("hiding what a deny rule names: %w", err)
+			}
+			if h.dir {
+				file = dir
+			}
+			args = append(args, "--ro-bind", file, h.path)
+			continue
+		}
 		if !h.dir {
 			// --dev-bind, or opening it is refused where it should read as empty.
 			args = append(args, "--dev-bind", "/dev/null", h.path)
@@ -118,7 +217,7 @@ func bwrapHidden(hidden []hiddenPath) []string {
 		}
 		args = append(args, "--remount-ro", h.path)
 	}
-	return args
+	return args, nil
 }
 
 // seatbeltHidden is the same for sandbox-exec, where a later rule wins.

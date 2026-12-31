@@ -652,6 +652,9 @@ func (b *agentBuilder) stepCore() error {
 	ag.ConflictExit = true
 	ag.System = withConflictRule(ag.System)
 	ag.Sandbox = b.sb
+	b.sb.SetDenied(func(root string, extra []string) ([]shell.DeniedPath, error) {
+		return ag.RulesSnapshot().DeniedFiles(root, extra...)
+	})
 	ag.Cron = b.cron
 	b.cron.SetPosture(func() cron.Posture { return cronPosture(ag, d.gate, d.cwd) })
 	ag.Jobs = d.jobs

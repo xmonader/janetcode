@@ -17,14 +17,14 @@ import (
 // It is exported so a test can state the policy per profile, and so
 // /sandbox could one day show it.
 func SeatbeltPolicy(p Profile, root string, extra []string) string {
-	return seatbeltPolicy(p, root, extra, 0)
+	return seatbeltPolicy(p, root, extra, nil, 0)
 }
 
 // seatbeltPolicy is SeatbeltPolicy with the egress proxy's port: when
 // it is set and the profile has a network, network access is narrowed to
 // connecting to the proxy on localhost, plus listening on localhost so a
 // dev server still works.
-func seatbeltPolicy(p Profile, root string, extra []string, proxyPort int) string {
+func seatbeltPolicy(p Profile, root string, extra []string, denied []hiddenPath, proxyPort int) string {
 	var b strings.Builder
 	b.WriteString("(version 1)\n(deny default)\n(allow file-read*)\n")
 	roots := p.WritableRoots(root, extra, os.TempDir())
@@ -57,7 +57,7 @@ func seatbeltPolicy(p Profile, root string, extra []string, proxyPort int) strin
 			b.WriteString(`(deny file-write* (regex #"` + re + `"))` + "\n")
 		}
 	}
-	b.WriteString(seatbeltHidden(hiddenPaths(append([]string{root}, roots...))))
+	b.WriteString(seatbeltHidden(append(hiddenPaths(append([]string{root}, roots...)), denied...)))
 	b.WriteString(`(allow file-ioctl (regex #"^/dev/"))
 (allow file-write-data (regex #"^/dev/"))
 (allow process-exec*)
@@ -140,13 +140,13 @@ func regexEscape(s string) string {
 	return b.String()
 }
 
-func (s *Sandbox) seatbelt(ctx context.Context, p Profile, root string, extra []string, command string) (*exec.Cmd, error) {
+func (s *Sandbox) seatbelt(ctx context.Context, p Profile, root string, extra []string, denied []hiddenPath, command string) (*exec.Cmd, error) {
 	bin, err := s.lookPath("sandbox-exec")
 	if err != nil {
 		return nil, err
 	}
 	port := s.proxyPort(p)
-	cmd := exec.CommandContext(ctx, bin, "-p", seatbeltPolicy(p, root, extra, port), "sh", "-c", command)
+	cmd := exec.CommandContext(ctx, bin, "-p", seatbeltPolicy(p, root, extra, denied, port), "sh", "-c", command)
 	cmd.Dir = root
 	cmd.Env = ScrubEnv(os.Environ())
 	if port > 0 {

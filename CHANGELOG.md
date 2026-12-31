@@ -18,6 +18,9 @@ and measurements behind each round are in `docs/notes/history.md`.
 - `/import-claude` brings a denied `Read(.env)` over as `*(read:**/.env)`. As
   `read_file(.env)` it left `cat .env` free. If you imported such rules
   before, run it again: the new ones are added beside the old.
+- The sandbox hides the files that deny rules such as `*(read:**/.env)` name.
+  A script could read them, because only the command line was looked at.
+  Landlock cannot hide a file; `/sandbox` says so.
 
 ### A quieter screen
 

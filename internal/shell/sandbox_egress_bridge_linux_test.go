@@ -77,7 +77,7 @@ func TestBwrapEgressBridgeIsTheOnlyWayOut(t *testing.T) {
 	s.SetEgressProxy(unixProxy{port, sock})
 	workspace, _ := FindProfile("workspace")
 	run := func(script string) (string, error) {
-		cmd, err := s.bwrap(context.Background(), workspace, t.TempDir(), nil, "python3 -c '"+script+"'")
+		cmd, err := s.bwrap(context.Background(), workspace, t.TempDir(), nil, nil, "python3 -c '"+script+"'")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,7 +104,7 @@ func TestBwrapEgressBridgeIsTheOnlyWayOut(t *testing.T) {
 		t.Fatalf("proxy variable not set: %s", out)
 	}
 	// Exit status passes through the bridge and the filter stage.
-	cmd, err := s.bwrap(context.Background(), workspace, t.TempDir(), nil, "exit 7")
+	cmd, err := s.bwrap(context.Background(), workspace, t.TempDir(), nil, nil, "exit 7")
 	if err != nil {
 		t.Fatal(err)
 	}

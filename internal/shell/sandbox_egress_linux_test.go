@@ -130,7 +130,7 @@ func TestWithProxyEnvReplacesAndClearsNoProxy(t *testing.T) {
 
 func TestSeatbeltEgressProfileAllowsOnlyTheProxy(t *testing.T) {
 	workspace, _ := FindProfile("workspace")
-	pol := seatbeltPolicy(workspace, "/w", nil, 4321)
+	pol := seatbeltPolicy(workspace, "/w", nil, nil, 4321)
 	if !strings.Contains(pol, "(deny network*)") || !strings.Contains(pol, `(allow network-outbound (remote tcp "localhost:4321"))`) || strings.Contains(pol, "(allow network*)") {
 		t.Fatal(pol)
 	}

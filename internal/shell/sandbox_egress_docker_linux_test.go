@@ -67,7 +67,7 @@ func TestDockerEgressReachesOnlyTheProxy(t *testing.T) {
 	s.SetEgressProxy(listeningProxy{t, &proxyPort})
 	workspace, _ := FindProfile("workspace")
 	run := func(script string) string {
-		cmd, err := s.docker(ctx, workspace, t.TempDir(), nil, script)
+		cmd, err := s.docker(ctx, workspace, t.TempDir(), nil, nil, script)
 		if err != nil {
 			t.Fatal(err)
 		}
