@@ -117,6 +117,27 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 	if writable[filepath.Clean(os.TempDir())] {
 		args = append(args, "--tmpfs", "/tmp")
 	}
+	// The mounts by the name they have inside; the rules' paths have no links.
+	inside := func(p string) (names []string) {
+		for _, d := range mounted {
+			if real, err := filepath.EvalSymlinks(d); err == nil && within(real, p) {
+				rel, _ := filepath.Rel(real, p)
+				names = append(names, filepath.Join(d, rel))
+			}
+		}
+		return names
+	}
+	var realRoots []string
+	for _, r := range roots {
+		if real, err := filepath.EvalSymlinks(r); err == nil {
+			realRoots = append(realRoots, real)
+		}
+	}
+	for _, d := range heldDirs(denied, realRoots, keptReadOnly(p.DenyGlobs, realRoots)) {
+		for _, n := range inside(d) {
+			args = append(args, "-v", d+":"+n)
+		}
+	}
 	for _, h := range denied {
 		file, dir, err := closedStandIns()
 		if err != nil {
@@ -125,14 +146,8 @@ func (s *Sandbox) docker(ctx context.Context, p Profile, root string, extra []st
 		if h.dir {
 			file = dir
 		}
-		for _, d := range mounted {
-			// The rule's path has no links; the mount may be named by one.
-			real, err := filepath.EvalSymlinks(d)
-			if err != nil || !within(real, h.path) {
-				continue
-			}
-			rel, _ := filepath.Rel(real, h.path)
-			args = append(args, "-v", file+":"+filepath.Join(d, rel)+":ro")
+		for _, n := range inside(h.path) {
+			args = append(args, "-v", file+":"+n+":ro")
 		}
 	}
 	args = append(args, "-w", root)

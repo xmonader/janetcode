@@ -57,7 +57,12 @@ func seatbeltPolicy(p Profile, root string, extra []string, denied []hiddenPath,
 			b.WriteString(`(deny file-write* (regex #"` + re + `"))` + "\n")
 		}
 	}
-	b.WriteString(seatbeltHidden(append(hiddenPaths(append([]string{root}, roots...)), denied...)))
+	b.WriteString(seatbeltHidden(withDenied(hiddenPaths(append([]string{root}, roots...)), denied)))
+	for _, h := range denied {
+		for _, d := range h.held { // renaming it would take the file from its place
+			b.WriteString("(deny file-write-unlink (literal " + sbString(d) + "))\n")
+		}
+	}
 	b.WriteString(`(allow file-ioctl (regex #"^/dev/"))
 (allow file-write-data (regex #"^/dev/"))
 (allow process-exec*)

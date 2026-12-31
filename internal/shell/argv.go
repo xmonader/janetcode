@@ -94,9 +94,13 @@ func ArgvOf(seg string) []string {
 	return unwrapped(toks)
 }
 
+// maxWrappers bounds how many wrappers around one command are looked through.
+// Each takes words away, so it is only reached on purpose.
+const maxWrappers = 64
+
 // unwrapped is ArgvOf for a command already split into words.
 func unwrapped(toks []string) []string {
-	for depth := 0; depth <= MaxWrapperDepth; depth++ {
+	for range maxWrappers {
 		toks = commandWords(toks)
 		if len(toks) == 0 {
 			return nil
@@ -104,8 +108,12 @@ func unwrapped(toks []string) []string {
 		switch toks[0] {
 		case "sudo", "doas", "nice", "timeout", "xargs", "time", "stdbuf", "exec", "setsid", "ionice", "taskset", "chrt", "busybox":
 			toks = wrapped(toks)
-		case "nohup", "command", "builtin":
-			toks = toks[1:]
+		case "nohup":
+			toks = wrapped(toks)
+		case "command", "builtin":
+			if toks = toks[1:]; len(toks) > 1 && (toks[0] == "-p" || toks[0] == "--") {
+				toks = toks[1:]
+			}
 		case "env":
 			toks, _, _ = envWrapped(toks)
 		default:
@@ -221,13 +229,20 @@ func Argvs(line string) [][]string {
 // flock, chroot, a tracer and find -exec run. It is for rules that deny or
 // ask, where one command too many costs a question and one too few lets a
 // denied command through. A command with redirections is there twice, with
-// and without them; so is git with options before its subcommand.
-func EveryArgv(line string) [][]string {
-	var out [][]string
+// and without them; so is git with options before its subcommand. all is
+// false when the line nests so deeply that not every command was followed.
+func EveryArgv(line string) (out [][]string, all bool) {
+	all = true
+	tooFar := func(depth int) bool {
+		if depth > maxEveryDepth || len(out) > maxEveryArgv {
+			all = false
+		}
+		return !all
+	}
 	var walk func(line string, depth int)
 	var add func(words []string, depth int)
 	add = func(words []string, depth int) {
-		if depth > MaxWrapperDepth {
+		if len(words) == 0 || tooFar(depth) {
 			return
 		}
 		// Quoted or not is no longer known here, so a word such as '>x' may be
@@ -252,7 +267,7 @@ func EveryArgv(line string) [][]string {
 		}
 	}
 	walk = func(line string, depth int) {
-		if depth > MaxWrapperDepth {
+		if tooFar(depth) {
 			return
 		}
 		for _, outer := range outerLines(line) {
@@ -266,14 +281,23 @@ func EveryArgv(line string) [][]string {
 		}
 	}
 	walk(line, 0)
-	return out
+	return out, all
 }
+
+const (
+	maxEveryDepth = 16
+	maxEveryArgv  = 4096
+)
 
 // runnerArgFlags are, per command that runs another, the short options that
 // take an argument.
 var runnerArgFlags = map[string]string{
-	"strace": "oepsuEPaSbXI", "ltrace": "oepsunaDAlwF", "unbuffer": "", "chroot": "", "flock": "wE", "runuser": "ugGs", "su": "gGsw", "watch": "nq",
+	"script": "EIOBTmo", "unshare": "RwSG", "strace": "oepsuEPaSbXI", "ltrace": "oepsunaDAlwF", "unbuffer": "", "chroot": "", "flock": "wE", "runuser": "ugGs", "su": "gGsw", "watch": "nq",
 }
+
+// runnerLongFlags are the long options that take the next word.
+var runnerLongFlags = []string{"--interval", "--equexit", "--timeout", "--wait", "--conflict-exit-code", "--user", "--group", "--supp-group", "--shell",
+	"--output", "--expr", "--trace", "--root", "--wd", "--log-out", "--log-in", "--log-io", "--log-timing", "--logging-format", "--echo", "--output-limit"}
 
 // runsInTurn is what a command runs itself: command lines, and commands
 // already split into words.
@@ -286,7 +310,7 @@ func runsInTurn(argv []string) (lines []string, commands [][]string) {
 			if args[i] == "--" {
 				return args[i+1:]
 			}
-			if flagTakesNext(args[i], runnerArgFlags[name]) {
+			if flagTakesNext(args[i], runnerArgFlags[name]) || slices.Contains(runnerLongFlags, args[i]) {
 				i++
 			}
 		}
@@ -301,14 +325,18 @@ func runsInTurn(argv []string) (lines []string, commands [][]string) {
 		}
 	case "watch":
 		lines = append(lines, strings.Join(operands(), " "))
-	case "su", "runuser":
+	case "su", "runuser", "script":
 		for i, a := range args {
-			if (a == "-c" || a == "--command" || a == "--session-command") && i+1 < len(args) {
+			if (a == "--command" || a == "--session-command") && i+1 < len(args) {
 				lines = append(lines, args[i+1])
 			} else if _, line, ok := strings.Cut(a, "command="); ok && strings.HasPrefix(a, "--") {
 				lines = append(lines, line)
-			} else if strings.HasPrefix(a, "-c") && len(a) > 2 {
-				lines = append(lines, a[2:])
+			} else if k := strings.IndexByte(a, 'c'); k > 0 && a[0] == '-' && a[1] != '-' && !strings.ContainsAny(a[1:k], runnerArgFlags[name]) {
+				if k+1 < len(a) { // -c'rm x', -lc 'rm x'
+					lines = append(lines, a[k+1:])
+				} else if i+1 < len(args) {
+					lines = append(lines, args[i+1])
+				}
 			}
 		}
 		if name == "runuser" {
@@ -324,8 +352,14 @@ func runsInTurn(argv []string) (lines []string, commands [][]string) {
 		if rest := operands(); len(rest) > 1 {
 			commands = append(commands, rest[1:])
 		}
-	case "strace", "ltrace", "unbuffer":
+	case "strace", "ltrace", "unbuffer", "unshare":
 		commands = append(commands, operands())
+	case "parallel":
+		rest := operands()
+		if end := slices.IndexFunc(rest, func(w string) bool { return strings.HasPrefix(w, ":::") }); end >= 0 {
+			rest = rest[:end]
+		}
+		lines = append(lines, strings.Join(rest, " "))
 	case "find":
 		for i := 0; i < len(args); i++ {
 			switch args[i] {

@@ -82,7 +82,71 @@ func (s *Sandbox) deniedPaths(root string, extra []string) ([]hiddenPath, error)
 		}
 		out = append(out, h)
 	}
-	return out, nil
+	return prune(out), nil
+}
+
+// prune leaves out what lies in a directory that is hidden anyway: nothing
+// can be mounted in there any more.
+func prune(hidden []hiddenPath) []hiddenPath {
+	return slices.DeleteFunc(slices.Clone(hidden), func(h hiddenPath) bool {
+		return slices.ContainsFunc(hidden, func(o hiddenPath) bool { return o.dir && o.path != h.path && within(o.path, h.path) })
+	})
+}
+
+// withDenied joins the secrets of this machine with what deny rules name. A
+// rule for one of the secrets, or for what stays readable beside it, wins.
+func withDenied(secrets, denied []hiddenPath) []hiddenPath {
+	covers := func(p string) bool {
+		return slices.ContainsFunc(denied, func(d hiddenPath) bool { return d.path == p || d.dir && within(d.path, p) })
+	}
+	var out []hiddenPath
+	for _, h := range secrets {
+		if covers(h.path) {
+			continue
+		}
+		h.shown = slices.DeleteFunc(slices.Clone(h.shown), func(p string) bool {
+			real, err := filepath.EvalSymlinks(p)
+			return covers(p) || err == nil && covers(real) ||
+				slices.ContainsFunc(denied, func(d hiddenPath) bool { return within(p, d.path) })
+		})
+		out = append(out, h)
+	}
+	return prune(append(out, denied...))
+}
+
+// heldDirs are the directories a command could otherwise rename to get at
+// what a rule names by its place, the outermost first: those it can write
+// in, less the ones kept read-only, which cannot be renamed either.
+func heldDirs(denied []hiddenPath, writable, readOnly []string) []string {
+	var out []string
+	in := func(dirs []string, p string) bool {
+		return slices.ContainsFunc(dirs, func(d string) bool { return within(d, p) })
+	}
+	for _, h := range denied {
+		for _, d := range h.held {
+			if in(writable, d) && !in(readOnly, d) && !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// keptReadOnly are the directories in roots that the deny globs protect.
+func keptReadOnly(globs, roots []string) []string {
+	var out []string
+	for _, g := range globs {
+		if head := literalDenyPrefix(g); head != "" {
+			for _, r := range roots {
+				d := filepath.Join(r, head)
+				if real, err := filepath.EvalSymlinks(d); err == nil {
+					out = append(out, d, real)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // closedStandIns are a file and a directory nobody may open, to mount over
@@ -155,11 +219,7 @@ next:
 		}
 		out = append(out, h)
 	}
-	// What lies in a hidden directory is hidden with it, and nothing can be
-	// mounted there any more.
-	return slices.DeleteFunc(slices.Clone(out), func(h hiddenPath) bool {
-		return slices.ContainsFunc(out, func(o hiddenPath) bool { return o.dir && o.path != h.path && within(o.path, h.path) })
-	})
+	return prune(out)
 }
 
 // sshPublic are the files of an ssh directory that hold no key.
@@ -185,15 +245,6 @@ func sshPublic(dir string) []string {
 // and /dev/null over each hidden file.
 func bwrapHidden(hidden []hiddenPath) ([]string, error) {
 	var args []string
-	held := map[string]bool{}
-	for _, h := range hidden {
-		for _, d := range slices.Backward(h.held) { // the outermost first
-			if !held[d] {
-				held[d] = true
-				args = append(args, "--bind", d, d) // a mount cannot be renamed
-			}
-		}
-	}
 	for _, h := range hidden {
 		if h.denied {
 			file, dir, err := closedStandIns()

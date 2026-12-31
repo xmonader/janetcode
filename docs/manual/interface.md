@@ -4696,8 +4696,10 @@ worktree and the directories `/add-dir` granted. After it, whatever
 changed is put back, and the command's output says so. A `commondir`
 file, which sends git to another directory for its config, is one of
 them. A repository the command makes where it runs may stay, without the
-hooks and keys below; one it makes further down is not checked, so look
-at its `.git/config` before you run git in there. Config
+hooks and keys that name programs. So may one it adds to the index with
+`git add`, where git runs from outside; if you had that one before, its
+config is kept as `config-from-sandbox`. Any other repository further down
+is not checked, so look at its `.git/config` before you run git in there. Config
 is judged key by key: the keys ordinary git writes (`branch.*` tracking,
 `remote.*` URLs and refspecs, `user.name`, `user.email`, plain
 preferences such as `pull.rebase`) stand; any other key changed, added
@@ -4712,12 +4714,12 @@ standing on the command line, so the sandbox also hides the files that deny
 rules keep from commands: `*(read:…)`, `*(touches:…)` and the same with
 `bash(…)`, in the project, the `/add-dir` directories and a place outside
 them that a rule names (not your home directory as a whole). Opening one
-fails with "Permission denied", for writing too. They are looked up before
+fails with "Permission denied", for writing too, and so do a `git add -A`
+over a tracked one and the removal of a directory that holds one. They are looked up before
 each command. When that takes more than a million files, or a rule matches
-more than 2,000 (a rule ending in `/**` counts as one), the command does not
+more than 500 (a rule ending in `/**` counts as one), the command does not
 run and says why. bubblewrap, docker and seatbelt hide files; Landlock
-cannot. Under docker and seatbelt a command can still rename a directory
-that a rule names, which the rule then no longer finds.
+cannot.
 
 **Backends.** macOS uses `sandbox-exec` (seatbelt). Linux uses
 **bubblewrap** (`bwrap`) when it is installed and can run, then docker

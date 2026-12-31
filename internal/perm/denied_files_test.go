@@ -3,6 +3,7 @@ package perm
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -85,5 +86,74 @@ func TestDeniedFilesNothingIsLeftOutQuietly(t *testing.T) {
 	got, err := denyAll(t, "*(read:**)").DeniedFiles(root)
 	if err != nil || len(got) != 4 || slices.ContainsFunc(got, func(d shell.DeniedPath) bool { return d.Path == root }) {
 		t.Errorf("%v %v", got, err)
+	}
+}
+
+// Started through a link, or with a link granted, nothing was looked at.
+func TestDeniedFilesBehindALinkedRoot(t *testing.T) {
+	real, granted, links := resolved(t), resolved(t), resolved(t)
+	touch(t, real, "sub/.env", "conf/key")
+	touch(t, granted, ".env")
+	if err := os.Symlink(real, filepath.Join(links, "root")); err != nil {
+		t.Skip(err)
+	}
+	if err := os.Symlink(granted, filepath.Join(links, "more")); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(links, "root")
+	got, err := denyAll(t, "*(read:**/.env)", "*(read:"+filepath.ToSlash(root)+"/conf/key)").DeniedFiles(root, filepath.Join(links, "more"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, d := range got {
+		paths = append(paths, d.Path)
+	}
+	slices.Sort(paths)
+	want := []string{filepath.Join(real, "sub/.env"), filepath.Join(real, "conf/key"), filepath.Join(granted, ".env")}
+	slices.Sort(want)
+	if !slices.Equal(paths, want) {
+		t.Errorf("got %v, want %v", paths, want)
+	}
+}
+
+// A rule for everything above the project hides its neighbours, and the
+// project stays a place to work in.
+func TestDeniedFilesNeverHideWhereCommandsWork(t *testing.T) {
+	above := resolved(t)
+	touch(t, above, "p/file", "other/file")
+	root := filepath.Join(above, "p")
+	got, err := denyAll(t, "*(read:"+filepath.ToSlash(above)+"/**)").DeniedFiles(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := false
+	for _, d := range got {
+		if d.Path == root || d.Path == above {
+			t.Errorf("the project is hidden: %+v", d)
+		}
+		other = other || d.Path == filepath.Join(above, "other")
+	}
+	if !other {
+		t.Errorf("the neighbour is not hidden: %v", got)
+	}
+}
+
+func TestDeniedFilesInADirectoryThatCannotBeRead(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs permissions that hold")
+	}
+	for _, mode := range []os.FileMode{0, 0o444} {
+		root := resolved(t)
+		touch(t, root, "d/.env")
+		d := filepath.Join(root, "d")
+		if err := os.Chmod(d, mode); err != nil {
+			t.Fatal(err)
+		}
+		got, err := denyAll(t, "*(read:**/.env)").DeniedFiles(root)
+		_ = os.Chmod(d, 0o755)
+		if err != nil || len(got) != 1 || got[0].Path != d || !got[0].Dir {
+			t.Errorf("mode %o: %v %v", mode, got, err)
+		}
 	}
 }

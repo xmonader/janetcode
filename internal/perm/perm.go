@@ -545,7 +545,11 @@ func (r Rule) matchesSegment(c Call) bool {
 		return true
 	}
 	// The same command behind a path, quotes, sudo, sh -c or find -exec.
-	for _, argv := range shell.EveryArgv(c.Subject) {
+	argvs, all := shell.EveryArgv(c.Subject)
+	if !all {
+		return true // nested past following: it may be this command
+	}
+	for _, argv := range argvs {
 		if named(strings.Join(argv, " ")) {
 			return true
 		}

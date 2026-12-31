@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sync"
 )
 
@@ -93,6 +92,11 @@ func bwrapArgs(p Profile, root string, extra []string, denied []hiddenPath, temp
 		d := filepath.Dir(eg.Sock)
 		args = append(args, "--ro-bind", d, d)
 	}
+	// A mount cannot be renamed. These come before the read-only ones, which
+	// must stay on top.
+	for _, d := range heldDirs(denied, roots, nil) {
+		args = append(args, "--bind", d, d)
+	}
 	// Later mounts sit on top of earlier ones, so a protected directory
 	// inside a write root is read-only again. One that does not exist yet
 	// is left to the command analysis: creating it here would put an
@@ -127,14 +131,20 @@ func bwrapArgs(p Profile, root string, extra []string, denied []hiddenPath, temp
 		}
 	}
 	// Last, so that no mount above brings one of them back.
-	hidden, err := bwrapHidden(slices.Concat(hiddenPaths(append([]string{root}, roots...)), denied))
+	hidden, err := bwrapHidden(withDenied(hiddenPaths(append([]string{root}, roots...)), denied))
 	if err != nil {
 		return nil, err
 	}
 	args = append(args, hidden...)
 	args = append(args, "--chdir", root, "--")
+	if len(args) > maxBwrapArgs {
+		return nil, fmt.Errorf("the deny rules name too many files to hide them one by one; a rule for a directory (dir/**) hides it as one")
+	}
 	return append(args, argv...), nil
 }
+
+// maxBwrapArgs is a little under the 9000 bubblewrap takes.
+const maxBwrapArgs = 8900
 
 func exists(p string) bool {
 	_, err := os.Stat(p)

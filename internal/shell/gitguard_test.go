@@ -1,11 +1,14 @@
 package shell
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func gitRepo(t *testing.T) string {
@@ -124,10 +127,11 @@ func TestGitGuardKeepsTheConfigOrdinaryGitWrites(t *testing.T) {
 }
 
 func TestGitGuardDoesNotVouchForWhatItCannotParse(t *testing.T) {
-	// git reads a key written on the section line; the guard refuses to
-	// guess and treats the file as changed.
-	if _, ok := parseGitConfig([]byte("[core] hooksPath = /tmp/x\n")); ok {
-		t.Fatal("a key on the section line parsed as nothing")
+	if got, ok := parseGitConfig([]byte("[core] hooksPath = /tmp/x\n")); !ok || len(got["core.hookspath"]) != 1 {
+		t.Fatalf("a key on the section line: %v %v", got, ok)
+	}
+	if _, ok := parseGitConfig([]byte("[core\nx")); ok {
+		t.Fatal("a broken file parsed")
 	}
 	got, ok := parseGitConfig([]byte("[Remote \"Origin\"]\n\tURL = a\n[branch.Main]\n\tremote=origin\n[alias]\n\tx = !sh\n"))
 	if !ok || got["remote.Origin.url"][0] != "a" || got["branch.main.remote"][0] != "origin" || got["alias.x"][0] != "!sh" {
@@ -224,7 +228,11 @@ func TestGitGuardClosesTheWaysToAnotherConfig(t *testing.T) {
 		{"a bare one made", "true", "git init -q --bare . && git config core.bare false && git config core.worktree . && " + plant("config"), "core.fsmonitor"},
 		{"a .git file made", "true", "git init -q e && " + plant("e/.git/config") + " && echo gitdir: e/.git > .git", ".git (added"},
 		{"commondir added", repo, "cp -r .git e && " + plant("e/config") + " && echo ../e > .git/commondir", ".git/commondir (added)"},
-		{"a link moved", repo + " && mv .git real && ln -s real .git", "cp -r real e && " + plant("e/config") + " && rm .git && ln -s e .git", "the link led somewhere else"},
+		{"a link moved", repo + " && mv .git real && ln -s real .git", "cp -r real e && " + plant("e/config") + " && rm .git && ln -s e .git", ".git (it pointed somewhere else)"},
+		{"a nested repository in the index", repo, "git init -q sub && git -C sub -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && git add sub 2>/dev/null && " + plant("sub/.git/config"), "sub: .git/config (core.fsmonitor changed"},
+		{"one in the index before", repo + " && git init -q sub && git -C sub -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && git add sub 2>/dev/null", plant("sub/.git/config"), "sub: .git/config (core.fsmonitor changed"},
+		{"after a comment with a backslash", repo, `printf '[core]\n# x \\\nfsmonitor = "touch %s; true"\n' "$MARK" >> .git/config`, "core.fsmonitor"},
+		{"two sections on a line", repo, `printf '[branch "a"] [core] fsmonitor = "touch %s; true" #"]\n' "$MARK" >> .git/config`, "core.fsmonitor"},
 		{"behind a link", repo + " && mv .git real && ln -s real .git", plant("real/config"), "core.fsmonitor"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -311,5 +319,142 @@ func TestGitGuardCoversGrantedDirectories(t *testing.T) {
 	}
 	if exists(hook) {
 		t.Error("the hook is still there")
+	}
+}
+
+// restoreIn runs a command in dir between the two halves of the guard, and
+// fails when the second does not come back.
+func restoreIn(t *testing.T, dir, line string) string {
+	t.Helper()
+	g := SnapshotGit(dir)
+	cmd := exec.Command("bash", "-ec", line)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v %s", line, err, out)
+	}
+	done := make(chan string, 1)
+	go func() { done <- g.Restore() }()
+	select {
+	case note := <-done:
+		return note
+	case <-time.After(30 * time.Second):
+		t.Fatalf("%s: the guard hangs", line)
+		return ""
+	}
+}
+
+// The guard runs outside the sandbox: a link the command leaves must not
+// lead it to files elsewhere.
+func TestGitGuardFollowsNoLinkOutOfTheRepository(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links and pipes from bash")
+	}
+	const commit = "git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; mkdir -p .git/modules/m/hooks; echo ref > .git/modules/m/HEAD; printf '[core]\n\tbare = false\n' > .git/modules/m/config; echo x > .git/modules/m/hooks/pre-commit; "
+	for _, c := range []struct{ name, setup, cmd string }{
+		{"worktrees of a new repository", "", "git init -q .; ln -s $OUT .git/worktrees"},
+		{"modules of a new repository", "", "git init -q .; ln -s $OUT .git/modules"},
+		{"hooks of a new repository", "", "git init -q .; rm -rf .git/hooks; ln -s $OUT/app/hooks .git/hooks"},
+		{"a .git that is a link", "", "ln -s $OUT/app .git"},
+		{"worktrees", "git init -q .; " + commit, "ln -s $OUT .git/worktrees"},
+		{"a module", "git init -q .; " + commit, "rm -rf .git/modules/m; ln -s $OUT/app .git/modules/m"},
+		{"a module's config", "git init -q .; " + commit, "rm .git/modules/m/config; ln -s $OUT/app/config .git/modules/m/config"},
+		{"a module's hooks", "git init -q .; " + commit, "rm -rf .git/modules/m/hooks; ln -s $OUT/app/hooks .git/modules/m/hooks"},
+		{"config", "git init -q .; " + commit, "rm .git/config; ln -s $OUT/app/config .git/config"},
+		{"all of .git", "git init -q .; " + commit, "rm -rf .git; ln -s $OUT/app .git"},
+		{"a nested repository", "git init -q .; " + commit, "git init -q sub; cd sub; " + commit + "cd ..; git add sub 2>/dev/null; rm sub/.git/config; ln -s $OUT/app/config sub/.git/config"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, out := t.TempDir(), t.TempDir()
+			t.Setenv("OUT", out)
+			want := map[string]string{"app/HEAD": "ref\n", "app/config": "NODE_ENV=production\n", "app/hooks/deploy.sh": "#!/bin/sh\n", "app/commondir": "x\n"}
+			for f, body := range want {
+				p := filepath.Join(out, f)
+				if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o755), os.WriteFile(p, []byte(body), 0o644)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command("bash", "-ec", "true; "+c.setup)
+			cmd.Dir = dir
+			if msg, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v %s", err, msg)
+			}
+			note := restoreIn(t, dir, c.cmd)
+			for f, body := range want {
+				if b, err := os.ReadFile(filepath.Join(out, f)); err != nil || string(b) != body {
+					t.Errorf("%s elsewhere is now %q %v (%s)", f, b, err, note)
+				}
+			}
+			n := 0
+			_ = filepath.WalkDir(out, func(_ string, d os.DirEntry, _ error) error {
+				if !d.IsDir() {
+					n++
+				}
+				return nil
+			})
+			if n != len(want) || note == "" {
+				t.Errorf("%d files elsewhere, want %d; note %q", n, len(want), note)
+			}
+		})
+	}
+}
+
+func TestGitGuardDoesNotWaitOnAPipe(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no named pipes")
+	}
+	for _, f := range []string{".git/config", ".git/commondir", ".git/hooks/pre-commit"} {
+		dir := t.TempDir()
+		if note := restoreIn(t, dir, "git init -q .; mkdir -p .git/hooks; rm -f "+f+"; mkfifo "+f); !strings.Contains(note, f) {
+			t.Errorf("%s: %q", f, note)
+		}
+	}
+}
+
+// What an ordinary command set beside the key that may not stay is kept.
+func TestGitGuardKeepsTheRestOfANewConfig(t *testing.T) {
+	dir := t.TempDir()
+	note := restoreIn(t, dir, "git init -q .; git remote add origin https://git.invalid/x; git config core.hooksPath .husky; git config alias.x '!evil'")
+	if !strings.Contains(note, "alias.x, core.hookspath changed") {
+		t.Errorf("note: %q", note)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, ".git", "config"))
+	if s := string(b); !strings.Contains(s, "https://git.invalid/x") || strings.Contains(s, "husky") || strings.Contains(s, "evil") {
+		t.Errorf("config: %s", s)
+	}
+}
+
+// A repository of the person's own that a command adds to the index loses
+// nothing: its hooks stay and its config is kept beside the cleaned one.
+func TestGitGuardLosesNothingOfAnAddedRepository(t *testing.T) {
+	dir := gitRepo(t)
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, sub, "init", "-q")
+	gitRun(t, sub, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+	gitRun(t, sub, "config", "alias.mine", "!true")
+	hook := filepath.Join(sub, ".git", "hooks", "pre-commit")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(hook), 0o755), os.WriteFile(hook, []byte("#!/bin/sh\n"), 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	note := restoreIn(t, dir, "git add sub 2>/dev/null")
+	if !strings.Contains(note, "alias.mine") || !exists(hook) {
+		t.Errorf("note %q, hook there: %v", note, exists(hook))
+	}
+	if b, _ := os.ReadFile(filepath.Join(sub, ".git", "config-from-sandbox")); !strings.Contains(string(b), "mine") {
+		t.Errorf("the config is lost: %q", b)
+	}
+}
+
+func TestGitGuardLeavesARemovedSubmoduleRemoved(t *testing.T) {
+	dir := gitRepo(t)
+	m := filepath.Join(dir, ".git", "modules", "m")
+	if err := errors.Join(os.MkdirAll(filepath.Join(m, "hooks"), 0o755), os.WriteFile(filepath.Join(m, "HEAD"), []byte("x"), 0o644),
+		os.WriteFile(filepath.Join(m, "hooks", "pre-commit"), []byte("x"), 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	if note := restoreIn(t, dir, "rm -rf .git/modules/m"); note != "" || exists(m) {
+		t.Errorf("note %q, there again: %v", note, exists(m))
 	}
 }

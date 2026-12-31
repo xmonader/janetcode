@@ -234,7 +234,11 @@ func cmdMatch(pattern, line, root string, mode matchMode) bool {
 		return false
 	}
 	if mode == modeAny {
-		for _, argv := range shell.EveryArgv(line) {
+		argvs, all := shell.EveryArgv(line)
+		if !all {
+			return true // nested past following: it may be this command
+		}
+		for _, argv := range argvs {
 			if argvMatch(pw, argv) {
 				return true
 			}
