@@ -882,13 +882,19 @@ var wrapperArgFlags = map[string][]string{
 // timeout, the duration.
 func wrapped(toks []string) []string {
 	flags := wrapperArgFlags[toks[0]]
+	short := "" // the same ones where they end a cluster: sudo -nu root
+	for _, f := range flags {
+		if len(f) == 2 {
+			short += f[1:]
+		}
+	}
 	i := 1
 	for i < len(toks) && strings.HasPrefix(toks[i], "-") && toks[i] != "-" {
 		if toks[i] == "--" {
 			i++
 			break
 		}
-		if slices.Contains(flags, toks[i]) {
+		if slices.Contains(flags, toks[i]) || flagTakesNext(toks[i], short) {
 			i++
 		}
 		i++

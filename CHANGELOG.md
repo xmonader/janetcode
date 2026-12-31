@@ -11,6 +11,10 @@ and measurements behind each round are in `docs/notes/history.md`.
   sandbox at your next git command: in a repository it made where there was
   none, through `.git/commondir`, behind a `.git` that is a link, or in a
   directory granted with `/add-dir`. All are put back now.
+- Deny and ask rules on commands see behind `eval`, `trap`, `watch`, `su -c`,
+  `flock`, `find -exec` and `git -C dir`, and a plain rule such as
+  `bash(rm *)` now sees behind what only `cmd:` rules did: `/bin/rm`, `sudo`,
+  `env`, `sh -c`. With such a rule, `find . -exec rm {} +` still deleted files.
 
 ### A quieter screen
 

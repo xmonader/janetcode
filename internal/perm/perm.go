@@ -544,6 +544,12 @@ func (r Rule) matchesSegment(c Call) bool {
 		slices.ContainsFunc(shell.InnerCommands(c.Subject), named) {
 		return true
 	}
+	// The same command behind a path, quotes, sudo, sh -c or find -exec.
+	for _, argv := range shell.EveryArgv(c.Subject) {
+		if named(strings.Join(argv, " ")) {
+			return true
+		}
+	}
 	// A substitution runs a command line of its own — `echo $(git push)`
 	// pushes — so a deny rule is matched against every command inside
 	// one as well, however deeply nested.

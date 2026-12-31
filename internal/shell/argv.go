@@ -18,6 +18,20 @@ import (
 // every line of it is a command and is returned as one.
 func Commands(line string) []string {
 	var out []string
+	for _, outer := range outerLines(line) {
+		for _, seg := range Segments(outer) {
+			if seg = strings.TrimSpace(seg); seg != "" {
+				out = append(out, seg)
+			}
+		}
+	}
+	return out
+}
+
+// outerLines is the line and, recursively, every line it substitutes, each
+// with its own substitutions taken out.
+func outerLines(line string) []string {
+	var out []string
 	var walk func(s string, depth int)
 	walk = func(s string, depth int) {
 		if depth > MaxWrapperDepth {
@@ -27,11 +41,7 @@ func Commands(line string) []string {
 			s = StripHeredocs(s)
 		}
 		outer, bodies := SplitSubstitutions(s)
-		for _, seg := range Segments(outer) {
-			if seg = strings.TrimSpace(seg); seg != "" {
-				out = append(out, seg)
-			}
-		}
+		out = append(out, outer)
 		for _, b := range bodies {
 			walk(b, depth+1)
 		}
@@ -81,6 +91,11 @@ func HeredocRunsCode(line string) bool {
 // line of its own; Argvs follows it.
 func ArgvOf(seg string) []string {
 	toks, _ := commandArgs(strings.TrimSpace(seg))
+	return unwrapped(toks)
+}
+
+// unwrapped is ArgvOf for a command already split into words.
+func unwrapped(toks []string) []string {
 	for depth := 0; depth <= MaxWrapperDepth; depth++ {
 		toks = commandWords(toks)
 		if len(toks) == 0 {
@@ -107,12 +122,21 @@ func ArgvOf(seg string) []string {
 // joined by single spaces, their quotes removed.
 func InnerCommands(line string) []string {
 	var out []string
+	for _, argv := range innerArgvs(line) {
+		out = append(out, strings.Join(argv, " "))
+	}
+	return out
+}
+
+// innerArgvs is InnerCommands with each command's words kept apart.
+func innerArgvs(line string) [][]string {
+	var out [][]string
 	inCase := false
 	for _, seg := range Segments(line) {
 		toks := Words(seg)
 		inner, opened := behindKeywords(toks)
 		if len(inner) < len(toks) {
-			out = append(out, strings.Join(inner, " "))
+			out = append(out, inner)
 		}
 		if opened {
 			inCase = true
@@ -121,7 +145,7 @@ func InnerCommands(line string) []string {
 		var arm []string
 		if arm, inCase = caseArm(toks, inCase); len(arm) > 0 {
 			inner, _ = behindKeywords(arm)
-			out = append(out, strings.Join(arm, " "), strings.Join(inner, " "))
+			out = append(out, arm, inner)
 		}
 	}
 	return out
@@ -190,6 +214,158 @@ func Argvs(line string) [][]string {
 	}
 	walk(line, 0)
 	return out
+}
+
+// EveryArgv is every command a line would run, as far as the line shows it:
+// Argvs, and also the arms of a case, and what eval, trap, watch, su -c,
+// flock, chroot, a tracer and find -exec run. It is for rules that deny or
+// ask, where one command too many costs a question and one too few lets a
+// denied command through. A command with redirections is there twice, with
+// and without them; so is git with options before its subcommand.
+func EveryArgv(line string) [][]string {
+	var out [][]string
+	var walk func(line string, depth int)
+	var add func(words []string, depth int)
+	add = func(words []string, depth int) {
+		if depth > MaxWrapperDepth {
+			return
+		}
+		// Quoted or not is no longer known here, so a word such as '>x' may be
+		// an argument or a redirection: both readings are followed.
+		readings := [][]string{words}
+		if plain := withoutRedirects(words); !slices.Equal(plain, words) {
+			readings = append(readings, plain)
+		}
+		for _, words := range readings {
+			argv := unwrapped(words)
+			if len(argv) == 0 {
+				continue
+			}
+			out = append(out, argv)
+			lines, inner := runsInTurn(argv)
+			for _, l := range lines {
+				walk(l, depth+1)
+			}
+			for _, w := range inner {
+				add(w, depth+1)
+			}
+		}
+	}
+	walk = func(line string, depth int) {
+		if depth > MaxWrapperDepth {
+			return
+		}
+		for _, outer := range outerLines(line) {
+			for _, seg := range Segments(outer) {
+				words, _ := commandArgs(strings.TrimSpace(seg))
+				add(words, depth)
+			}
+			for _, words := range innerArgvs(outer) {
+				add(words, depth)
+			}
+		}
+	}
+	walk(line, 0)
+	return out
+}
+
+// runnerArgFlags are, per command that runs another, the short options that
+// take an argument.
+var runnerArgFlags = map[string]string{
+	"strace": "oepsuEPaSbXI", "ltrace": "oepsunaDAlwF", "unbuffer": "", "chroot": "", "flock": "wE", "runuser": "ugGs", "su": "gGsw", "watch": "nq",
+}
+
+// runsInTurn is what a command runs itself: command lines, and commands
+// already split into words.
+func runsInTurn(argv []string) (lines []string, commands [][]string) {
+	name, args := path.Base(argv[0]), argv[1:]
+	// operands skips the options at the front.
+	operands := func() []string {
+		i := 0
+		for ; i < len(args) && len(args[i]) > 1 && args[i][0] == '-'; i++ {
+			if args[i] == "--" {
+				return args[i+1:]
+			}
+			if flagTakesNext(args[i], runnerArgFlags[name]) {
+				i++
+			}
+		}
+		return args[min(i, len(args)):]
+	}
+	switch name {
+	case "eval":
+		lines = append(lines, strings.Join(args, " "))
+	case "trap":
+		if rest := operands(); len(rest) > 1 {
+			lines = append(lines, rest[0])
+		}
+	case "watch":
+		lines = append(lines, strings.Join(operands(), " "))
+	case "su", "runuser":
+		for i, a := range args {
+			if (a == "-c" || a == "--command" || a == "--session-command") && i+1 < len(args) {
+				lines = append(lines, args[i+1])
+			} else if _, line, ok := strings.Cut(a, "command="); ok && strings.HasPrefix(a, "--") {
+				lines = append(lines, line)
+			} else if strings.HasPrefix(a, "-c") && len(a) > 2 {
+				lines = append(lines, a[2:])
+			}
+		}
+		if name == "runuser" {
+			commands = append(commands, operands())
+		}
+	case "flock":
+		if rest := operands(); len(rest) > 2 && (rest[1] == "-c" || rest[1] == "--command") {
+			lines = append(lines, rest[2])
+		} else if len(rest) > 1 {
+			commands = append(commands, rest[1:])
+		}
+	case "chroot":
+		if rest := operands(); len(rest) > 1 {
+			commands = append(commands, rest[1:])
+		}
+	case "strace", "ltrace", "unbuffer":
+		commands = append(commands, operands())
+	case "find":
+		for i := 0; i < len(args); i++ {
+			switch args[i] {
+			case "-exec", "-execdir", "-ok", "-okdir":
+				end := i + 1
+				for end < len(args) && args[end] != ";" && args[end] != "+" {
+					end++
+				}
+				commands = append(commands, args[i+1:end])
+				i = end
+			}
+		}
+	case "git":
+		i := 0
+		for i < len(args) && strings.HasPrefix(args[i], "-") {
+			switch args[i] {
+			case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix", "--config-env":
+				i++
+			}
+			i++
+		}
+		if i > 0 && i < len(args) {
+			commands = append(commands, append([]string{"git"}, args[i:]...))
+		}
+	default:
+		if inner, ok := shellCommand(argv); ok && interpreters[name] {
+			lines = append(lines, inner)
+		}
+	}
+	return lines, commands
+}
+
+// flagTakesNext reports whether a cluster of short options ends in one, of
+// those in takes, whose argument is the next word: -n 1 and -tn 1, not -n1.
+func flagTakesNext(word, takes string) bool {
+	if strings.HasPrefix(word, "--") {
+		return false
+	}
+	i := strings.IndexAny(word[1:], takes)
+	return i >= 0 && i+2 == len(word)
 }
 
 // schemeURL is a URL written with a scheme a network tool understands.

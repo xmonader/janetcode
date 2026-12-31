@@ -1517,7 +1517,10 @@ allowed by a rule or be a safe read. A here-document's body is the
 command's input, not commands, so `bash(git commit *)` covers a commit
 whose message comes from `<<'EOF'`; an unquoted one whose body holds a
 `$( )` is judged line by line. `r` offers no rule for a compound command (`&&`, `;`, `|`, `$( )`) or one led
-by `cd`, `sudo`, `env`, `sh -c` and similar wrappers. A leading
+by `cd`, `sudo`, `env`, `sh -c` and similar wrappers. A deny or ask rule
+does look behind them: `bash(rm *)` also refuses `/bin/rm x`, `sudo rm x`,
+`sh -c 'rm x'`, `eval "rm x"` and `find . -exec rm {} +`. What the line does
+not show, such as a script or `$CMD x`, it cannot see. A leading
 `cd <project> &&`, which changes nothing, is ignored when matching and
 suggesting, so `go test` rules cover a model that prefixes every command
 that way. Deny wins over allow, whichever order the two were written in and
@@ -1588,7 +1591,8 @@ it is chained with, never looks through a wrapper (`sudo go test` is not
 `go test ./... && curl …`, `cd /etc && go test` and
 `go test > ~/.profile`. As a deny or ask rule it catches the command
 anywhere on the line — behind `sudo`, `env`, `timeout`, `xargs`, a path
-(`/bin/rm`), inside `$( )`, `sh -c '…'`, or a here-document fed to
+(`/bin/rm`), inside `$( )`, `sh -c '…'`, `eval`, `trap`, `watch`, `su -c`,
+`flock` or `find -exec`, after `git -C dir`, or in a here-document fed to
 `bash`, `ssh` or `python`.
 
 `host:` reads the host of a `fetch_url` URL, the hosts a bash command

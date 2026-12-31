@@ -227,14 +227,14 @@ func commandOf(c Call) string {
 // nor `go test > ~/.profile`. A compound line is judged a command at a
 // time by the caller (see Rules.allows), which hands each one in alone.
 // In a deny or ask rule any command the line runs matches, wrappers,
-// substitutions and `sh -c` bodies included.
+// substitutions and `sh -c` bodies included (see shell.EveryArgv).
 func cmdMatch(pattern, line, root string, mode matchMode) bool {
 	pw := shell.Words(pattern)
 	if len(pw) == 0 || strings.TrimSpace(line) == "" {
 		return false
 	}
 	if mode == modeAny {
-		for _, argv := range shell.Argvs(line) {
+		for _, argv := range shell.EveryArgv(line) {
 			if argvMatch(pw, argv) {
 				return true
 			}
